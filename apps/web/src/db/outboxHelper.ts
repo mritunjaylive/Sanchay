@@ -23,6 +23,17 @@ export interface SyncableEntity {
   version: number
 }
 
+type OutboxWriteListener = () => void
+let _onOutboxWrite: OutboxWriteListener | null = null
+
+/**
+ * Registers a listener invoked after any repository commits an outbox write.
+ * Avoids circular imports between db/ and features/sync/.
+ */
+export function registerOutboxWriteListener(listener: OutboxWriteListener | null): void {
+  _onOutboxWrite = listener
+}
+
 /**
  * Atomically writes (upserts) a record into a Dexie table and records/coalesces
  * an outbox entry in the same transaction.
@@ -70,6 +81,8 @@ export async function upsertWithOutbox<T extends SyncableEntity>(
       })
     }
   })
+
+  _onOutboxWrite?.()
 }
 
 /**

@@ -18,6 +18,7 @@
 
 import { db } from '../../../db/db'
 import { fromServer } from '../../../db/mapper'
+import { registerOutboxWriteListener } from '../../../db/outboxHelper'
 import { TABLES, type TableName, type OutboxEntry } from '@sanchay/shared'
 import { useSyncStore, type SyncErrorDetail } from '../stores/syncStore'
 import { recurringRepo } from '../../../db/repositories/recurringRepo'
@@ -63,6 +64,15 @@ export function rejectedRowId(item: NonNullable<SyncPushResult['rejected']>[numb
 const MAX_AUTH_RETRIES = 2
 /** A sync request that has not answered after this long is aborted (never hang forever). */
 const REQUEST_TIMEOUT_MS = 30_000
+
+function createTimeoutSignal(timeoutMs: number): { signal: AbortSignal; cleanup: () => void } {
+  if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+    return { signal: AbortSignal.timeout(timeoutMs), cleanup: () => {} }
+  }
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(new Error(`Request timed out after ${timeoutMs}ms`)), timeoutMs)
+  return { signal: controller.signal, cleanup: () => clearTimeout(timer) }
+}
 
 /**
  * Returns true when `child` (an outbox entry) holds a foreign key pointing at the failed parent row.
@@ -152,8 +162,11 @@ export class SyncEngine {
   private channel: BroadcastChannel | null = null
   private isLeader = false
   private isSyncing = false
+  private pendingResync = false
+  private pendingResyncForce = false
   private syncTimer: number | null = null
   private debounceTimer: number | null = null
+  private triggerTimer: number | null = null
   private retryTimer: number | null = null
   private retryCount = 0
   private authRetryCount = 0
@@ -178,17 +191,27 @@ export class SyncEngine {
       },
       push: async (changes) => {
         const { supabase } = await import('../../../lib/supabase')
-        const { data, error } = await supabase
-          .rpc('sync_push', { changes })
-          .abortSignal(AbortSignal.timeout(REQUEST_TIMEOUT_MS))
-        return { data, error: error ? Object.assign(new Error(error.message), { code: error.code }) : null }
+        const { signal, cleanup } = createTimeoutSignal(REQUEST_TIMEOUT_MS)
+        try {
+          const { data, error } = await supabase
+            .rpc('sync_push', { changes })
+            .abortSignal(signal)
+          return { data, error: error ? Object.assign(new Error(error.message), { code: error.code }) : null }
+        } finally {
+          cleanup()
+        }
       },
       pull: async (params) => {
         const { supabase } = await import('../../../lib/supabase')
-        const { data, error } = await supabase
-          .rpc('sync_pull', params)
-          .abortSignal(AbortSignal.timeout(REQUEST_TIMEOUT_MS))
-        return { data, error: error ? Object.assign(new Error(error.message), { code: error.code }) : null }
+        const { signal, cleanup } = createTimeoutSignal(REQUEST_TIMEOUT_MS)
+        try {
+          const { data, error } = await supabase
+            .rpc('sync_pull', params)
+            .abortSignal(signal)
+          return { data, error: error ? Object.assign(new Error(error.message), { code: error.code }) : null }
+        } finally {
+          cleanup()
+        }
       },
     }
 
@@ -270,6 +293,9 @@ export class SyncEngine {
     window.addEventListener('offline', this.onOfflineListener)
     document.addEventListener('visibilitychange', this.onVisibilityListener)
 
+    registerOutboxWriteListener(() => this.notifyWrite())
+    void this.updatePendingCount()
+
     // Acquire lock to become leader
     this.acquireLeaderLock()
   }
@@ -310,6 +336,9 @@ export class SyncEngine {
 
   destroy(): void {
     _initialized = false
+    registerOutboxWriteListener(null)
+    this.pendingResync = false
+    this.pendingResyncForce = false
     if (this.syncTimer) clearInterval(this.syncTimer)
     this.syncTimer = null
     if (this.releaseLock) {
@@ -318,6 +347,7 @@ export class SyncEngine {
     }
     this.isLeader = false
     if (this.debounceTimer) clearTimeout(this.debounceTimer)
+    if (this.triggerTimer) clearTimeout(this.triggerTimer)
     if (this.retryTimer) clearTimeout(this.retryTimer)
 
     if (this.onOnlineListener && typeof window !== 'undefined') {
@@ -373,10 +403,20 @@ export class SyncEngine {
       return
     }
 
+    if (this.triggerTimer && typeof window !== 'undefined') {
+      window.clearTimeout(this.triggerTimer)
+      this.triggerTimer = null
+    }
+
     if (immediate) {
-      this.sync()
+      void this.sync()
+    } else if (typeof window !== 'undefined') {
+      this.triggerTimer = window.setTimeout(() => {
+        this.triggerTimer = null
+        void this.sync()
+      }, 100)
     } else {
-      setTimeout(() => this.sync(), 100)
+      setTimeout(() => void this.sync(), 100)
     }
   }
 
@@ -414,7 +454,12 @@ export class SyncEngine {
   }
 
   async sync(force = false): Promise<void> {
-    if ((!this.isLeader && !force) || this.isSyncing) return
+    if (!this.isLeader && !force) return
+    if (this.isSyncing) {
+      this.pendingResync = true
+      if (force) this.pendingResyncForce = true
+      return
+    }
     if (!this.isOnline()) {
       useSyncStore.getState().setStatus('offline')
       return
@@ -426,6 +471,17 @@ export class SyncEngine {
       session = res.data.session
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err)
+      if (msg.includes('not configured')) {
+        const errorDetail: SyncErrorDetail = {
+          userMessage: 'Cloud sync is not configured in this build.',
+          detail: msg,
+        }
+        useSyncStore.getState().setStatus('error')
+        useSyncStore.getState().setLastError(msg)
+        useSyncStore.getState().setLastErrorDetail(errorDetail)
+        this.broadcastState({ status: 'error', lastError: msg, lastErrorDetail: errorDetail })
+        return
+      }
       if (msg.includes('fetch') || msg.includes('network') || !this.isOnline()) {
         useSyncStore.getState().setStatus('offline')
         this.broadcastState({ status: 'offline' })
@@ -519,8 +575,10 @@ export class SyncEngine {
         errLower.includes('jwt') ||
         errCode === 'PGRST301' ||
         errCode === '401' ||
+        errCode === '42501' ||
         /\bhttp 401\b|\bstatus 401\b/.test(errLower) ||
         errLower.includes('unauthorized') ||
+        errLower.includes('not authenticated') ||
         errLower.includes('token expired')
       ) {
         if (this.authRetryCount < MAX_AUTH_RETRIES) {
@@ -573,6 +631,16 @@ export class SyncEngine {
       }
     } finally {
       this.isSyncing = false
+      if (this.pendingResync) {
+        const resyncForce = this.pendingResyncForce
+        this.pendingResync = false
+        this.pendingResyncForce = false
+        if (this.isOnline()) {
+          setTimeout(() => {
+            void this.sync(resyncForce)
+          }, 0)
+        }
+      }
     }
   }
 
@@ -754,8 +822,10 @@ export class SyncEngine {
       }
     }
 
-    if (tableErrors.length > 0 && tableErrors.length === TABLES.length) {
-      throw new Error(`Pull failed for all tables: ${tableErrors.map((e) => `${e.table}: ${e.message}`).join(', ')}`)
+    if (tableErrors.length > 0) {
+      throw new Error(
+        `Pull failed for ${tableErrors.length} table(s): ${tableErrors.map((e) => `${e.table}: ${e.message}`).join(', ')}`,
+      )
     }
   }
 

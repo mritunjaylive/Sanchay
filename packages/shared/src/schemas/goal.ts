@@ -7,7 +7,7 @@ export const goalSchema = syncRowSchema.extend({
   currency: z.string().length(3),
   targetDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
   linkedAccountId: z.string().uuid().nullable(),
-  icon: z.string().max(10).nullable(),
+  icon: z.string().max(40).nullable(),
   color: z.string().max(20).nullable(),
   completedAt: z.string().datetime().nullable(),
 })

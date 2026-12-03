@@ -8,7 +8,7 @@ export const accountSchema = syncRowSchema.extend({
   currency: z.string().length(3),
   openingBalanceMinor: z.number().int(),
   openingDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  icon: z.string().max(10).nullable(),
+  icon: z.string().max(40).nullable(),
   color: z.string().max(20).nullable(),
   sortOrder: z.number().int().default(0),
   archivedAt: z.string().datetime().nullable(),

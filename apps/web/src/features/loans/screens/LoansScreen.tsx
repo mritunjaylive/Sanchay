@@ -38,7 +38,7 @@ import {
   DollarSign,
   PieChart,
 } from 'lucide-react'
-import type { Account, LoanTerms } from '@sanchay/shared'
+import type { Account } from '@sanchay/shared'
 import { cn } from '../../../lib/cn'
 
 export default function LoansScreen() {
@@ -167,9 +167,8 @@ export default function LoansScreen() {
       note: null,
     })
 
-    // 2. Create the associated LoanTerms
-    const newTerms: LoanTerms = {
-      id: crypto.randomUUID(),
+    // 2. Create the associated LoanTerms through the repository (atomic outbox write)
+    await accountRepo.saveLoanTerms({
       userId: user.id,
       accountId: createdAccount.id,
       direction,
@@ -182,14 +181,7 @@ export default function LoansScreen() {
       paymentDay: payDay,
       interestCategoryId: null,
       rateType: 'reducing',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      deletedAt: null,
-      serverSeq: null,
-      version: 1,
-    }
-
-    await db.loanTerms.add(newTerms)
+    })
 
     setIsNewLoanOpen(false)
     setLoanName('')

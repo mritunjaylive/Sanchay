@@ -10,7 +10,8 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import 'fake-indexeddb/auto'
 import { db } from '../../../db/db'
 import { SyncEngine, isLater, rejectedRowId, type SyncNetworkClient } from '../services/syncEngine'
-import { upsertWithOutbox } from '../../../db/outboxHelper'
+import { upsertWithOutbox, registerOutboxWriteListener } from '../../../db/outboxHelper'
+import { useSyncStore } from '../stores/syncStore'
 import type { Account } from '@sanchay/shared'
 
 const USER = '11111111-1111-1111-1111-111111111111'
@@ -282,5 +283,91 @@ describe('sync bug fixes', () => {
     engine.setLeader(false)
     engine.triggerSync(true)
     expect(sent).toContainEqual({ type: 'SYNC_REQUEST' })
+  })
+
+  it('notifies the registered outbox write listener after upsertWithOutbox', async () => {
+    let calls = 0
+    registerOutboxWriteListener(() => {
+      calls++
+    })
+    try {
+      await upsertWithOutbox(db.accounts, 'accounts', account({ id: 'acc-hook', name: 'Hook' }))
+      expect(calls).toBe(1)
+    } finally {
+      registerOutboxWriteListener(null)
+    }
+  })
+
+  it('runs a follow-up sync when a write arrives while a sync is already in flight', async () => {
+    let pushCalls = 0
+    const engine = new SyncEngine({
+      networkClient: client({
+        push: async (changes) => {
+          pushCalls++
+          return {
+            data: {
+              accepted: changes.map((c) => ({
+                table: c.table,
+                id: (c.row as { id: string }).id,
+                version: 1,
+                server_seq: pushCalls,
+              })),
+            },
+            error: null,
+          }
+        },
+        pull: async (params) => {
+          if (params.p_tables[0] === 'profiles' && pushCalls === 0) {
+            // Simulate a local write + sync request arriving mid-sync
+            await upsertWithOutbox(db.accounts, 'accounts', account({ id: 'mid-sync', name: 'Mid Sync' }))
+            void engine.sync()
+          }
+          return { data: { rows: [], next_cursor: 0, has_more: false }, error: null }
+        },
+      }),
+    })
+    engine.setLeader(true)
+    await engine.sync()
+
+    // Wait for the scheduled follow-up sync
+    await new Promise((r) => setTimeout(r, 50))
+    expect(pushCalls).toBe(1)
+    expect(await db.outbox.count()).toBe(0)
+  })
+
+  it('treats PostgreSQL 42501 / Not authenticated RPC errors as auth_required', async () => {
+    await upsertWithOutbox(db.accounts, 'accounts', account({ id: 'acc-auth', name: 'Auth' }))
+    const err42501 = Object.assign(new Error('permission denied for function sync_push'), { code: '42501' })
+    const engine = new SyncEngine({
+      networkClient: client({
+        push: async () => ({ data: null, error: err42501 }),
+      }),
+    })
+    // Exhaust auth retries so it immediately transitions to auth_required without hitting network refresh
+    ;(engine as unknown as { authRetryCount: number }).authRetryCount = 2
+    engine.setLeader(true)
+    await engine.sync()
+
+    expect(useSyncStore.getState().status).toBe('auth_required')
+  })
+
+  it('surfaces error status when a single table fails during pull', async () => {
+    const engine = new SyncEngine({
+      networkClient: client({
+        pull: async (params) => {
+          if (params.p_tables[0] === 'transactions') {
+            return { data: null, error: new Error('gateway 520') }
+          }
+          return { data: { rows: [], next_cursor: 0, has_more: false }, error: null }
+        },
+      }),
+    })
+    engine.setLeader(true)
+    await engine.sync()
+
+    const store = useSyncStore.getState()
+    expect(store.status).toBe('error')
+    expect(store.lastError).toMatch(/transactions/)
+    engine.destroy()
   })
 })

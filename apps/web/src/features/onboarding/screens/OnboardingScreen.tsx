@@ -90,6 +90,9 @@ export default function OnboardingScreen() {
       localStorage.setItem(`sanchay_onboarded_${user.id}`, '1')
 
       setProfile(updatedProfile)
+      import('../../sync/services/syncEngine')
+        .then(({ syncEngine }) => syncEngine.triggerSync(true))
+        .catch(() => {})
       // P0-B: use replace so Back doesn't return to onboarding
       navigate('/', { replace: true })
     } catch (err) {
@@ -119,6 +122,9 @@ export default function OnboardingScreen() {
 
       localStorage.setItem(`sanchay_onboarded_${user.id}`, '1')
       setProfile(updatedProfile)
+      import('../../sync/services/syncEngine')
+        .then(({ syncEngine }) => syncEngine.triggerSync(true))
+        .catch(() => {})
       navigate('/', { replace: true })
     } catch (err) {
       console.error('Failed to skip onboarding:', err)

@@ -217,6 +217,11 @@ export default function TransactionEditorScreen() {
       return
     }
 
+    if (type === 'transfer' && (!toAccountId || toAccountId === accountId)) {
+      toast.error(t('transactions.selectDestinationAccount', 'Please select a different destination account'))
+      return
+    }
+
     const account = accounts?.find((a) => a.id === accountId)
     const currency = txCurrency
     const toAccount = accounts?.find((a) => a.id === toAccountId)

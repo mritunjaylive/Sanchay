@@ -144,7 +144,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
 
       // Decide whether to import Supabase:
-      // skip only when there's no sb-* key AND no auth params in URL
+      // skip only when there's no sb-* key AND no auth params in URL.
+      // Do NOT mark _listenerRegistered here so a subsequent signIn() still attaches onAuthStateChange.
       const hasSupabaseAuth = Object.keys(localStorage).some(
         (key) => key.startsWith('sb-') && key.endsWith('-auth-token'),
       )
@@ -152,7 +153,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
       if (!hasSupabaseAuth && !hasAuthParams) {
         set({ session: null, profile: null, isLoading: false, hydrationStatus: 'ready' })
-        _listenerRegistered = true
         return
       }
 
@@ -386,6 +386,40 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       if (data.session?.user?.id) {
         await get().hydrateProfile(data.session.user.id)
       }
+
+      // Ensure auth state listener is active (initialize() skips importing Supabase when booted signed-out)
+      if (!_listenerRegistered) {
+        _listenerRegistered = true
+        const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+          if (event === 'SIGNED_OUT') {
+            set({ session: null, profile: null, hydrationStatus: 'ready' })
+            if (_liveQueryUnsubscribe) {
+              _liveQueryUnsubscribe()
+              _liveQueryUnsubscribe = null
+            }
+            return
+          }
+          if (event === 'PASSWORD_RECOVERY') {
+            set({ session })
+            return
+          }
+          if (session?.user) {
+            set({ session })
+            if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+              import('../../../features/sync/services/syncEngine')
+                .then(({ syncEngine }) => void syncEngine.triggerSync(true))
+                .catch(() => {})
+            }
+          }
+        })
+        _unsubscribe = () => subscription.unsubscribe()
+      }
+
+      import('../../../features/sync/services/syncEngine')
+        .then(({ syncEngine }) => {
+          void syncEngine.triggerSync(true)
+        })
+        .catch(() => { /* sync is optional */ })
 
       set({ isSubmitting: false })
       return { error: null }
