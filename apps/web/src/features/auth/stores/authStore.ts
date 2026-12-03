@@ -34,6 +34,37 @@ async function getSupabase() {
   return supabase
 }
 
+/** Returns true if an avatar value is a data URI or too long to safely live inside a JWT. */
+function isInlineOrOversizedAvatar(value: unknown): value is string {
+  return typeof value === 'string' && (value.startsWith('data:') || value.length > 512)
+}
+
+/**
+ * Moves any legacy base64/oversized `avatar_url` out of `user_metadata` into localStorage
+ * and refreshes the session so the JWT stays small enough for PostgREST/Cloudflare headers.
+ */
+async function scrubOversizedAvatarFromMetadata(
+  supabase: Awaited<ReturnType<typeof getSupabase>>,
+  session: Session | null | undefined,
+): Promise<void> {
+  const userId = session?.user?.id
+  const rawAvatar = session?.user?.user_metadata?.['avatar_url']
+  if (!userId || !isInlineOrOversizedAvatar(rawAvatar)) return
+
+  try {
+    if (!localStorage.getItem(`sanchay_user_avatar_${userId}`)) {
+      localStorage.setItem(`sanchay_user_avatar_${userId}`, rawAvatar)
+    }
+    await supabase.auth.updateUser({ data: { avatar_url: null } }).catch(() => {})
+    const { data: refreshed } = await supabase.auth.refreshSession()
+    if (refreshed.session) {
+      useAuthStore.setState({ session: refreshed.session })
+    }
+  } catch {
+    // Best-effort cleanup; ignore when offline or if auth server rejects oversized header
+  }
+}
+
 /** Check if the URL contains auth-related query/hash params */
 function urlHasAuthParams(): boolean {
   const search = new URLSearchParams(window.location.search)
@@ -178,6 +209,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
         if (session?.user) {
           set({ session })
+          if (isInlineOrOversizedAvatar(session.user.user_metadata?.['avatar_url'])) {
+            await scrubOversizedAvatarFromMetadata(supabase, session)
+          }
 
           // Subscribe liveQuery for this user to keep profile in sync with Dexie
           if (_liveQueryUnsubscribe) {
@@ -213,6 +247,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
       if (session?.user) {
         set({ session })
+        await scrubOversizedAvatarFromMetadata(supabase, session)
         await get().hydrateProfile(session.user.id)
 
         // Subscribe liveQuery
@@ -381,6 +416,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       // Synchronously set session and clear offline session
       localStorage.removeItem('sanchay_offline_session')
       set({ session: data.session })
+      await scrubOversizedAvatarFromMetadata(supabase, data.session)
 
       // Hydrate profile before resolving
       if (data.session?.user?.id) {
@@ -628,14 +664,26 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         }
       }
 
-      // 3. Update Supabase Auth user metadata if available
+      // 3. Update Supabase Auth user metadata if available.
+      // Never store base64 data URIs or long URLs in user_metadata — they get embedded in every JWT
+      // and can exceed PostgREST/gateway header limits (causing HTTP 520 on sync calls).
+      const remoteAvatar =
+        avatarUrl === undefined
+          ? undefined
+          : isInlineOrOversizedAvatar(avatarUrl)
+            ? null
+            : avatarUrl
+
       try {
         const supabase = await getSupabase()
         const metaUpdate: Record<string, unknown> = { full_name: displayName }
-        if (avatarUrl !== undefined) {
-          metaUpdate['avatar_url'] = avatarUrl
+        if (remoteAvatar !== undefined) {
+          metaUpdate['avatar_url'] = remoteAvatar
         }
         await supabase.auth.updateUser({ data: metaUpdate })
+        if (isInlineOrOversizedAvatar(session?.user?.user_metadata?.['avatar_url'])) {
+          await supabase.auth.refreshSession()
+        }
       } catch {
         // Ignore Supabase connection / offline failures
       }
@@ -647,7 +695,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           user_metadata: {
             ...session.user.user_metadata,
             full_name: displayName,
-            ...(avatarUrl !== undefined ? { avatar_url: avatarUrl } : {}),
+            ...(remoteAvatar !== undefined ? { avatar_url: remoteAvatar } : {}),
           },
         }
         set({
