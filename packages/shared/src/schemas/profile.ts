@@ -12,7 +12,7 @@ export const profileSchema = syncRowSchema.extend({
   accent: z.string().max(20).default('emerald'),
   defaultAccountId: z.string().uuid().nullable(),
   hideBalances: z.boolean().default(false),
-  notificationPrefs: z.record(z.unknown()).nullable(),
+  notificationPrefs: z.record(z.string(), z.unknown()).nullable(),
   onboardedAt: z.string().datetime().nullable(),
 })
 

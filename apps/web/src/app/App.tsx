@@ -7,7 +7,6 @@ import { AppLockModal } from '../features/auth/components/AppLockModal'
 import { useRecurringScheduler } from '../features/bills'
 import { PWAUpdateToast } from '../ui/PWAUpdateToast'
 import { ToastContainer } from '../ui/Toast'
-import { syncEngine } from '../features/sync/services/syncEngine'
 
 export default function App() {
   const initialize = useAuthStore((s) => s.initialize)
@@ -16,7 +15,9 @@ export default function App() {
 
   useEffect(() => {
     void initialize()
-    syncEngine.init()
+    void import('../features/sync/services/syncEngine').then(({ syncEngine }) => {
+      syncEngine.init()
+    })
   }, [initialize])
 
   return (

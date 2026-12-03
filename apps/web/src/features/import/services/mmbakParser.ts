@@ -19,7 +19,7 @@
 
 import initSqlJs, { type Database } from 'sql.js'
 import * as fflate from 'fflate'
-import { CURRENCY_EXPONENTS } from '@sanchay/shared'
+import { CURRENCY_EXPONENTS } from '@sanchay/shared/currency'
 import { uuidv7 } from '../../../lib/ids'
 import { db } from '../../../db/db'
 import { transactionRepo } from '../../../db/repositories/transactionRepo'

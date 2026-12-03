@@ -13,6 +13,6 @@ export type Budget = z.infer<typeof budgetSchema>
 
 export const savedFilterSchema = syncRowSchema.extend({
   name: z.string().min(1).max(80),
-  filter: z.record(z.unknown()),
+  filter: z.record(z.string(), z.unknown()),
 })
 export type SavedFilter = z.infer<typeof savedFilterSchema>

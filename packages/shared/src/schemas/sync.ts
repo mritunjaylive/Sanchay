@@ -22,7 +22,7 @@ export const outboxEntrySchema = z.object({
   table: z.string(),
   rowId: z.string().uuid(),
   op: z.enum(['upsert', 'delete']),
-  snapshot: z.record(z.unknown()), // the full row at time of write
+  snapshot: z.record(z.string(), z.unknown()), // the full row at time of write
   updatedAt: z.string().datetime(),
   attempt: z.number().int().optional().default(0),
   attempts: z.number().int().optional().default(0),
@@ -53,7 +53,7 @@ export const syncPushResultSchema = z.object({
   rejected: z.array(
     z.object({
       table: z.string(),
-      row: z.record(z.unknown()),
+      row: z.record(z.string(), z.unknown()),
     }),
   ),
 })
@@ -65,7 +65,7 @@ export const syncPullResultSchema = z.union([
     resetRequired: z.literal(true),
   }),
   z.object({
-    rows: z.array(z.record(z.unknown())),
+    rows: z.array(z.record(z.string(), z.unknown())),
     nextCursor: z.number().int(),
     hasMore: z.boolean(),
   }),

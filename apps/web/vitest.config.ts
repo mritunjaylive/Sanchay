@@ -18,9 +18,11 @@ export default defineConfig({
     },
   },
   resolve: {
-    alias: {
-      '@': path.resolve(__dirname, './src'),
-      '@sanchay/shared': path.resolve(__dirname, '../../packages/shared/src/index.ts'),
-    },
+    alias: [
+      { find: '@', replacement: path.resolve(__dirname, './src') },
+      { find: '@sanchay/shared/tables', replacement: path.resolve(__dirname, '../../packages/shared/src/tables.ts') },
+      { find: '@sanchay/shared/currency', replacement: path.resolve(__dirname, '../../packages/shared/src/currency.ts') },
+      { find: '@sanchay/shared', replacement: path.resolve(__dirname, '../../packages/shared/src/index.ts') },
+    ],
   },
 })

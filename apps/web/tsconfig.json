@@ -17,7 +17,8 @@
     "noImplicitReturns": true,
     "noFallthroughCasesInSwitch": true,
     "paths": {
-      "@sanchay/shared": ["../../packages/shared/src/index.ts"]
+      "@sanchay/shared": ["../../packages/shared/src/index.ts"],
+      "@sanchay/shared/*": ["../../packages/shared/src/*"]
     },
     "types": ["vite/client", "vite-plugin-pwa/client"]
   },
