@@ -6,6 +6,8 @@ import {
   generateSalt,
   constantTimeEqual,
   getLockoutDurationSeconds,
+  encryptWithPassphrase,
+  decryptWithPassphrase,
   type StoredPinV1,
   type StoredPinV2,
 } from '../crypto'
@@ -125,5 +127,20 @@ describe('Crypto & PIN App Lock (PBKDF2 & Escalating Lockout)', () => {
     const timeAfterLockout = mockNow + 35_000
     const hasExpired = timeAfterLockout >= val.lockoutUntil
     expect(hasExpired).toBe(true)
+  })
+
+  it('encrypts and decrypts backup payloads with AES-256-GCM and rejects wrong passphrases', async () => {
+    const secretJson = JSON.stringify({ version: 2, accounts: [{ id: 'a1', name: 'HDFC' }] })
+    const encrypted = await encryptWithPassphrase(secretJson, 'strong-passphrase-123', 100_000)
+
+    const parsedEnvelope = JSON.parse(encrypted) as { alg: string; kdf: string; iterations: number }
+    expect(parsedEnvelope.alg).toBe('AES-256-GCM')
+    expect(parsedEnvelope.kdf).toBe('PBKDF2-SHA256')
+    expect(parsedEnvelope.iterations).toBe(100_000)
+
+    const decrypted = await decryptWithPassphrase(encrypted, 'strong-passphrase-123')
+    expect(decrypted).toBe(secretJson)
+
+    await expect(decryptWithPassphrase(encrypted, 'wrong-passphrase')).rejects.toThrow()
   })
 })

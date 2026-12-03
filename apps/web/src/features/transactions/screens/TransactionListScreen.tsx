@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useRef, useLayoutEffect } from 'react'
+import { useVirtualizer } from '@tanstack/react-virtual'
 import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
@@ -13,7 +14,6 @@ import {
   PageHeader,
   Button,
   Input,
-  Card,
   Chip,
   Amount,
   EmptyState,
@@ -21,6 +21,7 @@ import {
   Select,
   SkeletonCard,
   SkeletonRow,
+  PullToRefresh,
 } from '../../../ui'
 import { TransactionRow } from '../components/TransactionRow'
 import {
@@ -36,7 +37,21 @@ import {
 } from 'lucide-react'
 import type { Transaction, Account, Category } from '@sanchay/shared'
 
-const PAGE_SIZE_DAYS = 25
+type VirtualTxItem =
+  | {
+      kind: 'header'
+      key: string
+      date: string
+      dayIncomeMinor: number
+      dayExpenseMinor: number
+      isFirstGroup: boolean
+    }
+  | {
+      kind: 'tx'
+      key: string
+      tx: Transaction
+      isLastInGroup: boolean
+    }
 
 export default function TransactionListScreen() {
   const { t } = useTranslation()
@@ -51,7 +66,8 @@ export default function TransactionListScreen() {
   const [accountFilter, setAccountFilter] = useState<string>('all')
   const [categoryFilter, setCategoryFilter] = useState<string>('all')
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false)
-  const [visibleDaysCount, setVisibleDaysCount] = useState(PAGE_SIZE_DAYS)
+  const listContainerRef = useRef<HTMLDivElement>(null)
+  const [scrollMargin, setScrollMargin] = useState(0)
 
   // Multi-select bulk state
   const [isSelectMode, setIsSelectMode] = useState(false)
@@ -165,16 +181,81 @@ export default function TransactionListScreen() {
     return Array.from(map.values())
   }, [filtered])
 
-  const visibleGroups = useMemo(
-    () => groupedByDay.slice(0, visibleDaysCount),
-    [groupedByDay, visibleDaysCount],
-  )
-
-  const hasMoreDays = groupedByDay.length > visibleDaysCount
+  const flatItems = useMemo<VirtualTxItem[]>(() => {
+    const items: VirtualTxItem[] = []
+    groupedByDay.forEach((group, groupIdx) => {
+      items.push({
+        kind: 'header',
+        key: `hdr-${group.date}`,
+        date: group.date,
+        dayIncomeMinor: group.dayIncomeMinor,
+        dayExpenseMinor: group.dayExpenseMinor,
+        isFirstGroup: groupIdx === 0,
+      })
+      group.items.forEach((tx, txIdx) => {
+        items.push({
+          kind: 'tx',
+          key: `tx-${tx.id}`,
+          tx,
+          isLastInGroup: txIdx === group.items.length - 1,
+        })
+      })
+    })
+    return items
+  }, [groupedByDay])
 
   // Active filters check
   const hasActiveFilters =
     typeFilter !== 'all' || accountFilter !== 'all' || categoryFilter !== 'all' || searchQuery !== ''
+
+  useLayoutEffect(() => {
+    const el = listContainerRef.current
+    const scrollParent = document.getElementById('main-content')
+    if (!el || !scrollParent) return
+
+    const updateMargin = () => {
+      const parentRect = scrollParent.getBoundingClientRect()
+      const elRect = el.getBoundingClientRect()
+      setScrollMargin(Math.max(0, elRect.top - parentRect.top + scrollParent.scrollTop))
+    }
+
+    updateMargin()
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateMargin) : null
+    observer?.observe(scrollParent)
+    window.addEventListener('resize', updateMargin)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', updateMargin)
+    }
+  }, [isSelectMode, hasActiveFilters, groupedByDay.length])
+
+  const rowVirtualizer = useVirtualizer({
+    count: flatItems.length,
+    getScrollElement: () =>
+      typeof document !== 'undefined' ? document.getElementById('main-content') : null,
+    estimateSize: (index) => {
+      const item = flatItems[index]
+      if (!item) return 68
+      return item.kind === 'header' ? (item.isFirstGroup ? 38 : 54) : 68
+    },
+    overscan: 10,
+    scrollMargin,
+    initialRect: { width: 390, height: 800 },
+  })
+
+  const virtualRows = rowVirtualizer.getVirtualItems()
+  const activeStickyGroup = useMemo(() => {
+    if (virtualRows.length === 0 || flatItems.length === 0) return null
+    const firstVisible = virtualRows[0]
+    if (!firstVisible || firstVisible.index === 0) return null
+    for (let i = firstVisible.index; i >= 0; i--) {
+      const item = flatItems[i]
+      if (item?.kind === 'header') {
+        return item
+      }
+    }
+    return null
+  }, [virtualRows, flatItems])
 
   const clearAllFilters = () => {
     setTypeFilter('all')
@@ -197,6 +278,34 @@ export default function TransactionListScreen() {
     } else {
       setSelectedIds(new Set(filtered.map((tx) => tx.id)))
     }
+  }
+
+  const handleRowDelete = async (tx: Transaction) => {
+    await transactionRepo.delete(tx.id)
+    showToast({
+      message: t('transactions.deleted', 'Transaction deleted'),
+      type: 'info',
+      durationMs: 8000,
+      action: {
+        label: t('common.undo', 'Undo'),
+        onClick: async () => {
+          await transactionRepo.restore(tx.id)
+        },
+      },
+    })
+  }
+
+  const handleRowDuplicate = async (tx: Transaction) => {
+    const copy = await transactionRepo.duplicate(tx.id)
+    showToast({
+      message: t('transactions.duplicated', 'Transaction duplicated'),
+      type: 'success',
+      durationMs: 4000,
+      action: {
+        label: t('common.edit', 'Edit'),
+        onClick: () => navigate(`/transactions/${copy.id}`),
+      },
+    })
   }
 
   const handleBulkDelete = async () => {
@@ -289,8 +398,14 @@ export default function TransactionListScreen() {
     )
   }
 
+  const handleRefresh = async () => {
+    const { syncEngine } = await import('../../sync/services/syncEngine')
+    await syncEngine.triggerSync(true)
+  }
+
   return (
-    <Page width="default" className="space-y-5">
+    <PullToRefresh onRefresh={handleRefresh}>
+      <Page width="default" className="space-y-5">
       {/* Header */}
       <PageHeader
         title={t('transactions.title', 'Transactions')}
@@ -456,67 +571,117 @@ export default function TransactionListScreen() {
           className="py-16"
         />
       ) : (
-        <div className="space-y-4">
-          {visibleGroups.map((group) => (
-            <Card key={group.date} className="p-0 overflow-hidden rounded-2xl border-border/60">
-              {/* Daily Header with Subtotals */}
-              <div className="sticky top-32 z-5 flex items-center justify-between px-4 py-2 bg-surface-elevated/90 backdrop-blur-xs border-b border-border/40 text-xs">
-                <span className="font-bold text-text">
-                  {formatDayLabel(group.date, todayStr)}
-                </span>
-                <div className="flex items-center gap-3 font-semibold">
-                  {group.dayIncomeMinor > 0 && (
-                    <Amount
-                      minor={group.dayIncomeMinor}
-                      currency={baseCurrency}
-                      tone="income"
-                      showSign={true}
-                      className="text-xs font-bold"
-                    />
-                  )}
-                  {group.dayExpenseMinor > 0 && (
-                    <Amount
-                      minor={group.dayExpenseMinor}
-                      currency={baseCurrency}
-                      tone="expense"
-                      showSign={true}
-                      className="text-xs font-bold text-text"
-                    />
-                  )}
-                </div>
-              </div>
-
-              {/* Transactions in this Day */}
-              <div className="divide-y divide-border/30 p-1">
-                {group.items.map((tx) => (
-                  <TransactionRow
-                    key={tx.id}
-                    transaction={tx}
-                    category={tx.categoryId ? categoryMap.get(tx.categoryId) : undefined}
-                    account={accountMap.get(tx.accountId)}
-                    toAccount={tx.toAccountId ? accountMap.get(tx.toAccountId) : undefined}
-                    isSelectMode={isSelectMode}
-                    selected={selectedIds.has(tx.id)}
-                    onSelect={toggleSelect}
+        <div ref={listContainerRef} className="relative">
+          {/* Sticky current-day summary header when scrolled inside #main-content */}
+          {activeStickyGroup && (
+            <div className="sticky top-[7.5rem] z-10 -mx-1 px-4 py-1.5 mb-1 rounded-xl bg-surface-elevated/95 backdrop-blur-md border border-border/60 shadow-xs flex items-center justify-between text-xs pointer-events-none">
+              <span className="font-bold text-text">
+                {formatDayLabel(activeStickyGroup.date, todayStr)}
+              </span>
+              <div className="flex items-center gap-3 font-semibold">
+                {activeStickyGroup.dayIncomeMinor > 0 && (
+                  <Amount
+                    minor={activeStickyGroup.dayIncomeMinor}
+                    currency={baseCurrency}
+                    tone="income"
+                    showSign={true}
+                    className="text-xs font-bold"
                   />
-                ))}
+                )}
+                {activeStickyGroup.dayExpenseMinor > 0 && (
+                  <Amount
+                    minor={activeStickyGroup.dayExpenseMinor}
+                    currency={baseCurrency}
+                    tone="expense"
+                    showSign={true}
+                    className="text-xs font-bold text-text"
+                  />
+                )}
               </div>
-            </Card>
-          ))}
-
-          {/* Load More Pagination */}
-          {hasMoreDays && (
-            <div className="text-center pt-2 pb-6">
-              <Button
-                variant="outline"
-                size="md"
-                onClick={() => setVisibleDaysCount((prev) => prev + PAGE_SIZE_DAYS)}
-                className="w-full sm:w-auto px-8"
-              >
-                Load more ({groupedByDay.length - visibleDaysCount} days remaining)
-              </Button>
             </div>
           )}
+
+          <div
+            style={{
+              height: `${rowVirtualizer.getTotalSize()}px`,
+              width: '100%',
+              position: 'relative',
+            }}
+          >
+            {virtualRows.map((virtualRow) => {
+              const item = flatItems[virtualRow.index]
+              if (!item) return null
+
+              return (
+                <div
+                  key={item.key}
+                  data-index={virtualRow.index}
+                  ref={rowVirtualizer.measureElement}
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    width: '100%',
+                    transform: `translateY(${virtualRow.start - rowVirtualizer.options.scrollMargin}px)`,
+                  }}
+                >
+                  {item.kind === 'header' ? (
+                    <div
+                      className={
+                        item.isFirstGroup
+                          ? 'flex items-center justify-between px-4 py-2 bg-surface-elevated/95 border border-border/60 rounded-t-2xl text-xs'
+                          : 'mt-4 flex items-center justify-between px-4 py-2 bg-surface-elevated/95 border border-border/60 rounded-t-2xl text-xs'
+                      }
+                    >
+                      <span className="font-bold text-text">
+                        {formatDayLabel(item.date, todayStr)}
+                      </span>
+                      <div className="flex items-center gap-3 font-semibold">
+                        {item.dayIncomeMinor > 0 && (
+                          <Amount
+                            minor={item.dayIncomeMinor}
+                            currency={baseCurrency}
+                            tone="income"
+                            showSign={true}
+                            className="text-xs font-bold"
+                          />
+                        )}
+                        {item.dayExpenseMinor > 0 && (
+                          <Amount
+                            minor={item.dayExpenseMinor}
+                            currency={baseCurrency}
+                            tone="expense"
+                            showSign={true}
+                            className="text-xs font-bold text-text"
+                          />
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <div
+                      className={
+                        item.isLastInGroup
+                          ? 'bg-surface-elevated border-x border-b border-border/60 rounded-b-2xl px-1 pb-1 shadow-xs'
+                          : 'bg-surface-elevated border-x border-b border-border/30 px-1'
+                      }
+                    >
+                      <TransactionRow
+                        transaction={item.tx}
+                        category={item.tx.categoryId ? categoryMap.get(item.tx.categoryId) : undefined}
+                        account={accountMap.get(item.tx.accountId)}
+                        toAccount={item.tx.toAccountId ? accountMap.get(item.tx.toAccountId) : undefined}
+                        isSelectMode={isSelectMode}
+                        selected={selectedIds.has(item.tx.id)}
+                        onSelect={toggleSelect}
+                        onDelete={handleRowDelete}
+                        onDuplicate={handleRowDuplicate}
+                      />
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
         </div>
       )}
 
@@ -582,5 +747,6 @@ export default function TransactionListScreen() {
         </div>
       </Modal>
     </Page>
+    </PullToRefresh>
   )
 }

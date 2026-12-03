@@ -10,10 +10,13 @@ import {
   computeReducingEmi,
   amortizationSchedule,
   recordEmiTransactions,
+  comparePayoffStrategies,
   percentToBps,
+  toBps,
+  type DebtAccountInput,
 } from '../../../domain/loans'
 import { accountBalance } from '../../../domain/balance'
-import { formatMoney, parseAmountToMinor } from '../../../lib/money'
+import { formatMoney, parseAmountToMinor, minorToDecimalString } from '../../../lib/money'
 import {
   Page,
   PageHeader,
@@ -58,6 +61,7 @@ export default function LoansScreen() {
   const [rateStr, setRateStr] = useState('8.5')
   const [tenureMonths, setTenureMonths] = useState('36')
   const [paymentDay, setPaymentDay] = useState('5')
+  const [extraMonthlyMajor, setExtraMonthlyMajor] = useState(5000)
 
   // DB queries
   const accounts = useLiveQuery(() => db.accounts.filter((a) => !a.deletedAt).toArray(), [])
@@ -101,6 +105,32 @@ export default function LoansScreen() {
     const percentPaid = originalPrincipal > 0 ? Math.min(100, Math.round((paidPrincipal / originalPrincipal) * 100)) : 0
     return { originalPrincipal, paidPrincipal, percentPaid }
   }, [selectedTerms, currentBalanceMinor])
+
+  // Snowball vs Avalanche payoff simulator across all borrowed active loans
+  const debtComparison = useMemo(() => {
+    if (!accounts || !loanTerms || !transactions) return null
+    const debts: DebtAccountInput[] = []
+    for (const acc of loanAccounts) {
+      const terms = loanTerms.find((l) => l.accountId === acc.id && l.direction === 'borrowed')
+      if (!terms) continue
+      const remaining = Math.abs(accountBalance(acc, transactions))
+      if (remaining <= 0) continue
+      const minPay =
+        terms.emiMinor ??
+        computeReducingEmi(terms.principalMinor, toBps(terms.annualRateBps), terms.tenureMonths)
+      debts.push({
+        id: acc.id,
+        name: acc.name,
+        balanceMinor: remaining,
+        annualRateBps: terms.annualRateBps,
+        minPaymentMinor: Math.max(100, minPay),
+      })
+    }
+    if (debts.length === 0) return null
+    const extraMinor = parseAmountToMinor(String(extraMonthlyMajor), baseCurrency)
+    const today = new Date().toISOString().substring(0, 10)
+    return comparePayoffStrategies(debts, extraMinor, today)
+  }, [accounts, loanAccounts, loanTerms, transactions, extraMonthlyMajor, baseCurrency])
 
   const handleRecordEmi = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -381,6 +411,78 @@ export default function LoansScreen() {
                   </p>
                 )}
               </Card>
+
+              {/* Debt Snowball vs Avalanche Simulator */}
+              {debtComparison && (
+                <Card className="p-5 sm:p-6 space-y-4 rounded-2xl">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-bold text-text">
+                        {t('loans.payoffSimulator', 'Debt Payoff Simulator (Snowball vs Avalanche)')}
+                      </h3>
+                      <p className="text-xs text-text-muted">
+                        {t(
+                          'loans.payoffSimulatorDesc',
+                          'Compare paying smallest balances first vs highest interest rate first.',
+                        )}
+                      </p>
+                    </div>
+                    <Badge variant="primary" size="sm">
+                      {t('loans.extraPerMonth', 'Extra')}: {formatMoney(parseAmountToMinor(String(extraMonthlyMajor), baseCurrency), baseCurrency, locale)}/mo
+                    </Badge>
+                  </div>
+
+                  <div className="space-y-1.5" data-no-tab-swipe="true">
+                    <label
+                      htmlFor="extra-debt-slider"
+                      className="text-xs font-medium text-text-muted flex justify-between"
+                    >
+                      <span>{t('loans.extraMonthlyPayment', 'Extra monthly payment')}</span>
+                      <span className="font-bold text-text">
+                        {formatMoney(parseAmountToMinor(String(extraMonthlyMajor), baseCurrency), baseCurrency, locale)}
+                      </span>
+                    </label>
+                    <input
+                      id="extra-debt-slider"
+                      type="range"
+                      min={0}
+                      max={Math.max(50_000, Number(minorToDecimalString(debtComparison.baseline.totalPaidMinor > 0 ? Math.round(debtComparison.baseline.totalPaidMinor / Math.max(1, debtComparison.baseline.monthsToPayoff)) : 500_000, baseCurrency)))}
+                      step={500}
+                      value={extraMonthlyMajor}
+                      onChange={(e) => setExtraMonthlyMajor(Number(e.target.value))}
+                      className="w-full accent-primary cursor-pointer"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div className="p-4 rounded-xl bg-surface-overlay/50 border border-border/50 space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-text">{t('loans.snowball', 'Debt Snowball')}</span>
+                        <Badge variant="neutral" size="sm">{t('loans.smallestFirst', 'Smallest Balance First')}</Badge>
+                      </div>
+                      <p className="text-text-muted">
+                        {t('loans.debtFreeBy', 'Debt-free')}: <strong className="text-text">{debtComparison.snowball.payoffDate}</strong> ({debtComparison.snowball.monthsToPayoff} mo)
+                      </p>
+                      <p className="text-success font-semibold">
+                        {t('loans.interestSaved', 'Interest saved')}: {formatMoney(debtComparison.snowball.interestSavedMinor, baseCurrency, locale)}
+                      </p>
+                    </div>
+
+                    <div className="p-4 rounded-xl bg-primary/5 border border-primary/30 space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-primary">{t('loans.avalanche', 'Debt Avalanche')}</span>
+                        <Badge variant="primary" size="sm">{t('loans.highestAprFirst', 'Highest APR First')}</Badge>
+                      </div>
+                      <p className="text-text-muted">
+                        {t('loans.debtFreeBy', 'Debt-free')}: <strong className="text-text">{debtComparison.avalanche.payoffDate}</strong> ({debtComparison.avalanche.monthsToPayoff} mo)
+                      </p>
+                      <p className="text-success font-semibold">
+                        {t('loans.interestSaved', 'Interest saved')}: {formatMoney(debtComparison.avalanche.interestSavedMinor, baseCurrency, locale)}
+                      </p>
+                    </div>
+                  </div>
+                </Card>
+              )}
             </>
           )}
         </div>

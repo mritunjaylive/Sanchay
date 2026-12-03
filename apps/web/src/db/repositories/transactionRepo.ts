@@ -9,7 +9,13 @@
 import { db } from '../db'
 import { upsertWithOutbox, softDeleteWithOutbox } from '../outboxHelper'
 import { uuidv7 } from '../../lib/ids'
-import type { Transaction, TransactionTag, Attachment } from '@sanchay/shared'
+import type { Transaction, TransactionTag, TransactionSplit, Attachment } from '@sanchay/shared'
+
+export interface TransactionSplitInput {
+  categoryId: string | null
+  amountMinor: number
+  note?: string | null
+}
 
 export interface CreateTransactionParams
   extends Omit<
@@ -20,6 +26,7 @@ export interface CreateTransactionParams
   occurredTime?: string | null
   source?: 'manual' | 'recurring' | 'import' | 'loan_schedule'
   tagIds?: string[]
+  splits?: TransactionSplitInput[]
 }
 
 export const transactionRepo = {
@@ -44,8 +51,51 @@ export const transactionRepo = {
       .toArray()
   },
 
+  async getSplitsForTransaction(transactionId: string): Promise<TransactionSplit[]> {
+    return db.transactionSplits
+      .where('transactionId')
+      .equals(transactionId)
+      .and((s) => !s.deletedAt)
+      .toArray()
+  },
+
+  async replaceSplitsForTransaction(
+    transactionId: string,
+    userId: string,
+    splits: TransactionSplitInput[],
+  ): Promise<void> {
+    const existing = await db.transactionSplits
+      .where('transactionId')
+      .equals(transactionId)
+      .and((s) => !s.deletedAt)
+      .toArray()
+
+    for (const row of existing) {
+      await softDeleteWithOutbox(db.transactionSplits, 'transaction_splits', row.id)
+    }
+
+    const now = new Date().toISOString()
+    for (const split of splits) {
+      if (split.amountMinor <= 0) continue
+      const row: TransactionSplit = {
+        id: uuidv7(),
+        userId,
+        transactionId,
+        categoryId: split.categoryId,
+        amountMinor: split.amountMinor,
+        note: split.note ?? null,
+        createdAt: now,
+        updatedAt: now,
+        deletedAt: null,
+        serverSeq: null,
+        version: 1,
+      }
+      await upsertWithOutbox(db.transactionSplits, 'transaction_splits', row)
+    }
+  },
+
   async create(params: CreateTransactionParams): Promise<Transaction> {
-    const { tagIds, id: customId, ...txData } = params
+    const { tagIds, splits, id: customId, ...txData } = params
     const now = new Date().toISOString()
     const id = customId ?? uuidv7()
 
@@ -81,6 +131,10 @@ export const transactionRepo = {
       }
     }
 
+    if (splits && splits.length > 0) {
+      await this.replaceSplitsForTransaction(id, transaction.userId, splits)
+    }
+
     return transaction
   },
 
@@ -88,6 +142,7 @@ export const transactionRepo = {
     id: string,
     patch: Partial<Omit<Transaction, 'id' | 'userId' | 'createdAt' | 'serverSeq'>>,
     tagIds?: string[],
+    splits?: TransactionSplitInput[],
   ): Promise<Transaction> {
     const existing = await db.transactions.get(id)
     if (!existing) throw new Error(`Transaction not found: ${id}`)
@@ -156,11 +211,19 @@ export const transactionRepo = {
       }
     }
 
+    if (splits !== undefined) {
+      await this.replaceSplitsForTransaction(id, existing.userId, splits)
+    }
+
     return updated
   },
 
   async delete(id: string): Promise<void> {
     await softDeleteWithOutbox(db.transactions, 'transactions', id)
+    const activeSplits = await this.getSplitsForTransaction(id)
+    for (const s of activeSplits) {
+      await softDeleteWithOutbox(db.transactionSplits, 'transaction_splits', s.id)
+    }
   },
 
   async restore(id: string): Promise<void> {
@@ -183,6 +246,7 @@ export const transactionRepo = {
     if (!original) throw new Error(`Transaction not found: ${id}`)
 
     const tagIds = await this.getTagsForTransaction(id)
+    const activeSplits = await this.getSplitsForTransaction(id)
     const { id: _id, createdAt: _c, updatedAt: _u, deletedAt: _d, serverSeq: _s, version: _v, ...rest } = original
 
     return this.create({
@@ -192,6 +256,11 @@ export const transactionRepo = {
       recurringOccurrenceDate: null,
       source: 'manual',
       tagIds,
+      splits: activeSplits.map((s) => ({
+        categoryId: s.categoryId,
+        amountMinor: s.amountMinor,
+        note: s.note,
+      })),
     })
   },
 

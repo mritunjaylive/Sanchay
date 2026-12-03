@@ -43,6 +43,23 @@ export interface SyncPushResult {
   }>
 }
 
+/**
+ * Yields control back to the browser event loop between heavy sync chunks
+ * so scroll/touch interactions remain responsive.
+ */
+function yieldToMainThread(): Promise<void> {
+  if (typeof window === 'undefined') return Promise.resolve()
+  const w = window as unknown as {
+    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
+  }
+  if (typeof w.requestIdleCallback === 'function') {
+    return new Promise((resolve) => {
+      w.requestIdleCallback!(() => resolve(), { timeout: 50 })
+    })
+  }
+  return new Promise((resolve) => setTimeout(resolve, 0))
+}
+
 /** Parses an ISO timestamp (any offset / precision) to epoch ms. Returns NaN when invalid. */
 export function tsMs(value: string | null | undefined): number {
   if (!value) return Number.NaN
@@ -915,15 +932,31 @@ export class SyncEngine {
     rows: Array<Record<string, unknown>>,
   ): Promise<void> {
     const tableInstance = this.getTableInstance(tableName)
-    if (!tableInstance) return
+    if (!tableInstance || rows.length === 0) return
+
+    // Transform pulled rows in small batches outside the Dexie transaction, yielding
+    // between chunks so touch/scroll gestures never drop frames on large syncs.
+    type LocalRow = Record<string, unknown> & {
+      id: string
+      updatedAt?: string
+      deletedAt?: string | null
+    }
+    const localRows: LocalRow[] = []
+    const CHUNK_SIZE = 50
+    for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
+      const end = Math.min(rows.length, i + CHUNK_SIZE)
+      for (let j = i; j < end; j++) {
+        const serverRow = rows[j]
+        if (!serverRow) continue
+        localRows.push(fromServer(serverRow) as LocalRow)
+      }
+      if (end < rows.length) {
+        await yieldToMainThread()
+      }
+    }
 
     await db.transaction('rw', [tableInstance, db.outbox], async () => {
-      for (const serverRow of rows) {
-        const localRow = fromServer(serverRow) as Record<string, unknown> & {
-          id: string
-          updatedAt?: string
-          deletedAt?: string | null
-        }
+      for (const localRow of localRows) {
         const id = localRow.id
 
         // Check if there is an unsynced outbox change for this row with a newer updatedAt
@@ -952,6 +985,7 @@ export class SyncEngine {
       case 'tags': return db.tags
       case 'transactions': return db.transactions
       case 'transaction_tags': return db.transactionTags
+      case 'transaction_splits': return db.transactionSplits
       case 'attachments': return db.attachments
       case 'budgets': return db.budgets
       case 'recurring_rules': return db.recurringRules

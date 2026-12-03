@@ -3,7 +3,7 @@ import { createBrowserRouter, RouterProvider, Navigate, useLocation } from 'reac
 import { useAuthStore } from '../features/auth/stores/authStore'
 import { AppShell } from './AppShell'
 import { AuthShell } from './AuthShell'
-import { LoadingSpinner } from '../ui/LoadingSpinner'
+import { CardSkeleton, TransactionRowSkeleton } from '../ui/Skeleton'
 import { RouteErrorBoundary } from './RouteErrorBoundary'
 
 // Lazy-loaded routes
@@ -23,6 +23,7 @@ const ReportNetWorthPage = lazy(() => import('../features/reports/screens/NetWor
 const ReportBudgetPage = lazy(() => import('../features/reports/screens/BudgetReportScreen'))
 const CalendarPage = lazy(() => import('../features/reports/screens/CalendarScreen'))
 const ImportPage = lazy(() => import('../features/import/screens/ImportScreen'))
+const ShareTargetPage = lazy(() => import('../features/import/screens/ShareTargetScreen'))
 const SettingsPage = lazy(() => import('../features/settings/screens/SettingsScreen'))
 const OnboardingPage = lazy(() => import('../features/onboarding/screens/OnboardingScreen'))
 const SignInPage = lazy(() => import('../features/auth/screens/SignInScreen'))
@@ -34,8 +35,10 @@ const AuthCallbackPage = lazy(() => import('../features/auth/screens/AuthCallbac
 const HelpPage = lazy(() => import('../features/help/screens/HelpScreen'))
 
 const fallback = (
-  <div className="min-h-dvh flex items-center justify-center bg-surface">
-    <LoadingSpinner size="lg" />
+  <div className="min-h-dvh p-6 max-w-3xl mx-auto space-y-4">
+    <CardSkeleton className="h-36" />
+    <TransactionRowSkeleton />
+    <TransactionRowSkeleton />
   </div>
 )
 
@@ -62,8 +65,9 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
 
   if (isLoading || hydrationStatus === 'loading') {
     return (
-      <div className="min-h-dvh flex items-center justify-center bg-surface">
-        <LoadingSpinner size="lg" />
+      <div className="min-h-dvh p-6 max-w-3xl mx-auto space-y-4">
+        <CardSkeleton className="h-36" />
+        <TransactionRowSkeleton />
       </div>
     )
   }
@@ -84,11 +88,10 @@ function RequireOnboarded({ children }: { children: React.ReactNode }) {
 
   if (isLoading || hydrationStatus === 'loading') {
     return (
-      <div className="min-h-dvh flex items-center justify-center bg-surface">
-        <div className="text-center space-y-3">
-          <LoadingSpinner size="lg" />
-          <p className="text-sm text-text-muted">Restoring your data…</p>
-        </div>
+      <div className="min-h-dvh p-6 max-w-3xl mx-auto space-y-4">
+        <CardSkeleton className="h-36" />
+        <TransactionRowSkeleton />
+        <p className="text-center text-sm text-text-muted">Restoring your data…</p>
       </div>
     )
   }
@@ -223,6 +226,7 @@ const router = createBrowserRouter([
       { path: 'reports/budget', element: <ReportBudgetPage />, handle: { titleKey: 'nav.reportsBudget' } },
       { path: 'calendar', element: <CalendarPage />, handle: { titleKey: 'nav.calendar' } },
       { path: 'import', element: <ImportPage />, handle: { titleKey: 'nav.import' } },
+      { path: 'share-target', element: <ShareTargetPage />, handle: { titleKey: 'nav.shareTarget', hideTabBar: true } },
       { path: 'settings/*', element: <SettingsPage />, handle: { titleKey: 'nav.settings' } },
       { path: 'help', element: <HelpPage />, handle: { titleKey: 'nav.help' } },
     ],

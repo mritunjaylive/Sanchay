@@ -6,13 +6,13 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ── Cinzel Brand Font (Self-hosted for English Brand Typography) ── */
+/* ── Cinzel Brand Font (Self-hosted WOFF2 for English Brand Typography) ── */
 @font-face {
   font-family: 'Cinzel';
   font-style: normal;
   font-weight: 400 600;
   font-display: swap;
-  src: url('/fonts/cinzel-regular.ttf') format('truetype');
+  src: url('/fonts/cinzel-regular.woff2') format('woff2');
 }
 
 @font-face {
@@ -20,16 +20,16 @@
   font-style: normal;
   font-weight: 700 800;
   font-display: swap;
-  src: url('/fonts/cinzel-bold.ttf') format('truetype');
+  src: url('/fonts/cinzel-bold.woff2') format('woff2');
 }
 
-/* ── Khand Brand Font (Self-hosted for Hindi Brand Typography) ── */
+/* ── Khand Brand Font (Self-hosted WOFF2 for Hindi Brand Typography) ── */
 @font-face {
   font-family: 'Khand';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url('/fonts/khand-regular.ttf') format('truetype');
+  src: url('/fonts/khand-regular.woff2') format('woff2');
 }
 
 @font-face {
@@ -37,7 +37,7 @@
   font-style: normal;
   font-weight: 600;
   font-display: swap;
-  src: url('/fonts/khand-semibold.ttf') format('truetype');
+  src: url('/fonts/khand-semibold.woff2') format('woff2');
 }
 
 @font-face {
@@ -45,7 +45,7 @@
   font-style: normal;
   font-weight: 700 800;
   font-display: swap;
-  src: url('/fonts/khand-bold.ttf') format('truetype');
+  src: url('/fonts/khand-bold.woff2') format('woff2');
 }
 
 .font-khand {
@@ -386,7 +386,19 @@
   }
 
   /* Safe area padding */
+  .pt-safe {
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .pb-safe-inset {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
   .pb-safe {
+    padding-bottom: max(env(safe-area-inset-bottom), 1rem);
+  }
+
+  .sticky-safe-footer {
     padding-bottom: max(env(safe-area-inset-bottom), 1rem);
   }
 }

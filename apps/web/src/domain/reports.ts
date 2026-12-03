@@ -8,7 +8,8 @@
  * @see Sanchay_spec.md section 10.9
  */
 
-import type { Transaction, Category } from '@sanchay/shared'
+import type { Transaction, TransactionSplit, Category } from '@sanchay/shared'
+import { groupActiveSplitsByTransaction, resolveCategoryAllocations } from './splits'
 
 export interface PeriodSummary {
   incomeMinor: number
@@ -101,11 +102,14 @@ export function calculateCategoryBreakdown(
   startDate: string,
   endDate: string,
   kind: 'expense' | 'income' = 'expense',
+  splits?: TransactionSplit[],
 ): CategoryBreakdownItem[] {
   const categoryMap = new Map<string, Category>()
   for (const c of categories) {
     categoryMap.set(c.id, c)
   }
+
+  const splitsByTx = groupActiveSplitsByTransaction(splits)
 
   // Map categoryId -> amountMinor & count
   const directSums = new Map<string, { amount: number; count: number }>()
@@ -115,16 +119,21 @@ export function calculateCategoryBreakdown(
     if (tx.deletedAt) continue
     if (tx.type !== kind) continue
     if (tx.occurredOn < startDate || tx.occurredOn > endDate) continue
-    if (!tx.categoryId) continue
 
-    const amount = tx.baseAmountMinor ?? tx.amountMinor
-    totalAmountMinor += amount
+    const allocations = resolveCategoryAllocations(tx, splitsByTx)
+    const seenCategoriesInTx = new Set<string>()
+    for (const alloc of allocations) {
+      if (!alloc.categoryId) continue
+      totalAmountMinor += alloc.amountMinor
 
-    const existing = directSums.get(tx.categoryId) ?? { amount: 0, count: 0 }
-    directSums.set(tx.categoryId, {
-      amount: existing.amount + amount,
-      count: existing.count + 1,
-    })
+      const existing = directSums.get(alloc.categoryId) ?? { amount: 0, count: 0 }
+      const countIncrement = seenCategoriesInTx.has(alloc.categoryId) ? 0 : 1
+      seenCategoriesInTx.add(alloc.categoryId)
+      directSums.set(alloc.categoryId, {
+        amount: existing.amount + alloc.amountMinor,
+        count: existing.count + countIncrement,
+      })
+    }
   }
 
   // Aggregate subcategories into parents

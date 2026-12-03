@@ -76,3 +76,62 @@ export function calculateGoalProgress(
     requiredMonthlySavingMinor,
   }
 }
+
+export interface SinkingFundPlan {
+  monthsRemaining: number | null
+  requiredMonthlySavingMinor: number | null
+  requiredWeeklySavingMinor: number | null
+  status: 'completed' | 'overdue' | 'active' | 'unscheduled'
+}
+
+/**
+ * Computes Sinking Fund schedule metrics (monthly & weekly recommended set-asides).
+ */
+export function calculateSinkingFundPlan(
+  progress: GoalProgress,
+  todayStr: string,
+): SinkingFundPlan {
+  if (progress.isCompleted) {
+    return {
+      monthsRemaining: 0,
+      requiredMonthlySavingMinor: 0,
+      requiredWeeklySavingMinor: 0,
+      status: 'completed',
+    }
+  }
+
+  const targetDate = progress.goal.targetDate
+  if (!targetDate) {
+    return {
+      monthsRemaining: null,
+      requiredMonthlySavingMinor: null,
+      requiredWeeklySavingMinor: null,
+      status: 'unscheduled',
+    }
+  }
+
+  if (targetDate < todayStr) {
+    return {
+      monthsRemaining: 0,
+      requiredMonthlySavingMinor: progress.remainingMinor,
+      requiredWeeklySavingMinor: progress.remainingMinor,
+      status: 'overdue',
+    }
+  }
+
+  const todayParts = todayStr.split('-').map(Number)
+  const targetParts = targetDate.split('-').map(Number)
+  const monthsDiff = Math.max(
+    1,
+    ((targetParts[0] ?? 0) - (todayParts[0] ?? 0)) * 12 +
+      ((targetParts[1] ?? 1) - (todayParts[1] ?? 1)),
+  )
+  const approxWeeks = Math.max(1, Math.round(monthsDiff * 4.33))
+
+  return {
+    monthsRemaining: monthsDiff,
+    requiredMonthlySavingMinor: Math.ceil(progress.remainingMinor / monthsDiff),
+    requiredWeeklySavingMinor: Math.ceil(progress.remainingMinor / approxWeeks),
+    status: 'active',
+  }
+}

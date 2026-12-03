@@ -9,6 +9,8 @@ import { periodFor, addOneMonth } from '../../../domain/dates'
 import { accountBalance, balanceOn, netWorth } from '../../../domain/balance'
 import { calculatePeriodSummary } from '../../../domain/reports'
 import { calculateGoalProgress } from '../../../domain/goals'
+import { calculateSpentForCategories } from '../../../domain/budgets'
+import { groupActiveSplitsByTransaction } from '../../../domain/splits'
 import { occurrences } from '../../../domain/recurrence'
 import { formatDayLabel } from '../../../lib/formatDayLabel'
 import { formatMoney } from '../../../lib/money'
@@ -24,6 +26,7 @@ import {
   Sparkline,
   ProgressRing,
   SkeletonCard,
+  PullToRefresh,
 } from '../../../ui'
 import { TransactionRow } from '../../transactions'
 import {
@@ -60,6 +63,7 @@ export default function HomeScreen() {
   // Reactive Dexie queries
   const accounts = useLiveQuery(() => db.accounts.filter((a) => !a.deletedAt).sortBy('sortOrder'), [])
   const transactions = useLiveQuery(() => db.transactions.filter((tx) => !tx.deletedAt).toArray(), [])
+  const transactionSplits = useLiveQuery(() => db.transactionSplits.filter((s) => !s.deletedAt).toArray(), [])
   const budgets = useLiveQuery(() => db.budgets.filter((b) => !b.deletedAt).toArray(), [])
   const categories = useLiveQuery(() => db.categories.filter((c) => !c.deletedAt).toArray(), [])
   const goals = useLiveQuery(() => db.goals.filter((g) => !g.deletedAt).toArray(), [])
@@ -159,19 +163,20 @@ export default function HomeScreen() {
     if (!budgets || budgets.length === 0 || !transactions) return null
 
     const totalBudgetMinor = budgets.reduce((sum, b) => sum + b.amountMinor, 0)
-    const budgetCategoryIds = new Set(budgets.map((b) => b.categoryId))
+    const hasOverall = budgets.some((b) => b.categoryId === null)
+    const budgetCategoryIds = hasOverall
+      ? null
+      : new Set(budgets.map((b) => b.categoryId).filter((c): c is string => Boolean(c)))
 
-    // Total expenses in budgeted categories during this period
-    const spentMinor = transactions
-      .filter(
-        (tx) =>
-          tx.type === 'expense' &&
-          tx.occurredOn >= monthStart &&
-          tx.occurredOn <= monthEnd &&
-          tx.categoryId &&
-          budgetCategoryIds.has(tx.categoryId),
-      )
-      .reduce((sum, tx) => sum + tx.amountMinor, 0)
+    // Total expenses in budgeted categories during this period (with split attribution)
+    const splitsByTx = groupActiveSplitsByTransaction(transactionSplits)
+    const spentMinor = calculateSpentForCategories(
+      transactions,
+      monthStart,
+      monthEnd,
+      budgetCategoryIds,
+      splitsByTx,
+    )
 
     const remainingBudgetMinor = Math.max(0, totalBudgetMinor - spentMinor)
 
@@ -191,7 +196,7 @@ export default function HomeScreen() {
       percentRemaining:
         totalBudgetMinor > 0 ? Math.round((remainingBudgetMinor / totalBudgetMinor) * 100) : 0,
     }
-  }, [budgets, transactions, todayStr, monthStart, monthEnd])
+  }, [budgets, transactions, transactionSplits, todayStr, monthStart, monthEnd])
 
   // Upcoming bills in next 30 days
   const upcomingBills = useMemo(() => {
@@ -296,8 +301,14 @@ export default function HomeScreen() {
     )
   }
 
+  const handleRefresh = async () => {
+    const { syncEngine } = await import('../../sync/services/syncEngine')
+    await syncEngine.triggerSync(true)
+  }
+
   return (
-    <Page width="wide" className="space-y-6">
+    <PullToRefresh onRefresh={handleRefresh}>
+      <Page width="wide" className="space-y-6">
       {/* 1. Header: Greeting, Date & Hide-Balances Toggle */}
       <div className="flex items-center justify-between gap-4">
         <div>
@@ -812,5 +823,6 @@ export default function HomeScreen() {
         </div>
       </div>
     </Page>
+    </PullToRefresh>
   )
 }

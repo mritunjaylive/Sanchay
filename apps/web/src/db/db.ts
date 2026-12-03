@@ -1,7 +1,7 @@
 import Dexie, { type Table } from 'dexie'
 import type {
   Profile, Account, LoanTerms, Category, Tag, Transaction,
-  TransactionTag, Attachment, Budget, RecurringRule, RecurringOverride,
+  TransactionTag, TransactionSplit, Attachment, Budget, RecurringRule, RecurringOverride,
   Goal, GoalContribution, SavedFilter, Notification,
 } from '@sanchay/shared'
 import type { OutboxEntry, SyncState } from '@sanchay/shared'
@@ -40,6 +40,7 @@ class SanchayDB extends Dexie {
   tags!: Table<Tag>
   transactions!: Table<Transaction>
   transactionTags!: Table<TransactionTag>
+  transactionSplits!: Table<TransactionSplit>
   attachments!: Table<Attachment>
   budgets!: Table<Budget>
   recurringRules!: Table<RecurringRule>
@@ -237,6 +238,44 @@ class SanchayDB extends Dexie {
           if (entry.lastAttemptAt === undefined) entry.lastAttemptAt = null
         })
       })
+
+    /**
+     * Version 4: Add `transactionSplits` store for granular split transactions (ADR-0004).
+     */
+    this.version(4).stores({
+      profiles: 'id, userId, updatedAt',
+      accounts: 'id, userId, kind, updatedAt, archivedAt, sortOrder',
+      loanTerms: 'id, accountId, userId, updatedAt',
+      categories: 'id, userId, kind, parentId, updatedAt, archivedAt, sortOrder',
+      tags: 'id, userId, updatedAt',
+      transactions: [
+        'id',
+        'userId',
+        'occurredOn',
+        'updatedAt',
+        '[accountId+occurredOn]',
+        '[categoryId+occurredOn]',
+        '[type+occurredOn]',
+        'payee',
+        'recurringRuleId',
+        'deletedAt',
+      ].join(', '),
+      transactionTags: 'id, transactionId, tagId, updatedAt',
+      transactionSplits: 'id, transactionId, categoryId, updatedAt, deletedAt',
+      attachments: 'id, transactionId, uploadState, updatedAt',
+      budgets: 'id, categoryId, effectiveFrom, userId, updatedAt',
+      recurringRules: 'id, userId, mode, updatedAt',
+      recurringOverrides: 'id, ruleId, occurrenceDate, updatedAt',
+      goals: 'id, userId, updatedAt, completedAt',
+      goalContributions: 'id, goalId, occurredOn, updatedAt',
+      savedFilters: 'id, userId, updatedAt',
+      notifications: 'id, userId, readAt, dedupeKey, updatedAt',
+      fxRates: '[date+quote], date, quote',
+      outbox: '++id, table, rowId, updatedAt, attempt, status',
+      syncState: 'table',
+      pendingUploads: '++id, attachmentId, attempt',
+      kv: 'key',
+    })
   }
 
   /** Wipe all local IndexedDB tables cleanly. */

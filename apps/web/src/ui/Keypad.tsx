@@ -1,6 +1,7 @@
 import React from 'react'
 import { cn } from '../lib/cn'
 import { Delete, Check } from 'lucide-react'
+import { lightTap, mediumTap } from '../lib/haptics'
 
 export interface KeypadProps {
   value: string
@@ -11,11 +12,13 @@ export interface KeypadProps {
 
 export function Keypad({ value, onChange, onConfirm, className }: KeypadProps) {
   const handleDigit = (digit: string) => {
+    lightTap()
     onChange(value === '0' ? digit : value + digit)
   }
 
   const handleOperator = (op: string) => {
     if (!value || value === '0') return
+    lightTap()
     const lastChar = value.slice(-1)
     if (['+', '-', '*', '/'].includes(lastChar)) {
       onChange(value.slice(0, -1) + op)
@@ -25,6 +28,7 @@ export function Keypad({ value, onChange, onConfirm, className }: KeypadProps) {
   }
 
   const handleBackspace = () => {
+    lightTap()
     if (value.length <= 1) {
       onChange('0')
     } else {
@@ -33,7 +37,13 @@ export function Keypad({ value, onChange, onConfirm, className }: KeypadProps) {
   }
 
   const handleClear = () => {
+    lightTap()
     onChange('0')
+  }
+
+  const handleConfirm = () => {
+    mediumTap()
+    onConfirm?.()
   }
 
   return (
@@ -116,7 +126,7 @@ export function Keypad({ value, onChange, onConfirm, className }: KeypadProps) {
       ))}
       <button
         type="button"
-        onClick={onConfirm}
+        onClick={handleConfirm}
         className="min-h-[52px] font-semibold text-white bg-primary hover:brightness-110 rounded-xl transition-all shadow-sm flex items-center justify-center active:scale-95 row-span-2"
         aria-label="Confirm"
       >

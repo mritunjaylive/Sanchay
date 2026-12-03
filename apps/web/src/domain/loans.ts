@@ -318,3 +318,172 @@ export function outstandingAsOf(schedule: AmortizationRow[], asOfDate: string): 
   const first = schedule[0]
   return first ? first.outstandingMinor + first.principalMinor : 0
 }
+
+export interface DebtAccountInput {
+  id: string
+  name: string
+  balanceMinor: number
+  annualRateBps: number
+  minPaymentMinor: number
+}
+
+export type PayoffStrategy = 'snowball' | 'avalanche'
+
+export interface DebtPayoffOrderEntry {
+  id: string
+  name: string
+  payoffMonth: number
+  payoffDate: string
+  totalInterestMinor: number
+}
+
+export interface DebtPayoffSimulation {
+  strategy: PayoffStrategy
+  monthsToPayoff: number
+  payoffDate: string
+  totalInterestMinor: number
+  totalPaidMinor: number
+  interestSavedMinor: number
+  monthsSaved: number
+  payoffOrder: DebtPayoffOrderEntry[]
+}
+
+function simulateSingleStrategy(
+  debts: DebtAccountInput[],
+  extraMonthlyMinor: number,
+  strategy: PayoffStrategy,
+  startDateStr: string,
+): Omit<DebtPayoffSimulation, 'interestSavedMinor' | 'monthsSaved'> {
+  const active = debts
+    .filter((d) => d.balanceMinor > 0 && d.minPaymentMinor > 0)
+    .map((d) => ({
+      ...d,
+      remaining: d.balanceMinor,
+      interestPaid: 0,
+      paidOffMonth: 0,
+    }))
+
+  if (active.length === 0) {
+    return {
+      strategy,
+      monthsToPayoff: 0,
+      payoffDate: startDateStr.substring(0, 7),
+      totalInterestMinor: 0,
+      totalPaidMinor: 0,
+      payoffOrder: [],
+    }
+  }
+
+  active.sort((a, b) =>
+    strategy === 'snowball'
+      ? a.remaining - b.remaining || b.annualRateBps - a.annualRateBps
+      : b.annualRateBps - a.annualRateBps || a.remaining - b.remaining,
+  )
+
+  const maxMonths = 600
+  let month = 0
+  let totalInterestMinor = 0
+  let totalPaidMinor = 0
+
+  while (month < maxMonths && active.some((d) => d.remaining > 0)) {
+    month++
+
+    for (const d of active) {
+      if (d.remaining <= 0) continue
+      const monthlyRate = d.annualRateBps / 10000 / 12
+      const interest = roundHalfAwayFromZero(d.remaining * monthlyRate)
+      d.remaining += interest
+      d.interestPaid += interest
+      totalInterestMinor += interest
+    }
+
+    let extraPool = extraMonthlyMinor
+    for (const d of active) {
+      if (d.remaining <= 0) {
+        extraPool += d.minPaymentMinor
+        continue
+      }
+      const pay = Math.min(d.remaining, d.minPaymentMinor)
+      d.remaining -= pay
+      totalPaidMinor += pay
+      if (pay < d.minPaymentMinor) {
+        extraPool += d.minPaymentMinor - pay
+      }
+      if (d.remaining === 0 && d.paidOffMonth === 0) {
+        d.paidOffMonth = month
+      }
+    }
+
+    const prioritized = active
+      .filter((d) => d.remaining > 0)
+      .sort((a, b) =>
+        strategy === 'snowball'
+          ? a.remaining - b.remaining || b.annualRateBps - a.annualRateBps
+          : b.annualRateBps - a.annualRateBps || a.remaining - b.remaining,
+      )
+
+    for (const d of prioritized) {
+      if (extraPool <= 0) break
+      const extraPay = Math.min(d.remaining, extraPool)
+      d.remaining -= extraPay
+      extraPool -= extraPay
+      totalPaidMinor += extraPay
+      if (d.remaining === 0 && d.paidOffMonth === 0) {
+        d.paidOffMonth = month
+      }
+    }
+  }
+
+  const payoffOrder: DebtPayoffOrderEntry[] = [...active]
+    .sort((a, b) => (a.paidOffMonth || maxMonths) - (b.paidOffMonth || maxMonths))
+    .map((d) => {
+      const m = d.paidOffMonth || month
+      return {
+        id: d.id,
+        name: d.name,
+        payoffMonth: m,
+        payoffDate: addMonths(startDateStr, m).substring(0, 7),
+        totalInterestMinor: d.interestPaid,
+      }
+    })
+
+  return {
+    strategy,
+    monthsToPayoff: month,
+    payoffDate: addMonths(startDateStr, month).substring(0, 7),
+    totalInterestMinor,
+    totalPaidMinor,
+    payoffOrder,
+  }
+}
+
+/**
+ * Compares Debt Snowball vs. Debt Avalanche against minimum-payments-only baseline.
+ */
+export function comparePayoffStrategies(
+  debts: DebtAccountInput[],
+  extraMonthlyMinor: number,
+  startDateStr: string,
+): {
+  baseline: Omit<DebtPayoffSimulation, 'interestSavedMinor' | 'monthsSaved'>
+  snowball: DebtPayoffSimulation
+  avalanche: DebtPayoffSimulation
+} {
+  const baseline = simulateSingleStrategy(debts, 0, 'snowball', startDateStr)
+  const rawSnowball = simulateSingleStrategy(debts, extraMonthlyMinor, 'snowball', startDateStr)
+  const rawAvalanche = simulateSingleStrategy(debts, extraMonthlyMinor, 'avalanche', startDateStr)
+
+  return {
+    baseline,
+    snowball: {
+      ...rawSnowball,
+      interestSavedMinor: Math.max(0, baseline.totalInterestMinor - rawSnowball.totalInterestMinor),
+      monthsSaved: Math.max(0, baseline.monthsToPayoff - rawSnowball.monthsToPayoff),
+    },
+    avalanche: {
+      ...rawAvalanche,
+      interestSavedMinor: Math.max(0, baseline.totalInterestMinor - rawAvalanche.totalInterestMinor),
+      monthsSaved: Math.max(0, baseline.monthsToPayoff - rawAvalanche.monthsToPayoff),
+    },
+  }
+}

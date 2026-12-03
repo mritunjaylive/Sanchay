@@ -56,6 +56,7 @@ export default function BudgetsScreen() {
   const allBudgets = useLiveQuery(() => db.budgets.filter((b) => !b.deletedAt).toArray(), [])
   const categories = useLiveQuery(() => db.categories.filter((c) => !c.deletedAt).toArray(), [])
   const transactions = useLiveQuery(() => db.transactions.filter((tx) => !tx.deletedAt).toArray(), [])
+  const transactionSplits = useLiveQuery(() => db.transactionSplits.filter((s) => !s.deletedAt).toArray(), [])
 
   const isLoading = allBudgets === undefined || categories === undefined || transactions === undefined
 
@@ -106,9 +107,10 @@ export default function BudgetsScreen() {
         monthStartDay,
         todayStr,
         categories ?? [],
+        transactionSplits ?? [],
       ),
     )
-  }, [allBudgets, transactions, categories, currentMonth, monthStartDay, todayStr])
+  }, [allBudgets, transactions, categories, transactionSplits, currentMonth, monthStartDay, todayStr])
 
   // Aggregate stats across all budgets
   const aggregate = useMemo(() => {

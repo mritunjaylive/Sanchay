@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../../db/db'
@@ -6,9 +6,16 @@ import { transactionRepo } from '../../../db/repositories/transactionRepo'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { parseAmountToMinor, formatMoney } from '../../../lib/money'
-import { Page, PageHeader, Card, CardTitle, Button, Select, Badge } from '../../../ui'
-import { Upload, CheckCircle2, RotateCcw, FileText, Database as DbIcon, AlertTriangle } from 'lucide-react'
+import { Page, PageHeader, Card, CardTitle, Button, Select, Badge, Modal, Input, toast } from '../../../ui'
+import { Upload, CheckCircle2, RotateCcw, FileText, Database as DbIcon, AlertTriangle, KeyRound } from 'lucide-react'
 import { parseMmbak, importMmbakBatch, undoImportBatch, type MmbakParseResult } from '../services/mmbakParser'
+import { prefetchSqlWasm } from '../services/wasmLoader'
+import {
+  parseEncryptedBackup,
+  restoreBackupPayload,
+  type BackupRestoreSummary,
+} from '../../../lib/backup'
+import { consumePendingShare } from '../../../lib/shareHandoff'
 
 export default function ImportScreen() {
   const { t } = useTranslation()
@@ -32,6 +39,13 @@ export default function ImportScreen() {
   const [isParsingMmbak, setIsParsingMmbak] = useState(false)
   const [mmbakError, setMmbakError] = useState<string | null>(null)
 
+  // Encrypted backup restore states (.sanchay.enc)
+  const [encRawText, setEncRawText] = useState<string | null>(null)
+  const [encPassphrase, setEncPassphrase] = useState('')
+  const [encError, setEncError] = useState<string | null>(null)
+  const [isDecrypting, setIsDecrypting] = useState(false)
+  const [restoreSummary, setRestoreSummary] = useState<BackupRestoreSummary | null>(null)
+
   // Success / Undo states
   const [currentBatchId, setCurrentBatchId] = useState<string | null>(null)
   const [importedCount, setImportedCount] = useState<number>(0)
@@ -40,18 +54,65 @@ export default function ImportScreen() {
   const accounts = useLiveQuery(() => db.accounts.filter((a) => !a.deletedAt).toArray(), [])
   const existingTransactions = useLiveQuery(() => db.transactions.filter((tx) => !tx.deletedAt).toArray(), [])
 
-  // Handle generic file upload (auto-detect format)
-  const handleGenericFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-
+  const processImportedFile = async (file: File) => {
     const lowerName = file.name.toLowerCase()
-    if (lowerName.endsWith('.mmbak') || lowerName.endsWith('.sqlite') || lowerName.endsWith('.db')) {
+    if (lowerName.endsWith('.sanchay.enc') || lowerName.endsWith('.enc')) {
+      const content = await file.text()
+      setEncRawText(content)
+      setEncPassphrase('')
+      setEncError(null)
+    } else if (lowerName.endsWith('.mmbak') || lowerName.endsWith('.sqlite') || lowerName.endsWith('.db')) {
       setActiveTab('mmbak')
       await handleMmbakUpload(file)
     } else {
       setActiveTab('csv')
       handleCsvUpload(file)
+    }
+  }
+
+  const processImportedFileRef = useRef<(file: File) => Promise<void>>(async () => {})
+  processImportedFileRef.current = processImportedFile
+
+  useEffect(() => {
+    prefetchSqlWasm()
+    const shared = consumePendingShare()
+    if (shared?.file) {
+      void processImportedFileRef.current(shared.file)
+    }
+  }, [])
+
+  // Handle generic file upload (auto-detect format)
+  const handleGenericFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    await processImportedFile(file)
+  }
+
+  const handleDecryptAndRestore = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!encRawText) return
+    setIsDecrypting(true)
+    setEncError(null)
+    try {
+      const payload = await parseEncryptedBackup(encRawText, encPassphrase)
+      const summary = await restoreBackupPayload(payload, user?.id)
+      setRestoreSummary(summary)
+      setEncRawText(null)
+      setEncPassphrase('')
+      toast.success(
+        t('import.encryptedRestored', {
+          count: summary.totalRows,
+          defaultValue: `Restored ${summary.totalRows} records from encrypted backup`,
+        }),
+      )
+    } catch (err) {
+      setEncError(
+        err instanceof Error && err.message.includes('Invalid')
+          ? err.message
+          : t('import.decryptFailed', 'Incorrect passphrase or corrupted encrypted backup file.'),
+      )
+    } finally {
+      setIsDecrypting(false)
     }
   }
 
@@ -239,7 +300,7 @@ export default function ImportScreen() {
           <Card className="p-8 border-dashed border-2 border-border text-center">
             <input
               type="file"
-              accept=".csv,text/csv,.mmbak,.sqlite,.db"
+              accept=".csv,text/csv,.mmbak,.sqlite,.db,.enc,.sanchay.enc"
               id="fileUploadInput"
               className="hidden"
               onChange={handleGenericFileUpload}
@@ -447,6 +508,69 @@ export default function ImportScreen() {
           )}
         </div>
       )}
+
+      {restoreSummary && (
+        <Card className="p-5 bg-primary/5 border border-primary/20 space-y-2">
+          <div className="flex items-center gap-2 text-primary font-bold text-sm">
+            <CheckCircle2 size={18} />
+            <span>{t('import.encryptedRestoreComplete', 'Encrypted Backup Restored')}</span>
+          </div>
+          <p className="text-xs text-text-muted">
+            {restoreSummary.transactions} transactions, {restoreSummary.accounts} accounts,{' '}
+            {restoreSummary.categories} categories, {restoreSummary.budgets} budgets restored locally.
+          </p>
+        </Card>
+      )}
+
+      <Modal
+        isOpen={Boolean(encRawText)}
+        onClose={() => {
+          setEncRawText(null)
+          setEncPassphrase('')
+          setEncError(null)
+        }}
+        title={t('import.decryptBackupTitle', 'Decrypt Backup (.sanchay.enc)')}
+      >
+        <form onSubmit={handleDecryptAndRestore} className="space-y-4">
+          <div className="flex items-center gap-2 text-xs text-text-muted">
+            <KeyRound size={15} className="text-primary shrink-0" />
+            <span>
+              {t('import.decryptBackupDesc', 'Enter the passphrase used when creating this encrypted backup.')}
+            </span>
+          </div>
+
+          {encError && (
+            <div className="p-3 bg-danger/10 border border-danger/20 rounded-xl text-xs text-danger font-medium">
+              {encError}
+            </div>
+          )}
+
+          <Input
+            type="password"
+            label={t('settings.backupPassphrase', 'Backup Passphrase')}
+            value={encPassphrase}
+            onChange={(e) => setEncPassphrase(e.target.value)}
+            required
+          />
+
+          <div className="flex justify-end gap-3 pt-3 border-t border-border">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setEncRawText(null)
+                setEncPassphrase('')
+                setEncError(null)
+              }}
+            >
+              {t('common.cancel', 'Cancel')}
+            </Button>
+            <Button type="submit" variant="primary" isLoading={isDecrypting}>
+              {t('import.decryptAndRestore', 'Decrypt & Restore')}
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </Page>
   )
 }

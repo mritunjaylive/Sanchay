@@ -154,7 +154,7 @@ export function MoreBottomSheet({ isOpen, onClose }: MoreBottomSheetProps) {
         </div>
 
         {/* Quick Toggles: Language & Theme */}
-        <div className="pt-4 border-t border-border/70 flex items-center justify-between gap-3 flex-wrap">
+        <div className="pt-4 pb-safe border-t border-border/70 flex items-center justify-between gap-3 flex-wrap">
           {/* Language Quick Toggle */}
           <button
             type="button"

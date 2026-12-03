@@ -1,18 +1,28 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Lock, Delete, AlertCircle } from 'lucide-react'
+import { Lock, Delete, AlertCircle, Fingerprint } from 'lucide-react'
 import { Button, Logo, BrandName } from '../../../ui'
+import { lightTap, errorVibrate } from '../../../lib/haptics'
 
 export interface AppLockModalProps {
   isOpen: boolean
   onUnlock: (pin: string) => Promise<{ success: boolean; lockoutSeconds?: number }>
+  hasBiometric?: boolean | undefined
+  onBiometricUnlock?: (() => Promise<boolean>) | undefined
 }
 
-export function AppLockModal({ isOpen, onUnlock }: AppLockModalProps) {
+export function AppLockModal({
+  isOpen,
+  onUnlock,
+  hasBiometric = false,
+  onBiometricUnlock,
+}: AppLockModalProps) {
   const { t } = useTranslation()
   const [pin, setPin] = useState('')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [lockoutRemaining, setLockoutRemaining] = useState<number | null>(null)
+  const [isBiometricPending, setIsBiometricPending] = useState(false)
+  const promptedOnOpenRef = useRef(false)
 
   // Countdown timer for lockout
   useEffect(() => {
@@ -23,8 +33,34 @@ export function AppLockModal({ isOpen, onUnlock }: AppLockModalProps) {
     return () => clearInterval(timer)
   }, [lockoutRemaining])
 
+  const triggerBiometric = useCallback(async () => {
+    if (!onBiometricUnlock || lockoutRemaining || isBiometricPending) return
+    setIsBiometricPending(true)
+    setErrorMessage(null)
+    try {
+      const ok = await onBiometricUnlock()
+      if (!ok) {
+        setErrorMessage(t('auth.biometricFallback', 'Biometric verification unavailable or cancelled. Enter PIN instead.'))
+      }
+    } finally {
+      setIsBiometricPending(false)
+    }
+  }, [onBiometricUnlock, lockoutRemaining, isBiometricPending, t])
+
+  useEffect(() => {
+    if (!isOpen) {
+      promptedOnOpenRef.current = false
+      return
+    }
+    if (hasBiometric && onBiometricUnlock && !lockoutRemaining && !promptedOnOpenRef.current) {
+      promptedOnOpenRef.current = true
+      void triggerBiometric()
+    }
+  }, [isOpen, hasBiometric, onBiometricUnlock, lockoutRemaining, triggerBiometric])
+
   const handleDigit = (digit: string) => {
     if (lockoutRemaining) return
+    lightTap()
     if (pin.length < 6) {
       const nextPin = pin + digit
       setPin(nextPin)
@@ -35,6 +71,7 @@ export function AppLockModal({ isOpen, onUnlock }: AppLockModalProps) {
   }
 
   const handleBackspace = () => {
+    lightTap()
     if (pin.length > 0) setPin(pin.slice(0, -1))
   }
 
@@ -45,6 +82,7 @@ export function AppLockModal({ isOpen, onUnlock }: AppLockModalProps) {
       setPin('')
       setErrorMessage(null)
     } else {
+      errorVibrate()
       setPin('')
       if (result.lockoutSeconds && result.lockoutSeconds > 0) {
         setLockoutRemaining(result.lockoutSeconds)
@@ -130,6 +168,21 @@ export function AppLockModal({ isOpen, onUnlock }: AppLockModalProps) {
             <Delete size={20} />
           </button>
         </div>
+
+        {hasBiometric && onBiometricUnlock && (
+          <Button
+            type="button"
+            variant="outline"
+            size="md"
+            isLoading={isBiometricPending}
+            disabled={Boolean(lockoutRemaining)}
+            leftIcon={<Fingerprint size={18} className="text-primary" />}
+            onClick={() => void triggerBiometric()}
+            className="w-full max-w-[260px]"
+          >
+            {t('auth.unlockWithBiometrics', 'Unlock with Biometrics')}
+          </Button>
+        )}
       </div>
     </div>
   )

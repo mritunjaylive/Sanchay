@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   accountSchema,
   transactionSchema,
+  transactionSplitSchema,
   categorySchema,
   budgetSchema,
   TABLES,
@@ -132,6 +133,24 @@ describe('@sanchay/shared — Schema Validation & Business Rules', () => {
       }
       const result = transactionSchema.safeParse(invalidAdjustment)
       expect(result.success).toBe(false)
+    })
+
+    it('validates transaction splits and rejects non-positive amounts', () => {
+      const validSplit = {
+        id: '66666666-6666-7666-8666-666666666666',
+        userId: '22222222-2222-7222-8222-222222222222',
+        transactionId: '11111111-1111-7111-8111-111111111111',
+        categoryId: '44444444-4444-7444-8444-444444444444',
+        amountMinor: 25000,
+        note: 'Groceries portion',
+        createdAt: '2026-10-01T10:00:00.000Z',
+        updatedAt: '2026-10-01T10:00:00.000Z',
+        deletedAt: null,
+        serverSeq: null,
+        version: 1,
+      }
+      expect(transactionSplitSchema.safeParse(validSplit).success).toBe(true)
+      expect(transactionSplitSchema.safeParse({ ...validSplit, amountMinor: 0 }).success).toBe(false)
     })
   })
 })

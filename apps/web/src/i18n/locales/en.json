@@ -31,7 +31,8 @@
     "plan": "Plan",
     "insights": "Insights",
     "moreFeatures": "More Features",
-    "navigation": "Navigation"
+    "navigation": "Navigation",
+    "shareTarget": "Share to Sanchay"
   },
   "home": {
     "goodMorning": "Good morning",
@@ -115,7 +116,9 @@
     "alreadyHaveAccount": "Already have an account?",
     "emailVerifiedTitle": "Email Verified!",
     "emailVerifiedBody": "Your email address has been verified successfully. You can now sign in to your account.",
-    "continueToSignIn": "Continue to Sign In"
+    "continueToSignIn": "Continue to Sign In",
+    "biometricFallback": "Biometric verification unavailable or cancelled. Enter PIN instead.",
+    "unlockWithBiometrics": "Unlock with Biometrics"
   },
   "transaction": {
     "income": "Income",
@@ -201,7 +204,27 @@
     "delete": "Delete transaction",
     "deleted": "Transaction deleted",
     "undo": "Undo",
-    "duplicate": "Duplicate"
+    "duplicate": "Duplicate",
+    "duplicated": "Transaction duplicated",
+    "selectDestinationAccount": "Select destination account",
+    "pasteSmsUpi": "Paste SMS / UPI",
+    "pasteSmsTitle": "Parse Bank SMS / UPI Message",
+    "pasteSmsDesc": "Paste a bank debit/credit SMS or UPI alert to auto-fill amount, merchant, account, and date offline.",
+    "applySms": "Parse & Fill",
+    "smsApplied": "Prefilled details from SMS/UPI message",
+    "smsNoDetails": "Could not detect transaction details in text",
+    "scanReceipt": "Scan Receipt",
+    "scanningReceipt": "Scanning…",
+    "receiptPreview": "Receipt preview",
+    "receiptAttached": "Receipt captured locally",
+    "ocrUnavailableNote": "On-device TextDetector unavailable in this browser; enter total manually.",
+    "ocrFailed": "Could not scan receipt image",
+    "split": "Split",
+    "splitRemaining": "Remaining to allocate",
+    "addSplitLine": "Add Split Category",
+    "splitMinRows": "Add at least 2 split lines",
+    "splitInvalidRow": "Each split needs a category and amount > 0",
+    "splitRemainingMustBeZero": "Split amounts must equal total transaction amount"
   },
   "account": {
     "kinds": {
@@ -307,7 +330,10 @@
     "select": "Select",
     "actions": "Quick Actions",
     "commandPlaceholder": "Type a command or search...",
-    "navigateWithArrows": "Use ↑ ↓ to navigate, Enter to select"
+    "navigateWithArrows": "Use ↑ ↓ to navigate, Enter to select",
+    "pullToSync": "Pull down to sync",
+    "releaseToSync": "Release to sync",
+    "syncing": "Syncing…"
   },
   "profile": {
     "editTitle": "Edit Profile",
@@ -467,7 +493,22 @@
     "lock1Hour": "1 hour",
     "lock2Hours": "2 hours",
     "lockOnRestart": "Only when app restarts",
-    "preferences": "Preferences"
+    "preferences": "Preferences",
+    "autoLockTimeout": "Auto-Lock Grace Period",
+    "autoLockDesc": "How soon Sanchay locks after leaving the app.",
+    "biometricLock": "Biometric Unlock",
+    "biometricActive": "Face ID / Fingerprint enabled alongside PIN fallback.",
+    "biometricInactive": "Use device biometrics to unlock Sanchay faster.",
+    "enableBiometric": "Enable",
+    "disableBiometric": "Disable",
+    "exportEncrypted": "Export Encrypted Backup (.sanchay.enc)",
+    "encryptedBackupTitle": "Create Encrypted Backup",
+    "encryptedBackupDesc": "Your backup is encrypted locally with AES-256-GCM using a key derived from your passphrase (PBKDF2 150,000 iterations). Do not lose this passphrase — it cannot be recovered.",
+    "backupPassphrase": "Backup Passphrase (min 8 chars)",
+    "confirmPassphrase": "Confirm Passphrase",
+    "passphraseMinLength": "Passphrase must be at least 8 characters.",
+    "passphraseMismatch": "Passphrases do not match.",
+    "downloadEncrypted": "Encrypt & Download"
   },
   "errors": {
     "required": "This field is required",
@@ -515,10 +556,31 @@
     "createGoal": "New Goal",
     "noGoals": "No active savings goals",
     "targetAmount": "Target Amount",
-    "targetDate": "Target Date (Optional)"
+    "targetDate": "Target Date (Optional)",
+    "sinkingFundMonthly": "Sinking fund",
+    "targetOverdue": "Target date passed",
+    "monthsLeft": "{{count}} months left"
+  },
+  "loans": {
+    "payoffSimulator": "Debt Payoff Simulator (Snowball vs Avalanche)",
+    "payoffSimulatorDesc": "Compare paying smallest balances first vs highest interest rate first.",
+    "extraPerMonth": "Extra",
+    "extraMonthlyPayment": "Extra monthly payment",
+    "snowball": "Debt Snowball",
+    "smallestFirst": "Smallest Balance First",
+    "avalanche": "Debt Avalanche",
+    "highestAprFirst": "Highest APR First",
+    "debtFreeBy": "Debt-free",
+    "interestSaved": "Interest saved"
   },
   "import": {
-    "title": "Data Import"
+    "title": "Data Import",
+    "decryptBackupTitle": "Decrypt Backup (.sanchay.enc)",
+    "decryptBackupDesc": "Enter the passphrase used when creating this encrypted backup.",
+    "decryptAndRestore": "Decrypt & Restore",
+    "decryptFailed": "Incorrect passphrase or corrupted encrypted backup file.",
+    "encryptedRestored": "Restored {{count}} records from encrypted backup",
+    "encryptedRestoreComplete": "Encrypted Backup Restored"
   },
   "calendar": {
     "title": "Financial Calendar"

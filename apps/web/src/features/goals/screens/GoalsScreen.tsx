@@ -5,9 +5,9 @@ import { db } from '../../../db/db'
 import { goalRepo } from '../../../db/repositories/goalRepo'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
-import { calculateGoalProgress } from '../../../domain/goals'
+import { calculateGoalProgress, calculateSinkingFundPlan } from '../../../domain/goals'
 import { accountBalance } from '../../../domain/balance'
-import { formatMoney, parseAmountToMinor } from '../../../lib/money'
+import { formatMoney, parseAmountToMinor, minorToDecimalString } from '../../../lib/money'
 import {
   Page,
   PageHeader,
@@ -176,6 +176,7 @@ export default function GoalsScreen() {
               linkedBal,
               todayStr,
             )
+            const sinkingPlan = calculateSinkingFundPlan(progress, todayStr)
 
             const isDone = progress.isCompleted
 
@@ -266,17 +267,42 @@ export default function GoalsScreen() {
                 {/* Bottom: Monthly Hint & Add Contribution Action */}
                 <div className="pt-3 border-t border-border/40 flex items-center justify-between gap-2 text-xs">
                   <div>
-                    {!isDone && progress.requiredMonthlySavingMinor ? (
-                      <span className="text-text-muted text-[11px]">
-                        Need{' '}
-                        <Amount
-                          minor={progress.requiredMonthlySavingMinor}
-                          currency={goal.currency}
-                          showSign={false}
-                          className="font-bold inline text-[11px] text-text"
-                        />
-                        /mo
-                      </span>
+                    {!isDone && sinkingPlan.requiredMonthlySavingMinor ? (
+                      <div className="space-y-0.5">
+                        <span className="text-text-muted text-[11px] block">
+                          {t('goals.sinkingFundMonthly', 'Sinking fund')}:{' '}
+                          <Amount
+                            minor={sinkingPlan.requiredMonthlySavingMinor}
+                            currency={goal.currency}
+                            showSign={false}
+                            className="font-bold inline text-[11px] text-text"
+                          />
+                          /mo
+                          {sinkingPlan.requiredWeeklySavingMinor ? (
+                            <>
+                              {' '}
+                              •{' '}
+                              <Amount
+                                minor={sinkingPlan.requiredWeeklySavingMinor}
+                                currency={goal.currency}
+                                showSign={false}
+                                className="font-semibold inline text-[11px] text-text-muted"
+                              />
+                              /wk
+                            </>
+                          ) : null}
+                        </span>
+                        {sinkingPlan.monthsRemaining !== null && (
+                          <span className="text-[10px] text-text-muted block">
+                            {sinkingPlan.status === 'overdue'
+                              ? t('goals.targetOverdue', 'Target date passed')
+                              : t('goals.monthsLeft', {
+                                  count: sinkingPlan.monthsRemaining,
+                                  defaultValue: `${sinkingPlan.monthsRemaining} months left`,
+                                })}
+                          </span>
+                        )}
+                      </div>
                     ) : (
                       <span className="text-text-muted text-[11px]">
                         {isDone ? 'Goal reached!' : `${formatMoney(progress.remainingMinor, goal.currency, locale)} left`}
@@ -291,6 +317,11 @@ export default function GoalsScreen() {
                       leftIcon={<Coins size={14} />}
                       onClick={() => {
                         setSelectedGoal(goal)
+                        if (sinkingPlan.requiredMonthlySavingMinor) {
+                          setContribAmountStr(
+                            minorToDecimalString(sinkingPlan.requiredMonthlySavingMinor, goal.currency),
+                          )
+                        }
                         setIsContributionOpen(true)
                       }}
                       className="text-xs font-semibold h-8"

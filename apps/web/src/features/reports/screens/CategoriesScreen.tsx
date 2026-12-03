@@ -53,6 +53,7 @@ export default function CategoriesScreen() {
 
   const transactions = useLiveQuery(() => db.transactions.filter((tx) => !tx.deletedAt).toArray(), [])
   const categories = useLiveQuery(() => db.categories.filter((c) => !c.deletedAt).toArray(), [])
+  const transactionSplits = useLiveQuery(() => db.transactionSplits.filter((s) => !s.deletedAt).toArray(), [])
 
   const categoryMap = useMemo(() => {
     const map = new Map<string, (typeof categories extends (infer U)[] | undefined ? U : never)>()
@@ -62,8 +63,8 @@ export default function CategoriesScreen() {
 
   const breakdown = useMemo(() => {
     if (!transactions || !categories) return []
-    return calculateCategoryBreakdown(transactions, categories, start, end, kind)
-  }, [transactions, categories, start, end, kind])
+    return calculateCategoryBreakdown(transactions, categories, start, end, kind, transactionSplits)
+  }, [transactions, categories, start, end, kind, transactionSplits])
 
   const totalAmount = useMemo(() => {
     return breakdown.reduce((sum, item) => sum + item.amountMinor, 0)

@@ -2,7 +2,9 @@
  * lib/crypto.ts — Cryptographic utilities for local PIN authentication.
  *
  * Implements:
- * - PBKDF2-HMAC-SHA-256 hashing via native Web Crypto API (310,000 iterations)
+ * - PBKDF2-HMAC-SHA-256 hashing via native Web Crypto API (310,000 iterations),
+ *   offloaded to a dedicated Web Worker when available
+ * - AES-256-GCM passphrase encryption/decryption for encrypted backups
  * - Constant-time hash comparison
  * - Automatic migration path from legacy SHA-256 (v1) to PBKDF2 (v2)
  * - Escalating lockout delay schedule
@@ -10,9 +12,71 @@
  * @see Sanchay_spec.md section 12.10, F-073
  */
 
+import type { CryptoWorkerRequest, CryptoWorkerResponse } from '../workers/crypto.worker'
+
 export const PBKDF2_ITERATIONS = 310_000
+export const BACKUP_PBKDF2_ITERATIONS = 150_000
 export const SALT_BYTES = 16
 export const HASH_BYTES = 32
+
+let cryptoWorkerInstance: Worker | null = null
+let cryptoWorkerFailed = false
+let workerReqId = 0
+const pendingWorkerRequests = new Map<
+  number,
+  { resolve: (value: string) => void; reject: (err: Error) => void }
+>()
+
+function getCryptoWorker(): Worker | null {
+  if (cryptoWorkerFailed || typeof Worker === 'undefined') return null
+  if (cryptoWorkerInstance) return cryptoWorkerInstance
+
+  try {
+    const worker = new Worker(new URL('../workers/crypto.worker.ts', import.meta.url), {
+      type: 'module',
+    })
+    worker.addEventListener('message', (event: MessageEvent<CryptoWorkerResponse>) => {
+      const resp = event.data
+      if (!resp || typeof resp.id !== 'number') return
+      const pending = pendingWorkerRequests.get(resp.id)
+      if (!pending) return
+      pendingWorkerRequests.delete(resp.id)
+      if (resp.ok) {
+        pending.resolve(resp.result)
+      } else {
+        pending.reject(new Error(resp.error))
+      }
+    })
+    worker.addEventListener('error', () => {
+      cryptoWorkerFailed = true
+      cryptoWorkerInstance = null
+      for (const [, pending] of pendingWorkerRequests) {
+        pending.reject(new Error('Crypto worker failed'))
+      }
+      pendingWorkerRequests.clear()
+    })
+    cryptoWorkerInstance = worker
+    return worker
+  } catch {
+    cryptoWorkerFailed = true
+    return null
+  }
+}
+
+async function runInCryptoWorker(
+  req:
+    | { op: 'hashPin'; pin: string; saltHex: string; iterations: number }
+    | { op: 'encryptText'; plaintext: string; passphrase: string; iterations: number }
+    | { op: 'decryptText'; packedBase64: string; passphrase: string },
+): Promise<string | null> {
+  const worker = getCryptoWorker()
+  if (!worker) return null
+  const id = ++workerReqId
+  return new Promise<string>((resolve, reject) => {
+    pendingWorkerRequests.set(id, { resolve, reject })
+    worker.postMessage({ ...req, id } as CryptoWorkerRequest)
+  }).catch(() => null)
+}
 
 export interface StoredPinV1 {
   salt: string
@@ -75,12 +139,21 @@ export function constantTimeEqual(a: string, b: string): boolean {
 
 /**
  * Computes PBKDF2-HMAC-SHA-256 hash of a PIN string (v2).
+ * Offloads to crypto.worker.ts when Web Workers are available.
  */
 export async function hashPin(
   pin: string,
   saltHex: string,
   iterations = PBKDF2_ITERATIONS,
 ): Promise<string> {
+  const workerResult = await runInCryptoWorker({
+    op: 'hashPin',
+    pin,
+    saltHex,
+    iterations,
+  })
+  if (workerResult !== null) return workerResult
+
   const encoder = new TextEncoder()
   const keyMaterial = await crypto.subtle.importKey(
     'raw',
@@ -103,6 +176,142 @@ export async function hashPin(
   )
 
   return bytesToHex(new Uint8Array(derivedBits))
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = ''
+  const chunkSize = 0x8000
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize))
+  }
+  return btoa(binary)
+}
+
+function base64ToBytes(b64: string): Uint8Array {
+  const binary = atob(b64)
+  const out = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) {
+    out[i] = binary.charCodeAt(i)
+  }
+  return out
+}
+
+async function deriveAesGcmKeyInline(
+  passphrase: string,
+  salt: Uint8Array,
+  iterations: number,
+  usage: KeyUsage[],
+): Promise<CryptoKey> {
+  const encoder = new TextEncoder()
+  const keyMaterial = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(passphrase),
+    { name: 'PBKDF2' },
+    false,
+    ['deriveKey'],
+  )
+  return crypto.subtle.deriveKey(
+    {
+      name: 'PBKDF2',
+      salt: salt as unknown as BufferSource,
+      iterations,
+      hash: 'SHA-256',
+    },
+    keyMaterial,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    usage,
+  )
+}
+
+/**
+ * Encrypts UTF-8 plaintext with PBKDF2 (>=100,000 iterations) + AES-256-GCM.
+ * Returns a JSON envelope string suitable for `.sanchay.enc` backup files.
+ */
+export async function encryptWithPassphrase(
+  plaintext: string,
+  passphrase: string,
+  iterations = BACKUP_PBKDF2_ITERATIONS,
+): Promise<string> {
+  const safeIterations = Math.max(100_000, iterations)
+  const workerResult = await runInCryptoWorker({
+    op: 'encryptText',
+    plaintext,
+    passphrase,
+    iterations: safeIterations,
+  })
+  if (workerResult !== null) return workerResult
+
+  const salt = new Uint8Array(16)
+  const iv = new Uint8Array(12)
+  crypto.getRandomValues(salt)
+  crypto.getRandomValues(iv)
+
+  const key = await deriveAesGcmKeyInline(passphrase, salt, safeIterations, ['encrypt'])
+  const encoded = new TextEncoder().encode(plaintext)
+  const ciphertext = await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv: iv as unknown as BufferSource },
+    key,
+    encoded,
+  )
+
+  return JSON.stringify({
+    v: 1,
+    alg: 'AES-256-GCM',
+    kdf: 'PBKDF2-SHA256',
+    iterations: safeIterations,
+    salt: bytesToBase64(salt),
+    iv: bytesToBase64(iv),
+    ct: bytesToBase64(new Uint8Array(ciphertext)),
+  })
+}
+
+/**
+ * Decrypts a JSON `.sanchay.enc` payload encrypted by `encryptWithPassphrase`.
+ */
+export async function decryptWithPassphrase(
+  packedJson: string,
+  passphrase: string,
+): Promise<string> {
+  const worker = getCryptoWorker()
+  if (worker) {
+    const id = ++workerReqId
+    return new Promise<string>((resolve, reject) => {
+      pendingWorkerRequests.set(id, { resolve, reject })
+      worker.postMessage({
+        id,
+        op: 'decryptText',
+        packedBase64: packedJson,
+        passphrase,
+      } as CryptoWorkerRequest)
+    })
+  }
+
+  const parsed = JSON.parse(packedJson) as {
+    v?: number
+    iterations?: number
+    salt?: string
+    iv?: string
+    ct?: string
+  }
+  if (!parsed || parsed.v !== 1 || !parsed.salt || !parsed.iv || !parsed.ct) {
+    throw new Error('Invalid encrypted backup format')
+  }
+  const salt = base64ToBytes(parsed.salt)
+  const iv = base64ToBytes(parsed.iv)
+  const ct = base64ToBytes(parsed.ct)
+  const iterations =
+    typeof parsed.iterations === 'number' && parsed.iterations >= 10_000
+      ? parsed.iterations
+      : BACKUP_PBKDF2_ITERATIONS
+
+  const key = await deriveAesGcmKeyInline(passphrase, salt, iterations, ['decrypt'])
+  const plainBuf = await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv: iv as unknown as BufferSource },
+    key,
+    ct as unknown as BufferSource,
+  )
+  return new TextDecoder().decode(plainBuf)
 }
 
 /**

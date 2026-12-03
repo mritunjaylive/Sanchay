@@ -17,7 +17,8 @@
  * @see FIX_PROMPTS.md Prompt 15
  */
 
-import initSqlJs, { type Database } from 'sql.js'
+import { type Database } from 'sql.js'
+import { loadSqlJs } from './wasmLoader'
 import * as fflate from 'fflate'
 import { CURRENCY_EXPONENTS } from '@sanchay/shared/currency'
 import { uuidv7 } from '../../../lib/ids'
@@ -254,10 +255,8 @@ export async function parseMmbak(
     }
   }
 
-  // 2. Initialize sql.js SQLite engine
-  const SQL = await initSqlJs({
-    locateFile: () => (typeof window !== 'undefined' ? '/sql-wasm.wasm' : undefined as unknown as string),
-  })
+  // 2. Initialize sql.js SQLite engine (with streaming WASM compilation in browser)
+  const SQL = await loadSqlJs()
   const sqlDb: Database = new SQL.Database(sqliteBytes)
 
   try {
@@ -649,7 +648,7 @@ export async function undoImportBatch(batchId: string): Promise<number> {
   const manifest = entry.value as { transactionIds: string[] }
   let deletedCount = 0
 
-  await db.transaction('rw', [db.transactions, db.outbox, db.kv], async () => {
+  await db.transaction('rw', [db.transactions, db.transactionSplits, db.outbox, db.kv], async () => {
     for (const id of manifest.transactionIds) {
       await transactionRepo.delete(id)
       deletedCount++

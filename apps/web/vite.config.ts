@@ -65,6 +65,31 @@ export default defineConfig({
             icons: [{ src: '/icons/shortcut-reports.png', sizes: '96x96' }],
           },
         ],
+        share_target: {
+          action: '/share-target',
+          method: 'POST',
+          enctype: 'multipart/form-data',
+          params: {
+            title: 'title',
+            text: 'text',
+            url: 'url',
+            files: [
+              {
+                name: 'files',
+                accept: [
+                  '.csv',
+                  'text/csv',
+                  '.mmbak',
+                  '.sqlite',
+                  '.db',
+                  '.enc',
+                  '.sanchay.enc',
+                  'image/*',
+                ],
+              },
+            ],
+          },
+        },
       },
       devOptions: {
         enabled: false,

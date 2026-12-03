@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 import { cleanupOutdatedCaches, precacheAndRoute } from 'workbox-precaching'
 import { NavigationRoute, registerRoute } from 'workbox-routing'
-import { StaleWhileRevalidate, CacheFirst } from 'workbox-strategies'
+import { CacheFirst } from 'workbox-strategies'
 import { ExpirationPlugin } from 'workbox-expiration'
 
 declare let self: ServiceWorkerGlobalScope
@@ -9,6 +9,47 @@ declare let self: ServiceWorkerGlobalScope
 // ── Precache app shell (injected by vite-plugin-pwa) ──
 precacheAndRoute(self.__WB_MANIFEST)
 cleanupOutdatedCaches()
+
+// ── Web Share Target POST handler (stores payload in Cache Storage & redirects) ──
+self.addEventListener('fetch', (event) => {
+  const url = new URL(event.request.url)
+  if (event.request.method === 'POST' && url.pathname === '/share-target') {
+    event.respondWith(
+      (async () => {
+        try {
+          const formData = await event.request.formData()
+          const cache = await caches.open('sanchay-share-target')
+          const title = String(formData.get('title') ?? '')
+          const text = String(formData.get('text') ?? '')
+          const sharedUrl = String(formData.get('url') ?? '')
+
+          await cache.put(
+            '/__share_payload.json',
+            new Response(JSON.stringify({ title, text, url: sharedUrl }), {
+              headers: { 'Content-Type': 'application/json' },
+            }),
+          )
+
+          const file = formData.get('files')
+          if (file instanceof File && file.size > 0) {
+            await cache.put(
+              '/__share_file',
+              new Response(file, {
+                headers: {
+                  'Content-Type': file.type || 'application/octet-stream',
+                  'X-Share-Filename': encodeURIComponent(file.name),
+                },
+              }),
+            )
+          }
+        } catch {
+          // Ignore malformed share payloads and still open target route
+        }
+        return Response.redirect('/share-target?source=sw', 303)
+      })(),
+    )
+  }
+})
 
 // ── Navigation fallback (SPA) ──
 registerRoute(
@@ -30,6 +71,20 @@ registerRoute(
       new ExpirationPlugin({
         maxEntries: 200,
         maxAgeSeconds: 30 * 24 * 60 * 60, // 30 days
+      }),
+    ],
+  }),
+)
+
+// ── Runtime cache: lazy-loaded SQLite WASM for backup imports (CacheFirst) ──
+registerRoute(
+  ({ url }: { url: URL }) => url.pathname.endsWith('/sql-wasm.wasm'),
+  new CacheFirst({
+    cacheName: 'sanchay-wasm',
+    plugins: [
+      new ExpirationPlugin({
+        maxEntries: 2,
+        maxAgeSeconds: 90 * 24 * 60 * 60, // 90 days
       }),
     ],
   }),
@@ -93,4 +148,24 @@ self.addEventListener('message', (event) => {
   if ((event.data as { type?: string }).type === 'SKIP_WAITING') {
     void self.skipWaiting()
   }
+})
+
+// ── Periodic Background Sync — notify active clients to trigger lightweight sync ──
+interface PeriodicSyncEvent extends ExtendableEvent {
+  readonly tag: string
+}
+
+self.addEventListener('periodicsync', (rawEvent) => {
+  const event = rawEvent as PeriodicSyncEvent
+  if (event.tag !== 'sanchay-background-sync') return
+
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: 'window', includeUncontrolled: true })
+      .then((clients) => {
+        for (const client of clients) {
+          client.postMessage({ type: 'PERIODIC_SYNC_TRIGGER' })
+        }
+      }),
+  )
 })

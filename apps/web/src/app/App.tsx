@@ -10,7 +10,14 @@ import { ToastContainer } from '../ui/Toast'
 
 export default function App() {
   const initialize = useAuthStore((s) => s.initialize)
-  const { isLocked, verifyAndUnlock, hasPin } = useAppLock()
+  const {
+    isLocked,
+    isAppHidden,
+    verifyAndUnlock,
+    hasPin,
+    hasBiometric,
+    verifyBiometricAndUnlock,
+  } = useAppLock()
   useRecurringScheduler()
 
   useEffect(() => {
@@ -20,13 +27,26 @@ export default function App() {
     })
   }, [initialize])
 
+  // Memory & screenshot hygiene: unmount sensitive routes when locked, and blur while hidden
+  const shouldHideSensitiveContent = hasPin && isLocked
+  const shouldPrivacyBlur = hasPin && isAppHidden && !isLocked
+
   return (
     <ThemeProvider>
-      <AppRouter />
+      {!shouldHideSensitiveContent && (
+        <div className={shouldPrivacyBlur ? 'blur-xl pointer-events-none select-none transition-all duration-75' : undefined}>
+          <AppRouter />
+        </div>
+      )}
       <PWAUpdateToast />
       <ToastContainer />
       {hasPin && (
-        <AppLockModal isOpen={isLocked} onUnlock={verifyAndUnlock} />
+        <AppLockModal
+          isOpen={isLocked}
+          onUnlock={verifyAndUnlock}
+          hasBiometric={hasBiometric}
+          onBiometricUnlock={verifyBiometricAndUnlock}
+        />
       )}
     </ThemeProvider>
   )

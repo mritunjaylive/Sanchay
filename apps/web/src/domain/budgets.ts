@@ -6,8 +6,9 @@
  * @see Sanchay_spec.md section 10.4
  */
 
-import type { Budget, Transaction } from '@sanchay/shared'
+import type { Budget, Transaction, TransactionSplit } from '@sanchay/shared'
 import { daysBetween, periodForLabel, subtractOneMonth } from './dates'
+import { groupActiveSplitsByTransaction, resolveCategoryAllocations } from './splits'
 
 /** Minimal category shape needed to resolve sub-category membership. */
 export interface CategoryRef {
@@ -72,6 +73,34 @@ export function getEffectiveBudget(
  * Rollover chains up to 12 months lookback:
  * carry = max(0, prev_budget + prev_carry - prev_spent)
  */
+export function calculateSpentForCategories(
+  transactions: Transaction[],
+  start: string,
+  end: string,
+  coveredCategories: Set<string> | null,
+  splitsByTx: Map<string, TransactionSplit[]>,
+): number {
+  let sum = 0
+  for (const tx of transactions) {
+    if (tx.deletedAt) continue
+    if (tx.type !== 'expense') continue
+    if (tx.occurredOn < start || tx.occurredOn > end) continue
+
+    if (!coveredCategories) {
+      sum += tx.baseAmountMinor ?? tx.amountMinor
+      continue
+    }
+
+    const allocations = resolveCategoryAllocations(tx, splitsByTx)
+    for (const alloc of allocations) {
+      if (alloc.categoryId && coveredCategories.has(alloc.categoryId)) {
+        sum += alloc.amountMinor
+      }
+    }
+  }
+  return sum
+}
+
 export function calculateRollover(
   budget: Budget,
   allBudgets: Budget[],
@@ -79,9 +108,11 @@ export function calculateRollover(
   targetMonth: string,
   monthStartDay = 1,
   categories?: CategoryRef[],
+  splits?: TransactionSplit[],
 ): number {
   if (!budget.rollover) return 0
   const covered = coveredCategoryIds(budget.categoryId, categories)
+  const splitsByTx = groupActiveSplitsByTransaction(splits)
 
   let currentCarry = 0
   const monthsToCheck: string[] = []
@@ -102,15 +133,7 @@ export function calculateRollover(
 
     // Calculate spent in month m
     const { start, end } = periodForLabel(m, monthStartDay)
-    const spent = allTransactions
-      .filter((tx) => {
-        if (tx.deletedAt) return false
-        if (tx.type !== 'expense') return false
-        if (tx.occurredOn < start || tx.occurredOn > end) return false
-        if (covered && (!tx.categoryId || !covered.has(tx.categoryId))) return false
-        return true
-      })
-      .reduce((sum, tx) => sum + (tx.baseAmountMinor ?? tx.amountMinor), 0)
+    const spent = calculateSpentForCategories(allTransactions, start, end, covered, splitsByTx)
 
     const available = eff.amountMinor + currentCarry
     currentCarry = Math.max(0, available - spent)
@@ -130,10 +153,12 @@ export function calculateBudgetStatus(
   monthStartDay = 1,
   todayStr: string,
   categories?: CategoryRef[],
+  splits?: TransactionSplit[],
 ): BudgetStatus {
   // The month label names the period that STARTS in that calendar month (works for any start day).
   const targetMonth = monthDateStr.substring(0, 7)
   const { start, end } = periodForLabel(targetMonth, monthStartDay)
+  const splitsByTx = groupActiveSplitsByTransaction(splits)
 
   const rolloverMinor = calculateRollover(
     budget,
@@ -142,20 +167,13 @@ export function calculateBudgetStatus(
     targetMonth,
     monthStartDay,
     categories,
+    splits,
   )
   const totalAllowedMinor = budget.amountMinor + rolloverMinor
 
-  // Category and subcategory matching
+  // Category and subcategory matching (with split attribution)
   const covered = coveredCategoryIds(budget.categoryId, categories)
-  const spentMinor = allTransactions
-    .filter((tx) => {
-      if (tx.deletedAt) return false
-      if (tx.type !== 'expense') return false
-      if (tx.occurredOn < start || tx.occurredOn > end) return false
-      if (covered && (!tx.categoryId || !covered.has(tx.categoryId))) return false
-      return true
-    })
-    .reduce((sum, tx) => sum + (tx.baseAmountMinor ?? tx.amountMinor), 0)
+  const spentMinor = calculateSpentForCategories(allTransactions, start, end, covered, splitsByTx)
 
   const remainingMinor = totalAllowedMinor - spentMinor
   const percentUsed = totalAllowedMinor > 0 ? (spentMinor / totalAllowedMinor) * 100 : 0

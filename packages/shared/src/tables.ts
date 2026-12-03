@@ -13,6 +13,7 @@ export const TABLES = [
   'goals',
   'transactions',
   'transaction_tags',
+  'transaction_splits',
   'attachments',
   'budgets',
   'goal_contributions',

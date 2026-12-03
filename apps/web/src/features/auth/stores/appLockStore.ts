@@ -22,10 +22,15 @@ import {
   type StoredPinV2,
   type LockoutState,
 } from '../../../lib/crypto'
+import {
+  enrollBiometricLock,
+  verifyBiometricUnlock,
+} from '../../../lib/webauthn'
 
 export const PIN_CONFIG_KEY = 'app_lock_pin_config'
 export const LOCKOUT_STATE_KEY = 'app_lock_attempt_state'
 export const LAST_HIDDEN_KEY = 'app_lock_last_hidden_at'
+export const BIOMETRIC_CREDENTIAL_KEY = 'app_lock_biometric_cred_id'
 
 export const AUTO_LOCK_OPTIONS: Array<{ value: number; labelKey: string; defaultLabel: string; isHighRisk?: boolean }> = [
   { value: 0, labelKey: 'settings.lockImmediately', defaultLabel: 'Immediately' },
@@ -61,7 +66,10 @@ async function recordFailedAttempt(
 
 export interface AppLockState {
   hasPin: boolean
+  hasBiometric: boolean
+  biometricCredentialId: string | null
   isLocked: boolean
+  isAppHidden: boolean
   autoLockMinutes: number
   failedAttempts: number
   lockoutUntil: number | null
@@ -70,6 +78,9 @@ export interface AppLockState {
   // Actions
   init: (clock?: () => number) => Promise<void>
   setPin: (pin: string, autoLockMinutes?: number) => Promise<void>
+  enableBiometric: (userLabel?: string) => Promise<{ success: boolean; error?: string }>
+  disableBiometric: () => Promise<void>
+  verifyBiometricAndUnlock: () => Promise<boolean>
   updateAutoLockMinutes: (
     newMinutes: number,
     currentPinForVerification?: string,
@@ -84,7 +95,10 @@ let _initialized = false
 
 export const useAppLockStore = create<AppLockState>((set, get) => ({
   hasPin: false,
+  hasBiometric: false,
+  biometricCredentialId: null,
   isLocked: false,
+  isAppHidden: false,
   autoLockMinutes: 5,
   failedAttempts: 0,
   lockoutUntil: null,
@@ -92,9 +106,10 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
 
   init: async (clock = Date.now) => {
     try {
-      const [pinEntry, lockoutEntry] = await Promise.all([
+      const [pinEntry, lockoutEntry, biometricEntry] = await Promise.all([
         db.kv.get(PIN_CONFIG_KEY),
         db.kv.get(LOCKOUT_STATE_KEY),
+        db.kv.get(BIOMETRIC_CREDENTIAL_KEY),
       ])
 
       const now = clock()
@@ -102,13 +117,24 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
       if (pinEntry?.value) {
         const config = pinEntry.value as StoredPinConfig
         const autoLockMinutes = config.autoLockMinutes ?? 5
+        const biometricCredId =
+          typeof biometricEntry?.value === 'string' && biometricEntry.value.length > 0
+            ? biometricEntry.value
+            : null
         set({
           hasPin: true,
+          hasBiometric: Boolean(biometricCredId),
+          biometricCredentialId: biometricCredId,
           isLocked: true, // Always lock on cold start if PIN is configured
           autoLockMinutes,
         })
       } else {
-        set({ hasPin: false, isLocked: false })
+        set({
+          hasPin: false,
+          hasBiometric: false,
+          biometricCredentialId: null,
+          isLocked: false,
+        })
       }
 
       if (lockoutEntry?.value) {
@@ -158,6 +184,7 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
     const now = clock()
 
     if (hidden) {
+      set({ isAppHidden: true })
       // Save last hidden timestamp
       await db.kv.put({ key: LAST_HIDDEN_KEY, value: now })
       if (autoLockMinutes === 0) {
@@ -165,6 +192,7 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
       }
     } else {
       // App became visible
+      set({ isAppHidden: false })
       if (isLocked) return
 
       if (autoLockMinutes === -1) {
@@ -213,6 +241,49 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
       failedAttempts: 0,
       lockoutUntil: null,
     })
+  },
+
+  enableBiometric: async (userLabel = 'Sanchay User') => {
+    if (!get().hasPin) {
+      return { success: false, error: 'pin_required_first' }
+    }
+    try {
+      const credId = await enrollBiometricLock(userLabel)
+      await db.kv.put({ key: BIOMETRIC_CREDENTIAL_KEY, value: credId })
+      set({ hasBiometric: true, biometricCredentialId: credId })
+      return { success: true }
+    } catch (err) {
+      return {
+        success: false,
+        error: err instanceof Error ? err.message : 'Biometric enrollment failed',
+      }
+    }
+  },
+
+  disableBiometric: async () => {
+    await db.kv.delete(BIOMETRIC_CREDENTIAL_KEY)
+    set({ hasBiometric: false, biometricCredentialId: null })
+  },
+
+  verifyBiometricAndUnlock: async () => {
+    const { biometricCredentialId, lockoutUntil } = get()
+    const now = Date.now()
+    if (!biometricCredentialId || (lockoutUntil && now < lockoutUntil)) {
+      return false
+    }
+    const verified = await verifyBiometricUnlock(biometricCredentialId)
+    if (verified) {
+      set({
+        isLocked: false,
+        failedAttempts: 0,
+        lockoutUntil: null,
+      })
+      await Promise.all([
+        db.kv.delete(LOCKOUT_STATE_KEY),
+        db.kv.delete(LAST_HIDDEN_KEY),
+      ])
+    }
+    return verified
   },
 
   updateAutoLockMinutes: async (newMinutes: number, currentPinForVerification?: string) => {
@@ -278,10 +349,13 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
       db.kv.delete(PIN_CONFIG_KEY),
       db.kv.delete(LOCKOUT_STATE_KEY),
       db.kv.delete(LAST_HIDDEN_KEY),
+      db.kv.delete(BIOMETRIC_CREDENTIAL_KEY),
     ])
 
     set({
       hasPin: false,
+      hasBiometric: false,
+      biometricCredentialId: null,
       isLocked: false,
       autoLockMinutes: 5,
       failedAttempts: 0,

@@ -23,15 +23,20 @@ export function Modal({
   size = 'md',
   className,
 }: ModalProps) {
-  useBackClose(isOpen, onClose)
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+
+  useBackClose(isOpen, () => onCloseRef.current())
   const dialogRef = useRef<HTMLDivElement>(null)
   const previousFocusRef = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
+    if (!isOpen) return
+
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         e.stopPropagation()
-        onClose()
+        onCloseRef.current()
         return
       }
 
@@ -57,31 +62,33 @@ export function Modal({
       }
     }
 
-    if (isOpen) {
-      previousFocusRef.current = document.activeElement as HTMLElement
-      document.body.style.overflow = 'hidden'
-      window.addEventListener('keydown', handleKeyDown)
+    previousFocusRef.current = document.activeElement as HTMLElement
+    document.body.style.overflow = 'hidden'
+    window.addEventListener('keydown', handleKeyDown)
 
-      setTimeout(() => {
-        const focusable = dialogRef.current?.querySelector<HTMLElement>(
-          'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])',
-        )
-        if (focusable) {
-          focusable.focus()
-        } else {
-          dialogRef.current?.focus()
-        }
-      }, 50)
-    }
+    const focusTimer = window.setTimeout(() => {
+      if (dialogRef.current && dialogRef.current.contains(document.activeElement)) {
+        return
+      }
+      const focusable = dialogRef.current?.querySelector<HTMLElement>(
+        'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      )
+      if (focusable) {
+        focusable.focus()
+      } else {
+        dialogRef.current?.focus()
+      }
+    }, 50)
 
     return () => {
+      window.clearTimeout(focusTimer)
       document.body.style.overflow = ''
       window.removeEventListener('keydown', handleKeyDown)
       if (previousFocusRef.current && typeof previousFocusRef.current.focus === 'function') {
         previousFocusRef.current.focus()
       }
     }
-  }, [isOpen, onClose])
+  }, [isOpen])
 
   if (!isOpen) return null
 

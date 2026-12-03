@@ -1,10 +1,11 @@
-import React from 'react'
+import React, { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { Transaction, Category, Account } from '@sanchay/shared'
 import { CategoryIcon, Amount } from '../../../ui'
-import { ArrowRight, Check } from 'lucide-react'
+import { ArrowRight, Check, Pencil, Copy, Trash2 } from 'lucide-react'
 import { cn } from '../../../lib/cn'
+import { lightTap, mediumTap } from '../../../lib/haptics'
 
 export interface TransactionRowProps {
   transaction: Transaction
@@ -15,9 +16,14 @@ export interface TransactionRowProps {
   isSelectMode?: boolean | undefined
   onSelect?: ((id: string, selected: boolean) => void) | undefined
   onClick?: (() => void) | undefined
+  onDelete?: ((transaction: Transaction) => void) | undefined
+  onDuplicate?: ((transaction: Transaction) => void) | undefined
   showDate?: boolean | undefined
   className?: string | undefined
 }
+
+const LEFT_ACTIONS_WIDTH = 132
+const RIGHT_ACTION_WIDTH = 88
 
 export function TransactionRow({
   transaction,
@@ -28,11 +34,18 @@ export function TransactionRow({
   isSelectMode = false,
   onSelect,
   onClick,
+  onDelete,
+  onDuplicate,
   showDate = false,
   className,
 }: TransactionRowProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const [swipeOffset, setSwipeOffset] = useState(0)
+  const [isSwiping, setIsSwiping] = useState(false)
+  const touchStartRef = useRef<{ x: number; y: number; startOffset: number } | null>(null)
+  const swipeAxisRef = useRef<'horizontal' | 'vertical' | null>(null)
+  const didSwipeRef = useRef(false)
 
   const isIncome = transaction.type === 'income'
   const isExpense = transaction.type === 'expense'
@@ -76,6 +89,16 @@ export function TransactionRow({
   }
 
   const handleClick = (e: React.MouseEvent) => {
+    if (didSwipeRef.current) {
+      didSwipeRef.current = false
+      e.preventDefault()
+      return
+    }
+    if (swipeOffset !== 0) {
+      e.preventDefault()
+      setSwipeOffset(0)
+      return
+    }
     if (isSelectMode) {
       e.preventDefault()
       onSelect?.(transaction.id, !selected)
@@ -88,24 +111,165 @@ export function TransactionRow({
     }
   }
 
+  const swipeEnabled = !isSelectMode && (Boolean(onDelete) || Boolean(onDuplicate))
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (!swipeEnabled || e.touches.length !== 1) return
+    const touch = e.touches[0]
+    if (!touch) return
+    touchStartRef.current = { x: touch.clientX, y: touch.clientY, startOffset: swipeOffset }
+    swipeAxisRef.current = null
+    didSwipeRef.current = false
+  }
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    const start = touchStartRef.current
+    if (!swipeEnabled || !start || e.touches.length !== 1) return
+    const touch = e.touches[0]
+    if (!touch) return
+
+    const dx = touch.clientX - start.x
+    const dy = touch.clientY - start.y
+
+    if (!swipeAxisRef.current) {
+      if (Math.hypot(dx, dy) < 12) return
+      // Require clear horizontal intent so vertical scrolling stays uninterrupted
+      if (Math.abs(dx) > Math.abs(dy) * 1.35 && Math.abs(dx) >= 14) {
+        swipeAxisRef.current = 'horizontal'
+        setIsSwiping(true)
+        didSwipeRef.current = true
+      } else {
+        swipeAxisRef.current = 'vertical'
+        touchStartRef.current = null
+        return
+      }
+    }
+
+    if (swipeAxisRef.current === 'horizontal') {
+      const nextRaw = start.startOffset + dx
+      const minBound = onDelete ? -RIGHT_ACTION_WIDTH - 24 : 0
+      const maxBound = LEFT_ACTIONS_WIDTH + 16
+      setSwipeOffset(Math.max(minBound, Math.min(maxBound, nextRaw)))
+    }
+  }
+
+  const handleTouchEnd = () => {
+    if (!touchStartRef.current) return
+    const axis = swipeAxisRef.current
+    touchStartRef.current = null
+    swipeAxisRef.current = null
+    setIsSwiping(false)
+
+    if (axis !== 'horizontal') return
+
+    if (onDelete && swipeOffset <= -(RIGHT_ACTION_WIDTH * 0.55)) {
+      lightTap()
+      setSwipeOffset(-RIGHT_ACTION_WIDTH)
+    } else if (swipeOffset >= LEFT_ACTIONS_WIDTH * 0.45) {
+      lightTap()
+      setSwipeOffset(LEFT_ACTIONS_WIDTH)
+    } else {
+      setSwipeOffset(0)
+    }
+  }
+
+  const triggerEdit = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    lightTap()
+    setSwipeOffset(0)
+    navigate(`/transactions/${transaction.id}`)
+  }
+
+  const triggerDuplicate = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    lightTap()
+    setSwipeOffset(0)
+    onDuplicate?.(transaction)
+  }
+
+  const triggerDelete = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    mediumTap()
+    setSwipeOffset(0)
+    onDelete?.(transaction)
+  }
+
   return (
     <div
-      role="button"
-      tabIndex={0}
-      onClick={handleClick}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault()
-          handleClick(e as unknown as React.MouseEvent)
-        }
-      }}
-      className={cn(
-        'group flex items-center justify-between gap-3 px-3 py-3 rounded-xl transition-all duration-150',
-        'hover:bg-surface-elevated/80 active:scale-[0.99] cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/40',
-        selected && 'bg-primary/10 hover:bg-primary/15',
-        className,
-      )}
+      data-swipe-row="true"
+      className={cn('relative overflow-hidden rounded-xl', className)}
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={handleTouchEnd}
     >
+      {/* Revealed Left Actions (on swipe right): Edit & Duplicate */}
+      {swipeOffset > 0 && (
+        <div
+          className="absolute inset-y-0 left-0 flex items-stretch"
+          style={{ width: `${LEFT_ACTIONS_WIDTH}px` }}
+        >
+          <button
+            type="button"
+            onClick={triggerEdit}
+            aria-label={t('common.edit', 'Edit')}
+            className="flex-1 flex flex-col items-center justify-center gap-0.5 bg-primary text-primary-foreground text-[11px] font-semibold px-2 touch-target"
+          >
+            <Pencil size={15} />
+            <span>{t('common.edit', 'Edit')}</span>
+          </button>
+          {onDuplicate && (
+            <button
+              type="button"
+              onClick={triggerDuplicate}
+              aria-label={t('transaction.duplicate', 'Duplicate')}
+              className="flex-1 flex flex-col items-center justify-center gap-0.5 bg-amber-500 text-white text-[11px] font-semibold px-2 touch-target"
+            >
+              <Copy size={15} />
+              <span>{t('transaction.duplicate', 'Duplicate')}</span>
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Revealed Right Action (on swipe left): Delete */}
+      {swipeOffset < 0 && onDelete && (
+        <div
+          className="absolute inset-y-0 right-0 flex items-stretch"
+          style={{ width: `${RIGHT_ACTION_WIDTH}px` }}
+        >
+          <button
+            type="button"
+            onClick={triggerDelete}
+            aria-label={t('common.delete', 'Delete')}
+            className="w-full flex flex-col items-center justify-center gap-0.5 bg-danger text-white text-[11px] font-semibold px-2 touch-target"
+          >
+            <Trash2 size={15} />
+            <span>{t('common.delete', 'Delete')}</span>
+          </button>
+        </div>
+      )}
+
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={handleClick}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            handleClick(e as unknown as React.MouseEvent)
+          }
+        }}
+        style={{
+          transform: swipeOffset !== 0 ? `translateX(${swipeOffset}px)` : undefined,
+        }}
+        className={cn(
+          'relative group flex items-center justify-between gap-3 px-3 py-3 rounded-xl bg-surface-elevated',
+          !isSwiping && 'transition-transform duration-200 ease-out',
+          'hover:bg-surface-overlay/70 active:scale-[0.99] cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/40',
+          selected && 'bg-primary/10 hover:bg-primary/15',
+        )}
+      >
       <div className="flex items-center gap-3 min-w-0">
         {isSelectMode && (
           <button
@@ -165,6 +329,7 @@ export function TransactionRow({
           className="text-sm font-bold block"
         />
       </div>
+    </div>
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import React, { Suspense, useState, useEffect } from 'react'
+import React, { Suspense, useState, useEffect, useRef } from 'react'
 import { Outlet, NavLink, useLocation, useMatches, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
@@ -34,6 +34,23 @@ import { CardSkeleton } from '../ui/Skeleton'
 import { useSettingsStore } from '../features/settings/stores/settingsStore'
 import { cn } from '../lib/cn'
 import { useBackExitGuard } from '../ui/useBackExitGuard'
+import { lightTap } from '../lib/haptics'
+
+const PRIMARY_TABS = ['/', '/transactions', '/budgets', '/reports/summary'] as const
+
+function hasHorizontalScrollableAncestor(target: HTMLElement | null, boundary: HTMLElement | null): boolean {
+  let el: HTMLElement | null = target
+  while (el && el !== boundary) {
+    if (el.scrollWidth > el.clientWidth + 4) {
+      const style = window.getComputedStyle(el)
+      if (style.overflowX === 'auto' || style.overflowX === 'scroll') {
+        return true
+      }
+    }
+    el = el.parentElement
+  }
+  return false
+}
 
 export function AppShell() {
   useBackExitGuard()
@@ -45,6 +62,8 @@ export function AppShell() {
 
   const [isMoreOpen, setIsMoreOpen] = useState(false)
   const [isCmdOpen, setIsCmdOpen] = useState(false)
+  const tabSwipeStartRef = useRef<{ x: number; y: number } | null>(null)
+  const mainRef = useRef<HTMLElement>(null)
 
   // Scroll to top and focus main on route change
   useEffect(() => {
@@ -76,6 +95,49 @@ export function AppShell() {
     (m) => (m.handle as { hideTabBar?: boolean } | undefined)?.hideTabBar === true,
   )
 
+  const currentTabIndex = PRIMARY_TABS.indexOf(
+    location.pathname as (typeof PRIMARY_TABS)[number],
+  )
+
+  const handleMainTouchStart = (e: React.TouchEvent<HTMLElement>) => {
+    if (currentTabIndex === -1 || hideTabBar || isMoreOpen || isCmdOpen || e.touches.length !== 1) {
+      tabSwipeStartRef.current = null
+      return
+    }
+    const target = e.target as HTMLElement | null
+    if (
+      target?.closest(
+        '[data-swipe-row="true"], [data-no-tab-swipe="true"], .recharts-wrapper, input, textarea, select, [role="slider"]',
+      ) ||
+      hasHorizontalScrollableAncestor(target, mainRef.current)
+    ) {
+      tabSwipeStartRef.current = null
+      return
+    }
+    const touch = e.touches[0]
+    if (!touch) return
+    tabSwipeStartRef.current = { x: touch.clientX, y: touch.clientY }
+  }
+
+  const handleMainTouchEnd = (e: React.TouchEvent<HTMLElement>) => {
+    const start = tabSwipeStartRef.current
+    tabSwipeStartRef.current = null
+    if (!start || currentTabIndex === -1 || e.changedTouches.length !== 1) return
+    const touch = e.changedTouches[0]
+    if (!touch) return
+
+    const dx = touch.clientX - start.x
+    const dy = touch.clientY - start.y
+    if (Math.abs(dx) < 64 || Math.abs(dx) <= Math.abs(dy) * 1.6) return
+
+    const nextIndex = dx < 0 ? currentTabIndex + 1 : currentTabIndex - 1
+    const nextPath = PRIMARY_TABS[nextIndex]
+    if (nextPath) {
+      lightTap()
+      navigate(nextPath, { replace: true })
+    }
+  }
+
   return (
     <div className="flex h-dvh overflow-hidden bg-surface">
       {/* Desktop Sidebar */}
@@ -93,8 +155,8 @@ export function AppShell() {
 
       {/* Main Content Area */}
       <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
-        {/* Header - Sticky with Blur */}
-        <header className="sticky top-0 z-30 flex items-center justify-between px-4 h-14 border-b border-border/80 bg-surface/85 backdrop-blur shrink-0 md:px-6">
+        {/* Header - Sticky with Blur + iOS safe-area top inset */}
+        <header className="sticky top-0 z-30 flex items-center justify-between px-4 min-h-[calc(3.5rem+env(safe-area-inset-top))] pt-safe border-b border-border/80 bg-surface/85 backdrop-blur shrink-0 md:px-6">
           <div className="flex items-center gap-3">
             {/* Mobile: App Logo & Name */}
             <div className="flex items-center gap-2.5 md:hidden">
@@ -136,8 +198,14 @@ export function AppShell() {
 
         {/* Scrollable Content — remove tab-bar padding when tab bar is hidden */}
         <main
+          ref={mainRef}
           id="main-content"
           tabIndex={-1}
+          onTouchStart={handleMainTouchStart}
+          onTouchEnd={handleMainTouchEnd}
+          onTouchCancel={() => {
+            tabSwipeStartRef.current = null
+          }}
           className={cn(
             'flex-1 overflow-y-auto outline-none scroll-pt-44',
             hideTabBar
@@ -161,8 +229,7 @@ export function AppShell() {
         {!hideTabBar && (
           <nav
             aria-label="Main navigation"
-            className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-border/80 bg-surface-elevated/90 backdrop-blur"
-            style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+            className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-border/80 bg-surface-elevated/90 backdrop-blur pb-safe-inset"
           >
             <div className="relative flex items-center justify-around h-16 px-2">
               <TabBarItem to="/" icon={<Home size={20} />} label={t('nav.home', 'Home')} end />
@@ -176,7 +243,10 @@ export function AppShell() {
               <div className="relative -top-5 flex flex-col items-center">
                 <button
                   type="button"
-                  onClick={() => navigate('/transactions/new')}
+                  onClick={() => {
+                    lightTap()
+                    navigate('/transactions/new')
+                  }}
                   aria-label={t('transactions.addTransaction', 'Add Transaction')}
                   className={cn(
                     'w-14 h-14 rounded-full flex items-center justify-center',

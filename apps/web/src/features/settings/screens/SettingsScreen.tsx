@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '../../auth/stores/authStore'
@@ -24,6 +24,9 @@ import {
 import { EditProfileModal } from '../../auth/components/EditProfileModal'
 import { fxService } from '../../fx/services/fxService'
 import { useAppLock } from '../../auth/hooks/useAppLock'
+import { AUTO_LOCK_OPTIONS } from '../../auth/stores/appLockStore'
+import { isPlatformBiometricAvailable } from '../../../lib/webauthn'
+import { collectFullBackupPayload, createEncryptedBackup } from '../../../lib/backup'
 import {
   Moon,
   Sun,
@@ -44,6 +47,8 @@ import {
   Database,
   Info,
   ChevronRight,
+  Fingerprint,
+  KeyRound,
 } from 'lucide-react'
 import type { Theme } from '@sanchay/shared'
 import type { Accent } from '../stores/settingsStore'
@@ -95,11 +100,59 @@ export default function SettingsScreen() {
     (user?.id ? localStorage.getItem(`sanchay_user_avatar_${user.id}`) : null) ||
     null
 
-  const { hasPin, setPin, removePin } = useAppLock()
+  const {
+    hasPin,
+    hasBiometric,
+    autoLockMinutes,
+    setPin,
+    removePin,
+    updateAutoLockMinutes,
+    enableBiometric,
+    disableBiometric,
+  } = useAppLock()
   const [isPinModalOpen, setIsPinModalOpen] = useState(false)
   const [newPin, setNewPin] = useState('')
   const [confirmPin, setConfirmPin] = useState('')
   const [pinError, setPinError] = useState<string | null>(null)
+  const [isBiometricSupported, setIsBiometricSupported] = useState(false)
+  const [biometricBusy, setBiometricBusy] = useState(false)
+
+  useEffect(() => {
+    void isPlatformBiometricAvailable().then(setIsBiometricSupported)
+  }, [])
+
+  const handleAutoLockChange = async (valueStr: string) => {
+    const nextMinutes = Number(valueStr)
+    const result = await updateAutoLockMinutes(nextMinutes)
+    if (!result.success && result.error === 'pin_required') {
+      const currentPin = window.prompt('Enter your current PIN to relax the auto-lock timeout:')
+      if (!currentPin) return
+      const retry = await updateAutoLockMinutes(nextMinutes, currentPin)
+      if (!retry.success) {
+        window.alert(
+          retry.error === 'locked_out'
+            ? 'Too many incorrect attempts. Please try again later.'
+            : 'Incorrect PIN. Auto-lock timeout unchanged.',
+        )
+      }
+    }
+  }
+
+  const handleToggleBiometric = async () => {
+    setBiometricBusy(true)
+    try {
+      if (hasBiometric) {
+        await disableBiometric()
+      } else {
+        const res = await enableBiometric(user?.email ?? 'Sanchay User')
+        if (!res.success && res.error) {
+          window.alert(res.error)
+        }
+      }
+    } finally {
+      setBiometricBusy(false)
+    }
+  }
 
   const handleSavePin = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -135,6 +188,11 @@ export default function SettingsScreen() {
 
   const { status: syncStatus, lastSyncAt, pendingCount } = useSyncStore()
   const [isExporting, setIsExporting] = useState(false)
+  const [isEncModalOpen, setIsEncModalOpen] = useState(false)
+  const [encPassphrase, setEncPassphrase] = useState('')
+  const [encConfirmPassphrase, setEncConfirmPassphrase] = useState('')
+  const [encError, setEncError] = useState<string | null>(null)
+  const [isEncExporting, setIsEncExporting] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   const [monthStartDay, setMonthStartDay] = useState(profile?.monthStartDay?.toString() ?? '1')
 
@@ -207,19 +265,7 @@ export default function SettingsScreen() {
   const handleFullExport = async () => {
     setIsExporting(true)
     try {
-      const data = {
-        exportedAt: new Date().toISOString(),
-        version: 1,
-        profiles: await db.profiles.toArray(),
-        accounts: await db.accounts.toArray(),
-        transactions: await db.transactions.toArray(),
-        categories: await db.categories.toArray(),
-        tags: await db.tags.toArray(),
-        budgets: await db.budgets.toArray(),
-        recurringRules: await db.recurringRules.toArray(),
-        goals: await db.goals.toArray(),
-      }
-
+      const data = await collectFullBackupPayload()
       const jsonStr = JSON.stringify(data, null, 2)
       const blob = new Blob([jsonStr], { type: 'application/json' })
       const url = URL.createObjectURL(blob)
@@ -230,6 +276,38 @@ export default function SettingsScreen() {
       URL.revokeObjectURL(url)
     } finally {
       setIsExporting(false)
+    }
+  }
+
+  const handleEncryptedExport = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setEncError(null)
+    if (encPassphrase.length < 8) {
+      setEncError(t('settings.passphraseMinLength', 'Passphrase must be at least 8 characters.'))
+      return
+    }
+    if (encPassphrase !== encConfirmPassphrase) {
+      setEncError(t('settings.passphraseMismatch', 'Passphrases do not match.'))
+      return
+    }
+
+    setIsEncExporting(true)
+    try {
+      const encryptedPayload = await createEncryptedBackup(encPassphrase)
+      const blob = new Blob([encryptedPayload], { type: 'application/octet-stream' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `sanchay-backup-${new Date().toISOString().substring(0, 10)}.sanchay.enc`
+      link.click()
+      URL.revokeObjectURL(url)
+      setIsEncModalOpen(false)
+      setEncPassphrase('')
+      setEncConfirmPassphrase('')
+    } catch (err) {
+      setEncError(err instanceof Error ? err.message : 'Failed to create encrypted backup')
+    } finally {
+      setIsEncExporting(false)
     }
   }
 
@@ -573,6 +651,58 @@ export default function SettingsScreen() {
                   )}
                 </div>
               </div>
+
+              {hasPin && (
+                <div className="space-y-4 p-4 bg-surface-elevated rounded-2xl border border-border/50">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <span className="text-sm font-bold text-text block">
+                        {t('settings.autoLockTimeout', 'Auto-Lock Grace Period')}
+                      </span>
+                      <span className="text-xs text-text-muted">
+                        {t('settings.autoLockDesc', 'How soon Sanchay locks after leaving the app.')}
+                      </span>
+                    </div>
+                    <Select
+                      aria-label={t('settings.autoLockTimeout', 'Auto-Lock Grace Period')}
+                      value={String(autoLockMinutes)}
+                      onChange={(e) => void handleAutoLockChange(e.target.value)}
+                      options={AUTO_LOCK_OPTIONS.map((opt) => ({
+                        value: String(opt.value),
+                        label: t(opt.labelKey, opt.defaultLabel),
+                      }))}
+                      className="sm:w-52"
+                    />
+                  </div>
+
+                  {isBiometricSupported && (
+                    <div className="flex items-center justify-between pt-3 border-t border-border/40">
+                      <div>
+                        <span className="text-sm font-bold text-text block">
+                          {t('settings.biometricLock', 'Biometric Unlock')}
+                        </span>
+                        <span className="text-xs text-text-muted">
+                          {hasBiometric
+                            ? t('settings.biometricActive', 'Face ID / Fingerprint enabled alongside PIN fallback.')
+                            : t('settings.biometricInactive', 'Use device biometrics to unlock Sanchay faster.')}
+                        </span>
+                      </div>
+                      <Button
+                        variant={hasBiometric ? 'danger' : 'outline'}
+                        size="sm"
+                        isLoading={biometricBusy}
+                        leftIcon={<Fingerprint size={14} />}
+                        onClick={() => void handleToggleBiometric()}
+                        className="h-8 text-xs"
+                      >
+                        {hasBiometric
+                          ? t('settings.disableBiometric', 'Disable')
+                          : t('settings.enableBiometric', 'Enable')}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
             </Card>
           )}
 
@@ -609,15 +739,31 @@ export default function SettingsScreen() {
                 </Button>
               </div>
 
-              <Button
-                variant="secondary"
-                className="w-full"
-                leftIcon={<Download size={16} />}
-                isLoading={isExporting}
-                onClick={handleFullExport}
-              >
-                {t('settings.exportAll', 'Export All Data as JSON Backup')}
-              </Button>
+              <div className="space-y-3">
+                <Button
+                  variant="primary"
+                  className="w-full"
+                  leftIcon={<KeyRound size={16} />}
+                  onClick={() => {
+                    setEncError(null)
+                    setEncPassphrase('')
+                    setEncConfirmPassphrase('')
+                    setIsEncModalOpen(true)
+                  }}
+                >
+                  {t('settings.exportEncrypted', 'Export Encrypted Backup (.sanchay.enc)')}
+                </Button>
+
+                <Button
+                  variant="secondary"
+                  className="w-full"
+                  leftIcon={<Download size={16} />}
+                  isLoading={isExporting}
+                  onClick={handleFullExport}
+                >
+                  {t('settings.exportAll', 'Export All Data as JSON Backup')}
+                </Button>
+              </div>
             </Card>
           )}
 
@@ -850,6 +996,55 @@ export default function SettingsScreen() {
             </Button>
             <Button type="submit" variant="primary">
               Save PIN
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Encrypted Backup Passphrase Modal */}
+      <Modal
+        isOpen={isEncModalOpen}
+        onClose={() => setIsEncModalOpen(false)}
+        title={t('settings.encryptedBackupTitle', 'Create Encrypted Backup')}
+      >
+        <form onSubmit={handleEncryptedExport} className="space-y-4">
+          <p className="text-xs text-text-muted leading-relaxed">
+            {t(
+              'settings.encryptedBackupDesc',
+              'Your backup is encrypted locally with AES-256-GCM using a key derived from your passphrase (PBKDF2 150,000 iterations). Do not lose this passphrase — it cannot be recovered.',
+            )}
+          </p>
+
+          {encError && (
+            <div className="p-3 bg-danger/10 border border-danger/20 rounded-xl text-xs text-danger font-medium">
+              {encError}
+            </div>
+          )}
+
+          <Input
+            type="password"
+            label={t('settings.backupPassphrase', 'Backup Passphrase (min 8 chars)')}
+            value={encPassphrase}
+            onChange={(e) => setEncPassphrase(e.target.value)}
+            minLength={8}
+            required
+          />
+
+          <Input
+            type="password"
+            label={t('settings.confirmPassphrase', 'Confirm Passphrase')}
+            value={encConfirmPassphrase}
+            onChange={(e) => setEncConfirmPassphrase(e.target.value)}
+            minLength={8}
+            required
+          />
+
+          <div className="flex justify-end gap-3 pt-3 border-t border-border">
+            <Button type="button" variant="outline" onClick={() => setIsEncModalOpen(false)}>
+              {t('common.cancel', 'Cancel')}
+            </Button>
+            <Button type="submit" variant="primary" isLoading={isEncExporting}>
+              {t('settings.downloadEncrypted', 'Encrypt & Download')}
             </Button>
           </div>
         </form>

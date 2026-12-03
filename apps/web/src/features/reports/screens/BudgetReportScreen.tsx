@@ -43,6 +43,7 @@ export default function BudgetReportScreen() {
   const allBudgets = useLiveQuery(() => db.budgets.filter((b) => !b.deletedAt).toArray(), [])
   const categories = useLiveQuery(() => db.categories.filter((c) => !c.deletedAt).toArray(), [])
   const transactions = useLiveQuery(() => db.transactions.filter((tx) => !tx.deletedAt).toArray(), [])
+  const transactionSplits = useLiveQuery(() => db.transactionSplits.filter((s) => !s.deletedAt).toArray(), [])
 
   const categoryMap = useMemo(() => {
     const map = new Map<string, string>()
@@ -72,9 +73,10 @@ export default function BudgetReportScreen() {
         monthStartDay,
         todayStr,
         categories ?? [],
+        transactionSplits ?? [],
       ),
     )
-  }, [allBudgets, transactions, categories, currentMonth, monthStartDay, todayStr])
+  }, [allBudgets, transactions, categories, transactionSplits, currentMonth, monthStartDay, todayStr])
 
   const chartData = useMemo(() => {
     return reports.map((item) => {

@@ -31,7 +31,8 @@
     "plan": "योजना",
     "insights": "विश्लेषण",
     "moreFeatures": "अन्य सुविधाएं",
-    "navigation": "नेविगेशन"
+    "navigation": "नेविगेशन",
+    "shareTarget": "Sanchay में साझा करें"
   },
   "home": {
     "goodMorning": "शुभ प्रभात",
@@ -115,7 +116,9 @@
     "alreadyHaveAccount": "क्या आपके पास पहले से एक खाता है?",
     "emailVerifiedTitle": "ईमेल सत्यापित हो गया!",
     "emailVerifiedBody": "आपका ईमेल पता सफलतापूर्वक सत्यापित हो गया है। अब आप अपने खाते में साइन इन कर सकते हैं।",
-    "continueToSignIn": "साइन इन करने के लिए जारी रखें"
+    "continueToSignIn": "साइन इन करने के लिए जारी रखें",
+    "biometricFallback": "बायोमेट्रिक सत्यापन उपलब्ध नहीं है या रद्द किया गया। पिन दर्ज करें।",
+    "unlockWithBiometrics": "बायोमेट्रिक्स से अनलॉक करें"
   },
   "profile": {
     "editTitle": "प्रोफ़ाइल संपादित करें",
@@ -216,7 +219,27 @@
     "delete": "लेन-देन हटाएं",
     "deleted": "लेन-देन हटाया गया",
     "undo": "पूर्ववत करें",
-    "duplicate": "डुप्लीकेट"
+    "duplicate": "डुप्लीकेट",
+    "duplicated": "लेन-देन डुप्लीकेट किया गया",
+    "selectDestinationAccount": "गंतव्य खाता चुनें",
+    "pasteSmsUpi": "SMS / UPI पेस्ट करें",
+    "pasteSmsTitle": "बैंक SMS / UPI संदेश पार्स करें",
+    "pasteSmsDesc": "राशि, व्यापारी, खाता और तारीख़ ऑफ़लाइन भरने के लिए बैंक SMS या UPI संदेश पेस्ट करें।",
+    "applySms": "पार्स करें और भरें",
+    "smsApplied": "SMS/UPI संदेश से विवरण भर दिया गया",
+    "smsNoDetails": "पाठ में लेन-देन का विवरण नहीं मिला",
+    "scanReceipt": "रसीद स्कैन करें",
+    "scanningReceipt": "स्कैन हो रहा है…",
+    "receiptPreview": "रसीद पूर्वावलोकन",
+    "receiptAttached": "रसीद स्थानीय रूप से सहेजी गई",
+    "ocrUnavailableNote": "इस ब्राउज़र में ऑन-डिवाइस टेक्स्ट डिटेक्टर उपलब्ध नहीं है; कृपया राशि स्वयं दर्ज करें।",
+    "ocrFailed": "रसीद छवि स्कैन नहीं हो सकी",
+    "split": "विभाजित करें",
+    "splitRemaining": "आवंटित करने के लिए शेष",
+    "addSplitLine": "विभाजन श्रेणी जोड़ें",
+    "splitMinRows": "कम से कम 2 विभाजन पंक्तियाँ जोड़ें",
+    "splitInvalidRow": "प्रत्येक विभाजन के लिए श्रेणी और 0 से अधिक राशि आवश्यक है",
+    "splitRemainingMustBeZero": "विभाजित राशियों का योग कुल लेन-देन राशि के बराबर होना चाहिए"
   },
   "account": {
     "kinds": {
@@ -322,7 +345,10 @@
     "select": "चुनें",
     "actions": "त्वरित कार्रवाइयां",
     "commandPlaceholder": "कमांड टाइप करें या खोजें...",
-    "navigateWithArrows": "नेविगेट करने के लिए ↑ ↓ का उपयोग करें, चुनने के लिए Enter दबाएं"
+    "navigateWithArrows": "नेविगेट करने के लिए ↑ ↓ का उपयोग करें, चुनने के लिए Enter दबाएं",
+    "pullToSync": "सिंक करने के लिए नीचे खींचें",
+    "releaseToSync": "सिंक करने के लिए छोड़ें",
+    "syncing": "सिंक हो रहा है…"
   },
   "sync": {
     "synced": "समन्वयित",
@@ -467,7 +493,22 @@
     "lock1Hour": "1 घंटा",
     "lock2Hours": "2 घंटे",
     "lockOnRestart": "केवल ऐप रीस्टार्ट होने पर",
-    "preferences": "प्राथमिकताएँ"
+    "preferences": "प्राथमिकताएँ",
+    "autoLockTimeout": "ऑटो-लॉक अवधि",
+    "autoLockDesc": "ऐप छोड़ने के कितनी देर बाद Sanchay लॉक हो।",
+    "biometricLock": "बायोमेट्रिक अनलॉक",
+    "biometricActive": "पिन फ़ॉलबैक के साथ Face ID / फ़िंगरप्रिंट सक्रिय है।",
+    "biometricInactive": "Sanchay को तेज़ी से अनलॉक करने के लिए डिवाइस बायोमेट्रिक्स का उपयोग करें।",
+    "enableBiometric": "सक्रिय करें",
+    "disableBiometric": "निष्क्रिय करें",
+    "exportEncrypted": "एन्क्रिप्टेड बैकअप डाउनलोड करें (.sanchay.enc)",
+    "encryptedBackupTitle": "एन्क्रिप्टेड बैकअप बनाएं",
+    "encryptedBackupDesc": "आपका बैकअप पासफ़्रेज़ (PBKDF2 150,000 राउंड) के साथ AES-256-GCM द्वारा स्थानीय रूप से एन्क्रिप्ट किया जाता है। इसे न खोएं।",
+    "backupPassphrase": "बैकअप पासफ़्रेज़ (न्यूनतम 8 अक्षर)",
+    "confirmPassphrase": "पासफ़्रेज़ की पुष्टि करें",
+    "passphraseMinLength": "पासफ़्रेज़ कम से कम 8 अक्षरों का होना चाहिए।",
+    "passphraseMismatch": "पासफ़्रेज़ मेल नहीं खाते।",
+    "downloadEncrypted": "एन्क्रिप्ट और डाउनलोड करें"
   },
   "errors": {
     "required": "यह फ़ील्ड आवश्यक है",
@@ -515,10 +556,31 @@
     "createGoal": "नया लक्ष्य",
     "noGoals": "कोई सक्रिय बचत लक्ष्य नहीं है",
     "targetAmount": "लक्ष्य राशि",
-    "targetDate": "लक्ष्य तिथि (वैकल्पिक)"
+    "targetDate": "लक्ष्य तिथि (वैकल्पिक)",
+    "sinkingFundMonthly": "सिंकिंग फ़ंड",
+    "targetOverdue": "लक्ष्य तिथि बीत चुकी है",
+    "monthsLeft": "{{count}} महीने शेष"
+  },
+  "loans": {
+    "payoffSimulator": "ऋण भुगतान सिम्युलेटर (स्नोबॉल बनाम एवलांच)",
+    "payoffSimulatorDesc": "सबसे कम शेष पहले बनाम सबसे अधिक ब्याज दर पहले चुकाने की तुलना करें।",
+    "extraPerMonth": "अतिरिक्त",
+    "extraMonthlyPayment": "मासिक अतिरिक्त भुगतान",
+    "snowball": "डेट स्नोबॉल",
+    "smallestFirst": "सबसे कम शेष पहले",
+    "avalanche": "डेट एवलांच",
+    "highestAprFirst": "सबसे अधिक ब्याज पहले",
+    "debtFreeBy": "ऋण-मुक्त",
+    "interestSaved": "ब्याज की बचत"
   },
   "import": {
-    "title": "डेटा आयात"
+    "title": "डेटा आयात",
+    "decryptBackupTitle": "बैकअप डिक्रिप्ट करें (.sanchay.enc)",
+    "decryptBackupDesc": "यह एन्क्रिप्टेड बैकअप बनाते समय उपयोग किया गया पासफ़्रेज़ दर्ज करें।",
+    "decryptAndRestore": "डिक्रिप्ट और पुनर्स्थापित करें",
+    "decryptFailed": "गलत पासफ़्रेज़ या दूषित एन्क्रिप्टेड बैकअप फ़ाइल।",
+    "encryptedRestored": "एन्क्रिप्टेड बैकअप से {{count}} रिकॉर्ड पुनर्स्थापित किए गए",
+    "encryptedRestoreComplete": "एन्क्रिप्टेड बैकअप पुनर्स्थापित"
   },
   "calendar": {
     "title": "वित्तीय कैलेंडर"

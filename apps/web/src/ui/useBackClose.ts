@@ -9,6 +9,8 @@ import { useEffect, useRef } from 'react'
 
 export function useBackClose(isOpen: boolean, onClose: () => void) {
   const isPushedRef = useRef(false)
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
 
   useEffect(() => {
     if (!isOpen) {
@@ -28,7 +30,7 @@ export function useBackClose(isOpen: boolean, onClose: () => void) {
     const handlePopState = () => {
       if (isPushedRef.current) {
         isPushedRef.current = false
-        onClose()
+        onCloseRef.current()
       }
     }
 
@@ -36,5 +38,5 @@ export function useBackClose(isOpen: boolean, onClose: () => void) {
     return () => {
       window.removeEventListener('popstate', handlePopState)
     }
-  }, [isOpen, onClose])
+  }, [isOpen])
 }

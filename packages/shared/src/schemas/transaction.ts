@@ -78,3 +78,11 @@ export const attachmentSchema = syncRowSchema.extend({
   uploadState: z.enum(['pending', 'uploaded']).default('pending'),
 })
 export type Attachment = z.infer<typeof attachmentSchema>
+
+export const transactionSplitSchema = syncRowSchema.extend({
+  transactionId: z.string().uuid(),
+  categoryId: z.string().uuid().nullable(),
+  amountMinor: z.number().int().positive(),
+  note: z.string().max(500).nullable(),
+})
+export type TransactionSplit = z.infer<typeof transactionSplitSchema>

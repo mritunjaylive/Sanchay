@@ -6,6 +6,7 @@ import {
   recordEmiTransactions,
   toBps,
   percentToBps,
+  comparePayoffStrategies,
 } from '../loans'
 import type { LoanTerms, Account } from '@sanchay/shared'
 
@@ -179,6 +180,36 @@ describe('domain/loans — Loan Amortization & EMI Calculations with Bps', () =>
       expect(res.interestTx.type).toBe('expense')
       expect(res.interestTx.accountId).toBe('bank-acc-1')
       expect(res.interestTx.amountMinor).toBe(100000)
+    })
+  })
+
+  describe('Debt Snowball vs Avalanche Simulator', () => {
+    it('saves more interest with Avalanche and pays smallest balance first with Snowball', () => {
+      const debts = [
+        {
+          id: 'small-low-apr',
+          name: 'Small Personal Loan',
+          balanceMinor: 500_000,
+          annualRateBps: 800,
+          minPaymentMinor: 50_000,
+        },
+        {
+          id: 'big-high-apr',
+          name: 'High APR Card Loan',
+          balanceMinor: 2_000_000,
+          annualRateBps: 2400,
+          minPaymentMinor: 100_000,
+        },
+      ]
+
+      const comparison = comparePayoffStrategies(debts, 50_000, '2026-01-01')
+
+      expect(comparison.avalanche.totalInterestMinor).toBeLessThan(
+        comparison.snowball.totalInterestMinor,
+      )
+      expect(comparison.avalanche.interestSavedMinor).toBeGreaterThan(0)
+      expect(comparison.snowball.payoffOrder[0]?.id).toBe('small-low-apr')
+      expect(comparison.avalanche.monthsSaved).toBeGreaterThan(0)
     })
   })
 })
