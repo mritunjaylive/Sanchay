@@ -11,8 +11,10 @@ import { parseMmbak, importMmbakBatch, undoImportBatch, type MmbakParseResult } 
 import {
   parseCsvText,
   inspectCsvAccounts,
+  inspectCsvCategories,
   importCsvBatch,
   type CsvAccountOverride,
+  type CsvCategoryOverride,
   type CsvColumnMapping,
   type CsvImportSummary,
 } from '../services/csvImporter'
@@ -50,6 +52,8 @@ export default function ImportScreen() {
   })
   const [targetAccountId, setTargetAccountId] = useState('')
   const [accountOverrides, setAccountOverrides] = useState<Record<string, CsvAccountOverride>>({})
+  const [categoryOverrides, setCategoryOverrides] = useState<Record<string, CsvCategoryOverride>>({})
+  const [showCategoryMapping, setShowCategoryMapping] = useState(false)
   const [isImportingCsv, setIsImportingCsv] = useState(false)
   const [csvSummary, setCsvSummary] = useState<CsvImportSummary | null>(null)
 
@@ -71,6 +75,7 @@ export default function ImportScreen() {
   const [isSuccess, setIsSuccess] = useState(false)
 
   const accounts = useLiveQuery(() => db.accounts.filter((a) => !a.deletedAt).toArray(), [])
+  const categories = useLiveQuery(() => db.categories.filter((c) => !c.deletedAt).toArray(), [])
 
   const processImportedFile = async (file: File) => {
     const lowerName = file.name.toLowerCase()
@@ -145,6 +150,8 @@ export default function ImportScreen() {
         setRows(parsed.rows)
         setCsvMapping(parsed.detectedMapping)
         setAccountOverrides({})
+        setCategoryOverrides({})
+        setShowCategoryMapping(false)
         setTargetAccountId(parsed.detectedMapping.accountCol !== '' ? '__auto__' : '')
       }
     }
@@ -180,6 +187,17 @@ export default function ImportScreen() {
     })
   }, [rows, csvMapping, accounts, baseCurrency])
 
+  const csvCategoryAnalysis = useMemo(() => {
+    if (rows.length === 0 || csvMapping.categoryCol === '') {
+      return []
+    }
+    return inspectCsvCategories({
+      rows,
+      mapping: csvMapping,
+      existingCategories: categories ?? [],
+    })
+  }, [rows, csvMapping, categories])
+
   // Execute CSV Import
   const handleCsvImport = async () => {
     const hasAccountColumn = csvMapping.accountCol !== ''
@@ -195,6 +213,7 @@ export default function ImportScreen() {
         baseCurrency,
         fallbackAccountId: targetAccountId,
         accountOverrides,
+        categoryOverrides,
       })
 
       setCsvSummary(summary)
@@ -641,6 +660,89 @@ export default function ImportScreen() {
                   </div>
                 </div>
               )}
+
+              {/* Category Auto-Creation & Mapping Section */}
+              {csvMapping.categoryCol !== '' && csvCategoryAnalysis.length > 0 && (() => {
+                const autoCreateCount = csvCategoryAnalysis.filter((c) => {
+                  const override = categoryOverrides[c.normKey]
+                  return (override?.targetCategoryId ?? (c.matchedCategoryId || '__create__')) === '__create__'
+                }).length
+                const matchedCount = csvCategoryAnalysis.length - autoCreateCount
+                return (
+                  <div className="pt-4 border-t border-border space-y-2.5">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div>
+                        <span className="text-xs font-bold text-text uppercase tracking-wider block">
+                          Category Mapping ({csvCategoryAnalysis.length} CSV categories)
+                        </span>
+                        <span className="text-[11px] text-text-muted">
+                          {matchedCount} matched existing · {autoCreateCount} will be auto-created on import
+                        </span>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setShowCategoryMapping((prev) => !prev)}
+                        className="text-xs h-8"
+                      >
+                        {showCategoryMapping ? 'Hide Categories' : `Review / Map (${csvCategoryAnalysis.length})`}
+                      </Button>
+                    </div>
+
+                    {showCategoryMapping && (
+                      <div className="max-h-72 overflow-y-auto divide-y divide-border/60 border border-border rounded-xl bg-surface">
+                        {csvCategoryAnalysis.map((cat) => {
+                          const override = categoryOverrides[cat.normKey]
+                          const effectiveTarget =
+                            override?.targetCategoryId ?? (cat.matchedCategoryId || '__create__')
+                          const sameKindCategories =
+                            categories?.filter((c) => c.kind === cat.kind) ?? []
+
+                          return (
+                            <div
+                              key={cat.normKey}
+                              className="p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className="text-xs font-semibold text-text truncate">
+                                  {cat.name}
+                                </span>
+                                <Badge variant="neutral" size="sm" className="text-[10px] capitalize">
+                                  {cat.kind}
+                                </Badge>
+                                <span className="text-[11px] text-text-muted">
+                                  {cat.rowCount} {cat.rowCount === 1 ? 'row' : 'rows'}
+                                </span>
+                              </div>
+
+                              <Select
+                                aria-label={`Map category ${cat.name} (${cat.kind})`}
+                                value={effectiveTarget}
+                                onChange={(e) => {
+                                  const nextTarget = e.target.value
+                                  setCategoryOverrides((prev) => ({
+                                    ...prev,
+                                    [cat.normKey]: { targetCategoryId: nextTarget },
+                                  }))
+                                }}
+                                options={[
+                                  { value: '__create__', label: `+ Auto-create "${cat.name}"` },
+                                  ...sameKindCategories.map((existing) => ({
+                                    value: existing.id,
+                                    label: `Map to: ${existing.name}`,
+                                  })),
+                                ]}
+                                className="w-52 shrink-0"
+                              />
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )
+              })()}
 
               {/* Preview table (first 5 rows) */}
               <div className="pt-4 border-t border-border">

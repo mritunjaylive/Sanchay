@@ -10,6 +10,8 @@ import type { Account, Transaction } from '@sanchay/shared'
 import { accountBalance } from './balance'
 import { todayLocal } from './dates'
 
+export const UNBILLED_OPENING_NOTE = 'Unbilled balance prior to setup'
+
 export interface CreditCardSummary {
   account: Account
   creditLimitMinor: number | null
@@ -97,13 +99,18 @@ export function getCreditCardSummary(
     utilizationPercent = Math.min(100, Math.round((owedMinor / creditLimitMinor) * 1000) / 10)
   }
 
+  const isOpeningUnbilledTx = (tx: Transaction) =>
+    tx.type === 'adjustment' &&
+    tx.adjustmentSign === '-' &&
+    tx.note === UNBILLED_OPENING_NOTE
+
   const dates = getCardStatementDates(account, todayStr)
   let statementAmountDueMinor = owedMinor
 
   if (dates) {
     // Statement amount due = balance owed at statement date minus payments made after statement date
     const txUpToStatement = transactions.filter(
-      (tx) => !tx.deletedAt && tx.occurredOn <= dates.lastStatementDate,
+      (tx) => !tx.deletedAt && tx.occurredOn <= dates.lastStatementDate && !isOpeningUnbilledTx(tx),
     )
     const balanceAtStatement = accountBalance(account, txUpToStatement)
     const statementOwed = balanceAtStatement < 0 ? Math.abs(balanceAtStatement) : 0
@@ -122,6 +129,21 @@ export function getCreditCardSummary(
       }, 0)
 
     statementAmountDueMinor = Math.max(0, statementOwed - paymentsAfterStatement)
+  } else if (transactions.some((tx) => !tx.deletedAt && isOpeningUnbilledTx(tx))) {
+    // Explicit opening billed (openingBalanceMinor) vs unbilled adjustment without cycle dates
+    const initialBilledOwed = account.openingBalanceMinor < 0 ? Math.abs(account.openingBalanceMinor) : 0
+    const paymentsSinceOpening = transactions
+      .filter((tx) => !tx.deletedAt && tx.occurredOn >= account.openingDate)
+      .reduce((sum, tx) => {
+        if (tx.type === 'transfer' && tx.toAccountId === account.id) {
+          return sum + (tx.toAmountMinor ?? tx.amountMinor)
+        }
+        if (tx.accountId === account.id && tx.type === 'adjustment' && tx.adjustmentSign === '+') {
+          return sum + tx.amountMinor
+        }
+        return sum
+      }, 0)
+    statementAmountDueMinor = Math.min(owedMinor, Math.max(0, initialBilledOwed - paymentsSinceOpening))
   }
 
   return {

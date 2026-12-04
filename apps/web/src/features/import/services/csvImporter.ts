@@ -1,4 +1,4 @@
-import type { Account, AccountKind, CategoryKind, TransactionType } from '@sanchay/shared'
+import type { Account, AccountKind, Category, CategoryKind, TransactionType } from '@sanchay/shared'
 import { db } from '../../../db/db'
 import { accountRepo } from '../../../db/repositories/accountRepo'
 import { categoryRepo, tagRepo, cleanEntityName } from '../../../db/repositories/categoryRepo'
@@ -39,6 +39,18 @@ export interface DetectedCsvAccount {
 export interface CsvAccountOverride {
   targetAccountId: string // '__create__' or existing Account ID
   createKind: AccountKind
+}
+
+export interface DetectedCsvCategory {
+  normKey: string // `${kind}:${normalizedName}`
+  name: string
+  kind: CategoryKind
+  rowCount: number
+  matchedCategoryId: string | null
+}
+
+export interface CsvCategoryOverride {
+  targetCategoryId: string // '__create__' or existing Category ID
 }
 
 export interface CsvImportSummary {
@@ -94,14 +106,106 @@ export function parseCsvLine(line: string, delimiter: ',' | ';' | '\t' = ','): s
   return cols
 }
 
+/**
+ * Splits full CSV/TSV text into records following RFC 4180 quoting rules,
+ * preserving newlines inside quoted fields.
+ */
+function parseCsvRecords(text: string, delimiter: ',' | ';' | '\t'): string[][] {
+  const records: string[][] = []
+  let row: string[] = []
+  let current = ''
+  let inQuotes = false
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]!
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') {
+          current += '"'
+          i++
+        } else {
+          inQuotes = false
+        }
+      } else {
+        current += ch
+      }
+    } else if (ch === '"') {
+      inQuotes = true
+    } else if (ch === delimiter) {
+      row.push(current.trim())
+      current = ''
+    } else if (ch === '\r' || ch === '\n') {
+      if (ch === '\r' && text[i + 1] === '\n') i++
+      row.push(current.trim())
+      current = ''
+      if (row.some((cell) => cell !== '')) {
+        records.push(row)
+      }
+      row = []
+    } else {
+      current += ch
+    }
+  }
+
+  if (current !== '' || row.length > 0) {
+    row.push(current.trim())
+    if (row.some((cell) => cell !== '')) {
+      records.push(row)
+    }
+  }
+
+  return records
+}
+
+function isLikelyDateCell(val: string): boolean {
+  const s = val.trim().split(/\s+/)[0] ?? ''
+  return (
+    /^\d{4}[-/]\d{1,2}[-/]\d{1,2}$/.test(s) ||
+    /^\d{1,2}[-/]\d{1,2}[-/]\d{4}$/.test(s)
+  )
+}
+
+function isLikelyTimeCell(val: string): boolean {
+  return /^\d{1,2}:\d{2}(?::\d{2})?(?:\s*(?:AM|PM))?$/i.test(val.trim())
+}
+
+/**
+ * Recovers rows concatenated onto a single line when trailing optional columns
+ * (such as an empty Tag column) lost their newline separator between records.
+ */
+function recoverConcatenatedRow(cells: string[], headerCount: number): string[][] {
+  if (headerCount < 4 || cells.length <= headerCount) return [cells]
+
+  const recovered: string[][] = []
+  let current: string[] = []
+
+  for (let i = 0; i < cells.length; i++) {
+    const cell = cells[i]!
+    const nextCell = i + 1 < cells.length ? cells[i + 1]! : ''
+    const hasBoundaryTokens =
+      isLikelyDateCell(cell) &&
+      (isLikelyTimeCell(nextCell) || current.length >= headerCount - 1)
+
+    if (current.length >= headerCount - 2 && hasBoundaryTokens) {
+      while (current.length < headerCount) current.push('')
+      recovered.push(current)
+      current = []
+    }
+    current.push(cell)
+  }
+
+  if (current.length > 0) {
+    while (current.length < headerCount) current.push('')
+    recovered.push(current)
+  }
+
+  return recovered
+}
+
 export function parseCsvText(rawText: string): CsvParseResult {
   const text = rawText.replace(/^\uFEFF/, '')
-  const lines = text
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean)
-
-  if (lines.length === 0) {
+  const firstLine = text.split(/\r?\n/).find((l) => l.trim().length > 0)
+  if (!firstLine) {
     return {
       headers: [],
       rows: [],
@@ -109,9 +213,21 @@ export function parseCsvText(rawText: string): CsvParseResult {
     }
   }
 
-  const delimiter = detectCsvDelimiter(lines[0]!)
-  const headers = parseCsvLine(lines[0]!, delimiter)
-  const rows = lines.slice(1).map((line) => parseCsvLine(line, delimiter))
+  const delimiter = detectCsvDelimiter(firstLine)
+  const rawRecords = parseCsvRecords(text, delimiter)
+  if (rawRecords.length === 0) {
+    return {
+      headers: [],
+      rows: [],
+      detectedMapping: detectCsvColumns([]),
+    }
+  }
+
+  const headers = rawRecords[0]!
+  const rows = rawRecords
+    .slice(1)
+    .flatMap((record) => recoverConcatenatedRow(record, headers.length))
+
   return {
     headers,
     rows,
@@ -202,8 +318,8 @@ export function inferAccountKind(name: string, isCreditPaymentTarget = false): A
   ) {
     return 'pay_later'
   }
+  if (lower.includes('cash')) return 'cash'
   if (
-    isCreditPaymentTarget ||
     lower.includes('credit card') ||
     /\bcc\b/.test(lower) ||
     lower.includes('rupay') ||
@@ -222,7 +338,6 @@ export function inferAccountKind(name: string, isCreditPaymentTarget = false): A
   ) {
     return 'credit_card'
   }
-  if (lower.includes('cash')) return 'cash'
   if (
     lower.includes('wallet') ||
     lower.includes('amazonpay') ||
@@ -237,6 +352,9 @@ export function inferAccountKind(name: string, isCreditPaymentTarget = false): A
     lower.includes('upi')
   ) {
     return 'wallet'
+  }
+  if (isCreditPaymentTarget) {
+    return 'credit_card'
   }
   if (lower.includes('saving')) return 'savings'
   if (lower.includes('invest') || lower.includes('demat') || lower.includes('mutual') || /\bmf\b/.test(lower)) {
@@ -269,8 +387,6 @@ export function inspectCsvAccounts(params: {
   const typeIdx = colIndex(mapping.typeCol)
   const curIdx = colIndex(mapping.currencyCol)
   const catIdx = colIndex(mapping.categoryCol)
-  const payeeIdx = colIndex(mapping.payeeCol)
-  const noteIdx = colIndex(mapping.noteCol)
 
   const existingByNorm = new Map(
     existingAccounts.filter((a) => !a.deletedAt).map((a) => [cleanEntityName(a.name).toLowerCase(), a]),
@@ -283,13 +399,12 @@ export function inspectCsvAccounts(params: {
       rowCount: number
       currency: string
       isCreditTarget: boolean
-      isPayLaterTarget: boolean
     }
   >()
 
   let hasBlankSourceAccountRows = false
 
-  const touch = (rawName: string, currency: string, creditTarget = false, payLaterTarget = false) => {
+  const touch = (rawName: string, currency: string, creditTarget = false) => {
     const cleaned = cleanEntityName(rawName)
     if (!cleaned) return
     const norm = cleaned.toLowerCase()
@@ -297,7 +412,6 @@ export function inspectCsvAccounts(params: {
     if (prev) {
       prev.rowCount += 1
       if (creditTarget) prev.isCreditTarget = true
-      if (payLaterTarget) prev.isPayLaterTarget = true
       if (!prev.currency && currency) prev.currency = currency
     } else {
       map.set(norm, {
@@ -305,7 +419,6 @@ export function inspectCsvAccounts(params: {
         rowCount: 1,
         currency: currency || baseCurrency,
         isCreditTarget: creditTarget,
-        isPayLaterTarget: payLaterTarget,
       })
     }
   }
@@ -314,29 +427,19 @@ export function inspectCsvAccounts(params: {
     const rawCurrency = curIdx !== null ? (row[curIdx] ?? '').trim().toUpperCase() : ''
     const txType = typeIdx !== null ? normalizeCsvType(row[typeIdx] ?? '') : 'expense'
     const cat = catIdx !== null ? cleanEntityName(row[catIdx] ?? '').toLowerCase() : ''
-    const payee = payeeIdx !== null ? cleanEntityName(row[payeeIdx] ?? '').toLowerCase() : ''
-    const note = noteIdx !== null ? (row[noteIdx] ?? '').trim().toLowerCase() : ''
-    const combinedContext = `${cat} ${payee} ${note}`
 
     const rawAccount = accIdx !== null ? row[accIdx] ?? '' : ''
     if (accIdx !== null && !cleanEntityName(rawAccount)) {
       hasBlankSourceAccountRows = true
     } else if (accIdx !== null) {
-      const sourceIsCredit =
-        combinedContext.includes('cc to savings') || combinedContext.includes('credit card')
-      touch(rawAccount, rawCurrency || baseCurrency, sourceIsCredit, false)
+      touch(rawAccount, rawCurrency || baseCurrency, false)
     }
 
     if (txType === 'transfer' && toAccIdx !== null) {
       const rawTo = row[toAccIdx] ?? ''
       if (cleanEntityName(rawTo)) {
-        const destIsCredit =
-          cat === 'cc bill' ||
-          combinedContext.includes('cc bill') ||
-          combinedContext.includes('credit card')
-        const destIsPayLater =
-          combinedContext.includes('pay later') || combinedContext.includes('paylater')
-        touch(rawTo, rawCurrency || baseCurrency, destIsCredit, destIsPayLater)
+        const destIsCredit = cat === 'cc bill' || cat === 'credit card bill'
+        touch(rawTo, rawCurrency || baseCurrency, destIsCredit)
       }
     }
   }
@@ -344,9 +447,7 @@ export function inspectCsvAccounts(params: {
   const accounts: DetectedCsvAccount[] = Array.from(map.entries())
     .map(([normKey, info]) => {
       const matched = existingByNorm.get(normKey)
-      const suggestedKind: AccountKind = info.isPayLaterTarget
-        ? 'pay_later'
-        : inferAccountKind(info.name, info.isCreditTarget)
+      const suggestedKind = inferAccountKind(info.name, info.isCreditTarget)
       return {
         normKey,
         name: info.name,
@@ -361,6 +462,61 @@ export function inspectCsvAccounts(params: {
   return { accounts, hasBlankSourceAccountRows }
 }
 
+export function inspectCsvCategories(params: {
+  rows: string[][]
+  mapping: CsvColumnMapping
+  existingCategories: Category[]
+}): DetectedCsvCategory[] {
+  const { rows, mapping, existingCategories } = params
+  const catIdx = colIndex(mapping.categoryCol)
+  const typeIdx = colIndex(mapping.typeCol)
+  const accIdx = colIndex(mapping.accountCol)
+  const toAccIdx = colIndex(mapping.toAccountCol)
+  if (catIdx === null) return []
+
+  const existingByKey = new Map(
+    existingCategories
+      .filter((c) => !c.deletedAt)
+      .map((c) => [`${c.kind}:${cleanEntityName(c.name).toLowerCase()}`, c]),
+  )
+
+  const map = new Map<string, { name: string; kind: CategoryKind; rowCount: number }>()
+
+  for (const row of rows) {
+    const cleaned = cleanEntityName(row[catIdx] ?? '')
+    if (!cleaned) continue
+
+    let txType = typeIdx !== null ? normalizeCsvType(row[typeIdx] ?? '') : 'expense'
+    if (txType === 'transfer') {
+      const fromAcc = accIdx !== null ? cleanEntityName(row[accIdx] ?? '').toLowerCase() : ''
+      const toAcc = toAccIdx !== null ? cleanEntityName(row[toAccIdx] ?? '').toLowerCase() : ''
+      if (!toAcc || (fromAcc && fromAcc === toAcc)) {
+        txType = 'expense'
+      }
+    }
+    if (txType !== 'expense' && txType !== 'income' && txType !== 'transfer') continue
+
+    const kind = txType as CategoryKind
+    const normKey = `${kind}:${cleaned.toLowerCase()}`
+    const prev = map.get(normKey)
+    if (prev) {
+      prev.rowCount += 1
+    } else {
+      map.set(normKey, { name: cleaned, kind, rowCount: 1 })
+    }
+  }
+
+  return Array.from(map.entries())
+    .map(([normKey, info]) => ({
+      normKey,
+      name: info.name,
+      kind: info.kind,
+      rowCount: info.rowCount,
+      matchedCategoryId: existingByKey.get(normKey)?.id ?? null,
+    }))
+    .sort((a, b) => b.rowCount - a.rowCount || a.name.localeCompare(b.name))
+}
+
 export async function importCsvBatch(params: {
   rows: string[][]
   mapping: CsvColumnMapping
@@ -368,8 +524,9 @@ export async function importCsvBatch(params: {
   baseCurrency: string
   fallbackAccountId?: string
   accountOverrides?: Record<string, CsvAccountOverride>
+  categoryOverrides?: Record<string, CsvCategoryOverride>
 }): Promise<CsvImportSummary> {
-  const { rows, mapping, userId, baseCurrency, fallbackAccountId, accountOverrides } = params
+  const { rows, mapping, userId, baseCurrency, fallbackAccountId, accountOverrides, categoryOverrides } = params
   const batchId = crypto.randomUUID()
   const fallbackToday = todayLocal()
 
@@ -467,9 +624,11 @@ export async function importCsvBatch(params: {
     return created
   }
 
-  // Snapshot counts before resolving categories/tags to track newly created ones cleanly
+  // Snapshot counts and memoize categories/tags across thousands of imported rows
   const beforeCatCount = await db.categories.filter((c) => !c.deletedAt).count()
   const beforeTagCount = await db.tags.filter((tg) => !tg.deletedAt).count()
+  const categoryCache = new Map<string, string>()
+  const tagCache = new Map<string, string>()
 
   const createdIds: string[] = []
   const overrideFallbackId = fallbackAccountId && fallbackAccountId !== '__auto__' ? fallbackAccountId : undefined
@@ -525,8 +684,20 @@ export async function importCsvBatch(params: {
 
     let categoryId: string | null = null
     if (cleanedCatName && (txType === 'expense' || txType === 'income' || txType === 'transfer')) {
-      const cat = await categoryRepo.findOrCreate(userId, txType as CategoryKind, cleanedCatName)
-      categoryId = cat.id
+      const cacheKey = `${txType}:${cleanedCatName.toLowerCase()}`
+      const catOverride = categoryOverrides?.[cacheKey]
+      if (catOverride && catOverride.targetCategoryId && catOverride.targetCategoryId !== '__create__') {
+        categoryId = catOverride.targetCategoryId
+      } else {
+        const cachedCatId = categoryCache.get(cacheKey)
+        if (cachedCatId) {
+          categoryId = cachedCatId
+        } else {
+          const cat = await categoryRepo.findOrCreate(userId, txType as CategoryKind, cleanedCatName)
+          categoryId = cat.id
+          categoryCache.set(cacheKey, cat.id)
+        }
+      }
     }
 
     const rawTagVal = tagIdx !== null ? row[tagIdx] ?? '' : ''
@@ -537,8 +708,14 @@ export async function importCsvBatch(params: {
         .map((p) => cleanEntityName(p))
         .filter(Boolean)
       for (const tagName of parts) {
-        const tag = await tagRepo.findOrCreate(userId, tagName)
-        if (!tagIds.includes(tag.id)) tagIds.push(tag.id)
+        const tagKey = tagName.toLowerCase()
+        let tagId = tagCache.get(tagKey)
+        if (!tagId) {
+          const tag = await tagRepo.findOrCreate(userId, tagName)
+          tagId = tag.id
+          tagCache.set(tagKey, tagId)
+        }
+        if (!tagIds.includes(tagId)) tagIds.push(tagId)
       }
     }
 

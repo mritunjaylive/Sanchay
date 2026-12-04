@@ -7,7 +7,7 @@ import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { periodFor, addOneMonth, subtractOneDay, todayLocal } from '../../../domain/dates'
 import { accountBalance, netWorth } from '../../../domain/balance'
-import { calculatePeriodSummary } from '../../../domain/reports'
+import { calculatePeriodSummary, calculateCategoryBreakdown } from '../../../domain/reports'
 import { calculateGoalProgress } from '../../../domain/goals'
 import { calculateSpentForCategories } from '../../../domain/budgets'
 import { groupActiveSplitsByTransaction } from '../../../domain/splits'
@@ -25,6 +25,7 @@ import {
   AnimatedNumber,
   Sparkline,
   ProgressRing,
+  ProgressBar,
   SkeletonCard,
   PullToRefresh,
 } from '../../../ui'
@@ -218,7 +219,7 @@ export default function HomeScreen() {
     return items.sort((a, b) => a.occurrenceDate.localeCompare(b.occurrenceDate)).slice(0, 5)
   }, [recurringRules, recurringOverrides, transactions, next30DaysStr, todayStr])
 
-  // Recent transactions (last 8)
+  // Recent transactions (up to 10 for richer desktop ledger)
   const recentTransactions = useMemo(() => {
     if (!transactions) return []
     return [...transactions]
@@ -227,8 +228,21 @@ export default function HomeScreen() {
         if (dateCmp !== 0) return dateCmp
         return (b.occurredTime ?? '').localeCompare(a.occurredTime ?? '') || b.createdAt.localeCompare(a.createdAt)
       })
-      .slice(0, 8)
+      .slice(0, 10)
   }, [transactions])
+
+  // Top spending categories this month for desktop financial insight
+  const topCategories = useMemo(() => {
+    if (!transactions || !categories) return []
+    return calculateCategoryBreakdown(
+      transactions,
+      categories,
+      monthStart,
+      monthEnd,
+      'expense',
+      transactionSplits,
+    ).slice(0, 5)
+  }, [transactions, categories, monthStart, monthEnd, transactionSplits])
 
   // Greeting logic
   const greeting = useMemo(() => {
@@ -305,10 +319,10 @@ export default function HomeScreen() {
           </span>
         </div>
 
-        {/* Band 1: 4-Column Adaptive KPI Ticker */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
-          {/* 1. Net Worth */}
-          <Card variant="hero" className="p-4 flex flex-col justify-between">
+        {/* Band 1: Asymmetric Financial Pulse (avoids stretching sparse KPI cards on desktop) */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4">
+          {/* 1. Net Worth & 30d Trend */}
+          <Card variant="hero" className="lg:col-span-5 p-4 flex flex-col justify-between">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted block">
@@ -321,7 +335,7 @@ export default function HomeScreen() {
                     <AnimatedNumber
                       value={nw.netWorth}
                       formatFn={(val) => formatMoney(val, baseCurrency, locale)}
-                      className="text-xl sm:text-2xl font-extrabold text-text tracking-tight money"
+                      className="text-2xl font-extrabold text-text tracking-tight money"
                     />
                   )}
                   {nwDeltaMinor !== 0 && !hideBalances && (
@@ -330,7 +344,7 @@ export default function HomeScreen() {
                       size="sm"
                       className="text-[10px] font-semibold"
                     >
-                      {nwDeltaMinor >= 0 ? '+' : '−'}
+                      {nwDeltaMinor >= 0 ? '+' : '-'}
                       <Amount
                         minor={Math.abs(nwDeltaMinor)}
                         currency={baseCurrency}
@@ -343,8 +357,8 @@ export default function HomeScreen() {
               </div>
 
               {sparklineData.length > 1 && !hideBalances && (
-                <div className="w-20 shrink-0 pt-1">
-                  <Sparkline data={sparklineData} height={32} className="w-full" />
+                <div className="w-24 shrink-0 pt-1">
+                  <Sparkline data={sparklineData} height={34} className="w-full" />
                 </div>
               )}
             </div>
@@ -376,8 +390,8 @@ export default function HomeScreen() {
             </div>
           </Card>
 
-          {/* 2. Monthly Cash Flow */}
-          <Card className="p-4 flex flex-col justify-between">
+          {/* 2. Monthly Cashflow & Safe-to-Spend Budget Pace */}
+          <Card className="lg:col-span-4 p-4 flex flex-col justify-between gap-2.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
                 {t('reports.netSavings', 'Monthly Cashflow')}
@@ -387,106 +401,70 @@ export default function HomeScreen() {
               </Badge>
             </div>
 
-            <div className="mt-1">
+            <div className="flex items-baseline justify-between gap-3">
               <Amount
                 minor={summary.netSavingsMinor}
                 currency={baseCurrency}
                 tone={summary.netSavingsMinor >= 0 ? 'income' : 'danger'}
                 showSign={true}
-                className="text-xl sm:text-2xl font-extrabold block tracking-tight"
+                className="text-xl font-extrabold tracking-tight"
               />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 mt-3 pt-2.5 border-t border-border/60 text-xs">
-              <div>
-                <span className="text-text-muted text-[11px] block">{t('reports.income', 'Income')}</span>
+              <div className="flex items-center gap-3 text-xs">
                 <Amount
                   minor={summary.incomeMinor}
                   currency={baseCurrency}
                   tone="income"
-                  showSign={false}
-                  className="text-xs font-bold block mt-0.5"
+                  showSign={true}
+                  className="text-xs font-bold"
                 />
-              </div>
-              <div className="text-right">
-                <span className="text-text-muted text-[11px] block">{t('reports.expenses', 'Expenses')}</span>
                 <Amount
                   minor={summary.expenseMinor}
                   currency={baseCurrency}
-                  tone="neutral"
-                  showSign={false}
-                  className="text-xs font-bold block mt-0.5"
+                  tone="expense"
+                  showSign={summary.expenseMinor > 0}
+                  className="text-xs font-bold"
                 />
               </div>
             </div>
-          </Card>
 
-          {/* 3. Safe to Spend */}
-          <Card className="p-4 flex flex-col justify-between">
             {safeToSpend ? (
-              <>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted flex items-center gap-1.5">
-                    <ShieldCheck size={14} className="text-primary" />
-                    <span>{t('home.safeToSpend', 'Safe to Spend')}</span>
-                  </span>
-                  <span className="text-[11px] font-mono text-text-muted">
-                    {safeToSpend.daysLeft}d left
-                  </span>
-                </div>
-
-                <div className="mt-1">
-                  <Amount
-                    minor={safeToSpend.dailyMinor}
-                    currency={baseCurrency}
-                    showSign={false}
-                    className="text-xl sm:text-2xl font-extrabold text-text block tracking-tight"
-                  />
-                  <span className="text-[11px] text-text-muted block mt-0.5">
-                    {t('home.safeToSpendPerDay', 'per day')} ·{' '}
+              <div className="pt-2 border-t border-border/60 space-y-1.5">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-text-muted flex items-center gap-1 font-medium">
+                    <ShieldCheck size={13} className="text-primary" />
+                    <span>{t('home.safeToSpend', 'Safe to Spend')}:</span>
                     <Amount
-                      minor={safeToSpend.remainingBudgetMinor}
+                      minor={safeToSpend.dailyMinor}
                       currency={baseCurrency}
                       showSign={false}
-                      className="inline font-medium text-[11px]"
-                    />{' '}
-                    left
+                      className="text-[11px] font-bold text-text inline"
+                    />
+                    <span>/d</span>
                   </span>
+                  <span className="font-mono text-text-muted">{safeToSpend.daysLeft}d left</span>
                 </div>
-
-                <div className="w-full h-1.5 bg-surface-overlay rounded-full overflow-hidden mt-3">
+                <div className="w-full h-1.5 bg-surface-overlay rounded-full overflow-hidden">
                   <div
                     className="h-full bg-primary rounded-full transition-all duration-300"
                     style={{ width: `${Math.min(100, safeToSpend.percentRemaining)}%` }}
                   />
                 </div>
-              </>
+              </div>
             ) : (
-              <div className="flex flex-col justify-between h-full">
-                <div>
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted flex items-center gap-1.5">
-                    <ShieldCheck size={14} className="text-primary" />
-                    <span>{t('home.safeToSpend', 'Safe to Spend')}</span>
-                  </span>
-                  <p className="text-xs text-text-muted mt-2">
-                    {t('home.noBudgetsSet', 'Set a monthly budget to track daily allowance.')}
-                  </p>
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="mt-3 w-full text-xs"
-                  onClick={() => navigate('/budgets')}
-                >
-                  {t('budgets.title', 'Set Budget')}
-                </Button>
+              <div className="pt-2 border-t border-border/60 flex items-center justify-between text-[11px]">
+                <span className="text-text-muted">
+                  {t('home.noBudgetsSet', 'No monthly budget set')}
+                </span>
+                <Link to="/budgets" className="text-primary font-semibold hover:underline">
+                  {t('budgets.setBudget', 'Set Budget')}
+                </Link>
               </div>
             )}
           </Card>
 
-          {/* 4. Upcoming Bills Summary */}
-          <Card className="p-4 flex flex-col justify-between">
-            <div className="flex items-center justify-between gap-2">
+          {/* 3. Upcoming Bills Queue (shows up to 3 bills) */}
+          <Card className="md:col-span-2 lg:col-span-3 p-4 flex flex-col justify-between">
+            <div className="flex items-center justify-between gap-2 mb-2">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted flex items-center gap-1.5">
                 <Receipt size={14} className="text-primary" />
                 <span>{t('home.upcomingBills', 'Upcoming Bills')}</span>
@@ -501,81 +479,115 @@ export default function HomeScreen() {
             </div>
 
             {upcomingBills.length === 0 ? (
-              <div className="py-3">
+              <div className="py-2">
                 <p className="text-sm font-semibold text-text">0 due</p>
                 <p className="text-[11px] text-text-muted mt-0.5">
                   {t('home.noUpcomingBills', 'Nothing due in the next 30 days')}
                 </p>
               </div>
             ) : (
-              <>
-                <div className="mt-1">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-sm font-bold text-text truncate">
-                      {upcomingBills[0]?.rule.title}
-                    </span>
+              <div className="space-y-1.5">
+                {upcomingBills.slice(0, 3).map((bill) => (
+                  <div
+                    key={`${bill.rule.id}-${bill.occurrenceDate}`}
+                    className="flex items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-semibold text-text truncate">{bill.rule.title}</p>
+                      <span
+                        className={`text-[10px] block ${
+                          bill.isOverdue ? 'text-danger font-semibold' : 'text-text-muted'
+                        }`}
+                      >
+                        {formatDayLabel(bill.occurrenceDate, locale)}
+                        {bill.isOverdue ? ' · Overdue' : ''}
+                      </span>
+                    </div>
                     <Amount
-                      minor={upcomingBills[0]?.amountMinor ?? 0}
+                      minor={bill.amountMinor}
                       currency={baseCurrency}
-                      tone={upcomingBills[0]?.isOverdue ? 'danger' : 'neutral'}
+                      tone={bill.isOverdue ? 'danger' : 'neutral'}
                       showSign={false}
-                      className="text-sm font-bold shrink-0"
+                      className="text-xs font-bold shrink-0"
                     />
                   </div>
-                  <span
-                    className={`text-[11px] block mt-0.5 ${
-                      upcomingBills[0]?.isOverdue ? 'text-danger font-semibold' : 'text-text-muted'
-                    }`}
-                  >
-                    {upcomingBills[0] ? formatDayLabel(upcomingBills[0].occurrenceDate, locale) : ''}
-                    {upcomingBills[0]?.isOverdue ? ' · Overdue' : ''}
-                  </span>
-                </div>
-                <div className="mt-3 pt-2.5 border-t border-border/60 flex items-center justify-between text-[11px] text-text-muted">
-                  <span>{upcomingBills.length} upcoming in 30d</span>
-                  <Link to="/bills" className="text-primary font-semibold hover:underline">
-                    {t('common.viewAll', 'View All')}
-                  </Link>
-                </div>
-              </>
+                ))}
+              </div>
             )}
           </Card>
         </div>
 
         {/* Band 2: Adaptive Bento Workbench */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-          {/* Left Ledger Column */}
-          <Card className="lg:col-span-7 xl:col-span-8 p-4">
-            <div className="flex items-center justify-between mb-3 pb-2 border-b border-border/60">
-              <CardTitle>{t('home.recentTransactions', 'Recent Transactions')}</CardTitle>
-              <Link
-                to="/transactions"
-                className="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
-              >
-                <span>{t('common.viewAll', 'View All')}</span>
-                <ArrowRight size={13} />
-              </Link>
-            </div>
+          {/* Left Ledger + Monthly Category Spend Column */}
+          <div className="lg:col-span-7 xl:col-span-8 space-y-4">
+            <Card className="p-4">
+              <div className="flex items-center justify-between mb-3 pb-2 border-b border-border/60">
+                <CardTitle>{t('home.recentTransactions', 'Recent Transactions')}</CardTitle>
+                <Link
+                  to="/transactions"
+                  className="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
+                >
+                  <span>{t('common.viewAll', 'View All')}</span>
+                  <ArrowRight size={13} />
+                </Link>
+              </div>
 
-            {recentTransactions.length === 0 ? (
-              <div className="text-center py-10 text-text-muted text-xs">
-                {t('transactions.noTransactions', 'No transactions recorded yet.')}
-              </div>
-            ) : (
-              <div className="divide-y divide-border/40 -mx-1">
-                {recentTransactions.map((tx) => (
-                  <TransactionRow
-                    key={tx.id}
-                    transaction={tx}
-                    category={tx.categoryId ? categoryMap.get(tx.categoryId) : undefined}
-                    account={accountMap.get(tx.accountId)}
-                    toAccount={tx.toAccountId ? accountMap.get(tx.toAccountId) : undefined}
-                    showDate={true}
-                  />
-                ))}
-              </div>
+              {recentTransactions.length === 0 ? (
+                <div className="text-center py-10 text-text-muted text-xs">
+                  {t('transactions.noTransactions', 'No transactions recorded yet.')}
+                </div>
+              ) : (
+                <div className="divide-y divide-border/40 -mx-1">
+                  {recentTransactions.map((tx) => (
+                    <TransactionRow
+                      key={tx.id}
+                      transaction={tx}
+                      category={tx.categoryId ? categoryMap.get(tx.categoryId) : undefined}
+                      account={accountMap.get(tx.accountId)}
+                      toAccount={tx.toAccountId ? accountMap.get(tx.toAccountId) : undefined}
+                      showDate={true}
+                    />
+                  ))}
+                </div>
+              )}
+            </Card>
+
+            {topCategories.length > 0 && (
+              <Card className="p-4 space-y-3">
+                <div className="flex items-center justify-between pb-2 border-b border-border/60">
+                  <CardTitle>{t('home.topCategories', 'Top Spending Categories')}</CardTitle>
+                  <Link
+                    to="/reports/categories"
+                    className="text-xs font-semibold text-primary hover:underline flex items-center gap-0.5"
+                  >
+                    <span>{t('common.insights', 'Explore')}</span>
+                    <ChevronRight size={13} />
+                  </Link>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  {topCategories.map((cat) => (
+                    <div key={cat.categoryId} className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-semibold text-text truncate">{cat.name}</span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <Amount
+                            minor={cat.amountMinor}
+                            currency={baseCurrency}
+                            tone="expense"
+                            showSign={true}
+                            className="text-xs font-bold"
+                          />
+                          <span className="text-[10px] text-text-muted">({cat.percentage}%)</span>
+                        </div>
+                      </div>
+                      <ProgressBar value={cat.percentage} max={100} tone="primary" size="sm" />
+                    </div>
+                  ))}
+                </div>
+              </Card>
             )}
-          </Card>
+          </div>
 
           {/* Right Rail: Accounts & Goals */}
           <div className="lg:col-span-5 xl:col-span-4 space-y-4">

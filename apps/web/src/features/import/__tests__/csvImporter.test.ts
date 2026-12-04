@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto'
 import { db } from '../../../db/db'
 import { accountRepo } from '../../../db/repositories/accountRepo'
 import { cleanEntityName } from '../../../db/repositories/categoryRepo'
-import { parseCsvText, inspectCsvAccounts, importCsvBatch } from '../services/csvImporter'
+import { parseCsvText, inspectCsvAccounts, inspectCsvCategories, importCsvBatch } from '../services/csvImporter'
 import { calculatePeriodSummary } from '../../../domain/reports'
 
 const USER_ID = '11111111-1111-7111-8111-111111111111'
@@ -170,5 +170,47 @@ describe('Full Multi-Account CSV Importer', () => {
     expect(transfer.toAccountId).toBe(findAcc('Kotak Rupay').id)
     expect(allTxs.filter((tx) => tx.accountId === findAcc('Kotak Rupay').id)).toHaveLength(1)
     expect(allTxs.filter((tx) => tx.accountId === findAcc('ICICI PL').id)).toHaveLength(1)
+  })
+
+  it('recovers rows concatenated onto a single line when trailing Tag newlines are missing and preserves quoted multiline notes', () => {
+    const csv = [
+      'Date,Time,Type,Amount,Currency,Account,To Account,Category,Payee,Note,Tag',
+      '2026-12-03,22:42,expense,30.0,INR,Kotak Rupay,,Vegetables,Vegetables,Gobhi,2026-12-03,22:42,income,20.0,INR,Bajaj Pay,,Cashback,CC Bill payment,,2026-12-03,22:41,transfer,1500.0,INR,ICICI,ICICI Coral,CC Bill,CC Bill payment,"Line 1\nLine 2",tagA',
+      '2026-10-16,18:14,transfer,10000.0,INR,ICICI,Cash,,Cash withdrawal,,ATM',
+    ].join('\n')
+
+    const parsed = parseCsvText(csv)
+    expect(parsed.rows).toHaveLength(4)
+    expect(parsed.rows[0]).toEqual([
+      '2026-12-03', '22:42', 'expense', '30.0', 'INR', 'Kotak Rupay', '', 'Vegetables', 'Vegetables', 'Gobhi', '',
+    ])
+    expect(parsed.rows[1]).toEqual([
+      '2026-12-03', '22:42', 'income', '20.0', 'INR', 'Bajaj Pay', '', 'Cashback', 'CC Bill payment', '', '',
+    ])
+    expect(parsed.rows[2]).toEqual([
+      '2026-12-03', '22:41', 'transfer', '1500.0', 'INR', 'ICICI', 'ICICI Coral', 'CC Bill', 'CC Bill payment', 'Line 1\nLine 2', 'tagA',
+    ])
+    expect(parsed.rows[3]).toEqual([
+      '2026-10-16', '18:14', 'transfer', '10000.0', 'INR', 'ICICI', 'Cash', '', 'Cash withdrawal', '', 'ATM',
+    ])
+
+    const inspection = inspectCsvAccounts({
+      rows: parsed.rows,
+      mapping: parsed.detectedMapping,
+      existingAccounts: [],
+      baseCurrency: 'INR',
+    })
+    expect(inspection.accounts.map((a) => a.name).sort()).toEqual([
+      'Bajaj Pay', 'Cash', 'ICICI', 'ICICI Coral', 'Kotak Rupay',
+    ])
+
+    const categories = inspectCsvCategories({
+      rows: parsed.rows,
+      mapping: parsed.detectedMapping,
+      existingCategories: [],
+    })
+    expect(categories.map((c) => `${c.kind}:${c.name}`).sort()).toEqual([
+      'expense:Vegetables', 'income:Cashback', 'transfer:CC Bill',
+    ])
   })
 })

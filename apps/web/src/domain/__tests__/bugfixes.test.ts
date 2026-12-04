@@ -7,7 +7,7 @@ import type { Account, Budget, LoanTerms, RecurringOverride, RecurringRule, Tran
 import { occurrences } from '../recurrence'
 import { periodForLabel, periodFor, daysBetween, todayLocal } from '../dates'
 import { calculateBudgetStatus } from '../budgets'
-import { getCardStatementDates, getCreditCardSummary } from '../creditCards'
+import { getCardStatementDates, getCreditCardSummary, UNBILLED_OPENING_NOTE } from '../creditCards'
 import { amortizationSchedule, outstandingAsOf, recordEmiTransactions } from '../loans'
 import { accountBalance, balanceOn, netWorth } from '../balance'
 import { calculateTopPayees } from '../reports'
@@ -224,6 +224,59 @@ describe('credit card fixes', () => {
     const summary = getCreditCardSummary(payLater, [], '2026-02-15')
     expect(summary.owedMinor).toBe(5000)
     expect(summary.availableCreditMinor).toBe(20000)
+  })
+
+  it('tracks initial billed Current Due separately from unbilled Total Outstanding with and without statementDay', () => {
+    const withCycle = {
+      id: 'cc-cycle',
+      kind: 'credit_card',
+      openingBalanceMinor: -10000,
+      openingDate: '2026-11-15',
+      statementDay: 15,
+      dueDay: 5,
+      creditLimitMinor: 100000,
+    } as unknown as Account
+
+    const unbilledAdj = tx({
+      id: 'adj-unbilled',
+      accountId: 'cc-cycle',
+      type: 'adjustment',
+      adjustmentSign: '-',
+      amountMinor: 15000,
+      occurredOn: '2026-12-01',
+      note: UNBILLED_OPENING_NOTE,
+    })
+
+    const summary = getCreditCardSummary(withCycle, [unbilledAdj], '2026-12-05')
+    expect(summary.statementAmountDueMinor).toBe(10000)
+    expect(summary.owedMinor).toBe(25000)
+
+    // Paying current due clears billed dues while retaining unbilled outstanding balance
+    const payment = tx({
+      id: 'pay-due',
+      type: 'transfer',
+      accountId: 'bank-1',
+      toAccountId: 'cc-cycle',
+      amountMinor: 10000,
+      toAmountMinor: 10000,
+      occurredOn: '2026-12-05',
+    })
+    const afterPayment = getCreditCardSummary(withCycle, [unbilledAdj, payment], '2026-12-05')
+    expect(afterPayment.statementAmountDueMinor).toBe(0)
+    expect(afterPayment.owedMinor).toBe(15000)
+
+    // Also works when statementDay / dueDay are omitted
+    const withoutCycle = {
+      ...withCycle,
+      id: 'cc-nocycle',
+      openingDate: '2026-12-05',
+      statementDay: null,
+      dueDay: null,
+    } as unknown as Account
+    const unbilledNoCycle = { ...unbilledAdj, accountId: 'cc-nocycle', occurredOn: '2026-12-05' }
+    const summaryNoCycle = getCreditCardSummary(withoutCycle, [unbilledNoCycle], '2026-12-05')
+    expect(summaryNoCycle.statementAmountDueMinor).toBe(10000)
+    expect(summaryNoCycle.owedMinor).toBe(25000)
   })
 })
 

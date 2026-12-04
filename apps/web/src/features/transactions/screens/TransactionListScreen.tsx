@@ -625,7 +625,7 @@ export default function TransactionListScreen() {
                         currency={baseCurrency}
                         tone="expense"
                         showSign={true}
-                        className="text-xs font-bold text-text"
+                        className="text-xs font-bold"
                       />
                     )}
                   </div>
@@ -683,7 +683,7 @@ export default function TransactionListScreen() {
                                 currency={baseCurrency}
                                 tone="expense"
                                 showSign={true}
-                                className="text-xs font-bold text-text"
+                                className="text-xs font-bold"
                               />
                             )}
                           </div>

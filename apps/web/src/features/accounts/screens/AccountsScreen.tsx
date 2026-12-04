@@ -4,11 +4,17 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import { db } from '../../../db/db'
 import { accountRepo } from '../../../db/repositories/accountRepo'
+import { transactionRepo } from '../../../db/repositories/transactionRepo'
+import { fxService } from '../../fx/services/fxService'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { accountBalance, netWorth } from '../../../domain/balance'
 import { todayLocal } from '../../../domain/dates'
-import { getCreditCardSummary } from '../../../domain/creditCards'
+import {
+  getCardStatementDates,
+  getCreditCardSummary,
+  UNBILLED_OPENING_NOTE,
+} from '../../../domain/creditCards'
 import { useFxRatesMap } from '../../fx/hooks/useFxRatesMap'
 import { formatMoney, parseAmountToMinor } from '../../../lib/money'
 import {
@@ -56,6 +62,8 @@ export default function AccountsScreen() {
   const [kind, setKind] = useState<AccountKind>('bank')
   const [currency, setCurrency] = useState(baseCurrency)
   const [openingBalanceStr, setOpeningBalanceStr] = useState('0')
+  const [currentDueStr, setCurrentDueStr] = useState('0')
+  const [formError, setFormError] = useState<string | null>(null)
   const [excludeFromNetWorth, setExcludeFromNetWorth] = useState(false)
   const [creditLimitStr, setCreditLimitStr] = useState('')
   const [statementDay, setStatementDay] = useState('')
@@ -91,12 +99,43 @@ export default function AccountsScreen() {
     return netWorth(filteredAccounts, transactions, (minor, curr) => convertToSync(minor, curr, baseCurrency))
   }, [filteredAccounts, transactions, convertToSync, baseCurrency])
 
+  // Aggregate credit metrics & asset kind mix for desktop overview rail
+  const creditOverview = useMemo(() => {
+    const creditAccounts = filteredAccounts.filter(
+      (a) => a.kind === 'credit_card' || a.kind === 'pay_later',
+    )
+    if (creditAccounts.length === 0 || !transactions) return null
+    let totalLimitBase = 0
+    let totalUsedBase = 0
+    let totalBilledBase = 0
+    for (const acc of creditAccounts) {
+      const summary = getCreditCardSummary(acc, transactions)
+      totalUsedBase += convertToSync(summary.owedMinor, acc.currency, baseCurrency)
+      totalBilledBase += convertToSync(summary.statementAmountDueMinor, acc.currency, baseCurrency)
+      if (summary.creditLimitMinor) {
+        totalLimitBase += convertToSync(summary.creditLimitMinor, acc.currency, baseCurrency)
+      }
+    }
+    const utilPercent =
+      totalLimitBase > 0 ? Math.min(100, Math.round((totalUsedBase / totalLimitBase) * 1000) / 10) : 0
+    return {
+      count: creditAccounts.length,
+      totalLimitBase,
+      totalUsedBase,
+      totalBilledBase,
+      totalUnbilledBase: Math.max(0, totalUsedBase - totalBilledBase),
+      utilPercent,
+    }
+  }, [filteredAccounts, transactions, convertToSync, baseCurrency])
+
   const openCreateModal = () => {
     setEditingAccount(null)
     setName('')
     setKind('bank')
     setCurrency(baseCurrency)
     setOpeningBalanceStr('0')
+    setCurrentDueStr('0')
+    setFormError(null)
     setExcludeFromNetWorth(false)
     setCreditLimitStr('')
     setStatementDay('')
@@ -107,11 +146,13 @@ export default function AccountsScreen() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!user || !name.trim()) return
+    setFormError(null)
 
-    const openingMinor = parseAmountToMinor(openingBalanceStr || '0', currency)
+    const isCreditLine = kind === 'credit_card' || kind === 'pay_later'
     const isLiability = LIABILITY_KINDS.includes(kind)
-    const signedOpeningMinor = isLiability ? -Math.abs(openingMinor) : openingMinor
     const creditLimitMinor = creditLimitStr ? parseAmountToMinor(creditLimitStr, currency) : null
+    const parsedStatementDay = statementDay ? parseInt(statementDay, 10) : null
+    const parsedDueDay = paymentDueDay ? parseInt(paymentDueDay, 10) : null
 
     if (editingAccount) {
       await accountRepo.update(editingAccount.id, {
@@ -120,27 +161,105 @@ export default function AccountsScreen() {
         currency,
         excludeFromNetWorth,
         creditLimitMinor,
-        statementDay: statementDay ? parseInt(statementDay, 10) : null,
-        dueDay: paymentDueDay ? parseInt(paymentDueDay, 10) : null,
+        statementDay: parsedStatementDay,
+        dueDay: parsedDueDay,
       })
     } else {
-      await accountRepo.create({
-        userId: user.id,
-        name: name.trim(),
-        kind,
-        currency,
-        openingBalanceMinor: signedOpeningMinor,
-        openingDate: todayLocal(),
-        creditLimitMinor,
-        statementDay: statementDay ? parseInt(statementDay, 10) : null,
-        dueDay: paymentDueDay ? parseInt(paymentDueDay, 10) : null,
-        excludeFromNetWorth,
-        icon: null,
-        color: null,
-        sortOrder: accounts?.length ?? 0,
-        archivedAt: null,
-        note: null,
-      })
+      const todayStr = todayLocal()
+      if (isCreditLine) {
+        const billedMinor = Math.max(0, Math.abs(parseAmountToMinor(currentDueStr || '0', currency)))
+        const hasTotalStr = openingBalanceStr.trim() !== ''
+        const totalOutstandingMinor = hasTotalStr
+          ? Math.max(0, Math.abs(parseAmountToMinor(openingBalanceStr, currency)))
+          : billedMinor
+
+        if (hasTotalStr && billedMinor > totalOutstandingMinor) {
+          setFormError(
+            t(
+              'accounts.dueExceedsOutstanding',
+              'Current due cannot exceed your total outstanding balance.',
+            ),
+          )
+          return
+        }
+
+        const unbilledMinor = Math.max(0, totalOutstandingMinor - billedMinor)
+        const openingDate =
+          parsedStatementDay && parsedDueDay
+            ? getCardStatementDates(
+                { statementDay: parsedStatementDay, dueDay: parsedDueDay } as Account,
+                todayStr,
+              )?.lastStatementDate ?? todayStr
+            : todayStr
+
+        const createdAccount = await accountRepo.create({
+          userId: user.id,
+          name: name.trim(),
+          kind,
+          currency,
+          openingBalanceMinor: -billedMinor,
+          openingDate,
+          creditLimitMinor,
+          statementDay: parsedStatementDay,
+          dueDay: parsedDueDay,
+          excludeFromNetWorth,
+          icon: null,
+          color: null,
+          sortOrder: accounts?.length ?? 0,
+          archivedAt: null,
+          note: null,
+        })
+
+        if (unbilledMinor > 0) {
+          const { baseAmountMinor, rateUsed } = await fxService.convert(
+            unbilledMinor,
+            currency,
+            baseCurrency,
+            todayStr,
+          )
+          await transactionRepo.create({
+            userId: user.id,
+            type: 'adjustment',
+            accountId: createdAccount.id,
+            toAccountId: null,
+            amountMinor: unbilledMinor,
+            toAmountMinor: null,
+            baseAmountMinor,
+            fxRate: rateUsed,
+            occurredOn: todayStr,
+            occurredTime: null,
+            categoryId: null,
+            payee: 'Opening Unbilled Balance',
+            note: UNBILLED_OPENING_NOTE,
+            paymentMethod: null,
+            recurringRuleId: null,
+            recurringOccurrenceDate: null,
+            adjustmentSign: '-',
+            source: 'manual',
+            tagIds: [],
+          })
+        }
+      } else {
+        const openingMinor = parseAmountToMinor(openingBalanceStr || '0', currency)
+        const signedOpeningMinor = isLiability ? -Math.abs(openingMinor) : openingMinor
+        await accountRepo.create({
+          userId: user.id,
+          name: name.trim(),
+          kind,
+          currency,
+          openingBalanceMinor: signedOpeningMinor,
+          openingDate: todayStr,
+          creditLimitMinor,
+          statementDay: parsedStatementDay,
+          dueDay: parsedDueDay,
+          excludeFromNetWorth,
+          icon: null,
+          color: null,
+          sortOrder: accounts?.length ?? 0,
+          archivedAt: null,
+          note: null,
+        })
+      }
     }
 
     setIsModalOpen(false)
@@ -369,98 +488,175 @@ export default function AccountsScreen() {
         }
       />
 
-      {/* Top Account Totals Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-        <Card variant="hero" className="p-3.5">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted block">
-            {t('home.totalNetWorth', 'Net Worth')}
-          </span>
-          <Amount
-            minor={netWorthMinor}
-            currency={baseCurrency}
-            showSign={false}
-            className="text-xl font-extrabold text-text block mt-1"
-          />
-        </Card>
-        <Card className="p-3.5">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted block">
-            {t('accounts.totalAssets', 'Total Assets')}
-          </span>
-          <Amount
-            minor={totalAssetsMinor}
-            currency={baseCurrency}
-            tone="income"
-            showSign={false}
-            className="text-xl font-extrabold block mt-1"
-          />
-        </Card>
-        <Card className="p-3.5">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted block">
-            {t('accounts.totalLiabilities', 'Total Liabilities')}
-          </span>
-          <Amount
-            minor={totalLiabilitiesMinor}
-            currency={baseCurrency}
-            tone="danger"
-            showSign={false}
-            className="text-xl font-extrabold block mt-1"
-          />
-        </Card>
-      </div>
+      {/* Balanced Desktop Workbench (Main Lists + Sticky Summary Rail) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Summary & Credit Rail (Top on mobile, sticky right rail on desktop) */}
+        <aside className="lg:col-span-4 lg:order-2 space-y-4 lg:sticky lg:top-4">
+          <Card variant="hero" className="p-4 space-y-3">
+            <div>
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted block">
+                {t('home.totalNetWorth', 'Net Worth')}
+              </span>
+              <Amount
+                minor={netWorthMinor}
+                currency={baseCurrency}
+                showSign={false}
+                className="text-2xl font-extrabold text-text block mt-0.5"
+              />
+            </div>
+            <div className="grid grid-cols-2 lg:grid-cols-1 gap-2.5 pt-2.5 border-t border-border/60 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-text-muted">{t('accounts.totalAssets', 'Total Assets')}</span>
+                <Amount
+                  minor={totalAssetsMinor}
+                  currency={baseCurrency}
+                  tone="income"
+                  showSign={false}
+                  className="font-bold"
+                />
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-text-muted">{t('accounts.totalLiabilities', 'Total Liabilities')}</span>
+                <Amount
+                  minor={totalLiabilitiesMinor}
+                  currency={baseCurrency}
+                  tone="danger"
+                  showSign={false}
+                  className="font-bold"
+                />
+              </div>
+            </div>
+          </Card>
 
-      {/* Asset Accounts */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-text-muted px-1">
-          <span className="flex items-center gap-1.5">
-            <span>{t('accounts.assetsGroup', 'Assets & Cash')}</span>
-            <span className="text-[11px] px-1.5 py-0.2 rounded-md bg-surface-overlay text-text">
-              {assetAccounts.length}
-            </span>
-          </span>
-        </div>
+          {creditOverview && (
+            <Card className="p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                  {t('accounts.creditOverview', 'Credit & PayLater')}
+                </span>
+                <span className="text-[11px] font-mono text-text-muted">
+                  {creditOverview.count} cards
+                </span>
+              </div>
 
-        {assetAccounts.length === 0 ? (
-          <EmptyState
-            icon={<Wallet size={28} />}
-            title={t('accounts.noAssets', 'No asset accounts yet')}
-            description="Add your checking accounts, digital wallets, or cash to start tracking balances."
-            actionLabel={t('accounts.newAccount', 'New Account')}
-            onAction={openCreateModal}
-          />
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
-            {assetAccounts.map(renderAccountCard)}
+              <div className="space-y-1.5 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-text-muted">{t('accounts.duesBilled', 'Dues (Billed)')}</span>
+                  <Amount
+                    minor={creditOverview.totalBilledBase}
+                    currency={baseCurrency}
+                    tone={creditOverview.totalBilledBase > 0 ? 'danger' : 'neutral'}
+                    showSign={false}
+                    className="font-bold"
+                  />
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-text-muted">{t('accounts.unbilledLabel', 'Unbilled Spend')}</span>
+                  <Amount
+                    minor={creditOverview.totalUnbilledBase}
+                    currency={baseCurrency}
+                    tone="neutral"
+                    showSign={false}
+                    className="font-semibold"
+                  />
+                </div>
+                <div className="flex items-center justify-between pt-1.5 border-t border-border/50">
+                  <span className="font-semibold text-text">
+                    {t('accounts.outstandingUsed', 'Outstanding Balance')}
+                  </span>
+                  <Amount
+                    minor={creditOverview.totalUsedBase}
+                    currency={baseCurrency}
+                    tone={creditOverview.totalUsedBase > 0 ? 'danger' : 'neutral'}
+                    showSign={false}
+                    className="font-extrabold"
+                  />
+                </div>
+              </div>
+
+              {creditOverview.totalLimitBase > 0 && (
+                <div className="pt-1 space-y-1">
+                  <ProgressBar
+                    value={creditOverview.utilPercent}
+                    max={100}
+                    tone={
+                      creditOverview.utilPercent > 80
+                        ? 'danger'
+                        : creditOverview.utilPercent > 50
+                        ? 'warning'
+                        : 'primary'
+                    }
+                    size="sm"
+                  />
+                  <div className="flex items-center justify-between text-[11px] text-text-muted">
+                    <span>{creditOverview.utilPercent}% used</span>
+                    <span>
+                      Limit: {formatMoney(creditOverview.totalLimitBase, baseCurrency, locale)}
+                    </span>
+                  </div>
+                </div>
+              )}
+            </Card>
+          )}
+        </aside>
+
+        {/* Main Account Lists (2-col on md+ so cards retain natural proportions) */}
+        <div className="lg:col-span-8 lg:order-1 space-y-6">
+          {/* Asset Accounts */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-text-muted px-1">
+              <span className="flex items-center gap-1.5">
+                <span>{t('accounts.assetsGroup', 'Assets & Cash')}</span>
+                <span className="text-[11px] px-1.5 py-0.2 rounded-md bg-surface-overlay text-text">
+                  {assetAccounts.length}
+                </span>
+              </span>
+            </div>
+
+            {assetAccounts.length === 0 ? (
+              <EmptyState
+                icon={<Wallet size={28} />}
+                title={t('accounts.noAssets', 'No asset accounts yet')}
+                description="Add your checking accounts, digital wallets, or cash to start tracking balances."
+                actionLabel={t('accounts.newAccount', 'New Account')}
+                onAction={openCreateModal}
+              />
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                {assetAccounts.map(renderAccountCard)}
+              </div>
+            )}
           </div>
-        )}
-      </div>
 
-      {/* Liability Accounts */}
-      <div className="space-y-3 pt-1">
-        <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-text-muted px-1">
-          <span className="flex items-center gap-1.5">
-            <span>{t('accounts.liabilitiesGroup', 'Credit Cards & Debt')}</span>
-            <span className="text-[11px] px-1.5 py-0.2 rounded-md bg-surface-overlay text-text">
-              {liabilityAccounts.length}
-            </span>
-          </span>
-        </div>
+          {/* Liability Accounts */}
+          <div className="space-y-3 pt-1">
+            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-text-muted px-1">
+              <span className="flex items-center gap-1.5">
+                <span>{t('accounts.liabilitiesGroup', 'Credit Cards & Debt')}</span>
+                <span className="text-[11px] px-1.5 py-0.2 rounded-md bg-surface-overlay text-text">
+                  {liabilityAccounts.length}
+                </span>
+              </span>
+            </div>
 
-        {liabilityAccounts.length === 0 ? (
-          <EmptyState
-            icon={<CreditCardIcon size={28} />}
-            title={t('accounts.noLiabilities', 'No credit cards or debt accounts')}
-            description="Add credit cards, personal loans, or mortgages to monitor debt and payoff schedules."
-            actionLabel={t('accounts.newAccount', 'New Account')}
-            onAction={() => {
-              openCreateModal()
-              setKind('credit_card')
-            }}
-          />
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
-            {liabilityAccounts.map(renderAccountCard)}
+            {liabilityAccounts.length === 0 ? (
+              <EmptyState
+                icon={<CreditCardIcon size={28} />}
+                title={t('accounts.noLiabilities', 'No credit cards or debt accounts')}
+                description="Add credit cards, personal loans, or mortgages to monitor debt and payoff schedules."
+                actionLabel={t('accounts.newAccount', 'New Account')}
+                onAction={() => {
+                  openCreateModal()
+                  setKind('credit_card')
+                }}
+              />
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                {liabilityAccounts.map(renderAccountCard)}
+              </div>
+            )}
           </div>
-        )}
+        </div>
       </div>
 
       {/* Add / Edit Account Modal (Bug 9.3 fixed: localized options) */}
@@ -507,18 +703,56 @@ export default function AccountsScreen() {
           </div>
 
           {!editingAccount && (
-            <Input
-              type="text"
-              inputMode="decimal"
-              label={
-                LIABILITY_KINDS.includes(kind)
-                  ? t('accounts.openingOutstanding', 'Opening Outstanding / Used Balance')
-                  : t('account.openingBalance', 'Opening Balance')
-              }
-              placeholder="0.00"
-              value={openingBalanceStr}
-              onChange={(e) => setOpeningBalanceStr(e.target.value)}
-            />
+            kind === 'credit_card' || kind === 'pay_later' ? (
+              <div className="p-3 bg-surface-overlay/50 rounded-xl space-y-2.5 border border-border/50">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <Input
+                    type="text"
+                    inputMode="decimal"
+                    label={t('accounts.currentDueBilled', 'Current Due (Billed)')}
+                    placeholder="0.00"
+                    value={currentDueStr}
+                    onChange={(e) => {
+                      setCurrentDueStr(e.target.value)
+                      setFormError(null)
+                    }}
+                  />
+                  <Input
+                    type="text"
+                    inputMode="decimal"
+                    label={t('accounts.totalOutstanding', 'Total Outstanding Balance')}
+                    placeholder="0.00"
+                    value={openingBalanceStr}
+                    onChange={(e) => {
+                      setOpeningBalanceStr(e.target.value)
+                      setFormError(null)
+                    }}
+                  />
+                </div>
+                <p className="text-[11px] text-text-muted leading-snug">
+                  {t(
+                    'accounts.currentDueHint',
+                    'Current due is the billed statement portion included inside your total outstanding balance.',
+                  )}
+                </p>
+                {formError && (
+                  <p className="text-xs font-medium text-danger">{formError}</p>
+                )}
+              </div>
+            ) : (
+              <Input
+                type="text"
+                inputMode="decimal"
+                label={
+                  LIABILITY_KINDS.includes(kind)
+                    ? t('accounts.openingOutstanding', 'Opening Outstanding Balance')
+                    : t('account.openingBalance', 'Opening Balance')
+                }
+                placeholder="0.00"
+                value={openingBalanceStr}
+                onChange={(e) => setOpeningBalanceStr(e.target.value)}
+              />
+            )
           )}
 
           {(kind === 'credit_card' || kind === 'pay_later') && (

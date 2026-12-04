@@ -25,7 +25,7 @@ const SIZE_MAP: Record<AmountSize, string> = {
 
 const TONE_MAP: Record<AmountTone, string> = {
   income: 'text-income',
-  expense: 'text-text',
+  expense: 'text-danger',
   neutral: 'text-text',
   danger: 'text-danger font-semibold',
   muted: 'text-text-muted',
@@ -63,8 +63,8 @@ export function Amount({
 
   let prefix = ''
   if (showSign) {
-    if (minor > 0 && tone === 'income') prefix = '+'
-    else if (minor < 0) prefix = '-'
+    if (minor < 0 || (minor > 0 && tone === 'expense')) prefix = '-'
+    else if (minor > 0 && tone === 'income') prefix = '+'
   }
 
   return (

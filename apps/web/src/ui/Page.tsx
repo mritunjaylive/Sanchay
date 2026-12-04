@@ -14,8 +14,8 @@ export interface PageProps {
 
 const WIDTH_MAP: Record<PageWidth, string> = {
   narrow: 'max-w-3xl',
-  default: 'max-w-[1360px]',
-  wide: 'max-w-[1520px]',
+  default: 'max-w-[1160px]',
+  wide: 'max-w-[1400px]',
   full: 'max-w-full',
 }
 

@@ -298,8 +298,8 @@ export default function CalendarScreen() {
               <Amount
                 minor={selectedDayTotals.expenseMinor}
                 currency={baseCurrency}
-                tone="neutral"
-                showSign={false}
+                tone="expense"
+                showSign={selectedDayTotals.expenseMinor > 0}
                 size="sm"
                 className="font-black mt-0.5 block"
               />
@@ -350,8 +350,8 @@ export default function CalendarScreen() {
                     <Amount
                       minor={tx.amountMinor}
                       currency={accountCurrencyMap.get(tx.accountId) ?? baseCurrency}
-                      tone={tx.type === 'income' ? 'income' : 'neutral'}
-                      showSign={tx.type === 'income'}
+                      tone={tx.type === 'income' ? 'income' : tx.type === 'expense' ? 'expense' : tx.type === 'adjustment' ? (tx.adjustmentSign === '+' ? 'income' : 'expense') : 'muted'}
+                      showSign={true}
                       size="sm"
                       className="font-bold shrink-0"
                     />

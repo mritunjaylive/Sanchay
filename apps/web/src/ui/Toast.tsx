@@ -84,7 +84,7 @@ export function ToastContainer() {
     <div
       role="region"
       aria-label="Notifications"
-      className="fixed bottom-20 sm:bottom-6 right-4 sm:right-6 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"
+      className="fixed inset-x-4 sm:inset-x-auto bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] sm:bottom-6 sm:right-6 sm:w-full sm:max-w-sm z-50 flex flex-col gap-2 items-center sm:items-end pointer-events-none"
     >
       {toasts.map((toast) => {
         const icons = {
@@ -98,7 +98,7 @@ export function ToastContainer() {
             key={toast.id}
             role="status"
             className={cn(
-              'pointer-events-auto flex items-center justify-between gap-3 p-3.5 bg-surface-elevated text-text border border-border rounded-xl shadow-lg animate-in slide-in-from-bottom-2 fade-in duration-200',
+              'pointer-events-auto w-full max-w-sm flex items-center justify-between gap-3 p-3.5 bg-surface-elevated text-text border border-border rounded-xl shadow-lg animate-in slide-in-from-bottom-2 fade-in duration-200',
             )}
           >
             <div className="flex items-center gap-2.5 min-w-0">

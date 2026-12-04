@@ -91,73 +91,75 @@ export default function SummaryScreen() {
         }
       />
 
-      {/* Overview Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {/* Income */}
-        <Card className="p-5 rounded-2xl relative overflow-hidden space-y-3">
-          <div className="flex items-center justify-between text-text-muted text-xs">
-            <span className="font-semibold uppercase tracking-wider">{t('reports.totalIncome', 'Income')}</span>
-            <div className="w-8 h-8 rounded-xl bg-success/10 text-success flex items-center justify-center">
-              <TrendingUp size={16} />
-            </div>
-          </div>
-          <Amount
-            minor={summary.incomeMinor}
-            currency={baseCurrency}
-            tone="income"
-            showSign={false}
-            size="lg"
-            className="font-black block"
-          />
-        </Card>
-
-        {/* Expense */}
-        <Card className="p-5 rounded-2xl relative overflow-hidden space-y-3">
-          <div className="flex items-center justify-between text-text-muted text-xs">
-            <span className="font-semibold uppercase tracking-wider">{t('reports.totalExpense', 'Expense')}</span>
-            <div className="w-8 h-8 rounded-xl bg-surface-overlay text-text-muted flex items-center justify-center">
-              <TrendingDown size={16} />
-            </div>
-          </div>
-          <Amount
-            minor={summary.expenseMinor}
-            currency={baseCurrency}
-            tone="neutral"
-            showSign={false}
-            size="lg"
-            className="font-black block"
-          />
-        </Card>
-
-        {/* Net Savings */}
-        <Card className="p-5 rounded-2xl relative overflow-hidden space-y-3">
-          <div className="flex items-center justify-between text-text-muted text-xs">
-            <span className="font-semibold uppercase tracking-wider">{t('reports.netSavings', 'Net Savings')}</span>
-            <div className="flex items-center gap-1.5">
-              <Badge variant={summary.netSavingsMinor >= 0 ? 'success' : 'danger'} size="sm">
-                {summary.savingsRatePercent}%
-              </Badge>
-              <div className="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
-                <PiggyBank size={16} />
+      {/* Desktop Split: Left KPI Stack + Right Top Payees */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Overview Metric Cards */}
+        <div className="lg:col-span-4 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-3.5">
+          {/* Income */}
+          <Card className="p-4 rounded-2xl relative overflow-hidden space-y-2">
+            <div className="flex items-center justify-between text-text-muted text-xs">
+              <span className="font-semibold uppercase tracking-wider">{t('reports.totalIncome', 'Income')}</span>
+              <div className="w-8 h-8 rounded-xl bg-success/10 text-success flex items-center justify-center">
+                <TrendingUp size={16} />
               </div>
             </div>
-          </div>
-          <Amount
-            minor={summary.netSavingsMinor}
-            currency={baseCurrency}
-            tone={summary.netSavingsMinor >= 0 ? 'income' : 'danger'}
-            showSign={summary.netSavingsMinor < 0}
-            size="lg"
-            className="font-black block"
-          />
-          <p className="text-[11px] text-text-muted">
-            {summary.transactionCount} transactions recorded
-          </p>
-        </Card>
-      </div>
+            <Amount
+              minor={summary.incomeMinor}
+              currency={baseCurrency}
+              tone="income"
+              showSign={false}
+              size="lg"
+              className="font-black block"
+            />
+          </Card>
 
-      {/* Top Payees / Merchants */}
-      <Card className="p-6 rounded-2xl space-y-5">
+          {/* Expense */}
+          <Card className="p-4 rounded-2xl relative overflow-hidden space-y-2">
+            <div className="flex items-center justify-between text-text-muted text-xs">
+              <span className="font-semibold uppercase tracking-wider">{t('reports.totalExpense', 'Expense')}</span>
+              <div className="w-8 h-8 rounded-xl bg-danger/10 text-danger flex items-center justify-center">
+                <TrendingDown size={16} />
+              </div>
+            </div>
+            <Amount
+              minor={summary.expenseMinor}
+              currency={baseCurrency}
+              tone="expense"
+              showSign={summary.expenseMinor > 0}
+              size="lg"
+              className="font-black block"
+            />
+          </Card>
+
+          {/* Net Savings */}
+          <Card className="p-4 rounded-2xl relative overflow-hidden space-y-2">
+            <div className="flex items-center justify-between text-text-muted text-xs">
+              <span className="font-semibold uppercase tracking-wider">{t('reports.netSavings', 'Net Savings')}</span>
+              <div className="flex items-center gap-1.5">
+                <Badge variant={summary.netSavingsMinor >= 0 ? 'success' : 'danger'} size="sm">
+                  {summary.savingsRatePercent}%
+                </Badge>
+                <div className="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
+                  <PiggyBank size={16} />
+                </div>
+              </div>
+            </div>
+            <Amount
+              minor={summary.netSavingsMinor}
+              currency={baseCurrency}
+              tone={summary.netSavingsMinor >= 0 ? 'income' : 'danger'}
+              showSign={summary.netSavingsMinor < 0}
+              size="lg"
+              className="font-black block"
+            />
+            <p className="text-[11px] text-text-muted">
+              {summary.transactionCount} transactions recorded
+            </p>
+          </Card>
+        </div>
+
+        {/* Top Payees / Merchants */}
+        <Card className="lg:col-span-8 p-5 rounded-2xl space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-bold text-text">{t('reports.topPayees', 'Top Payees / Merchants')}</h2>
           <span className="text-xs text-text-muted">{topPayees.length} payees</span>
@@ -201,6 +203,7 @@ export default function SummaryScreen() {
           </div>
         )}
       </Card>
+      </div>
     </Page>
   )
 }

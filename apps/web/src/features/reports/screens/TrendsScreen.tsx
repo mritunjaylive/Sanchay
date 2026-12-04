@@ -105,8 +105,9 @@ export default function TrendsScreen() {
         }
       />
 
-      {/* 6-Month Summary Metrics */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      {/* Desktop Split: Left 6-Month Summary Rail + Right Trajectory Chart/Table */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div className="lg:col-span-4 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-3.5">
         <Card className="p-4 rounded-2xl space-y-2">
           <div className="flex items-center justify-between text-xs text-text-muted">
             <span className="font-semibold uppercase tracking-wider">Avg Monthly Income</span>
@@ -127,15 +128,15 @@ export default function TrendsScreen() {
         <Card className="p-4 rounded-2xl space-y-2">
           <div className="flex items-center justify-between text-xs text-text-muted">
             <span className="font-semibold uppercase tracking-wider">Avg Monthly Expense</span>
-            <div className="w-7 h-7 rounded-lg bg-surface-overlay text-text-muted flex items-center justify-center">
+            <div className="w-7 h-7 rounded-lg bg-danger/10 text-danger flex items-center justify-center">
               <TrendingDown size={14} />
             </div>
           </div>
           <Amount
             minor={totals.avgExpense}
             currency={baseCurrency}
-            tone="neutral"
-            showSign={false}
+            tone="expense"
+            showSign={totals.avgExpense > 0}
             size="lg"
             className="font-black block"
           />
@@ -159,6 +160,7 @@ export default function TrendsScreen() {
         </Card>
       </div>
 
+      <div className="lg:col-span-8">
       {trends.length === 0 ? (
         <EmptyState
           icon={<LineChart size={32} />}
@@ -257,7 +259,7 @@ export default function TrendsScreen() {
                         <td className="p-3.5 text-success font-semibold">
                           +{formatMoney(item.incomeMinor, baseCurrency, locale)}
                         </td>
-                        <td className="p-3.5 text-text font-semibold">
+                        <td className="p-3.5 text-danger font-semibold">
                           -{formatMoney(item.expenseMinor, baseCurrency, locale)}
                         </td>
                         <td className={`p-3.5 text-right font-black ${net >= 0 ? 'text-success' : 'text-danger'}`}>
@@ -272,6 +274,8 @@ export default function TrendsScreen() {
           )}
         </div>
       )}
+      </div>
+      </div>
     </Page>
   )
 }

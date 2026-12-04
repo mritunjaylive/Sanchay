@@ -90,9 +90,9 @@ export function NotificationCenter() {
         )}
       </button>
 
-      {/* Dropdown Popover */}
+      {/* Dropdown Popover — bounded within mobile viewport, anchored right on sm+ */}
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-surface-elevated border border-border shadow-2xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150">
+        <div className="fixed inset-x-3 top-[calc(3.5rem+env(safe-area-inset-top))] sm:inset-x-auto sm:top-full sm:absolute sm:right-0 sm:mt-2 sm:w-96 rounded-2xl bg-surface-elevated border border-border shadow-2xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150">
           {/* Header */}
           <div className="flex items-center justify-between p-3.5 border-b border-border bg-surface/50">
             <div className="flex items-center gap-2">

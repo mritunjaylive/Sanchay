@@ -33,7 +33,7 @@ import { useBackExitGuard } from '../ui/useBackExitGuard'
 import { useBackClose } from '../ui/useBackClose'
 import { lightTap } from '../lib/haptics'
 
-const PRIMARY_TABS = ['/', '/transactions', '/budgets', '/accounts'] as const
+const PRIMARY_TABS = ['/', '/reports/summary', '/budgets', '/accounts'] as const
 
 function hasHorizontalScrollableAncestor(target: HTMLElement | null, boundary: HTMLElement | null): boolean {
   let el: HTMLElement | null = target
@@ -266,10 +266,10 @@ export function AppShell() {
           <div className="flex items-center justify-around h-[60px] px-1">
             <TabBarItem to="/" icon={<Home size={19} />} label={t('nav.home', 'Home')} end />
             <TabBarItem
-              to="/transactions"
-              icon={<ArrowLeftRight size={19} />}
-              label={t('nav.activity', 'Activity')}
-              forceActive={isActivityActive}
+              to="/reports/summary"
+              icon={<BarChart2 size={19} />}
+              label={t('nav.insights', 'Insight')}
+              forceActive={isInsightsActive}
             />
 
             {/* Compact Center Add Action */}

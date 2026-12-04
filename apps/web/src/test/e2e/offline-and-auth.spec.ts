@@ -73,4 +73,19 @@ test.describe('Offline and Core UI Flows', () => {
     )
     expect(primaryVar).toMatch(/^\d+\s+\d+%\s+\d+%$/)
   })
+
+  test('Adding credit card asks separately for Current Due and Total Outstanding Balance', async ({ page }) => {
+    await page.goto('/accounts')
+    await page.getByRole('button', { name: /new account/i }).first().click()
+
+    await page.getByLabel('Account Name').fill('HDFC Millennia')
+    await page.getByLabel('Account Type').selectOption('credit_card')
+    await page.getByLabel('Current Due (Billed)').fill('10000')
+    await page.getByLabel('Total Outstanding Balance').fill('25000')
+    await page.getByRole('button', { name: /save/i }).click()
+
+    await expect(page.locator('text=HDFC Millennia')).toBeVisible()
+    await expect(page.locator('text=10,000').first()).toBeVisible()
+    await expect(page.locator('text=25,000').first()).toBeVisible()
+  })
 })

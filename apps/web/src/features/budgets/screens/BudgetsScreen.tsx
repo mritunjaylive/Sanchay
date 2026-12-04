@@ -260,23 +260,24 @@ export default function BudgetsScreen() {
         }
       />
 
-      {/* Top Overall Budget Ring Hero Card */}
+      {/* Desktop Split: Left Overall Overview Rail + Right Budget Categories */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
       {aggregate && (
-        <Card variant="hero" className="p-6 sm:p-7 rounded-3xl relative overflow-hidden">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-            <div className="space-y-2">
+        <Card variant="hero" className="lg:col-span-4 lg:sticky lg:top-4 p-5 rounded-2xl relative overflow-hidden">
+          <div className="flex items-center justify-between gap-4">
+            <div className="space-y-2 min-w-0">
               <span className="text-xs font-semibold uppercase tracking-wider text-text-muted block">
                 {t('budgets.overallBudget', 'Total Budget Overview')}
               </span>
-              <div className="flex items-baseline gap-2">
+              <div className="flex items-baseline gap-2 flex-wrap">
                 <Amount
                   minor={aggregate.remainingMinor}
                   currency={baseCurrency}
                   showSign={false}
-                  size="display"
+                  size="lg"
                   className="font-extrabold text-text"
                 />
-                <span className="text-sm font-semibold text-text-muted">
+                <span className="text-xs font-semibold text-text-muted">
                   {t('budget.remaining', 'remaining')}
                 </span>
               </div>
@@ -288,10 +289,10 @@ export default function BudgetsScreen() {
                   showSign={false}
                   className="font-semibold inline text-xs text-text"
                 />{' '}
-                / day for {aggregate.daysLeft} days left in cycle
+                / day for {aggregate.daysLeft}d left
               </p>
 
-              <div className="flex items-center gap-4 text-xs pt-1">
+              <div className="flex items-center gap-3 text-xs pt-1 flex-wrap">
                 <span>
                   Budget:{' '}
                   <Amount
@@ -318,7 +319,7 @@ export default function BudgetsScreen() {
             <div className="shrink-0 flex items-center justify-center">
               <ProgressRing
                 value={aggregate.percentUsed}
-                size={84}
+                size={76}
                 strokeWidth={7}
                 tone={
                   aggregate.percentUsed > 100
@@ -329,7 +330,7 @@ export default function BudgetsScreen() {
                 }
               >
                 <div className="text-center">
-                  <span className="text-sm font-extrabold text-text block">
+                  <span className="text-xs font-extrabold text-text block">
                     {aggregate.percentUsed}%
                   </span>
                   <span className="text-[9px] uppercase tracking-wider text-text-muted block">
@@ -343,6 +344,7 @@ export default function BudgetsScreen() {
       )}
 
       {/* Budgets List */}
+      <div className={aggregate ? 'lg:col-span-8' : 'lg:col-span-12'}>
       {activeBudgetStatuses.length === 0 ? (
         <EmptyState
           icon={<PieChart size={28} />}
@@ -485,6 +487,8 @@ export default function BudgetsScreen() {
           })}
         </div>
       )}
+      </div>
+      </div>
 
       {/* Add / Edit Budget Modal */}
       <Modal

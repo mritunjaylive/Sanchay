@@ -85,7 +85,7 @@ const REQUEST_TIMEOUT_MS = 30_000
 
 function createTimeoutSignal(timeoutMs: number): { signal: AbortSignal; cleanup: () => void } {
   if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
-    return { signal: AbortSignal.timeout(timeoutMs), cleanup: () => {} }
+    return { signal: AbortSignal.timeout(timeoutMs), cleanup: () => { } }
   }
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(new Error(`Request timed out after ${timeoutMs}ms`)), timeoutMs)
@@ -182,7 +182,6 @@ export class SyncEngine {
   private isSyncing = false
   private pendingResync = false
   private pendingResyncForce = false
-  private syncTimer: number | null = null
   private debounceTimer: number | null = null
   private triggerTimer: number | null = null
   private retryTimer: number | null = null
@@ -341,14 +340,8 @@ export class SyncEngine {
 
   private startLeaderLoop(): void {
     if (typeof window === 'undefined') return
-
-    if (this.syncTimer) window.clearInterval(this.syncTimer)
-    this.syncTimer = window.setInterval(() => {
-      if (document.visibilityState === 'visible' && !this.isSyncing) {
-        this.sync()
-      }
-    }, 60000)
-
+    // Event-driven sync only: initial startup, local mutations (notifyWrite),
+    // reconnects, visibility resume, pull-to-refresh, or explicit feature requests.
     this.triggerSync()
   }
 
@@ -357,8 +350,6 @@ export class SyncEngine {
     registerOutboxWriteListener(null)
     this.pendingResync = false
     this.pendingResyncForce = false
-    if (this.syncTimer) clearInterval(this.syncTimer)
-    this.syncTimer = null
     if (this.releaseLock) {
       this.releaseLock()
       this.releaseLock = null
