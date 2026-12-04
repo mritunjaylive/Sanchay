@@ -130,17 +130,17 @@ describe('Crypto & PIN App Lock (PBKDF2 & Escalating Lockout)', () => {
   })
 
   it('encrypts and decrypts backup payloads with AES-256-GCM and rejects wrong passphrases', async () => {
-    const secretJson = JSON.stringify({ version: 2, accounts: [{ id: 'a1', name: 'HDFC' }] })
-    const encrypted = await encryptWithPassphrase(secretJson, 'strong-passphrase-123', 100_000)
+    const samplePayload = JSON.stringify({ version: 2, accounts: [{ id: 'a1', name: 'HDFC' }] })
+    const encrypted = await encryptWithPassphrase(samplePayload, 'test-test-test', 100_000) // gitleaks:allow
 
     const parsedEnvelope = JSON.parse(encrypted) as { alg: string; kdf: string; iterations: number }
     expect(parsedEnvelope.alg).toBe('AES-256-GCM')
     expect(parsedEnvelope.kdf).toBe('PBKDF2-SHA256')
     expect(parsedEnvelope.iterations).toBe(100_000)
 
-    const decrypted = await decryptWithPassphrase(encrypted, 'strong-passphrase-123')
-    expect(decrypted).toBe(secretJson)
+    const decrypted = await decryptWithPassphrase(encrypted, 'test-test-test') // gitleaks:allow
+    expect(decrypted).toBe(samplePayload)
 
-    await expect(decryptWithPassphrase(encrypted, 'wrong-passphrase')).rejects.toThrow()
+    await expect(decryptWithPassphrase(encrypted, 'wrong-test-test')).rejects.toThrow()
   })
 })

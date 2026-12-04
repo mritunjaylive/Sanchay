@@ -1,0 +1,2 @@
+# False positive in crypto unit test fixture on historical commit 476f4e8
+476f4e8adc3575679e5c774b091799d4e615f3a6:apps/web/src/lib/__tests__/crypto.test.ts:generic-api-key:134
