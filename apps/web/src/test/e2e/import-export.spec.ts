@@ -121,4 +121,45 @@ test.describe('Import & Export Flows (F-058, F-074, F-081)', () => {
     await page.getByRole('button', { name: /undo import/i }).click()
     await expect(page.locator('text=Click to choose a file')).toBeVisible()
   })
+
+  test('Duplicate cleanup detects excess duplicates after re-import and removes only extra copies', async ({ page }) => {
+    await page.goto('/import')
+
+    const dupCsv = [
+      'Date,Time,Type,Amount,Currency,Account,To Account,Category,Payee,Note,Tag',
+      '2026-10-01,09:00,expense,50,INR,Cash,,Food,Snack,,',
+      '2026-10-02,10:00,expense,120,INR,Cash,,Transport,Cab,,',
+    ].join('\n')
+
+    await page.setInputFiles('#fileUploadInput', {
+      name: 'dup_test.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(dupCsv),
+    })
+
+    await page.getByRole('button', { name: /import 2 records/i }).click()
+    await expect(page.locator('text=Import Complete!')).toBeVisible()
+    await page.getByRole('button', { name: /import another file/i }).click()
+
+    // Uncheck skip duplicates once to simulate partial double import
+    await page.setInputFiles('#fileUploadInput', {
+      name: 'dup_test.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(dupCsv),
+    })
+    await page.getByLabel(/skip already-imported rows/i).uncheck()
+    await page.getByRole('button', { name: /import 2 records/i }).click()
+    await expect(page.locator('text=Import Complete!')).toBeVisible()
+    await page.getByRole('button', { name: /import another file/i }).click()
+
+    // Re-upload CSV -> should detect 2 excess duplicates and let user remove them
+    await page.setInputFiles('#fileUploadInput', {
+      name: 'dup_test.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(dupCsv),
+    })
+    await expect(page.locator('text=Detected 2 excess duplicate')).toBeVisible()
+    await page.getByRole('button', { name: /remove 2 excess duplicates/i }).click()
+    await expect(page.locator('text=Detected 2 excess duplicate')).toHaveCount(0)
+  })
 })

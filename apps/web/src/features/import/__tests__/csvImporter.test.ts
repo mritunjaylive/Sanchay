@@ -3,7 +3,14 @@ import 'fake-indexeddb/auto'
 import { db } from '../../../db/db'
 import { accountRepo } from '../../../db/repositories/accountRepo'
 import { cleanEntityName } from '../../../db/repositories/categoryRepo'
-import { parseCsvText, inspectCsvAccounts, inspectCsvCategories, importCsvBatch } from '../services/csvImporter'
+import {
+  parseCsvText,
+  inspectCsvAccounts,
+  inspectCsvCategories,
+  inspectCsvDuplicates,
+  removeExcessCsvDuplicates,
+  importCsvBatch,
+} from '../services/csvImporter'
 import { calculatePeriodSummary } from '../../../domain/reports'
 
 const USER_ID = '11111111-1111-7111-8111-111111111111'
@@ -212,5 +219,66 @@ describe('Full Multi-Account CSV Importer', () => {
     expect(categories.map((c) => `${c.kind}:${c.name}`).sort()).toEqual([
       'expense:Vegetables', 'income:Cashback', 'transfer:CC Bill',
     ])
+  })
+
+  it('reconciles excess duplicates safely without deleting genuine repeated CSV transactions, and supports skipDuplicates', async () => {
+    const csv = [
+      'Date,Time,Type,Amount,Currency,Account,To Account,Category,Payee,Note,Tag',
+      '2026-10-01,09:00,expense,10,INR,Cash,,Transport,Auto,,',
+      '2026-10-01,09:00,expense,10,INR,Cash,,Transport,Auto,,',
+      '2026-10-02,12:00,expense,250,INR,Kotak Rupay,,Food,Cafe,,',
+      '2026-10-03,18:00,income,1000,INR,ICICI,,Salary,Work,,',
+    ].join('\n')
+
+    const parsed = parseCsvText(csv)
+
+    // Simulate interrupted first import (first 3 rows imported) + full second import (all 4 rows imported)
+    await importCsvBatch({
+      rows: parsed.rows.slice(0, 3),
+      mapping: parsed.detectedMapping,
+      userId: USER_ID,
+      baseCurrency: 'INR',
+    })
+    await importCsvBatch({
+      rows: parsed.rows,
+      mapping: parsed.detectedMapping,
+      userId: USER_ID,
+      baseCurrency: 'INR',
+      skipDuplicates: false,
+    })
+
+    let activeTxs = await db.transactions.filter((t) => !t.deletedAt).toArray()
+    expect(activeTxs).toHaveLength(7) // 3 + 4
+
+    const accounts = await db.accounts.filter((a) => !a.deletedAt).toArray()
+    const dupInfo = inspectCsvDuplicates({
+      rows: parsed.rows,
+      mapping: parsed.detectedMapping,
+      existingAccounts: accounts,
+      existingTransactions: activeTxs,
+      baseCurrency: 'INR',
+    })
+
+    // Excess should be ONLY the 3 duplicate copies (retaining both genuine 2026-10-01 Auto rides!)
+    expect(dupInfo.totalCsvValidRows).toBe(4)
+    expect(dupInfo.excessDuplicateIds).toHaveLength(3)
+
+    const removed = await removeExcessCsvDuplicates(dupInfo.excessDuplicateIds)
+    expect(removed).toBe(3)
+
+    activeTxs = await db.transactions.filter((t) => !t.deletedAt).toArray()
+    expect(activeTxs).toHaveLength(4)
+    expect(activeTxs.filter((t) => t.payee === 'Auto')).toHaveLength(2)
+
+    // Re-importing with skipDuplicates: true should skip all 4 existing rows
+    const rerun = await importCsvBatch({
+      rows: parsed.rows,
+      mapping: parsed.detectedMapping,
+      userId: USER_ID,
+      baseCurrency: 'INR',
+      skipDuplicates: true,
+    })
+    expect(rerun.createdCount).toBe(0)
+    expect(rerun.skippedDuplicates).toBe(4)
   })
 })

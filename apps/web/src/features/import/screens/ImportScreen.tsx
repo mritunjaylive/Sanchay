@@ -12,6 +12,10 @@ import {
   parseCsvText,
   inspectCsvAccounts,
   inspectCsvCategories,
+  inspectCsvDuplicates,
+  removeExcessCsvDuplicates,
+  listImportBatches,
+  purgeAllImportedTransactions,
   importCsvBatch,
   type CsvAccountOverride,
   type CsvCategoryOverride,
@@ -54,6 +58,9 @@ export default function ImportScreen() {
   const [accountOverrides, setAccountOverrides] = useState<Record<string, CsvAccountOverride>>({})
   const [categoryOverrides, setCategoryOverrides] = useState<Record<string, CsvCategoryOverride>>({})
   const [showCategoryMapping, setShowCategoryMapping] = useState(false)
+  const [skipDuplicates, setSkipDuplicates] = useState(true)
+  const [importProgress, setImportProgress] = useState<{ done: number; total: number } | null>(null)
+  const [isCleaningDuplicates, setIsCleaningDuplicates] = useState(false)
   const [isImportingCsv, setIsImportingCsv] = useState(false)
   const [csvSummary, setCsvSummary] = useState<CsvImportSummary | null>(null)
 
@@ -76,6 +83,11 @@ export default function ImportScreen() {
 
   const accounts = useLiveQuery(() => db.accounts.filter((a) => !a.deletedAt).toArray(), [])
   const categories = useLiveQuery(() => db.categories.filter((c) => !c.deletedAt).toArray(), [])
+  const importedTxs = useLiveQuery(
+    () => db.transactions.filter((tx) => !tx.deletedAt && tx.source === 'import').toArray(),
+    [],
+  )
+  const savedBatches = useLiveQuery(() => listImportBatches(), [])
 
   const processImportedFile = async (file: File) => {
     const lowerName = file.name.toLowerCase()
@@ -198,6 +210,51 @@ export default function ImportScreen() {
     })
   }, [rows, csvMapping, categories])
 
+  const csvDuplicateInfo = useMemo(() => {
+    if (rows.length === 0 || !accounts || !importedTxs || importedTxs.length === 0) {
+      return null
+    }
+    return inspectCsvDuplicates({
+      rows,
+      mapping: csvMapping,
+      existingAccounts: accounts,
+      existingTransactions: importedTxs,
+      baseCurrency,
+      fallbackAccountId: targetAccountId,
+      accountOverrides,
+    })
+  }, [rows, csvMapping, accounts, importedTxs, baseCurrency, targetAccountId, accountOverrides])
+
+  const handleRemoveExcessDuplicates = async () => {
+    if (!csvDuplicateInfo || csvDuplicateInfo.excessDuplicateIds.length === 0) return
+    setIsCleaningDuplicates(true)
+    try {
+      const removed = await removeExcessCsvDuplicates(csvDuplicateInfo.excessDuplicateIds)
+      toast.success(`Removed ${removed} excess duplicate imported transaction(s).`)
+    } finally {
+      setIsCleaningDuplicates(false)
+    }
+  }
+
+  const handlePurgeAllImported = async () => {
+    const count = importedTxs?.length ?? 0
+    if (count === 0) return
+    if (
+      !window.confirm(
+        `Remove all ${count} imported transactions so you can re-import cleanly? Your manually entered transactions and accounts will be kept.`,
+      )
+    ) {
+      return
+    }
+    setIsCleaningDuplicates(true)
+    try {
+      const removed = await purgeAllImportedTransactions()
+      toast.success(`Cleared ${removed} imported transaction(s).`)
+    } finally {
+      setIsCleaningDuplicates(false)
+    }
+  }
+
   // Execute CSV Import
   const handleCsvImport = async () => {
     const hasAccountColumn = csvMapping.accountCol !== ''
@@ -205,6 +262,7 @@ export default function ImportScreen() {
     if (!user || (!hasAccountColumn && !hasFallbackAccount) || rows.length === 0) return
 
     setIsImportingCsv(true)
+    setImportProgress({ done: 0, total: rows.length })
     try {
       const summary = await importCsvBatch({
         rows,
@@ -214,6 +272,8 @@ export default function ImportScreen() {
         fallbackAccountId: targetAccountId,
         accountOverrides,
         categoryOverrides,
+        skipDuplicates,
+        onProgress: (done, total) => setImportProgress({ done, total }),
       })
 
       setCsvSummary(summary)
@@ -222,6 +282,7 @@ export default function ImportScreen() {
       setIsSuccess(true)
     } finally {
       setIsImportingCsv(false)
+      setImportProgress(null)
     }
   }
 
@@ -264,6 +325,11 @@ export default function ImportScreen() {
           <h2 className="text-xl font-bold text-text">Import Complete!</h2>
           <p className="text-sm text-text-muted">
             Successfully imported <span className="font-bold text-text">{importedCount}</span> transactions into your accounts.
+            {csvSummary && csvSummary.skippedDuplicates > 0 && (
+              <span className="block text-xs mt-1">
+                Skipped {csvSummary.skippedDuplicates} duplicate row(s) already in your ledger.
+              </span>
+            )}
             {csvSummary && (csvSummary.createdAccounts > 0 || csvSummary.createdCategories > 0 || csvSummary.createdTags > 0) && (
               <span className="block text-xs mt-1">
                 Auto-created: {csvSummary.createdAccounts} account(s), {csvSummary.createdCategories} category(ies), {csvSummary.createdTags} tag(s).
@@ -771,16 +837,130 @@ export default function ImportScreen() {
                 </div>
               </div>
 
-              <div className="flex justify-end pt-3">
+              {/* Duplicate Detection Banner (when matching imported rows already exist in IndexedDB) */}
+              {csvDuplicateInfo && (csvDuplicateInfo.excessDuplicateIds.length > 0 || csvDuplicateInfo.alreadyPresentRows > 0) && (
+                <div className="p-3.5 rounded-xl border border-amber-500/40 bg-amber-500/10 space-y-2.5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="text-xs space-y-0.5">
+                      <span className="font-bold text-text block">
+                        {csvDuplicateInfo.excessDuplicateIds.length > 0
+                          ? `Detected ${csvDuplicateInfo.excessDuplicateIds.length} excess duplicate imported transaction(s)`
+                          : `${csvDuplicateInfo.alreadyPresentRows} of ${csvDuplicateInfo.totalCsvValidRows} rows from this CSV are already imported`}
+                      </span>
+                      <span className="text-text-muted block">
+                        {csvDuplicateInfo.excessDuplicateIds.length > 0
+                          ? `Removing excess copies preserves every genuine entry in this CSV (including repeated transfers/purchases) and keeps manual entries intact.`
+                          : `${csvDuplicateInfo.newMissingRows} missing row(s) will be added when "Skip already-imported rows" is enabled.`}
+                      </span>
+                    </div>
+                    {csvDuplicateInfo.excessDuplicateIds.length > 0 && (
+                      <Button
+                        type="button"
+                        variant="danger"
+                        size="sm"
+                        isLoading={isCleaningDuplicates}
+                        onClick={() => void handleRemoveExcessDuplicates()}
+                        className="shrink-0"
+                      >
+                        Remove {csvDuplicateInfo.excessDuplicateIds.length} Excess Duplicates
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3">
+                <label className="inline-flex items-center gap-2 text-xs text-text cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={skipDuplicates}
+                    onChange={(e) => setSkipDuplicates(e.target.checked)}
+                    className="w-4 h-4 rounded border-border text-primary focus:ring-primary"
+                  />
+                  <span>
+                    Skip already-imported rows
+                    {csvDuplicateInfo && csvDuplicateInfo.alreadyPresentRows > 0
+                      ? ` (${csvDuplicateInfo.alreadyPresentRows} duplicate / ${csvDuplicateInfo.newMissingRows} new)`
+                      : ''}
+                  </span>
+                </label>
+
                 <Button
                   variant="primary"
                   isLoading={isImportingCsv}
-                  disabled={(!csvMapping.accountCol && (!targetAccountId || targetAccountId === '__auto__')) || rows.length === 0}
+                  disabled={
+                    (!csvMapping.accountCol && (!targetAccountId || targetAccountId === '__auto__')) ||
+                    rows.length === 0 ||
+                    Boolean(skipDuplicates && csvDuplicateInfo && csvDuplicateInfo.newMissingRows === 0)
+                  }
                   onClick={() => void handleCsvImport()}
                 >
-                  Import {rows.length} Records
+                  {importProgress
+                    ? `Importing ${importProgress.done} / ${importProgress.total}...`
+                    : `Import ${skipDuplicates && csvDuplicateInfo ? csvDuplicateInfo.newMissingRows : rows.length} Records`}
                 </Button>
               </div>
+            </Card>
+          )}
+
+          {/* Import Cleanup & Batch History */}
+          {((importedTxs?.length ?? 0) > 0 || (savedBatches?.length ?? 0) > 0) && (
+            <Card className="p-5 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="text-sm">Import History & Duplicate Cleanup</CardTitle>
+                  <p className="text-xs text-text-muted mt-0.5">
+                    {importedTxs?.length ?? 0} imported transaction(s) currently stored locally. Upload your CSV above to auto-remove excess duplicates, undo a batch, or clear all imported data.
+                  </p>
+                </div>
+                {(importedTxs?.length ?? 0) > 0 && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    isLoading={isCleaningDuplicates}
+                    onClick={() => void handlePurgeAllImported()}
+                    className="text-danger border-danger/30 hover:bg-danger/10 shrink-0"
+                  >
+                    Clear All Imported ({importedTxs?.length ?? 0})
+                  </Button>
+                )}
+              </div>
+
+              {savedBatches && savedBatches.length > 0 && (
+                <div className="divide-y divide-border/60 border border-border rounded-xl overflow-hidden bg-surface">
+                  {savedBatches.map((batch) => (
+                    <div key={batch.batchId} className="p-2.5 flex items-center justify-between gap-2 text-xs">
+                      <div className="min-w-0">
+                        <span className="font-semibold text-text uppercase mr-2">{batch.source}</span>
+                        <span className="text-text">{batch.count} transactions</span>
+                        {batch.createdAt && (
+                          <span className="text-text-muted ml-2 hidden sm:inline">
+                            {new Date(batch.createdAt).toLocaleString()}
+                          </span>
+                        )}
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        isLoading={isCleaningDuplicates}
+                        onClick={async () => {
+                          setIsCleaningDuplicates(true)
+                          try {
+                            const removed = await undoImportBatch(batch.batchId)
+                            toast.success(`Undid import batch (${removed} transactions removed).`)
+                          } finally {
+                            setIsCleaningDuplicates(false)
+                          }
+                        }}
+                      >
+                        Undo Batch
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </Card>
           )}
         </div>

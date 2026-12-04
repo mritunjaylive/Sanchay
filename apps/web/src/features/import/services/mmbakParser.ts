@@ -24,6 +24,7 @@ import { CURRENCY_EXPONENTS } from '@sanchay/shared/currency'
 import { uuidv7 } from '../../../lib/ids'
 import { db } from '../../../db/db'
 import { transactionRepo } from '../../../db/repositories/transactionRepo'
+import { bulkSoftDeleteWithOutbox } from '../../../db/outboxHelper'
 import { accountRepo } from '../../../db/repositories/accountRepo'
 import { categoryRepo } from '../../../db/repositories/categoryRepo'
 import { todayLocal } from '../../../domain/dates'
@@ -649,13 +650,13 @@ export async function undoImportBatch(batchId: string): Promise<number> {
   const manifest = entry.value as { transactionIds: string[] }
   let deletedCount = 0
 
-  await db.transaction('rw', [db.transactions, db.transactionSplits, db.outbox, db.kv], async () => {
-    for (const id of manifest.transactionIds) {
-      await transactionRepo.delete(id)
-      deletedCount++
-    }
-    await db.kv.delete(`import_batch_${batchId}`)
-  })
+  const CHUNK_SIZE = 500
+  for (let i = 0; i < manifest.transactionIds.length; i += CHUNK_SIZE) {
+    const chunk = manifest.transactionIds.slice(i, i + CHUNK_SIZE)
+    const isLast = i + CHUNK_SIZE >= manifest.transactionIds.length
+    deletedCount += await bulkSoftDeleteWithOutbox(db.transactions, 'transactions', chunk, !isLast)
+  }
 
+  await db.kv.delete(`import_batch_${batchId}`)
   return deletedCount
 }

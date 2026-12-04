@@ -1,9 +1,10 @@
-import type { Account, AccountKind, Category, CategoryKind, TransactionType } from '@sanchay/shared'
+import type { Account, AccountKind, Category, CategoryKind, Transaction, TransactionTag, TransactionType } from '@sanchay/shared'
 import { db } from '../../../db/db'
+import { bulkUpsertWithOutbox, bulkSoftDeleteWithOutbox } from '../../../db/outboxHelper'
 import { accountRepo } from '../../../db/repositories/accountRepo'
 import { categoryRepo, tagRepo, cleanEntityName } from '../../../db/repositories/categoryRepo'
-import { transactionRepo } from '../../../db/repositories/transactionRepo'
 import { fxService } from '../../fx/services/fxService'
+import { uuidv7 } from '../../../lib/ids'
 import { parseAmountToMinor } from '../../../lib/money'
 import { todayLocal } from '../../../domain/dates'
 
@@ -56,9 +57,25 @@ export interface CsvCategoryOverride {
 export interface CsvImportSummary {
   batchId: string
   createdCount: number
+  skippedDuplicates: number
   createdAccounts: number
   createdCategories: number
   createdTags: number
+}
+
+export interface CsvDuplicateInspection {
+  totalCsvValidRows: number
+  existingImportedCount: number
+  excessDuplicateIds: string[]
+  alreadyPresentRows: number
+  newMissingRows: number
+}
+
+export interface ImportBatchInfo {
+  batchId: string
+  createdAt: string
+  count: number
+  source: string
 }
 
 function detectCsvDelimiter(headerLine: string): ',' | ';' | '\t' {
@@ -517,6 +534,236 @@ export function inspectCsvCategories(params: {
     .sort((a, b) => b.rowCount - a.rowCount || a.name.localeCompare(b.name))
 }
 
+export function buildImportTxSignature(params: {
+  occurredOn: string
+  occurredTime: string | null
+  type: TransactionType
+  amountMinor: number
+  accountNorm: string
+  toAccountNorm: string
+  payeeNorm: string
+  note: string
+}): string {
+  return [
+    params.occurredOn,
+    params.occurredTime ?? '',
+    params.type,
+    String(params.amountMinor),
+    params.accountNorm,
+    params.toAccountNorm,
+    params.payeeNorm,
+    params.note,
+  ].join('\u0001')
+}
+
+function resolveCsvRowAccountNorm(
+  rawName: string,
+  accountOverrides: Record<string, CsvAccountOverride> | undefined,
+  accountById: Map<string, Account>,
+): string {
+  const cleaned = cleanEntityName(rawName)
+  if (!cleaned) return ''
+  const norm = cleaned.toLowerCase()
+  const override = accountOverrides?.[norm]
+  if (override && override.targetAccountId && override.targetAccountId !== '__create__') {
+    const target = accountById.get(override.targetAccountId)
+    if (target) return cleanEntityName(target.name).toLowerCase()
+  }
+  return norm
+}
+
+/**
+ * Compares CSV rows against existing imported transactions in IndexedDB using
+ * multiset frequency counting, so genuine repeated entries (e.g. two identical rides
+ * on the same minute) are preserved while excess duplicate copies are identified safely.
+ */
+export function inspectCsvDuplicates(params: {
+  rows: string[][]
+  mapping: CsvColumnMapping
+  existingAccounts: Account[]
+  existingTransactions: Transaction[]
+  baseCurrency: string
+  fallbackAccountId?: string
+  accountOverrides?: Record<string, CsvAccountOverride>
+}): CsvDuplicateInspection {
+  const {
+    rows,
+    mapping,
+    existingAccounts,
+    existingTransactions,
+    baseCurrency,
+    fallbackAccountId,
+    accountOverrides,
+  } = params
+
+  const dIdx = colIndex(mapping.dateCol)
+  const tmIdx = colIndex(mapping.timeCol)
+  const tIdx = colIndex(mapping.typeCol)
+  const aIdx = colIndex(mapping.amountCol)
+  const curIdx = colIndex(mapping.currencyCol)
+  const accIdx = colIndex(mapping.accountCol)
+  const toAccIdx = colIndex(mapping.toAccountCol)
+  const pIdx = colIndex(mapping.payeeCol)
+  const nIdx = colIndex(mapping.noteCol)
+
+  const accountById = new Map(existingAccounts.filter((a) => !a.deletedAt).map((a) => [a.id, a]))
+  const fallbackAcc =
+    fallbackAccountId && fallbackAccountId !== '__auto__' ? accountById.get(fallbackAccountId) : undefined
+  const fallbackNorm = fallbackAcc ? cleanEntityName(fallbackAcc.name).toLowerCase() : ''
+
+  const importedTxs = existingTransactions.filter((tx) => !tx.deletedAt && tx.source === 'import')
+  const dbSigMap = new Map<string, Transaction[]>()
+
+  for (const tx of importedTxs) {
+    const accNorm = cleanEntityName(accountById.get(tx.accountId)?.name ?? '').toLowerCase()
+    const toNorm = tx.toAccountId
+      ? cleanEntityName(accountById.get(tx.toAccountId)?.name ?? '').toLowerCase()
+      : ''
+    const sig = buildImportTxSignature({
+      occurredOn: tx.occurredOn,
+      occurredTime: tx.occurredTime ?? null,
+      type: tx.type,
+      amountMinor: tx.amountMinor,
+      accountNorm: accNorm,
+      toAccountNorm: toNorm,
+      payeeNorm: cleanEntityName(tx.payee ?? '').toLowerCase(),
+      note: (tx.note ?? '').trim(),
+    })
+    const list = dbSigMap.get(sig)
+    if (list) list.push(tx)
+    else dbSigMap.set(sig, [tx])
+  }
+
+  // Keep synced rows or newest completed batch copies first; mark older excess copies for removal
+  for (const list of dbSigMap.values()) {
+    list.sort((a, b) => {
+      const aSynced = a.serverSeq !== null ? 1 : 0
+      const bSynced = b.serverSeq !== null ? 1 : 0
+      if (aSynced !== bSynced) return bSynced - aSynced
+      return b.createdAt.localeCompare(a.createdAt)
+    })
+  }
+
+  const csvSigCounts = new Map<string, number>()
+  const fallbackToday = todayLocal()
+  let totalCsvValidRows = 0
+
+  for (const row of rows) {
+    const rawDate = dIdx !== null ? row[dIdx] ?? '' : ''
+    const occurredOn = normalizeCsvDate(rawDate, fallbackToday)
+    const occurredTime = tmIdx !== null ? normalizeCsvTime(row[tmIdx] ?? '', rawDate) : normalizeCsvTime('', rawDate)
+    let txType = tIdx !== null ? normalizeCsvType(row[tIdx] ?? '') : 'expense'
+    const rawAmount = aIdx !== null ? row[aIdx] ?? '0' : '0'
+    const rawCurrency = curIdx !== null ? (row[curIdx] ?? '').trim().toUpperCase() : ''
+    const rawAccountName = accIdx !== null ? row[accIdx] ?? '' : ''
+    const sourceNorm = rawAccountName.trim()
+      ? resolveCsvRowAccountNorm(rawAccountName, accountOverrides, accountById)
+      : fallbackNorm
+
+    if (!sourceNorm) continue
+
+    const matchedAcc = Array.from(accountById.values()).find(
+      (a) => cleanEntityName(a.name).toLowerCase() === sourceNorm,
+    )
+    const txCurrency = rawCurrency || matchedAcc?.currency || baseCurrency
+
+    let amountMinor = 0
+    try {
+      amountMinor = Math.abs(parseAmountToMinor(rawAmount, txCurrency))
+    } catch {
+      continue
+    }
+    if (amountMinor <= 0) continue
+
+    const rawToName = toAccIdx !== null ? row[toAccIdx] ?? '' : ''
+    let destNorm = ''
+    if (txType === 'transfer') {
+      destNorm = resolveCsvRowAccountNorm(rawToName, accountOverrides, accountById)
+      if (!destNorm || destNorm === sourceNorm) {
+        txType = 'expense'
+        destNorm = ''
+      }
+    }
+
+    const sig = buildImportTxSignature({
+      occurredOn,
+      occurredTime,
+      type: txType,
+      amountMinor,
+      accountNorm: sourceNorm,
+      toAccountNorm: destNorm,
+      payeeNorm: pIdx !== null ? cleanEntityName(row[pIdx] ?? '').toLowerCase() : '',
+      note: nIdx !== null ? (row[nIdx] ?? '').trim() : '',
+    })
+
+    totalCsvValidRows++
+    csvSigCounts.set(sig, (csvSigCounts.get(sig) ?? 0) + 1)
+  }
+
+  const excessDuplicateIds: string[] = []
+  let alreadyPresentRows = 0
+  let newMissingRows = 0
+
+  for (const [sig, csvCount] of csvSigCounts.entries()) {
+    const dbMatches = dbSigMap.get(sig) ?? []
+    if (dbMatches.length > csvCount) {
+      for (const extra of dbMatches.slice(csvCount)) {
+        excessDuplicateIds.push(extra.id)
+      }
+    }
+    const covered = Math.min(csvCount, dbMatches.length)
+    alreadyPresentRows += covered
+    newMissingRows += csvCount - covered
+  }
+
+  return {
+    totalCsvValidRows,
+    existingImportedCount: importedTxs.length,
+    excessDuplicateIds,
+    alreadyPresentRows,
+    newMissingRows,
+  }
+}
+
+export async function removeExcessCsvDuplicates(ids: string[]): Promise<number> {
+  if (ids.length === 0) return 0
+  let deleted = 0
+  const CHUNK_SIZE = 500
+  for (let i = 0; i < ids.length; i += CHUNK_SIZE) {
+    const chunk = ids.slice(i, i + CHUNK_SIZE)
+    const isLast = i + CHUNK_SIZE >= ids.length
+    deleted += await bulkSoftDeleteWithOutbox(db.transactions, 'transactions', chunk, !isLast)
+  }
+  return deleted
+}
+
+export async function listImportBatches(): Promise<ImportBatchInfo[]> {
+  const entries = await db.kv.filter((row) => row.key.startsWith('import_batch_')).toArray()
+  return entries
+    .map((e) => {
+      const val = e.value as { batchId?: string; createdAt?: string; transactionIds?: string[]; source?: string } | undefined
+      return {
+        batchId: val?.batchId ?? e.key.replace('import_batch_', ''),
+        createdAt: val?.createdAt ?? '',
+        count: val?.transactionIds?.length ?? 0,
+        source: val?.source ?? 'csv',
+      }
+    })
+    .filter((b) => b.count > 0)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+}
+
+export async function purgeAllImportedTransactions(): Promise<number> {
+  const imported = await db.transactions.filter((tx) => !tx.deletedAt && tx.source === 'import').toArray()
+  const ids = imported.map((t) => t.id)
+  const deleted = await removeExcessCsvDuplicates(ids)
+  const batches = await db.kv.filter((row) => row.key.startsWith('import_batch_')).toArray()
+  if (batches.length > 0) {
+    await db.kv.bulkDelete(batches.map((b) => b.key))
+  }
+  return deleted
+}
+
 export async function importCsvBatch(params: {
   rows: string[][]
   mapping: CsvColumnMapping
@@ -525,8 +772,20 @@ export async function importCsvBatch(params: {
   fallbackAccountId?: string
   accountOverrides?: Record<string, CsvAccountOverride>
   categoryOverrides?: Record<string, CsvCategoryOverride>
+  skipDuplicates?: boolean
+  onProgress?: (processed: number, total: number) => void
 }): Promise<CsvImportSummary> {
-  const { rows, mapping, userId, baseCurrency, fallbackAccountId, accountOverrides, categoryOverrides } = params
+  const {
+    rows,
+    mapping,
+    userId,
+    baseCurrency,
+    fallbackAccountId,
+    accountOverrides,
+    categoryOverrides,
+    skipDuplicates = false,
+    onProgress,
+  } = params
   const batchId = crypto.randomUUID()
   const fallbackToday = todayLocal()
 
@@ -630,10 +889,49 @@ export async function importCsvBatch(params: {
   const categoryCache = new Map<string, string>()
   const tagCache = new Map<string, string>()
 
+  // Pre-build multiset quota of already-imported rows when skipDuplicates is active
+  const existingDbCounts = new Map<string, number>()
+  if (skipDuplicates) {
+    const existingTxs = await db.transactions.filter((tx) => !tx.deletedAt && tx.source === 'import').toArray()
+    for (const tx of existingTxs) {
+      const accNorm = cleanEntityName(accountById.get(tx.accountId)?.name ?? '').toLowerCase()
+      const toNorm = tx.toAccountId
+        ? cleanEntityName(accountById.get(tx.toAccountId)?.name ?? '').toLowerCase()
+        : ''
+      const sig = buildImportTxSignature({
+        occurredOn: tx.occurredOn,
+        occurredTime: tx.occurredTime ?? null,
+        type: tx.type,
+        amountMinor: tx.amountMinor,
+        accountNorm: accNorm,
+        toAccountNorm: toNorm,
+        payeeNorm: cleanEntityName(tx.payee ?? '').toLowerCase(),
+        note: (tx.note ?? '').trim(),
+      })
+      existingDbCounts.set(sig, (existingDbCounts.get(sig) ?? 0) + 1)
+    }
+  }
+
   const createdIds: string[] = []
+  let skippedDuplicates = 0
   const overrideFallbackId = fallbackAccountId && fallbackAccountId !== '__auto__' ? fallbackAccountId : undefined
 
-  for (const row of rows) {
+  const txBuffer: Transaction[] = []
+  const tagLinkBuffer: TransactionTag[] = []
+  const nowIso = new Date().toISOString()
+  const CHUNK_SIZE = 500
+
+  const flushBuffers = async (isFinal: boolean) => {
+    if (txBuffer.length > 0) {
+      await bulkUpsertWithOutbox(db.transactions, 'transactions', txBuffer.splice(0, txBuffer.length), !isFinal)
+    }
+    if (tagLinkBuffer.length > 0) {
+      await bulkUpsertWithOutbox(db.transactionTags, 'transaction_tags', tagLinkBuffer.splice(0, tagLinkBuffer.length), true)
+    }
+  }
+
+  for (let rowIdx = 0; rowIdx < rows.length; rowIdx++) {
+    const row = rows[rowIdx]!
     const rawDate = dIdx !== null ? row[dIdx] ?? '' : ''
     const occurredOn = normalizeCsvDate(rawDate, fallbackToday)
     const occurredTime = tmIdx !== null ? normalizeCsvTime(row[tmIdx] ?? '', rawDate) : normalizeCsvTime('', rawDate)
@@ -682,6 +980,31 @@ export async function importCsvBatch(params: {
       }
     }
 
+    const payeeVal = pIdx !== null ? cleanEntityName(row[pIdx] ?? '') : ''
+    const noteVal = nIdx !== null ? (row[nIdx] ?? '').trim() : ''
+
+    if (skipDuplicates) {
+      const sig = buildImportTxSignature({
+        occurredOn,
+        occurredTime,
+        type: txType,
+        amountMinor,
+        accountNorm: cleanEntityName(sourceAccount.name).toLowerCase(),
+        toAccountNorm: destAccount ? cleanEntityName(destAccount.name).toLowerCase() : '',
+        payeeNorm: payeeVal.toLowerCase(),
+        note: noteVal,
+      })
+      const remaining = existingDbCounts.get(sig) ?? 0
+      if (remaining > 0) {
+        existingDbCounts.set(sig, remaining - 1)
+        skippedDuplicates++
+        if (onProgress && (rowIdx + 1) % 250 === 0) {
+          onProgress(rowIdx + 1, rows.length)
+        }
+        continue
+      }
+    }
+
     let categoryId: string | null = null
     if (cleanedCatName && (txType === 'expense' || txType === 'income' || txType === 'transfer')) {
       const cacheKey = `${txType}:${cleanedCatName.toLowerCase()}`
@@ -719,19 +1042,17 @@ export async function importCsvBatch(params: {
       }
     }
 
-    const payeeVal = pIdx !== null ? cleanEntityName(row[pIdx] ?? '') : ''
-    const noteVal = nIdx !== null ? (row[nIdx] ?? '').trim() : ''
-
-    const { baseAmountMinor, rateUsed } = await fxService.convert(
-      amountMinor,
-      txCurrency,
-      baseCurrency,
-      occurredOn,
-    )
+    let baseAmountMinor = amountMinor
+    let rateUsed = '1'
+    if (txCurrency.toUpperCase() !== baseCurrency.toUpperCase()) {
+      const conv = await fxService.convert(amountMinor, txCurrency, baseCurrency, occurredOn)
+      baseAmountMinor = conv.baseAmountMinor
+      rateUsed = conv.rateUsed
+    }
 
     let toAmountMinor: number | null = null
     if (txType === 'transfer' && destAccount) {
-      if (destAccount.currency !== txCurrency) {
+      if (destAccount.currency.toUpperCase() !== txCurrency.toUpperCase()) {
         const conv = await fxService.convert(amountMinor, txCurrency, destAccount.currency, occurredOn)
         toAmountMinor = conv.baseAmountMinor
       } else {
@@ -739,7 +1060,9 @@ export async function importCsvBatch(params: {
       }
     }
 
-    const tx = await transactionRepo.create({
+    const txId = uuidv7()
+    const tx: Transaction = {
+      id: txId,
       userId,
       type: txType,
       accountId: sourceAccount.id,
@@ -758,30 +1081,61 @@ export async function importCsvBatch(params: {
       recurringOccurrenceDate: null,
       adjustmentSign: null,
       source: 'import',
-      tagIds,
-    })
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      deletedAt: null,
+      serverSeq: null,
+      version: 1,
+    }
 
-    createdIds.push(tx.id)
+    txBuffer.push(tx)
+    createdIds.push(txId)
+
+    for (const tagId of tagIds) {
+      tagLinkBuffer.push({
+        id: uuidv7(),
+        userId,
+        transactionId: txId,
+        tagId,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+        deletedAt: null,
+        serverSeq: null,
+        version: 1,
+      })
+    }
+
+    if (txBuffer.length >= CHUNK_SIZE) {
+      await flushBuffers(false)
+      onProgress?.(rowIdx + 1, rows.length)
+      await new Promise((r) => setTimeout(r, 0))
+    }
   }
+
+  await flushBuffers(true)
+  onProgress?.(rows.length, rows.length)
 
   const afterCatCount = await db.categories.filter((c) => !c.deletedAt).count()
   const afterTagCount = await db.tags.filter((tg) => !tg.deletedAt).count()
   createdCategories = Math.max(0, afterCatCount - beforeCatCount)
   createdTags = Math.max(0, afterTagCount - beforeTagCount)
 
-  await db.kv.put({
-    key: `import_batch_${batchId}`,
-    value: {
-      batchId,
-      createdAt: new Date().toISOString(),
-      transactionIds: createdIds,
-      source: 'csv',
-    },
-  })
+  if (createdIds.length > 0) {
+    await db.kv.put({
+      key: `import_batch_${batchId}`,
+      value: {
+        batchId,
+        createdAt: new Date().toISOString(),
+        transactionIds: createdIds,
+        source: 'csv',
+      },
+    })
+  }
 
   return {
     batchId,
     createdCount: createdIds.length,
+    skippedDuplicates,
     createdAccounts,
     createdCategories,
     createdTags,
