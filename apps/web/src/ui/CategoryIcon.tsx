@@ -158,7 +158,7 @@ export interface CategoryIconProps {
 export function CategoryIcon({
   icon,
   name,
-  color,
+  color: _color,
   kind = 'expense',
   size = 'md',
   className,
@@ -179,22 +179,22 @@ export function CategoryIcon({
 
   const { box, iconSize } = sizeMap[size]
 
-  // Safe background tint and text color
-  const fallbackColor = kind === 'income' ? '#10b981' : kind === 'transfer' ? '#2563eb' : '#0F766E'
-  const activeColor = color || fallbackColor
+  // Monochrome precision surface with subtle kind indicator
+  const isIncome = kind === 'income'
+  const isTransfer = kind === 'transfer'
 
   return (
     <div
       className={cn(
-        'inline-flex items-center justify-center shrink-0 border select-none transition-transform',
+        'inline-flex items-center justify-center shrink-0 border select-none transition-colors',
+        isIncome
+          ? 'bg-income/10 border-income/25 text-income'
+          : isTransfer
+            ? 'bg-primary/10 border-primary/25 text-primary'
+            : 'bg-surface-overlay border-border text-text',
         box,
         className,
       )}
-      style={{
-        backgroundColor: `${activeColor}18`, // 10% opacity tint
-        borderColor: `${activeColor}35`, // 20% opacity border
-        color: activeColor,
-      }}
       aria-hidden="true"
     >
       <IconComponent size={iconSize} />

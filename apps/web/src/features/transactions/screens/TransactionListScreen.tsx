@@ -14,6 +14,7 @@ import { formatDayLabel } from '../../../lib/formatDayLabel'
 import {
   Page,
   PageHeader,
+  Card,
   Button,
   Input,
   Chip,
@@ -26,6 +27,7 @@ import {
   PullToRefresh,
 } from '../../../ui'
 import { TransactionRow } from '../components/TransactionRow'
+import { ActivityViewTabs } from '../components/ActivityViewTabs'
 import {
   Plus,
   Search,
@@ -186,6 +188,21 @@ export default function TransactionListScreen() {
 
     return Array.from(map.values())
   }, [filtered])
+
+  // Filtered totals for desktop summary panel
+  const filteredSummary = useMemo(() => {
+    let incomeMinor = 0
+    let expenseMinor = 0
+    for (const group of groupedByDay) {
+      incomeMinor += group.dayIncomeMinor
+      expenseMinor += group.dayExpenseMinor
+    }
+    return {
+      incomeMinor,
+      expenseMinor,
+      netMinor: incomeMinor - expenseMinor,
+    }
+  }, [groupedByDay])
 
   const flatItems = useMemo<VirtualTxItem[]>(() => {
     const items: VirtualTxItem[] = []
@@ -416,13 +433,14 @@ export default function TransactionListScreen() {
 
   return (
     <PullToRefresh onRefresh={handleRefresh}>
-      <Page width="default" className="space-y-5">
+      <Page width="wide" className="space-y-4">
       {/* Header */}
       <PageHeader
         title={t('transactions.title', 'Transactions')}
         subtitle={`${filtered.length} ${t('transactions.records', 'records')}`}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <ActivityViewTabs />
             {filtered.length > 0 && (
               <>
                 <Button
@@ -441,14 +459,14 @@ export default function TransactionListScreen() {
                   onClick={handleExportCSV}
                   title={t('transactions.exportCSV', 'Export CSV')}
                 >
-                  <Download size={16} />
+                  <Download size={15} />
                 </Button>
               </>
             )}
             <Button
               variant="primary"
               size="sm"
-              leftIcon={<Plus size={16} />}
+              leftIcon={<Plus size={15} />}
               onClick={() => navigate('/transactions/new')}
             >
               {t('transactions.addTransaction', 'Add')}
@@ -457,244 +475,322 @@ export default function TransactionListScreen() {
         }
       />
 
-      {/* Sticky Search & Filter Bar */}
-      <div className="sticky top-0 z-10 bg-surface/95 backdrop-blur-md pt-1 pb-3 space-y-2.5 -mx-4 px-4 sm:-mx-6 sm:px-6">
-        <div className="flex items-center gap-2">
-          <Input
-            placeholder={t('transactions.searchPlaceholder', 'Search payee, note, category…')}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            leftIcon={<Search size={16} />}
-            className="h-10 text-sm"
-          />
-          <Button
-            variant={hasActiveFilters ? 'primary' : 'outline'}
-            size="sm"
-            onClick={() => setIsFilterModalOpen(true)}
-            leftIcon={<SlidersHorizontal size={15} />}
-            className="shrink-0 h-10 px-3"
-          >
-            <span className="hidden sm:inline">{t('transactions.filter', 'Filters')}</span>
-          </Button>
-        </div>
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+        <div className="xl:col-span-9 space-y-4">
+          {/* Sticky Search & Filter Bar */}
+          <div className="sticky top-0 z-10 bg-surface/95 backdrop-blur-md pt-1 pb-2 space-y-2">
+            <div className="flex items-center gap-2">
+              <Input
+                placeholder={t('transactions.searchPlaceholder', 'Search payee, note, category…')}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                leftIcon={<Search size={15} />}
+                className="h-9 text-sm"
+              />
+              <Button
+                variant={hasActiveFilters ? 'primary' : 'outline'}
+                size="sm"
+                onClick={() => setIsFilterModalOpen(true)}
+                leftIcon={<SlidersHorizontal size={14} />}
+                className="shrink-0 h-9 px-3"
+              >
+                <span className="hidden sm:inline">{t('transactions.filter', 'Filters')}</span>
+              </Button>
+            </div>
 
-        {/* Filter Chips Pill Row */}
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
-          {typeFilter !== 'all' && (
-            <Chip
-              label={`Type: ${typeFilter}`}
-              selected={true}
-              onRemove={() => setTypeFilter('all')}
-            />
-          )}
-
-          {accountFilter !== 'all' && (
-            <Chip
-              label={`Account: ${accountMap.get(accountFilter)?.name || accountFilter}`}
-              selected={true}
-              onRemove={() => setAccountFilter('all')}
-            />
-          )}
-
-          {categoryFilter !== 'all' && (
-            <Chip
-              label={`Category: ${categoryMap.get(categoryFilter)?.name || categoryFilter}`}
-              selected={true}
-              onRemove={() => setCategoryFilter('all')}
-            />
-          )}
-
-          {searchQuery.trim() !== '' && (
-            <Chip
-              label={`Search: "${searchQuery}"`}
-              selected={true}
-              onRemove={() => setSearchQuery('')}
-            />
-          )}
-
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={clearAllFilters}
-              className="text-xs text-text-muted hover:text-danger font-medium px-2 py-1 rounded-lg transition-colors shrink-0"
-            >
-              {t('transactions.clearAll', 'Clear all')}
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Bulk actions banner */}
-      {isSelectMode && (
-        <div className="sticky top-[4.5rem] z-20 p-3 bg-primary/10 border border-primary/20 backdrop-blur-md rounded-2xl flex items-center justify-between text-sm shadow-sm animate-in fade-in slide-in-from-top-2 duration-150">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={selectAll}
-              className="text-text font-medium flex items-center gap-1.5 hover:underline focus:outline-none"
-            >
-              {selectedIds.size === filtered.length ? (
-                <CheckSquare size={18} className="text-primary" />
-              ) : (
-                <Square size={18} className="text-text-muted" />
-              )}
-              <span>
-                {t('transactions.selectedCount', {
-                  count: selectedIds.size,
-                  defaultValue: `${selectedIds.size} selected`,
-                })}
-              </span>
-            </button>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="danger"
-              size="sm"
-              leftIcon={<Trash2 size={14} />}
-              disabled={selectedIds.size === 0}
-              onClick={handleBulkDelete}
-            >
-              {t('common.delete', 'Delete')}
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {/* Grouped Transaction List */}
-      {groupedByDay.length === 0 ? (
-        <EmptyState
-          icon={<Receipt size={28} />}
-          title={
-            hasActiveFilters
-              ? t('transactions.noMatches', 'No matching transactions')
-              : t('transactions.noTransactions', 'No transactions yet')
-          }
-          description={
-            hasActiveFilters
-              ? t('transactions.tryAdjustingFilters', 'Try adjusting your search query or active filters.')
-              : t(
-                  'transactions.noTransactionsDesc',
-                  'Start tracking your spending and income by recording your first transaction.',
-                )
-          }
-          actionLabel={hasActiveFilters ? t('transactions.clearAll', 'Clear all') : t('transactions.addTransaction', 'Add Transaction')}
-          onAction={hasActiveFilters ? clearAllFilters : () => navigate('/transactions/new')}
-          className="py-16"
-        />
-      ) : (
-        <div ref={listContainerRef} className="relative">
-          {/* Sticky current-day summary header when scrolled inside #main-content */}
-          {activeStickyGroup && (
-            <div className="sticky top-[4.25rem] z-10 -mx-1 px-4 py-1.5 mb-1 rounded-xl bg-surface-elevated/95 backdrop-blur-md border border-border/60 shadow-xs flex items-center justify-between text-xs pointer-events-none">
-              <span className="font-bold text-text">
-                {formatDayLabel(activeStickyGroup.date, locale)}
-              </span>
-              <div className="flex items-center gap-3 font-semibold">
-                {activeStickyGroup.dayIncomeMinor > 0 && (
-                  <Amount
-                    minor={activeStickyGroup.dayIncomeMinor}
-                    currency={baseCurrency}
-                    tone="income"
-                    showSign={true}
-                    className="text-xs font-bold"
+            {/* Filter Chips Pill Row */}
+            {hasActiveFilters && (
+              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+                {typeFilter !== 'all' && (
+                  <Chip
+                    label={`Type: ${typeFilter}`}
+                    selected={true}
+                    onRemove={() => setTypeFilter('all')}
                   />
                 )}
-                {activeStickyGroup.dayExpenseMinor > 0 && (
-                  <Amount
-                    minor={activeStickyGroup.dayExpenseMinor}
-                    currency={baseCurrency}
-                    tone="expense"
-                    showSign={true}
-                    className="text-xs font-bold text-text"
+
+                {accountFilter !== 'all' && (
+                  <Chip
+                    label={`Account: ${accountMap.get(accountFilter)?.name || accountFilter}`}
+                    selected={true}
+                    onRemove={() => setAccountFilter('all')}
                   />
                 )}
+
+                {categoryFilter !== 'all' && (
+                  <Chip
+                    label={`Category: ${categoryMap.get(categoryFilter)?.name || categoryFilter}`}
+                    selected={true}
+                    onRemove={() => setCategoryFilter('all')}
+                  />
+                )}
+
+                {searchQuery.trim() !== '' && (
+                  <Chip
+                    label={`Search: "${searchQuery}"`}
+                    selected={true}
+                    onRemove={() => setSearchQuery('')}
+                  />
+                )}
+
+                <button
+                  type="button"
+                  onClick={clearAllFilters}
+                  className="text-xs text-text-muted hover:text-danger font-medium px-2 py-1 rounded-lg transition-colors shrink-0"
+                >
+                  {t('transactions.clearAll', 'Clear all')}
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Bulk actions banner */}
+          {isSelectMode && (
+            <div className="sticky top-[4rem] z-20 p-3 bg-primary/10 border border-primary/25 backdrop-blur-md rounded-xl flex items-center justify-between text-sm animate-in fade-in duration-150">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={selectAll}
+                  className="text-text font-medium flex items-center gap-1.5 hover:underline focus:outline-none"
+                >
+                  {selectedIds.size === filtered.length ? (
+                    <CheckSquare size={17} className="text-primary" />
+                  ) : (
+                    <Square size={17} className="text-text-muted" />
+                  )}
+                  <span>
+                    {t('transactions.selectedCount', {
+                      count: selectedIds.size,
+                      defaultValue: `${selectedIds.size} selected`,
+                    })}
+                  </span>
+                </button>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="danger"
+                  size="sm"
+                  leftIcon={<Trash2 size={14} />}
+                  disabled={selectedIds.size === 0}
+                  onClick={handleBulkDelete}
+                >
+                  {t('common.delete', 'Delete')}
+                </Button>
               </div>
             </div>
           )}
 
-          <div
-            style={{
-              height: `${rowVirtualizer.getTotalSize()}px`,
-              width: '100%',
-              position: 'relative',
-            }}
-          >
-            {virtualRows.map((virtualRow) => {
-              const item = flatItems[virtualRow.index]
-              if (!item) return null
-
-              return (
-                <div
-                  key={item.key}
-                  data-index={virtualRow.index}
-                  ref={rowVirtualizer.measureElement}
-                  style={{
-                    position: 'absolute',
-                    top: 0,
-                    left: 0,
-                    width: '100%',
-                    transform: `translateY(${virtualRow.start - rowVirtualizer.options.scrollMargin}px)`,
-                  }}
-                >
-                  {item.kind === 'header' ? (
-                    <div
-                      className={
-                        item.isFirstGroup
-                          ? 'flex items-center justify-between px-4 py-2 bg-surface-elevated/95 border border-border/60 rounded-t-2xl text-xs'
-                          : 'mt-4 flex items-center justify-between px-4 py-2 bg-surface-elevated/95 border border-border/60 rounded-t-2xl text-xs'
-                      }
-                    >
-                      <span className="font-bold text-text">
-                        {formatDayLabel(item.date, locale)}
-                      </span>
-                      <div className="flex items-center gap-3 font-semibold">
-                        {item.dayIncomeMinor > 0 && (
-                          <Amount
-                            minor={item.dayIncomeMinor}
-                            currency={baseCurrency}
-                            tone="income"
-                            showSign={true}
-                            className="text-xs font-bold"
-                          />
-                        )}
-                        {item.dayExpenseMinor > 0 && (
-                          <Amount
-                            minor={item.dayExpenseMinor}
-                            currency={baseCurrency}
-                            tone="expense"
-                            showSign={true}
-                            className="text-xs font-bold text-text"
-                          />
-                        )}
-                      </div>
-                    </div>
-                  ) : (
-                    <div
-                      className={
-                        item.isLastInGroup
-                          ? 'bg-surface-elevated border-x border-b border-border/60 rounded-b-2xl px-1 pb-1 shadow-xs'
-                          : 'bg-surface-elevated border-x border-b border-border/30 px-1'
-                      }
-                    >
-                      <TransactionRow
-                        transaction={item.tx}
-                        category={item.tx.categoryId ? categoryMap.get(item.tx.categoryId) : undefined}
-                        account={accountMap.get(item.tx.accountId)}
-                        toAccount={item.tx.toAccountId ? accountMap.get(item.tx.toAccountId) : undefined}
-                        isSelectMode={isSelectMode}
-                        selected={selectedIds.has(item.tx.id)}
-                        onSelect={toggleSelect}
-                        onDelete={handleRowDelete}
-                        onDuplicate={handleRowDuplicate}
+          {/* Grouped Transaction List */}
+          {groupedByDay.length === 0 ? (
+            <EmptyState
+              icon={<Receipt size={28} />}
+              title={
+                hasActiveFilters
+                  ? t('transactions.noMatches', 'No matching transactions')
+                  : t('transactions.noTransactions', 'No transactions yet')
+              }
+              description={
+                hasActiveFilters
+                  ? t('transactions.tryAdjustingFilters', 'Try adjusting your search query or active filters.')
+                  : t(
+                      'transactions.noTransactionsDesc',
+                      'Start tracking your spending and income by recording your first transaction.',
+                    )
+              }
+              actionLabel={hasActiveFilters ? t('transactions.clearAll', 'Clear all') : t('transactions.addTransaction', 'Add Transaction')}
+              onAction={hasActiveFilters ? clearAllFilters : () => navigate('/transactions/new')}
+              className="py-16"
+            />
+          ) : (
+            <div ref={listContainerRef} className="relative">
+              {/* Sticky current-day summary header when scrolled inside #main-content */}
+              {activeStickyGroup && (
+                <div className="sticky top-[3.75rem] z-10 px-4 py-1.5 mb-1 rounded-lg bg-surface-elevated/95 backdrop-blur-md border border-border flex items-center justify-between text-xs pointer-events-none">
+                  <span className="font-bold text-text">
+                    {formatDayLabel(activeStickyGroup.date, locale)}
+                  </span>
+                  <div className="flex items-center gap-3 font-semibold">
+                    {activeStickyGroup.dayIncomeMinor > 0 && (
+                      <Amount
+                        minor={activeStickyGroup.dayIncomeMinor}
+                        currency={baseCurrency}
+                        tone="income"
+                        showSign={true}
+                        className="text-xs font-bold"
                       />
-                    </div>
-                  )}
+                    )}
+                    {activeStickyGroup.dayExpenseMinor > 0 && (
+                      <Amount
+                        minor={activeStickyGroup.dayExpenseMinor}
+                        currency={baseCurrency}
+                        tone="expense"
+                        showSign={true}
+                        className="text-xs font-bold text-text"
+                      />
+                    )}
+                  </div>
                 </div>
-              )
-            })}
-          </div>
+              )}
+
+              <div
+                style={{
+                  height: `${rowVirtualizer.getTotalSize()}px`,
+                  width: '100%',
+                  position: 'relative',
+                }}
+              >
+                {virtualRows.map((virtualRow) => {
+                  const item = flatItems[virtualRow.index]
+                  if (!item) return null
+
+                  return (
+                    <div
+                      key={item.key}
+                      data-index={virtualRow.index}
+                      ref={rowVirtualizer.measureElement}
+                      style={{
+                        position: 'absolute',
+                        top: 0,
+                        left: 0,
+                        width: '100%',
+                        transform: `translateY(${virtualRow.start - rowVirtualizer.options.scrollMargin}px)`,
+                      }}
+                    >
+                      {item.kind === 'header' ? (
+                        <div
+                          className={
+                            item.isFirstGroup
+                              ? 'flex items-center justify-between px-4 py-2 bg-surface-elevated border border-border rounded-t-xl text-xs'
+                              : 'mt-3 flex items-center justify-between px-4 py-2 bg-surface-elevated border border-border rounded-t-xl text-xs'
+                          }
+                        >
+                          <span className="font-semibold text-text">
+                            {formatDayLabel(item.date, locale)}
+                          </span>
+                          <div className="flex items-center gap-3 font-semibold">
+                            {item.dayIncomeMinor > 0 && (
+                              <Amount
+                                minor={item.dayIncomeMinor}
+                                currency={baseCurrency}
+                                tone="income"
+                                showSign={true}
+                                className="text-xs font-bold"
+                              />
+                            )}
+                            {item.dayExpenseMinor > 0 && (
+                              <Amount
+                                minor={item.dayExpenseMinor}
+                                currency={baseCurrency}
+                                tone="expense"
+                                showSign={true}
+                                className="text-xs font-bold text-text"
+                              />
+                            )}
+                          </div>
+                        </div>
+                      ) : (
+                        <div
+                          className={
+                            item.isLastInGroup
+                              ? 'bg-surface-elevated border-x border-b border-border rounded-b-xl px-1 pb-1'
+                              : 'bg-surface-elevated border-x border-b border-border/50 px-1'
+                          }
+                        >
+                          <TransactionRow
+                            transaction={item.tx}
+                            category={item.tx.categoryId ? categoryMap.get(item.tx.categoryId) : undefined}
+                            account={accountMap.get(item.tx.accountId)}
+                            toAccount={item.tx.toAccountId ? accountMap.get(item.tx.toAccountId) : undefined}
+                            isSelectMode={isSelectMode}
+                            selected={selectedIds.has(item.tx.id)}
+                            onSelect={toggleSelect}
+                            onDelete={handleRowDelete}
+                            onDuplicate={handleRowDuplicate}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
         </div>
-      )}
+
+        {/* Desktop Summary & Quick Filter Rail */}
+        <aside className="hidden xl:block xl:col-span-3 space-y-4 sticky top-4">
+          <Card className="p-4 space-y-3">
+            <div className="flex items-center justify-between pb-2 border-b border-border/60">
+              <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+                {t('transactions.summary', 'Filtered Summary')}
+              </span>
+              <span className="text-[11px] font-mono text-text-muted">
+                {filtered.length} tx
+              </span>
+            </div>
+
+            <div className="space-y-2 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-text-muted">{t('reports.income', 'Inflow')}</span>
+                <Amount
+                  minor={filteredSummary.incomeMinor}
+                  currency={baseCurrency}
+                  tone="income"
+                  showSign={true}
+                  className="font-bold"
+                />
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-text-muted">{t('reports.expenses', 'Outflow')}</span>
+                <Amount
+                  minor={filteredSummary.expenseMinor}
+                  currency={baseCurrency}
+                  tone="neutral"
+                  showSign={false}
+                  className="font-bold"
+                />
+              </div>
+              <div className="pt-2 border-t border-border/60 flex items-center justify-between">
+                <span className="font-semibold text-text">{t('reports.net', 'Net')}</span>
+                <Amount
+                  minor={filteredSummary.netMinor}
+                  currency={baseCurrency}
+                  tone={filteredSummary.netMinor >= 0 ? 'income' : 'danger'}
+                  showSign={true}
+                  className="font-bold text-sm"
+                />
+              </div>
+            </div>
+          </Card>
+
+          <Card className="p-4 space-y-3">
+            <span className="text-xs font-semibold uppercase tracking-wider text-text-muted block">
+              {t('transactions.quickType', 'Quick Filter')}
+            </span>
+            <div className="grid grid-cols-2 gap-1.5">
+              {[
+                { id: 'all', label: t('common.all', 'All') },
+                { id: 'expense', label: t('transaction.expense', 'Expense') },
+                { id: 'income', label: t('transaction.income', 'Income') },
+                { id: 'transfer', label: t('transaction.transfer', 'Transfer') },
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setTypeFilter(opt.id)}
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border text-left transition-colors ${
+                    typeFilter === opt.id
+                      ? 'border-primary bg-primary/10 text-primary font-semibold'
+                      : 'border-border bg-surface text-text-muted hover:text-text hover:bg-surface-overlay'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </Card>
+        </aside>
+      </div>
 
       {/* Filter Bottom-Sheet / Modal */}
       <Modal

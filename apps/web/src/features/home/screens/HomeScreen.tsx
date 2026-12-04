@@ -30,14 +30,7 @@ import {
 } from '../../../ui'
 import { TransactionRow } from '../../transactions'
 import {
-  TrendingUp,
-  TrendingDown,
   ArrowRight,
-  Eye,
-  EyeOff,
-  Plus,
-  Minus,
-  ArrowLeftRight,
   Target,
   Receipt,
   Wallet,
@@ -49,7 +42,7 @@ import type { RecurringRule, Account, Category } from '@sanchay/shared'
 export default function HomeScreen() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { hideBalances, setHideBalances, baseCurrency, locale } = useSettingsStore()
+  const { hideBalances, baseCurrency, locale } = useSettingsStore()
   const profile = useAuthStore((s) => s.profile)
   const monthStartDay = profile?.monthStartDay ?? 1
 
@@ -225,7 +218,7 @@ export default function HomeScreen() {
     return items.sort((a, b) => a.occurrenceDate.localeCompare(b.occurrenceDate)).slice(0, 5)
   }, [recurringRules, recurringOverrides, transactions, next30DaysStr, todayStr])
 
-  // Recent transactions (last 6)
+  // Recent transactions (last 8)
   const recentTransactions = useMemo(() => {
     if (!transactions) return []
     return [...transactions]
@@ -234,7 +227,7 @@ export default function HomeScreen() {
         if (dateCmp !== 0) return dateCmp
         return (b.occurredTime ?? '').localeCompare(a.occurredTime ?? '') || b.createdAt.localeCompare(a.createdAt)
       })
-      .slice(0, 6)
+      .slice(0, 8)
   }, [transactions])
 
   // Greeting logic
@@ -298,122 +291,78 @@ export default function HomeScreen() {
 
   return (
     <PullToRefresh onRefresh={handleRefresh}>
-      <Page width="wide" className="space-y-6">
-      {/* 1. Header: Greeting, Date & Hide-Balances Toggle */}
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-text">
-            {greeting}
-          </h1>
-          <p className="text-xs sm:text-sm text-text-muted mt-0.5">{formattedDate}</p>
+      <Page width="wide" className="space-y-4">
+        {/* Compact Header */}
+        <div className="flex items-baseline justify-between gap-3">
+          <div className="flex items-baseline gap-2.5 flex-wrap">
+            <h1 className="text-lg sm:text-xl font-bold tracking-tight text-text">
+              {greeting}
+            </h1>
+            <span className="text-xs text-text-muted">{formattedDate}</span>
+          </div>
+          <span className="text-[11px] font-mono text-text-muted hidden sm:inline">
+            {monthStart} – {monthEnd}
+          </span>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Button
-            variant="primary"
-            size="sm"
-            leftIcon={<Plus size={16} />}
-            onClick={() => navigate('/transactions/new')}
-            className="hidden md:inline-flex"
-          >
-            {t('transactions.addTransaction', 'Add Transaction')}
-          </Button>
-
-          <button
-            type="button"
-            onClick={() => setHideBalances(!hideBalances)}
-            aria-label={hideBalances ? t('settings.hideBalances') : t('settings.hideBalances')}
-            title={hideBalances ? 'Show balances' : 'Hide balances'}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-text-muted hover:text-text bg-surface-elevated/70 hover:bg-surface-elevated border border-border/40 transition-colors text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary/40"
-          >
-            {hideBalances ? (
-              <>
-                <EyeOff size={16} />
-                <span className="hidden sm:inline">Hidden</span>
-              </>
-            ) : (
-              <>
-                <Eye size={16} />
-                <span className="hidden sm:inline">Visible</span>
-              </>
-            )}
-          </button>
-        </div>
-      </div>
-
-      {/* 2. Main 12-Column Responsive Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Column (8 cols): Hero Card, Quick Actions, This Month Stats, Recent Transactions */}
-        <div className="lg:col-span-8 space-y-6">
-          {/* Hero Card */}
-          <Card
-            variant="hero"
-            className="relative overflow-hidden p-6 sm:p-7 rounded-3xl"
-          >
-            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-              <div>
-                <span className="text-xs font-semibold uppercase tracking-wider text-text-muted block">
+        {/* Band 1: 4-Column Adaptive KPI Ticker */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+          {/* 1. Net Worth */}
+          <Card variant="hero" className="p-4 flex flex-col justify-between">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted block">
                   {t('home.totalNetWorth', 'Total Net Worth')}
                 </span>
-                <div className="mt-1 flex items-baseline gap-3">
+                <div className="mt-1 flex items-baseline gap-2 flex-wrap">
                   {hideBalances ? (
-                    <span className="text-display text-text">••••••</span>
+                    <span className="text-2xl font-extrabold text-text tracking-tight">••••••</span>
                   ) : (
                     <AnimatedNumber
                       value={nw.netWorth}
                       formatFn={(val) => formatMoney(val, baseCurrency, locale)}
-                      className="text-display font-extrabold text-text tracking-tight"
+                      className="text-xl sm:text-2xl font-extrabold text-text tracking-tight money"
                     />
                   )}
-
                   {nwDeltaMinor !== 0 && !hideBalances && (
                     <Badge
                       variant={nwDeltaMinor >= 0 ? 'success' : 'danger'}
-                      className="text-xs font-semibold px-2 py-0.5"
+                      size="sm"
+                      className="text-[10px] font-semibold"
                     >
-                      {nwDeltaMinor >= 0 ? '▲ +' : '▼ '}
+                      {nwDeltaMinor >= 0 ? '+' : '−'}
                       <Amount
                         minor={Math.abs(nwDeltaMinor)}
                         currency={baseCurrency}
                         showSign={false}
-                        className="font-bold inline"
-                      />{' '}
-                      {t('home.thisMonth', 'this month')}
+                        className="inline font-semibold"
+                      />
                     </Badge>
                   )}
                 </div>
               </div>
 
-              {/* Sparkline chart */}
               {sparklineData.length > 1 && !hideBalances && (
-                <div className="w-full sm:w-44 pt-2">
-                  <div className="flex items-center justify-between text-[11px] text-text-muted mb-1">
-                    <span>30-day trend</span>
-                  </div>
-                  <Sparkline
-                    data={sparklineData}
-                    height={44}
-                    className="w-full"
-                  />
+                <div className="w-20 shrink-0 pt-1">
+                  <Sparkline data={sparklineData} height={32} className="w-full" />
                 </div>
               )}
             </div>
 
-            {/* Assets & Liabilities split */}
-            <div className="grid grid-cols-2 gap-4 mt-6 pt-5 border-t border-border/40 text-sm">
+            <div className="grid grid-cols-2 gap-3 mt-3 pt-2.5 border-t border-border/60 text-xs">
               <div>
-                <span className="text-text-muted text-xs font-medium block">
+                <span className="text-text-muted text-[11px] block">
                   {t('accounts.totalAssets', 'Assets')}
                 </span>
                 <Amount
                   minor={nw.assets}
                   currency={baseCurrency}
                   tone="income"
-                  className="text-base sm:text-lg font-bold block mt-0.5"
+                  className="text-xs font-bold block mt-0.5"
                 />
               </div>
-              <div>
-                <span className="text-text-muted text-xs font-medium block">
+              <div className="text-right">
+                <span className="text-text-muted text-[11px] block">
                   {t('accounts.totalLiabilities', 'Liabilities')}
                 </span>
                 <Amount
@@ -421,132 +370,199 @@ export default function HomeScreen() {
                   currency={baseCurrency}
                   tone="danger"
                   showSign={false}
-                  className="text-base sm:text-lg font-bold block mt-0.5"
+                  className="text-xs font-bold block mt-0.5"
                 />
               </div>
             </div>
           </Card>
 
-          {/* Quick Action Chips */}
-          <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar py-0.5">
-            <button
-              type="button"
-              onClick={() => navigate('/transactions/new?type=expense')}
-              className="flex-1 min-w-[110px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-surface-elevated hover:bg-surface-elevated/90 border border-border/60 hover:border-danger/40 text-text font-semibold text-xs transition-all duration-150 active:scale-95 shadow-xs"
-            >
-              <div className="w-5 h-5 rounded-full bg-danger/10 text-danger flex items-center justify-center">
-                <Minus size={13} className="stroke-[3]" />
-              </div>
-              <span>{t('home.addExpense', 'Expense')}</span>
-            </button>
+          {/* 2. Monthly Cash Flow */}
+          <Card className="p-4 flex flex-col justify-between">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                {t('reports.netSavings', 'Monthly Cashflow')}
+              </span>
+              <Badge variant={summary.netSavingsMinor >= 0 ? 'success' : 'danger'} size="sm">
+                {summary.savingsRatePercent}% {t('reports.saved', 'saved')}
+              </Badge>
+            </div>
 
-            <button
-              type="button"
-              onClick={() => navigate('/transactions/new?type=income')}
-              className="flex-1 min-w-[110px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-surface-elevated hover:bg-surface-elevated/90 border border-border/60 hover:border-success/40 text-text font-semibold text-xs transition-all duration-150 active:scale-95 shadow-xs"
-            >
-              <div className="w-5 h-5 rounded-full bg-success/10 text-success flex items-center justify-center">
-                <Plus size={13} className="stroke-[3]" />
-              </div>
-              <span>{t('home.addIncome', 'Income')}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => navigate('/transactions/new?type=transfer')}
-              className="flex-1 min-w-[110px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-surface-elevated hover:bg-surface-elevated/90 border border-border/60 hover:border-primary/40 text-text font-semibold text-xs transition-all duration-150 active:scale-95 shadow-xs"
-            >
-              <div className="w-5 h-5 rounded-full bg-primary/10 text-primary flex items-center justify-center">
-                <ArrowLeftRight size={13} className="stroke-[2.5]" />
-              </div>
-              <span>{t('home.addTransfer', 'Transfer')}</span>
-            </button>
-          </div>
-
-          {/* This Month's Summary (Snap-scroll on mobile, 3-col on sm+) */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-            <Card className="p-4 sm:p-5">
-              <div className="flex items-center justify-between text-text-muted mb-1">
-                <span className="text-xs font-semibold uppercase tracking-wider">
-                  {t('reports.income', 'Income')}
-                </span>
-                <div className="w-7 h-7 rounded-lg bg-success/10 text-success flex items-center justify-center">
-                  <TrendingUp size={15} />
-                </div>
-              </div>
-              <Amount
-                minor={summary.incomeMinor}
-                currency={baseCurrency}
-                tone="income"
-                showSign={false}
-                className="text-lg sm:text-xl font-bold block mt-1"
-              />
-              <p className="text-xs text-text-muted mt-1">{t('reports.thisMonth', 'This month')}</p>
-            </Card>
-
-            <Card className="p-4 sm:p-5">
-              <div className="flex items-center justify-between text-text-muted mb-1">
-                <span className="text-xs font-semibold uppercase tracking-wider">
-                  {t('reports.expenses', 'Expenses')}
-                </span>
-                <div className="w-7 h-7 rounded-lg bg-danger/10 text-danger flex items-center justify-center">
-                  <TrendingDown size={15} />
-                </div>
-              </div>
-              <Amount
-                minor={summary.expenseMinor}
-                currency={baseCurrency}
-                tone="neutral"
-                showSign={false}
-                className="text-lg sm:text-xl font-bold block mt-1"
-              />
-              <p className="text-xs text-text-muted mt-1">{t('reports.thisMonth', 'This month')}</p>
-            </Card>
-
-            <Card className="p-4 sm:p-5">
-              <div className="flex items-center justify-between text-text-muted mb-1">
-                <span className="text-xs font-semibold uppercase tracking-wider">
-                  {t('reports.netSavings', 'Net Savings')}
-                </span>
-                <Badge
-                  variant={summary.netSavingsMinor >= 0 ? 'success' : 'danger'}
-                  className="text-[11px] px-1.5 py-0.2"
-                >
-                  {summary.savingsRatePercent}%
-                </Badge>
-              </div>
+            <div className="mt-1">
               <Amount
                 minor={summary.netSavingsMinor}
                 currency={baseCurrency}
                 tone={summary.netSavingsMinor >= 0 ? 'income' : 'danger'}
                 showSign={true}
-                className="text-lg sm:text-xl font-bold block mt-1"
+                className="text-xl sm:text-2xl font-extrabold block tracking-tight"
               />
-              <p className="text-xs text-text-muted mt-1">{t('reports.savingsRate', 'Savings rate')}</p>
-            </Card>
-          </div>
+            </div>
 
-          {/* Recent Transactions Card */}
-          <Card className="p-4 sm:p-5">
-            <div className="flex items-center justify-between mb-3 pb-2 border-b border-border/40">
-              <CardTitle className="text-base font-bold text-text">
-                {t('home.recentTransactions', 'Recent Transactions')}
-              </CardTitle>
+            <div className="grid grid-cols-2 gap-3 mt-3 pt-2.5 border-t border-border/60 text-xs">
+              <div>
+                <span className="text-text-muted text-[11px] block">{t('reports.income', 'Income')}</span>
+                <Amount
+                  minor={summary.incomeMinor}
+                  currency={baseCurrency}
+                  tone="income"
+                  showSign={false}
+                  className="text-xs font-bold block mt-0.5"
+                />
+              </div>
+              <div className="text-right">
+                <span className="text-text-muted text-[11px] block">{t('reports.expenses', 'Expenses')}</span>
+                <Amount
+                  minor={summary.expenseMinor}
+                  currency={baseCurrency}
+                  tone="neutral"
+                  showSign={false}
+                  className="text-xs font-bold block mt-0.5"
+                />
+              </div>
+            </div>
+          </Card>
+
+          {/* 3. Safe to Spend */}
+          <Card className="p-4 flex flex-col justify-between">
+            {safeToSpend ? (
+              <>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted flex items-center gap-1.5">
+                    <ShieldCheck size={14} className="text-primary" />
+                    <span>{t('home.safeToSpend', 'Safe to Spend')}</span>
+                  </span>
+                  <span className="text-[11px] font-mono text-text-muted">
+                    {safeToSpend.daysLeft}d left
+                  </span>
+                </div>
+
+                <div className="mt-1">
+                  <Amount
+                    minor={safeToSpend.dailyMinor}
+                    currency={baseCurrency}
+                    showSign={false}
+                    className="text-xl sm:text-2xl font-extrabold text-text block tracking-tight"
+                  />
+                  <span className="text-[11px] text-text-muted block mt-0.5">
+                    {t('home.safeToSpendPerDay', 'per day')} ·{' '}
+                    <Amount
+                      minor={safeToSpend.remainingBudgetMinor}
+                      currency={baseCurrency}
+                      showSign={false}
+                      className="inline font-medium text-[11px]"
+                    />{' '}
+                    left
+                  </span>
+                </div>
+
+                <div className="w-full h-1.5 bg-surface-overlay rounded-full overflow-hidden mt-3">
+                  <div
+                    className="h-full bg-primary rounded-full transition-all duration-300"
+                    style={{ width: `${Math.min(100, safeToSpend.percentRemaining)}%` }}
+                  />
+                </div>
+              </>
+            ) : (
+              <div className="flex flex-col justify-between h-full">
+                <div>
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted flex items-center gap-1.5">
+                    <ShieldCheck size={14} className="text-primary" />
+                    <span>{t('home.safeToSpend', 'Safe to Spend')}</span>
+                  </span>
+                  <p className="text-xs text-text-muted mt-2">
+                    {t('home.noBudgetsSet', 'Set a monthly budget to track daily allowance.')}
+                  </p>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-3 w-full text-xs"
+                  onClick={() => navigate('/budgets')}
+                >
+                  {t('budgets.title', 'Set Budget')}
+                </Button>
+              </div>
+            )}
+          </Card>
+
+          {/* 4. Upcoming Bills Summary */}
+          <Card className="p-4 flex flex-col justify-between">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted flex items-center gap-1.5">
+                <Receipt size={14} className="text-primary" />
+                <span>{t('home.upcomingBills', 'Upcoming Bills')}</span>
+              </span>
+              <Link
+                to="/bills"
+                className="text-[11px] font-semibold text-primary hover:underline flex items-center gap-0.5"
+              >
+                <span>{t('common.manage', 'Manage')}</span>
+                <ChevronRight size={12} />
+              </Link>
+            </div>
+
+            {upcomingBills.length === 0 ? (
+              <div className="py-3">
+                <p className="text-sm font-semibold text-text">0 due</p>
+                <p className="text-[11px] text-text-muted mt-0.5">
+                  {t('home.noUpcomingBills', 'Nothing due in the next 30 days')}
+                </p>
+              </div>
+            ) : (
+              <>
+                <div className="mt-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-sm font-bold text-text truncate">
+                      {upcomingBills[0]?.rule.title}
+                    </span>
+                    <Amount
+                      minor={upcomingBills[0]?.amountMinor ?? 0}
+                      currency={baseCurrency}
+                      tone={upcomingBills[0]?.isOverdue ? 'danger' : 'neutral'}
+                      showSign={false}
+                      className="text-sm font-bold shrink-0"
+                    />
+                  </div>
+                  <span
+                    className={`text-[11px] block mt-0.5 ${
+                      upcomingBills[0]?.isOverdue ? 'text-danger font-semibold' : 'text-text-muted'
+                    }`}
+                  >
+                    {upcomingBills[0] ? formatDayLabel(upcomingBills[0].occurrenceDate, locale) : ''}
+                    {upcomingBills[0]?.isOverdue ? ' · Overdue' : ''}
+                  </span>
+                </div>
+                <div className="mt-3 pt-2.5 border-t border-border/60 flex items-center justify-between text-[11px] text-text-muted">
+                  <span>{upcomingBills.length} upcoming in 30d</span>
+                  <Link to="/bills" className="text-primary font-semibold hover:underline">
+                    {t('common.viewAll', 'View All')}
+                  </Link>
+                </div>
+              </>
+            )}
+          </Card>
+        </div>
+
+        {/* Band 2: Adaptive Bento Workbench */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          {/* Left Ledger Column */}
+          <Card className="lg:col-span-7 xl:col-span-8 p-4">
+            <div className="flex items-center justify-between mb-3 pb-2 border-b border-border/60">
+              <CardTitle>{t('home.recentTransactions', 'Recent Transactions')}</CardTitle>
               <Link
                 to="/transactions"
-                className="text-xs font-semibold text-primary hover:text-primary-hover flex items-center gap-1 transition-colors"
+                className="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
               >
                 <span>{t('common.viewAll', 'View All')}</span>
-                <ArrowRight size={14} />
+                <ArrowRight size={13} />
               </Link>
             </div>
 
             {recentTransactions.length === 0 ? (
-              <div className="text-center py-8 text-text-muted text-xs">
+              <div className="text-center py-10 text-text-muted text-xs">
                 {t('transactions.noTransactions', 'No transactions recorded yet.')}
               </div>
             ) : (
-              <div className="divide-y divide-border/30 -mx-1">
+              <div className="divide-y divide-border/40 -mx-1">
                 {recentTransactions.map((tx) => (
                   <TransactionRow
                     key={tx.id}
@@ -560,272 +576,151 @@ export default function HomeScreen() {
               </div>
             )}
           </Card>
-        </div>
 
-        {/* Right Rail (4 cols): Safe to Spend, Upcoming Bills, Goals, Accounts */}
-        <div className="lg:col-span-4 space-y-6">
-          {/* Safe to Spend Card */}
-          {safeToSpend ? (
-            <Card className="p-5 border-primary/20 bg-gradient-to-br from-primary/5 via-surface-elevated to-surface-elevated">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-semibold uppercase tracking-wider text-primary flex items-center gap-1.5">
-                  <ShieldCheck size={16} />
-                  <span>{t('home.safeToSpend', 'Safe to Spend')}</span>
-                </span>
-                <span className="text-[11px] font-medium text-text-muted">
-                  {safeToSpend.daysLeft}d left
-                </span>
-              </div>
-
-              <div className="mt-2">
-                <Amount
-                  minor={safeToSpend.dailyMinor}
-                  currency={baseCurrency}
-                  showSign={false}
-                  className="text-2xl font-extrabold text-text block"
-                />
-                <span className="text-xs text-text-muted block mt-0.5">
-                  {t('home.safeToSpendPerDay', 'per day')} ·{' '}
-                  <Amount
-                    minor={safeToSpend.remainingBudgetMinor}
-                    currency={baseCurrency}
-                    showSign={false}
-                    className="font-medium inline text-xs text-text-muted"
-                  />{' '}
-                  remaining
-                </span>
-              </div>
-
-              <div className="w-full h-1.5 bg-surface-overlay rounded-full overflow-hidden mt-3">
-                <div
-                  className="h-full bg-primary rounded-full transition-all duration-300"
-                  style={{ width: `${Math.min(100, safeToSpend.percentRemaining)}%` }}
-                />
-              </div>
-            </Card>
-          ) : (
-            <Card className="p-5 text-center bg-surface-elevated">
-              <div className="w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center mx-auto mb-2">
-                <ShieldCheck size={20} />
-              </div>
-              <h4 className="text-xs font-bold text-text">
-                {t('home.safeToSpend', 'Safe to Spend')}
-              </h4>
-              <p className="text-[11px] text-text-muted mt-1">
-                {t('home.noBudgetsSet', 'Set a monthly budget to see daily safe spending')}
-              </p>
-              <Button
-                variant="outline"
-                size="sm"
-                className="mt-3 w-full text-xs"
-                onClick={() => navigate('/budgets')}
-              >
-                {t('budgets.title', 'Set Budget')}
-              </Button>
-            </Card>
-          )}
-
-          {/* Upcoming Bills Strip */}
-          <Card className="p-5">
-            <div className="flex items-center justify-between mb-3 pb-1 border-b border-border/30">
-              <CardTitle className="text-sm font-bold text-text flex items-center gap-1.5">
-                <Receipt size={16} className="text-primary" />
-                <span>{t('home.upcomingBills', 'Upcoming Bills')}</span>
-              </CardTitle>
-              <Link
-                to="/bills"
-                className="text-xs font-semibold text-primary hover:text-primary-hover flex items-center gap-0.5"
-              >
-                <span>{t('common.viewAll', 'View All')}</span>
-                <ChevronRight size={13} />
-              </Link>
-            </div>
-
-            {upcomingBills.length === 0 ? (
-              <p className="text-center py-4 text-xs text-text-muted">
-                {t('home.noUpcomingBills', 'No bills due in the next 30 days')}
-              </p>
-            ) : (
-              <div className="space-y-2.5">
-                {upcomingBills.map((bill, idx) => (
-                  <div
-                    key={`${bill.rule.id}-${bill.occurrenceDate}-${idx}`}
-                    className="flex items-center justify-between p-2.5 rounded-xl bg-surface-overlay/40 hover:bg-surface-overlay/80 transition-colors"
-                  >
-                    <div className="min-w-0 pr-2">
-                      <p className="text-xs font-semibold text-text truncate">
-                        {bill.rule.title}
-                      </p>
-                      <span
-                        className={`text-[10px] font-medium block mt-0.5 ${
-                          bill.isOverdue ? 'text-danger font-bold' : 'text-text-muted'
-                        }`}
-                      >
-                        {formatDayLabel(bill.occurrenceDate, locale)}
-                        {bill.isOverdue ? ' · Overdue' : ''}
-                      </span>
-                    </div>
-                    <Amount
-                      minor={bill.amountMinor}
-                      currency={baseCurrency}
-                      tone={bill.isOverdue ? 'danger' : 'neutral'}
-                      showSign={false}
-                      className="text-xs font-bold shrink-0"
-                    />
-                  </div>
-                ))}
-              </div>
-            )}
-          </Card>
-
-          {/* Savings Goals (ProgressRing Tiles, max 3) */}
-          <Card className="p-5">
-            <div className="flex items-center justify-between mb-3 pb-1 border-b border-border/30">
-              <CardTitle className="text-sm font-bold text-text flex items-center gap-1.5">
-                <Target size={16} className="text-gold" />
-                <span>{t('home.savingsGoals', 'Savings Goals')}</span>
-              </CardTitle>
-              <Link
-                to="/goals"
-                className="text-xs font-semibold text-primary hover:text-primary-hover flex items-center gap-0.5"
-              >
-                <span>{t('common.viewAll', 'View All')}</span>
-                <ChevronRight size={13} />
-              </Link>
-            </div>
-
-            {!goals || goals.length === 0 ? (
-              <div className="text-center py-4 text-xs text-text-muted">
-                <p>{t('home.noGoals', 'No active savings goals')}</p>
+          {/* Right Rail: Accounts & Goals */}
+          <div className="lg:col-span-5 xl:col-span-4 space-y-4">
+            {/* Accounts Summary */}
+            <Card className="p-4">
+              <div className="flex items-center justify-between mb-2.5 pb-2 border-b border-border/60">
+                <CardTitle className="flex items-center gap-1.5">
+                  <Wallet size={15} className="text-primary" />
+                  <span>{t('home.accounts', 'Accounts')}</span>
+                </CardTitle>
                 <Link
-                  to="/goals"
-                  className="text-primary hover:underline font-semibold inline-block mt-1"
+                  to="/accounts"
+                  className="text-xs font-semibold text-primary hover:underline flex items-center gap-0.5"
                 >
-                  {t('home.setGoal', 'Set a goal')}
+                  <span>{t('common.viewAll', 'View All')}</span>
+                  <ChevronRight size={13} />
                 </Link>
               </div>
-            ) : (
-              <div className="space-y-3">
-                {goals.slice(0, 3).map((goal) => {
-                  // Bug 9.2 Fix: Compute goal progress with linked account balance or actual contributions
-                  const linkedAccount = goal.linkedAccountId
-                    ? accountMap.get(goal.linkedAccountId)
-                    : undefined
-                  const linkedBal =
-                    linkedAccount && transactions
-                      ? accountBalance(linkedAccount, transactions)
+
+              {!accounts || accounts.length === 0 ? (
+                <p className="text-center py-4 text-xs text-text-muted">
+                  {t('home.noAccounts', 'No accounts yet')}
+                </p>
+              ) : (
+                <div className="divide-y divide-border/40">
+                  {accounts.slice(0, 5).map((acc) => {
+                    const currentBalanceMinor = transactions
+                      ? accountBalance(acc, transactions)
+                      : acc.openingBalanceMinor
+
+                    return (
+                      <button
+                        type="button"
+                        key={acc.id}
+                        onClick={() => navigate(`/accounts/${acc.id}`)}
+                        className="w-full text-left flex items-center justify-between py-2.5 px-1.5 rounded-lg hover:bg-surface-overlay/60 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-7 h-7 rounded-md bg-surface-overlay border border-border flex items-center justify-center text-text text-[11px] font-bold shrink-0">
+                            {acc.name.substring(0, 2).toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-text truncate">{acc.name}</p>
+                            <span className="text-[10px] text-text-muted uppercase tracking-wider block">
+                              {acc.kind.replace('_', ' ')}
+                            </span>
+                          </div>
+                        </div>
+
+                        <Amount
+                          minor={currentBalanceMinor}
+                          currency={acc.currency}
+                          showSign={false}
+                          className="text-xs font-bold text-text shrink-0"
+                        />
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+            </Card>
+
+            {/* Savings Goals */}
+            <Card className="p-4">
+              <div className="flex items-center justify-between mb-2.5 pb-2 border-b border-border/60">
+                <CardTitle className="flex items-center gap-1.5">
+                  <Target size={15} className="text-primary" />
+                  <span>{t('home.savingsGoals', 'Savings Goals')}</span>
+                </CardTitle>
+                <Link
+                  to="/goals"
+                  className="text-xs font-semibold text-primary hover:underline flex items-center gap-0.5"
+                >
+                  <span>{t('common.viewAll', 'View All')}</span>
+                  <ChevronRight size={13} />
+                </Link>
+              </div>
+
+              {!goals || goals.length === 0 ? (
+                <div className="text-center py-4 text-xs text-text-muted">
+                  <p>{t('home.noGoals', 'No active savings goals')}</p>
+                  <Link
+                    to="/goals"
+                    className="text-primary hover:underline font-semibold inline-block mt-1"
+                  >
+                    {t('home.setGoal', 'Set a goal')}
+                  </Link>
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {goals.slice(0, 3).map((goal) => {
+                    const linkedAccount = goal.linkedAccountId
+                      ? accountMap.get(goal.linkedAccountId)
                       : undefined
-                  const progress = calculateGoalProgress(
-                    goal,
-                    goalContributions ?? [],
-                    linkedBal,
-                    todayStr,
-                  )
+                    const linkedBal =
+                      linkedAccount && transactions
+                        ? accountBalance(linkedAccount, transactions)
+                        : undefined
+                    const progress = calculateGoalProgress(
+                      goal,
+                      goalContributions ?? [],
+                      linkedBal,
+                      todayStr,
+                    )
 
-                  return (
-                    <div
-                      key={goal.id}
-                      className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-surface-overlay/40 hover:bg-surface-overlay/80 transition-colors"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold text-text truncate">{goal.name}</p>
-                        <div className="text-[10px] text-text-muted mt-0.5 flex items-center gap-1">
-                          <Amount
-                            minor={progress.progressMinor}
-                            currency={goal.currency}
-                            showSign={false}
-                            className="font-medium inline text-[10px]"
-                          />
-                          <span>/</span>
-                          <Amount
-                            minor={progress.targetMinor}
-                            currency={goal.currency}
-                            showSign={false}
-                            className="font-medium inline text-[10px]"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="shrink-0 flex items-center gap-2">
-                        <ProgressRing
-                          value={progress.percentComplete}
-                          size={40}
-                          tone="gold"
-                        >
-                          <span className="text-[10px] font-bold text-text">
-                            {Math.round(progress.percentComplete)}%
-                          </span>
-                        </ProgressRing>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            )}
-          </Card>
-
-          {/* Accounts Summary (Bug 9.1 Fix: Use accountBalance) */}
-          <Card className="p-5">
-            <div className="flex items-center justify-between mb-3 pb-1 border-b border-border/30">
-              <CardTitle className="text-sm font-bold text-text flex items-center gap-1.5">
-                <Wallet size={16} className="text-primary" />
-                <span>{t('home.accounts', 'Accounts')}</span>
-              </CardTitle>
-              <Link
-                to="/accounts"
-                className="text-xs font-semibold text-primary hover:text-primary-hover flex items-center gap-0.5"
-              >
-                <span>{t('common.viewAll', 'View All')}</span>
-                <ChevronRight size={13} />
-              </Link>
-            </div>
-
-            {!accounts || accounts.length === 0 ? (
-              <p className="text-center py-4 text-xs text-text-muted">
-                {t('home.noAccounts', 'No accounts yet')}
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {accounts.slice(0, 4).map((acc) => {
-                  // Bug 9.1 Fix: compute current balance using accountBalance(acc, transactions)
-                  const currentBalanceMinor = transactions
-                    ? accountBalance(acc, transactions)
-                    : acc.openingBalanceMinor
-
-                  return (
-                    <button
-                      type="button"
-                      key={acc.id}
-                      onClick={() => navigate(`/accounts/${acc.id}`)}
-                      className="w-full text-left flex items-center justify-between p-2 rounded-xl hover:bg-surface-overlay/60 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-8 h-8 rounded-lg bg-surface-overlay flex items-center justify-center text-text text-xs font-bold shrink-0">
-                          {acc.name.substring(0, 2).toUpperCase()}
-                        </div>
+                    return (
+                      <div
+                        key={goal.id}
+                        className="flex items-center justify-between gap-3 p-2.5 rounded-lg bg-surface border border-border/70"
+                      >
                         <div className="min-w-0">
-                          <p className="text-xs font-semibold text-text truncate">{acc.name}</p>
-                          <span className="text-[10px] text-text-muted uppercase tracking-wider block">
-                            {acc.kind.replace('_', ' ')}
-                          </span>
+                          <p className="text-xs font-semibold text-text truncate">{goal.name}</p>
+                          <div className="text-[10px] text-text-muted mt-0.5 flex items-center gap-1">
+                            <Amount
+                              minor={progress.progressMinor}
+                              currency={goal.currency}
+                              showSign={false}
+                              className="font-medium inline text-[10px]"
+                            />
+                            <span>/</span>
+                            <Amount
+                              minor={progress.targetMinor}
+                              currency={goal.currency}
+                              showSign={false}
+                              className="font-medium inline text-[10px]"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="shrink-0">
+                          <ProgressRing value={progress.percentComplete} size={36} tone="primary">
+                            <span className="text-[9px] font-bold text-text">
+                              {Math.round(progress.percentComplete)}%
+                            </span>
+                          </ProgressRing>
                         </div>
                       </div>
-
-                      <Amount
-                        minor={currentBalanceMinor}
-                        currency={acc.currency}
-                        showSign={false}
-                        className="text-xs font-bold text-text shrink-0"
-                      />
-                    </button>
-                  )
-                })}
-              </div>
-            )}
-          </Card>
+                    )
+                  })}
+                </div>
+              )}
+            </Card>
+          </div>
         </div>
-      </div>
-    </Page>
+      </Page>
     </PullToRefresh>
   )
 }

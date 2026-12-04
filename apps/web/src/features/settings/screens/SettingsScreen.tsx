@@ -47,15 +47,14 @@ import {
   Palette,
   Database,
   Info,
-  ChevronRight,
   Fingerprint,
   KeyRound,
   Tag,
 } from 'lucide-react'
 import type { Theme } from '@sanchay/shared'
-import type { Accent } from '../stores/settingsStore'
+import { DEFAULT_CUSTOM_ACCENT, type Accent } from '../stores/settingsStore'
 
-const ACCENTS: Array<{ id: Accent; label: string; color: string }> = [
+const ACCENTS: Array<{ id: Exclude<Accent, 'custom'>; label: string; color: string }> = [
   { id: 'teal', label: 'Teal', color: '#0F766E' },
   { id: 'blue', label: 'Blue', color: '#2563EB' },
   { id: 'violet', label: 'Violet', color: '#7C3AED' },
@@ -80,6 +79,8 @@ export default function SettingsScreen() {
     setTheme,
     accent,
     setAccent,
+    customAccentColor,
+    setCustomAccentColor,
     locale,
     setLocale,
     baseCurrency,
@@ -90,6 +91,11 @@ export default function SettingsScreen() {
 
   const [activeTab, setActiveTab] = useState<SettingsTab>('profile')
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false)
+  const [customHexInput, setCustomHexInput] = useState(customAccentColor || DEFAULT_CUSTOM_ACCENT)
+
+  useEffect(() => {
+    setCustomHexInput(customAccentColor || DEFAULT_CUSTOM_ACCENT)
+  }, [customAccentColor])
 
   const displayName =
     profile?.displayName ||
@@ -343,323 +349,325 @@ export default function SettingsScreen() {
     { id: 'about' as const, label: t('settings.about', 'About'), icon: Info },
   ]
 
+  const handleCustomHexChange = (raw: string) => {
+    setCustomHexInput(raw)
+    if (/^#[0-9a-fA-F]{6}$/.test(raw.trim())) {
+      setCustomAccentColor(raw.trim())
+    }
+  }
+
   return (
-    <Page width="default" className="space-y-6">
+    <Page width="default" className="space-y-5">
       <PageHeader
         title={t('settings.title', 'Settings')}
-        subtitle={t('settings.subtitle', 'Manage preferences, appearance, currency, and data')}
+        subtitle={t('settings.subtitle', 'Manage preferences, accent color, currency, security, and data')}
       />
 
-      {/* Two-pane layout on desktop (Left navigation 4 cols, Right content 8 cols) */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
-        {/* Navigation list */}
-        <div className="md:col-span-4 space-y-1">
-          {/* Mobile horizontal segmented control */}
-          <div className="md:hidden overflow-x-auto no-scrollbar -mx-1 px-1 pb-2">
-            <div className="inline-flex p-1 bg-surface-overlay/80 backdrop-blur-xs rounded-xl border border-border/50 gap-1">
-              {navItems.map((item) => {
-                const Icon = item.icon
-                const isActive = activeTab === item.id
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setActiveTab(item.id)}
-                    className={`px-3 py-1.5 text-xs font-bold rounded-lg flex items-center gap-1.5 whitespace-nowrap transition-all ${
-                      isActive
-                        ? 'bg-primary text-primary-foreground shadow-xs'
-                        : 'text-text-muted hover:text-text hover:bg-surface-elevated/60'
-                    }`}
-                  >
-                    <Icon size={14} />
-                    <span>{item.label}</span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-
-          {/* Desktop vertical sidebar card */}
-          <Card className="hidden md:block p-2 rounded-2xl border border-border/60 divide-y divide-border/30">
-            {navItems.map((item) => {
-              const Icon = item.icon
-              const isActive = activeTab === item.id
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setActiveTab(item.id)}
-                  className={`w-full text-left p-3 rounded-xl flex items-center justify-between text-xs font-bold transition-all ${
-                    isActive
-                      ? 'bg-primary text-primary-foreground shadow-xs'
-                      : 'text-text-muted hover:text-text hover:bg-surface-overlay'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <Icon size={16} className={isActive ? 'text-primary-foreground' : 'text-primary'} />
-                    <span>{item.label}</span>
-                  </div>
-                  <ChevronRight size={14} className={isActive ? 'text-primary-foreground/80' : 'text-text-muted/60'} />
-                </button>
-              )
-            })}
-          </Card>
+      {/* Unified Horizontal Tab Strip (zero nested left sidebar) */}
+      <div className="border-b border-border overflow-x-auto no-scrollbar -mx-1 px-1">
+        <div className="inline-flex items-center gap-1 min-w-full sm:min-w-0">
+          {navItems.map((item) => {
+            const Icon = item.icon
+            const isActive = activeTab === item.id
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveTab(item.id)}
+                className={`relative px-3.5 py-2.5 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors border-b-2 -mb-px ${
+                  isActive
+                    ? 'border-primary text-primary'
+                    : 'border-transparent text-text-muted hover:text-text'
+                }`}
+              >
+                <Icon size={14} />
+                <span>{item.label}</span>
+              </button>
+            )
+          })}
         </div>
+      </div>
 
-        {/* Content Pane */}
-        <div className="md:col-span-8 space-y-6">
-          {/* PROFILE SECTION */}
-          {activeTab === 'profile' && (
-            <Card className="p-6 rounded-3xl space-y-5">
-              <div className="flex items-center justify-between pb-3 border-b border-border/40">
-                <div className="flex items-center gap-2.5">
-                  <User size={18} className="text-primary" />
-                  <h2 className="text-base font-bold text-text">{t('settings.profile', 'Profile')}</h2>
+      {/* Full-width Responsive Content Area */}
+      <div className="space-y-5">
+        {/* PROFILE SECTION */}
+        {activeTab === 'profile' && (
+          <Card className="p-5 sm:p-6 space-y-5">
+            <div className="flex items-center justify-between pb-3 border-b border-border/60">
+              <div className="flex items-center gap-2">
+                <User size={17} className="text-primary" />
+                <h2 className="text-sm sm:text-base font-bold text-text">{t('settings.profile', 'Profile')}</h2>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                leftIcon={<Pencil size={13} />}
+                onClick={() => setIsEditProfileOpen(true)}
+                className="h-8 text-xs"
+              >
+                {t('settings.editProfile', 'Edit Profile')}
+              </Button>
+            </div>
+
+            <div className="flex items-center gap-4 p-4 bg-surface rounded-xl border border-border">
+              <Avatar
+                src={avatarUrl}
+                name={displayName}
+                size="lg"
+                className="ring-1 ring-border shrink-0"
+              />
+              <div className="min-w-0 flex-1">
+                <h3 className="text-base font-bold text-text truncate">{displayName}</h3>
+                <p className="text-xs text-text-muted truncate mt-0.5">
+                  {user?.email || t('auth.offlineMode', 'Offline Account')}
+                </p>
+                <div className="mt-2.5 flex items-center gap-1.5 flex-wrap">
+                  <Badge variant="neutral" size="sm" className="font-mono text-[10px]">
+                    {profile?.baseCurrency || baseCurrency}
+                  </Badge>
+                  <Badge variant="neutral" size="sm" className="text-[10px]">
+                    {currentLang === 'hi' ? 'हिन्दी (Hindi)' : 'English'}
+                  </Badge>
+                  {hasPin && (
+                    <Badge variant="primary" size="sm" className="text-[10px]">
+                      PIN Locked
+                    </Badge>
+                  )}
+                </div>
+              </div>
+            </div>
+          </Card>
+        )}
+
+        {/* PREFERENCES SECTION */}
+        {activeTab === 'preferences' && (
+          <Card className="p-5 sm:p-6 space-y-6">
+            <div className="flex items-center gap-2 pb-3 border-b border-border/60">
+              <Palette size={17} className="text-primary" />
+              <h2 className="text-sm sm:text-base font-bold text-text">{t('settings.preferences', 'Preferences')}</h2>
+            </div>
+
+            {/* Theme Mode */}
+            <div className="space-y-2.5">
+              <label className="text-xs font-semibold text-text uppercase tracking-wider block">
+                {t('settings.appearance', 'Appearance Mode')}
+              </label>
+              <SegmentedControl
+                value={theme}
+                onChange={(v) => setTheme(v as Theme)}
+                options={[
+                  { value: 'system', label: 'System' },
+                  { value: 'light', label: 'Light' },
+                  { value: 'dark', label: 'Dark' },
+                ]}
+                size="md"
+                className="w-full max-w-md"
+              />
+            </div>
+
+            {/* Single Brand Accent Color (Presets + Manual Custom Picker) */}
+            <div className="space-y-3 pt-4 border-t border-border/60">
+              <div className="flex items-center justify-between">
+                <div>
+                  <span className="text-xs font-semibold text-text uppercase tracking-wider block">
+                    {t('settings.brandAccent', 'Brand Accent Color')}
+                  </span>
+                  <span className="text-[11px] text-text-muted">
+                    {t('settings.brandAccentHint', 'Used as the single active highlight across light & dark surfaces.')}
+                  </span>
+                </div>
+                <span className="text-[11px] font-mono text-text-muted uppercase">
+                  {accent === 'custom' ? customAccentColor : accent || 'teal'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                {ACCENTS.map((item) => {
+                  const isSelected = (accent || 'teal') === item.id
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setAccent(item.id)}
+                      className={`p-2 rounded-lg border flex items-center gap-2 text-xs font-medium transition-colors ${
+                        isSelected
+                          ? 'border-primary bg-primary/10 text-text font-semibold'
+                          : 'border-border bg-surface text-text-muted hover:text-text hover:bg-surface-overlay'
+                      }`}
+                      aria-label={`Select ${item.label} accent`}
+                      aria-pressed={isSelected}
+                    >
+                      <span
+                        className="w-4 h-4 rounded-full shrink-0 border border-black/15 dark:border-white/20 flex items-center justify-center"
+                        style={{ backgroundColor: item.color }}
+                      >
+                        {isSelected && <Check size={10} className="text-white stroke-[3]" />}
+                      </span>
+                      <span className="truncate">{item.label}</span>
+                    </button>
+                  )
+                })}
+              </div>
+
+              {/* Manual Custom Color Picker */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-lg border border-border bg-surface">
+                <div className="flex items-center gap-3">
+                  <label
+                    htmlFor="custom-accent-picker"
+                    className="relative w-9 h-9 rounded-lg border border-border overflow-hidden cursor-pointer shrink-0"
+                    style={{ backgroundColor: customAccentColor }}
+                    title={t('settings.pickCustomAccent', 'Pick custom accent color')}
+                  >
+                    <input
+                      id="custom-accent-picker"
+                      type="color"
+                      aria-label={t('settings.customAccentColorPicker', 'Custom accent color picker')}
+                      value={customAccentColor}
+                      onChange={(e) => setCustomAccentColor(e.target.value)}
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                    />
+                  </label>
+                  <div>
+                    <span className="text-xs font-semibold text-text block">
+                      {t('settings.customAccentColor', 'Manual Custom Color')}
+                    </span>
+                    <span className="text-[11px] text-text-muted">
+                      {t('settings.customAccentDesc', 'Choose any hex color for your personal accent')}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <Input
+                    aria-label={t('settings.customAccentHex', 'Custom accent hex')}
+                    value={customHexInput}
+                    onChange={(e) => handleCustomHexChange(e.target.value)}
+                    placeholder="#0F766E"
+                    maxLength={7}
+                    className="w-28 h-9 font-mono text-xs uppercase"
+                  />
+                  <Button
+                    type="button"
+                    variant={accent === 'custom' ? 'primary' : 'outline'}
+                    size="sm"
+                    onClick={() => handleCustomHexChange(customHexInput)}
+                    className="h-9 text-xs"
+                  >
+                    {accent === 'custom' ? t('common.active', 'Active') : t('common.apply', 'Apply')}
+                  </Button>
+                </div>
+              </div>
+            </div>
+
+            {/* Language & Base Currency */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-border/60">
+              <Select
+                data-testid="lang-select"
+                label={t('settings.language', 'Language')}
+                value={currentLang}
+                onChange={(e) => handleLanguageChange(e.target.value as 'en' | 'hi')}
+                options={[
+                  { value: 'en', label: 'English' },
+                  { value: 'hi', label: 'हिन्दी' },
+                ]}
+              />
+
+              <Select
+                label={t('settings.baseCurrency', 'Base Currency')}
+                value={baseCurrency}
+                onChange={(e) => {
+                  if (e.target.value !== baseCurrency) {
+                    setPendingCurrency(e.target.value)
+                  }
+                }}
+                options={[
+                  { value: 'INR', label: 'INR (₹) - Indian Rupee' },
+                  { value: 'USD', label: 'USD ($) - US Dollar' },
+                  { value: 'EUR', label: 'EUR (€) - Euro' },
+                  { value: 'GBP', label: 'GBP (£) - British Pound' },
+                  { value: 'AED', label: 'AED (د.إ) - UAE Dirham' },
+                ]}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-border/60">
+              <Input
+                type="number"
+                min="1"
+                max="28"
+                label={t('settings.monthStartDay', 'Month Start Day (1 to 28)')}
+                value={monthStartDay}
+                onChange={(e) => handleMonthStartChange(e.target.value)}
+                helperText={t('settings.monthStartHelper', 'Aligns monthly reports with your salary date')}
+              />
+
+              <div className="flex items-center justify-between p-3.5 bg-surface rounded-lg border border-border">
+                <div>
+                  <span className="text-xs font-semibold text-text block">
+                    {t('categories.manageTitle', 'Manage Categories')}
+                  </span>
+                  <span className="text-[11px] text-text-muted">
+                    {t('categories.manageSubtitle', 'Organize Expense, Income, and Transfer categories')}
+                  </span>
                 </div>
                 <Button
                   variant="outline"
                   size="sm"
-                  leftIcon={<Pencil size={13} />}
-                  onClick={() => setIsEditProfileOpen(true)}
-                  className="h-8 text-xs"
+                  leftIcon={<Tag size={13} />}
+                  onClick={() => navigate('/categories')}
+                  className="h-8 text-xs shrink-0"
                 >
-                  {t('settings.editProfile', 'Edit Profile')}
+                  {t('common.open', 'Open')}
                 </Button>
               </div>
+            </div>
+          </Card>
+        )}
 
-              <div className="flex items-center gap-4 p-4 bg-surface-elevated rounded-2xl border border-border/50">
-                <Avatar
-                  src={avatarUrl}
-                  name={displayName}
-                  size="lg"
-                  className="ring-2 ring-primary/40 shrink-0"
-                />
-                <div className="min-w-0 flex-1">
-                  <h3 className="text-base font-black text-text truncate">{displayName}</h3>
-                  <p className="text-xs text-text-muted truncate mt-0.5">
-                    {user?.email || t('auth.offlineMode', 'Offline Account')}
-                  </p>
-                  <div className="mt-2.5 flex items-center gap-1.5 flex-wrap">
-                    <Badge variant="neutral" size="sm" className="font-mono text-[10px]">
-                      {profile?.baseCurrency || baseCurrency}
-                    </Badge>
-                    <Badge variant="neutral" size="sm" className="text-[10px]">
-                      {currentLang === 'hi' ? 'हिन्दी (Hindi)' : 'English'}
-                    </Badge>
-                    {hasPin && (
-                      <Badge variant="success" size="sm" className="text-[10px]">
-                        PIN Locked
-                      </Badge>
-                    )}
-                  </div>
-                </div>
+        {/* SECURITY & PRIVACY SECTION */}
+        {activeTab === 'security' && (
+          <Card className="p-5 sm:p-6 space-y-5">
+            <div className="flex items-center gap-2 pb-3 border-b border-border/60">
+              <Shield size={17} className="text-primary" />
+              <h2 className="text-sm sm:text-base font-bold text-text">{t('settings.privacy', 'Privacy & Security')}</h2>
+            </div>
+
+            <div className="flex items-center justify-between p-3.5 bg-surface rounded-lg border border-border">
+              <div>
+                <span className="text-sm font-semibold text-text block">
+                  {t('settings.hideBalances', 'Hide Account Balances')}
+                </span>
+                <span className="text-xs text-text-muted">
+                  {t('settings.hideBalancesDesc', 'Mask amounts across all screens for privacy in public')}
+                </span>
               </div>
-            </Card>
-          )}
+              <Button
+                variant={hideBalances ? 'primary' : 'outline'}
+                size="sm"
+                onClick={() => setHideBalances(!hideBalances)}
+                className="h-9 px-3"
+              >
+                {hideBalances ? <EyeOff size={15} /> : <Eye size={15} />}
+              </Button>
+            </div>
 
-          {/* PREFERENCES SECTION */}
-          {activeTab === 'preferences' && (
-            <Card className="p-6 rounded-3xl space-y-6">
-              <div className="flex items-center gap-2.5 pb-3 border-b border-border/40">
-                <Palette size={18} className="text-primary" />
-                <h2 className="text-base font-bold text-text">{t('settings.preferences', 'Preferences')}</h2>
+            <div className="flex items-center justify-between p-3.5 bg-surface rounded-lg border border-border">
+              <div>
+                <span className="text-sm font-semibold text-text block">
+                  {t('settings.pinLock', 'PIN App Lock')}
+                </span>
+                <span className="text-xs text-text-muted">
+                  {hasPin
+                    ? t('settings.pinLockActive', 'PIN protection active • Locks when app is minimized or hidden.')
+                    : t('settings.pinLockInactive', 'Require a 4 to 6-digit PIN to open the app.')}
+                </span>
               </div>
-
-              {/* Theme Picker via SegmentedControl */}
-              <div className="space-y-3">
-                <label className="text-xs font-bold text-text uppercase tracking-wider block">
-                  {t('settings.appearance', 'Appearance & Theme')}
-                </label>
-                <SegmentedControl
-                  value={theme}
-                  onChange={(v) => setTheme(v as Theme)}
-                  options={[
-                    { value: 'system', label: 'System' },
-                    { value: 'light', label: 'Light' },
-                    { value: 'dark', label: 'Dark' },
-                  ]}
-                  size="md"
-                  className="w-full"
-                />
-
-                {/* Interactive Accent Picker */}
-                <div className="space-y-2.5 pt-3 border-t border-border/40">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-text uppercase tracking-wider block">
-                      Accent Color
-                    </span>
-                    <span className="text-[11px] text-text-muted capitalize">
-                      Active: {accent || 'teal'}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
-                    {ACCENTS.map((item) => {
-                      const isSelected = (accent || 'teal') === item.id
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => setAccent(item.id)}
-                          className={`p-2.5 rounded-xl border flex flex-col items-center gap-2 text-xs font-semibold transition-all ${
-                            isSelected
-                              ? 'border-primary ring-2 ring-primary/30 bg-surface-overlay text-text font-bold shadow-xs'
-                              : 'border-border/60 bg-surface-elevated text-text-muted hover:text-text hover:bg-surface-overlay'
-                          }`}
-                          aria-label={`Select ${item.label} accent`}
-                          aria-pressed={isSelected}
-                        >
-                          <div className="relative">
-                            <span
-                              className="w-6 h-6 rounded-full block border border-white/20 shadow-xs"
-                              style={{ backgroundColor: item.color }}
-                            />
-                            {isSelected && (
-                              <Check size={13} className="absolute inset-0 m-auto text-white stroke-[3] drop-shadow-xs" />
-                            )}
-                          </div>
-                          <span className="text-[11px] truncate w-full text-center">{item.label}</span>
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
-              </div>
-
-              {/* Language Selection — P1-C: single dropdown, not flag buttons */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-border/40">
-                <Select
-                  data-testid="lang-select"
-                  label={t('settings.language', 'Language')}
-                  value={currentLang}
-                  onChange={(e) => handleLanguageChange(e.target.value as 'en' | 'hi')}
-                  options={[
-                    { value: 'en', label: 'English' },
-                    { value: 'hi', label: 'हिन्दी' },
-                  ]}
-                />
-
-                {/* Currency & Month Start */}
-                <Select
-                  label={t('settings.baseCurrency', 'Base Currency')}
-                  value={baseCurrency}
-                  onChange={(e) => {
-                    if (e.target.value !== baseCurrency) {
-                      setPendingCurrency(e.target.value)
-                    }
-                  }}
-                  options={[
-                    { value: 'INR', label: 'INR (₹) - Indian Rupee' },
-                    { value: 'USD', label: 'USD ($) - US Dollar' },
-                    { value: 'EUR', label: 'EUR (€) - Euro' },
-                    { value: 'GBP', label: 'GBP (£) - British Pound' },
-                    { value: 'AED', label: 'AED (د.إ) - UAE Dirham' },
-                  ]}
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-border/40">
-                <Input
-                  type="number"
-                  min="1"
-                  max="28"
-                  label={t('settings.monthStartDay', 'Month Start Day (1 to 28)')}
-                  value={monthStartDay}
-                  onChange={(e) => handleMonthStartChange(e.target.value)}
-                  helperText={t('settings.monthStartHelper', 'Aligns monthly reports with your salary date')}
-                />
-
-                <div className="flex items-center justify-between p-4 bg-surface-elevated rounded-2xl border border-border/50">
-                  <div>
-                    <span className="text-sm font-bold text-text block">
-                      {t('categories.manageTitle', 'Manage Categories')}
-                    </span>
-                    <span className="text-xs text-text-muted">
-                      {t('categories.manageSubtitle', 'Organize Expense, Income, and Transfer categories')}
-                    </span>
-                  </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    leftIcon={<Tag size={14} />}
-                    onClick={() => navigate('/categories')}
-                    className="h-8 text-xs shrink-0"
-                  >
-                    {t('common.open', 'Open')}
-                  </Button>
-                </div>
-              </div>
-            </Card>
-          )}
-
-
-          {/* SECURITY & PRIVACY SECTION */}
-          {activeTab === 'security' && (
-            <Card className="p-6 rounded-3xl space-y-6">
-              <div className="flex items-center gap-2.5 pb-3 border-b border-border/40">
-                <Shield size={18} className="text-primary" />
-                <h2 className="text-base font-bold text-text">{t('settings.privacy', 'Privacy & Security')}</h2>
-              </div>
-
-              <div className="flex items-center justify-between p-4 bg-surface-elevated rounded-2xl border border-border/50">
-                <div>
-                  <span className="text-sm font-bold text-text block">
-                    {t('settings.hideBalances', 'Hide Account Balances')}
-                  </span>
-                  <span className="text-xs text-text-muted">
-                    {t('settings.hideBalancesDesc', 'Mask amounts across all screens for privacy in public')}
-                  </span>
-                </div>
-                <Button
-                  variant={hideBalances ? 'primary' : 'outline'}
-                  size="sm"
-                  onClick={() => setHideBalances(!hideBalances)}
-                  className="h-9 px-3"
-                >
-                  {hideBalances ? <EyeOff size={16} /> : <Eye size={16} />}
-                </Button>
-              </div>
-
-              <div className="flex items-center justify-between p-4 bg-surface-elevated rounded-2xl border border-border/50">
-                <div>
-                  <span className="text-sm font-bold text-text block">
-                    {t('settings.pinLock', 'PIN App Lock')}
-                  </span>
-                  <span className="text-xs text-text-muted">
-                    {hasPin
-                      ? t('settings.pinLockActive', 'PIN protection active • Locks when app is minimized or hidden.')
-                      : t('settings.pinLockInactive', 'Require a 4 to 6-digit PIN to open the app.')}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  {hasPin ? (
-                    <>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          setPinError(null)
-                          setNewPin('')
-                          setConfirmPin('')
-                          setIsPinModalOpen(true)
-                        }}
-                        className="h-8 text-xs"
-                      >
-                        {t('settings.changePin', 'Change')}
-                      </Button>
-                      <Button
-                        variant="danger"
-                        size="sm"
-                        onClick={handleRemovePin}
-                        className="h-8 text-xs"
-                      >
-                        {t('settings.removePin', 'Remove')}
-                      </Button>
-                    </>
-                  ) : (
+              <div className="flex items-center gap-2">
+                {hasPin ? (
+                  <>
                     <Button
                       variant="outline"
                       size="sm"
-                      leftIcon={<Lock size={14} />}
                       onClick={() => {
                         setPinError(null)
                         setNewPin('')
@@ -668,220 +676,242 @@ export default function SettingsScreen() {
                       }}
                       className="h-8 text-xs"
                     >
-                      {t('settings.setPin', 'Set PIN')}
+                      {t('settings.changePin', 'Change')}
                     </Button>
-                  )}
-                </div>
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      onClick={handleRemovePin}
+                      className="h-8 text-xs"
+                    >
+                      {t('settings.removePin', 'Remove')}
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    leftIcon={<Lock size={14} />}
+                    onClick={() => {
+                      setPinError(null)
+                      setNewPin('')
+                      setConfirmPin('')
+                      setIsPinModalOpen(true)
+                    }}
+                    className="h-8 text-xs"
+                  >
+                    {t('settings.setPin', 'Set PIN')}
+                  </Button>
+                )}
               </div>
+            </div>
 
-              {hasPin && (
-                <div className="space-y-4 p-4 bg-surface-elevated rounded-2xl border border-border/50">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            {hasPin && (
+              <div className="space-y-4 p-3.5 bg-surface rounded-lg border border-border">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <span className="text-sm font-semibold text-text block">
+                      {t('settings.autoLockTimeout', 'Auto-Lock Grace Period')}
+                    </span>
+                    <span className="text-xs text-text-muted">
+                      {t('settings.autoLockDesc', 'How soon Sanchay locks after leaving the app.')}
+                    </span>
+                  </div>
+                  <Select
+                    aria-label={t('settings.autoLockTimeout', 'Auto-Lock Grace Period')}
+                    value={String(autoLockMinutes)}
+                    onChange={(e) => void handleAutoLockChange(e.target.value)}
+                    options={AUTO_LOCK_OPTIONS.map((opt) => ({
+                      value: String(opt.value),
+                      label: t(opt.labelKey, opt.defaultLabel),
+                    }))}
+                    className="sm:w-52"
+                  />
+                </div>
+
+                {isBiometricSupported && (
+                  <div className="flex items-center justify-between pt-3 border-t border-border/60">
                     <div>
-                      <span className="text-sm font-bold text-text block">
-                        {t('settings.autoLockTimeout', 'Auto-Lock Grace Period')}
+                      <span className="text-sm font-semibold text-text block">
+                        {t('settings.biometricLock', 'Biometric Unlock')}
                       </span>
                       <span className="text-xs text-text-muted">
-                        {t('settings.autoLockDesc', 'How soon Sanchay locks after leaving the app.')}
+                        {hasBiometric
+                          ? t('settings.biometricActive', 'Face ID / Fingerprint enabled alongside PIN fallback.')
+                          : t('settings.biometricInactive', 'Use device biometrics to unlock Sanchay faster.')}
                       </span>
                     </div>
-                    <Select
-                      aria-label={t('settings.autoLockTimeout', 'Auto-Lock Grace Period')}
-                      value={String(autoLockMinutes)}
-                      onChange={(e) => void handleAutoLockChange(e.target.value)}
-                      options={AUTO_LOCK_OPTIONS.map((opt) => ({
-                        value: String(opt.value),
-                        label: t(opt.labelKey, opt.defaultLabel),
-                      }))}
-                      className="sm:w-52"
-                    />
+                    <Button
+                      variant={hasBiometric ? 'danger' : 'outline'}
+                      size="sm"
+                      isLoading={biometricBusy}
+                      leftIcon={<Fingerprint size={14} />}
+                      onClick={() => void handleToggleBiometric()}
+                      className="h-8 text-xs"
+                    >
+                      {hasBiometric
+                        ? t('settings.disableBiometric', 'Disable')
+                        : t('settings.enableBiometric', 'Enable')}
+                    </Button>
                   </div>
+                )}
+              </div>
+            )}
+          </Card>
+        )}
 
-                  {isBiometricSupported && (
-                    <div className="flex items-center justify-between pt-3 border-t border-border/40">
-                      <div>
-                        <span className="text-sm font-bold text-text block">
-                          {t('settings.biometricLock', 'Biometric Unlock')}
-                        </span>
-                        <span className="text-xs text-text-muted">
-                          {hasBiometric
-                            ? t('settings.biometricActive', 'Face ID / Fingerprint enabled alongside PIN fallback.')
-                            : t('settings.biometricInactive', 'Use device biometrics to unlock Sanchay faster.')}
-                        </span>
-                      </div>
-                      <Button
-                        variant={hasBiometric ? 'danger' : 'outline'}
-                        size="sm"
-                        isLoading={biometricBusy}
-                        leftIcon={<Fingerprint size={14} />}
-                        onClick={() => void handleToggleBiometric()}
-                        className="h-8 text-xs"
-                      >
-                        {hasBiometric
-                          ? t('settings.disableBiometric', 'Disable')
-                          : t('settings.enableBiometric', 'Enable')}
-                      </Button>
-                    </div>
-                  )}
+        {/* DATA & SYNC SECTION */}
+        {activeTab === 'data' && (
+          <Card className="p-5 sm:p-6 space-y-5">
+            <div className="flex items-center gap-2 pb-3 border-b border-border/60">
+              <Database size={17} className="text-primary" />
+              <h2 className="text-sm sm:text-base font-bold text-text">{t('settings.syncAndData', 'Cloud Sync & Data Backup')}</h2>
+            </div>
+
+            <div className="flex items-center justify-between p-3.5 bg-surface rounded-lg border border-border text-xs">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-semibold text-text">{t('settings.syncStatus', 'Sync Status')}:</span>
+                  <Badge variant={syncStatus === 'synced' ? 'success' : syncStatus === 'error' ? 'danger' : 'neutral'}>
+                    {syncStatus}
+                  </Badge>
                 </div>
-              )}
-            </Card>
-          )}
-
-          {/* DATA & SYNC SECTION */}
-          {activeTab === 'data' && (
-            <Card className="p-6 rounded-3xl space-y-6">
-              <div className="flex items-center gap-2.5 pb-3 border-b border-border/40">
-                <Database size={18} className="text-primary" />
-                <h2 className="text-base font-bold text-text">{t('settings.syncAndData', 'Cloud Sync & Data Backup')}</h2>
+                <p className="text-text-muted mt-1">
+                  {t('settings.lastSynced', 'Last synced')}: {lastSyncAt ? new Date(lastSyncAt).toLocaleTimeString() : t('settings.never', 'Never')}
+                  {pendingCount > 0 ? ` • ${t('settings.pendingChanges', { count: pendingCount, defaultValue: `${pendingCount} pending local changes` })}` : ''}
+                </p>
               </div>
 
-              <div className="flex items-center justify-between p-4 bg-surface-elevated rounded-2xl border border-border/50 text-xs">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-text">{t('settings.syncStatus', 'Sync Status')}:</span>
-                    <Badge variant={syncStatus === 'synced' ? 'success' : syncStatus === 'error' ? 'danger' : 'neutral'}>
-                      {syncStatus}
-                    </Badge>
-                  </div>
-                  <p className="text-text-muted mt-1">
-                    {t('settings.lastSynced', 'Last synced')}: {lastSyncAt ? new Date(lastSyncAt).toLocaleTimeString() : t('settings.never', 'Never')}
-                    {pendingCount > 0 ? ` • ${t('settings.pendingChanges', { count: pendingCount, defaultValue: `${pendingCount} pending local changes` })}` : ''}
-                  </p>
-                </div>
+              <Button
+                variant="outline"
+                size="sm"
+                leftIcon={<RefreshCw size={14} />}
+                onClick={handleManualSync}
+                className="h-8 text-xs"
+              >
+                {t('settings.syncNow', 'Sync Now')}
+              </Button>
+            </div>
 
-                <Button
-                  variant="outline"
-                  size="sm"
-                  leftIcon={<RefreshCw size={14} />}
-                  onClick={handleManualSync}
-                  className="h-8 text-xs"
-                >
-                  {t('settings.syncNow', 'Sync Now')}
-                </Button>
-              </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Button
+                variant="primary"
+                className="w-full"
+                leftIcon={<KeyRound size={15} />}
+                onClick={() => {
+                  setEncError(null)
+                  setEncPassphrase('')
+                  setEncConfirmPassphrase('')
+                  setIsEncModalOpen(true)
+                }}
+              >
+                {t('settings.exportEncrypted', 'Export Encrypted Backup (.sanchay.enc)')}
+              </Button>
 
-              <div className="space-y-3">
-                <Button
-                  variant="primary"
-                  className="w-full"
-                  leftIcon={<KeyRound size={16} />}
-                  onClick={() => {
-                    setEncError(null)
-                    setEncPassphrase('')
-                    setEncConfirmPassphrase('')
-                    setIsEncModalOpen(true)
-                  }}
-                >
-                  {t('settings.exportEncrypted', 'Export Encrypted Backup (.sanchay.enc)')}
-                </Button>
+              <Button
+                variant="secondary"
+                className="w-full"
+                leftIcon={<Download size={15} />}
+                isLoading={isExporting}
+                onClick={handleFullExport}
+              >
+                {t('settings.exportAll', 'Export All Data as JSON Backup')}
+              </Button>
+            </div>
+          </Card>
+        )}
 
-                <Button
-                  variant="secondary"
-                  className="w-full"
-                  leftIcon={<Download size={16} />}
-                  isLoading={isExporting}
-                  onClick={handleFullExport}
-                >
-                  {t('settings.exportAll', 'Export All Data as JSON Backup')}
-                </Button>
-              </div>
-            </Card>
-          )}
+        {/* ACCOUNT & SECURITY SECTION */}
+        {activeTab === 'account' && (
+          <Card className="p-5 sm:p-6 space-y-5 border-danger/30">
+            <div className="flex items-center gap-2 pb-3 border-b border-border/60 text-danger">
+              <LogOut size={17} />
+              <h2 className="text-sm sm:text-base font-bold">{t('settings.accountSecurity', 'Account & Security')}</h2>
+            </div>
 
-          {/* ACCOUNT & SECURITY SECTION */}
-          {activeTab === 'account' && (
-            <Card className="p-6 rounded-3xl space-y-6 border-danger/30">
-              <div className="flex items-center gap-2.5 pb-3 border-b border-border/40 text-danger">
-                <LogOut size={18} />
-                <h2 className="text-base font-bold">{t('settings.accountSecurity', 'Account & Security')}</h2>
-              </div>
+            <p className="text-xs text-text-muted leading-relaxed">
+              Manage sessions and account termination. Sign out from this device or all active sessions.
+            </p>
 
-              <p className="text-xs text-text-muted leading-relaxed">
-                Manage sessions and account termination. Sign out from this device or all active sessions.
-              </p>
+            <div className="flex flex-col sm:flex-row gap-3">
+              <Button
+                variant="outline"
+                className="flex-1"
+                onClick={async () => {
+                  const result = await signOut()
+                  if (!result.ok) {
+                    const proceed = window.confirm(
+                      `${result.pending} change(s) have not synced yet. Signing out now will permanently discard them. Sign out anyway?`,
+                    )
+                    if (!proceed) return
+                    await signOut({ discardUnsynced: true })
+                  }
+                  navigate('/auth/sign-in')
+                }}
+              >
+                {t('settings.signOut', 'Sign Out')}
+              </Button>
 
-              <div className="flex flex-col sm:flex-row gap-3">
-                <Button
-                  variant="outline"
-                  className="flex-1"
-                  onClick={async () => {
-                    const result = await signOut()
+              <Button
+                variant="outline"
+                className="flex-1"
+                onClick={async () => {
+                  if (window.confirm('Sign out from all active devices and sessions?')) {
+                    const result = await signOutAll()
                     if (!result.ok) {
                       const proceed = window.confirm(
                         `${result.pending} change(s) have not synced yet. Signing out now will permanently discard them. Sign out anyway?`,
                       )
                       if (!proceed) return
-                      await signOut({ discardUnsynced: true })
+                      await signOutAll({ discardUnsynced: true })
                     }
                     navigate('/auth/sign-in')
-                  }}
-                >
-                  {t('settings.signOut', 'Sign Out')}
-                </Button>
+                  }
+                }}
+              >
+                {t('settings.signOutAll', 'Sign Out Everywhere')}
+              </Button>
 
-                <Button
-                  variant="outline"
-                  className="flex-1"
-                  onClick={async () => {
-                    if (window.confirm('Sign out from all active devices and sessions?')) {
-                      const result = await signOutAll()
-                      if (!result.ok) {
-                        const proceed = window.confirm(
-                          `${result.pending} change(s) have not synced yet. Signing out now will permanently discard them. Sign out anyway?`,
-                        )
-                        if (!proceed) return
-                        await signOutAll({ discardUnsynced: true })
-                      }
-                      navigate('/auth/sign-in')
-                    }
-                  }}
-                >
-                  {t('settings.signOutAll', 'Sign Out Everywhere')}
-                </Button>
+              <Button
+                variant="danger"
+                className="flex-1"
+                isLoading={isDeleting}
+                onClick={handleDeleteAccount}
+              >
+                {t('settings.deleteAccount', 'Delete Account')}
+              </Button>
+            </div>
+          </Card>
+        )}
 
-                <Button
-                  variant="danger"
-                  className="flex-1"
-                  isLoading={isDeleting}
-                  onClick={handleDeleteAccount}
-                >
-                  {t('settings.deleteAccount', 'Delete Account')}
-                </Button>
-              </div>
-            </Card>
-          )}
+        {/* ABOUT SECTION */}
+        {activeTab === 'about' && (
+          <Card className="p-5 sm:p-6 space-y-5">
+            <div className="flex items-center gap-2 pb-3 border-b border-border/60">
+              <Info size={17} className="text-primary" />
+              <h2 className="text-sm sm:text-base font-bold text-text">{t('settings.about', 'About')}</h2>
+            </div>
 
-          {/* ABOUT SECTION */}
-          {activeTab === 'about' && (
-            <Card className="p-6 rounded-3xl space-y-6">
-              <div className="flex items-center gap-2.5 pb-3 border-b border-border/40">
-                <Info size={18} className="text-primary" />
-                <h2 className="text-base font-bold text-text">{t('settings.about', 'About')}</h2>
-              </div>
+            <div className="flex flex-col items-center justify-center py-4 text-center space-y-2.5">
+              <Logo size={44} className="rounded-xl" />
+              <BrandName className="text-2xl text-text" />
+              <p className="text-xs text-text-muted max-w-sm">
+                Offline-first personal finance with Dexie.js local storage and Supabase cloud sync.
+              </p>
+              <Badge variant="neutral" size="sm" className="font-mono text-xs">
+                Version 1.0.0
+              </Badge>
+            </div>
 
-              <div className="flex flex-col items-center justify-center py-4 text-center space-y-3">
-                <Logo size={48} className="shadow-md rounded-2xl" />
-                <BrandName className="text-2xl text-text" />
-                <p className="text-xs text-text-muted max-w-sm">
-                  Offline-first personal finance with Dexie.js local storage and Supabase cloud sync.
-                </p>
-                <Badge variant="neutral" size="sm" className="font-mono text-xs">
-                  Version 1.0.0
-                </Badge>
-              </div>
-
-              {/* Developer details */}
-              <div className="p-4 rounded-2xl bg-surface-elevated border border-border/50 text-xs space-y-1.5">
-                <p className="font-bold text-text">Developer Information</p>
-                <p className="text-text-muted">Mritunjay Pandey</p>
-                <p className="text-text-muted">GitHub: @mritunjaylive</p>
-                <p className="text-text-muted">Website: mritunjaylive.in</p>
-                <p className="text-text-muted">Email: mritunjay@mritunjaylive.in</p>
-              </div>
-            </Card>
-          )}
-        </div>
+            <div className="p-4 rounded-lg bg-surface border border-border text-xs space-y-1">
+              <p className="font-semibold text-text">Developer Information</p>
+              <p className="text-text-muted">Mritunjay Pandey</p>
+              <p className="text-text-muted">GitHub: @mritunjaylive</p>
+              <p className="text-text-muted">Website: mritunjaylive.in</p>
+              <p className="text-text-muted">Email: mritunjay@mritunjaylive.in</p>
+            </div>
+          </Card>
+        )}
       </div>
 
       {/* Edit Profile Modal */}

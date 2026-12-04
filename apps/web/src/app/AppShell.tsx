@@ -1,43 +1,39 @@
 import React, { Suspense, useState, useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { Outlet, NavLink, useLocation, useMatches, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
+  Menu,
+  X,
   Home,
-  List,
-  Plus,
-  PiggyBank,
-  MoreHorizontal,
+  ArrowLeftRight,
   Wallet,
-  Receipt,
-  Landmark,
   Target,
   BarChart2,
-  PieChart,
-  TrendingUp,
-  Scale,
-  SlidersHorizontal,
-  CalendarDays,
   ArrowDownToLine,
-  HelpCircle,
   Settings,
+  Plus,
   Search,
-  ChevronLeft,
-  ChevronRight,
-  Tag,
+  Eye,
+  EyeOff,
+  Sun,
+  Moon,
+  Monitor,
 } from 'lucide-react'
+import type { Theme } from '@sanchay/shared'
 import { SyncStatusBadge } from '../features/sync/components/SyncStatusBadge'
 import { NotificationCenter } from '../features/notifications/components/NotificationCenter'
 import { UserProfileMenu } from '../features/auth'
-import { MoreBottomSheet } from '../features/navigation/components/MoreBottomSheet'
 import { CommandPalette } from '../ui/CommandPalette'
 import { Logo, BrandName } from '../ui'
 import { CardSkeleton } from '../ui/Skeleton'
 import { useSettingsStore } from '../features/settings/stores/settingsStore'
 import { cn } from '../lib/cn'
 import { useBackExitGuard } from '../ui/useBackExitGuard'
+import { useBackClose } from '../ui/useBackClose'
 import { lightTap } from '../lib/haptics'
 
-const PRIMARY_TABS = ['/', '/transactions', '/budgets'] as const
+const PRIMARY_TABS = ['/', '/transactions', '/budgets', '/accounts'] as const
 
 function hasHorizontalScrollableAncestor(target: HTMLElement | null, boundary: HTMLElement | null): boolean {
   let el: HTMLElement | null = target
@@ -59,39 +55,42 @@ export function AppShell() {
   const location = useLocation()
   const matches = useMatches()
   const navigate = useNavigate()
-  const { sidebarCollapsed, setSidebarCollapsed } = useSettingsStore()
+  const { hideBalances, setHideBalances, theme, setTheme } = useSettingsStore()
 
-  const [isMoreOpen, setIsMoreOpen] = useState(false)
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false)
   const [isCmdOpen, setIsCmdOpen] = useState(false)
   const tabSwipeStartRef = useRef<{ x: number; y: number } | null>(null)
   const mainRef = useRef<HTMLElement>(null)
 
-  // Scroll to top and focus main on route change
+  useBackClose(isDrawerOpen, () => setIsDrawerOpen(false))
+
+  // Close drawer and scroll to top on route change
   useEffect(() => {
+    setIsDrawerOpen(false)
     const main = document.getElementById('main-content')
     if (main) {
       main.scrollTo(0, 0)
     }
   }, [location.pathname])
 
-  // Global ⌘K / Ctrl+K listener
+  // Global ⌘K / Ctrl+K & Escape listeners
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
         e.preventDefault()
         setIsCmdOpen((prev) => !prev)
+      } else if (e.key === 'Escape' && isDrawerOpen) {
+        setIsDrawerOpen(false)
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [])
+  }, [isDrawerOpen])
 
-  // Resolve current page title from route handle or fallback
   const currentMatch = matches[matches.length - 1]
   const titleKey = (currentMatch?.handle as { titleKey?: string } | undefined)?.titleKey
   const pageTitle = titleKey ? t(titleKey) : ''
 
-  // P1-J: Check if current route wants to hide the mobile tab bar (e.g. transaction editor)
   const hideTabBar = matches.some(
     (m) => (m.handle as { hideTabBar?: boolean } | undefined)?.hideTabBar === true,
   )
@@ -101,7 +100,7 @@ export function AppShell() {
   )
 
   const handleMainTouchStart = (e: React.TouchEvent<HTMLElement>) => {
-    if (currentTabIndex === -1 || hideTabBar || isMoreOpen || isCmdOpen || e.touches.length !== 1) {
+    if (currentTabIndex === -1 || hideTabBar || isDrawerOpen || isCmdOpen || e.touches.length !== 1) {
       tabSwipeStartRef.current = null
       return
     }
@@ -139,142 +138,187 @@ export function AppShell() {
     }
   }
 
+  const pathname = location.pathname
+  const isActivityActive = pathname.startsWith('/transactions') || pathname === '/calendar'
+  const isPlanActive =
+    pathname.startsWith('/budgets') ||
+    pathname.startsWith('/bills') ||
+    pathname.startsWith('/goals') ||
+    pathname.startsWith('/loans')
+  const isInsightsActive = pathname.startsWith('/reports')
+  const isAccountsActive = pathname.startsWith('/accounts')
+  const isSettingsActive =
+    pathname.startsWith('/settings') || pathname.startsWith('/categories') || pathname === '/help'
+
   return (
-    <div className="flex h-dvh overflow-hidden bg-surface">
-      {/* Desktop Sidebar */}
-      <aside
+    <div className="flex flex-col h-dvh overflow-hidden bg-surface">
+      {/* Slim Adaptive Top Utility Header */}
+      <header className="sticky top-0 z-30 flex items-center justify-between gap-2 px-3 sm:px-5 min-h-[calc(3.25rem+env(safe-area-inset-top))] pt-safe border-b border-border bg-surface/90 backdrop-blur-md shrink-0">
+        {/* Left: Slide-over Drawer Trigger + Brand + Lightweight Breadcrumb */}
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={() => setIsDrawerOpen(true)}
+            aria-label={t('nav.openMenu', 'Open navigation menu')}
+            aria-expanded={isDrawerOpen}
+            className="p-2 -ml-1 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay transition-colors shrink-0"
+          >
+            <Menu size={20} />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate('/')}
+            className="flex items-center gap-2 min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg"
+          >
+            <Logo size={24} className="rounded-md shrink-0" />
+            <BrandName className="text-base sm:text-lg text-text truncate" />
+          </button>
+
+          {pageTitle && (
+            <div className="hidden md:flex items-center gap-2 text-xs text-text-muted min-w-0">
+              <span className="text-border">/</span>
+              <span className="font-medium truncate">{pageTitle}</span>
+            </div>
+          )}
+        </div>
+
+        {/* Right: Quick Search, Privacy Eye, Sync, + New CTA, Profile */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setIsCmdOpen(true)}
+            aria-label={t('common.search', 'Search')}
+            className={cn(
+              'hidden md:flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-border',
+              'bg-surface-elevated hover:bg-surface-overlay text-text-muted hover:text-text',
+              'transition-colors text-xs',
+            )}
+          >
+            <Search size={14} />
+            <span>{t('common.search', 'Search…')}</span>
+            <kbd className="ml-1 px-1 py-0.2 text-[10px] font-mono bg-surface-overlay border border-border rounded">
+              ⌘K
+            </kbd>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setHideBalances(!hideBalances)}
+            aria-label={hideBalances ? t('settings.showBalances', 'Show balances') : t('settings.hideBalances', 'Hide balances')}
+            title={hideBalances ? t('settings.showBalances', 'Show balances') : t('settings.hideBalances', 'Hide balances')}
+            className="p-2 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay transition-colors"
+          >
+            {hideBalances ? <EyeOff size={17} /> : <Eye size={17} />}
+          </button>
+
+          <SyncStatusBadge />
+          <NotificationCenter />
+
+          <button
+            type="button"
+            onClick={() => navigate('/transactions/new')}
+            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground hover:brightness-105 text-xs font-semibold transition-all active:scale-[0.98]"
+          >
+            <Plus size={15} strokeWidth={2.5} />
+            <span>{t('common.new', 'New')}</span>
+          </button>
+
+          <UserProfileMenu />
+        </div>
+      </header>
+
+      {/* Main Scrollable Viewport — utilizes full width adaptively */}
+      <main
+        ref={mainRef}
+        id="main-content"
+        tabIndex={-1}
+        onTouchStart={handleMainTouchStart}
+        onTouchEnd={handleMainTouchEnd}
+        onTouchCancel={() => {
+          tabSwipeStartRef.current = null
+        }}
         className={cn(
-          'hidden md:flex flex-col border-r border-border bg-surface-elevated shrink-0 transition-all duration-200 z-20',
-          sidebarCollapsed ? 'w-20' : 'w-64',
+          'flex-1 overflow-y-auto outline-none scroll-pt-36',
+          hideTabBar
+            ? 'pb-[env(safe-area-inset-bottom)]'
+            : 'pb-[calc(var(--tab-bar-height)+env(safe-area-inset-bottom))] md:pb-4',
         )}
       >
-        <SidebarContent
-          collapsed={sidebarCollapsed}
-          onToggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
-        />
-      </aside>
-
-      {/* Main Content Area */}
-      <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
-        {/* Header - Sticky with Blur + iOS safe-area top inset */}
-        <header className="sticky top-0 z-30 flex items-center justify-between px-4 min-h-[calc(3.5rem+env(safe-area-inset-top))] pt-safe border-b border-border/80 bg-surface/85 backdrop-blur shrink-0 md:px-6">
-          <div className="flex items-center gap-3">
-            {/* Mobile: App Logo & Name */}
-            <div className="flex items-center gap-2.5 md:hidden">
-              <Logo size={26} className="shadow-xs rounded-lg" />
-              <BrandName gradientText className="text-lg" />
+        <Suspense
+          fallback={
+            <div className="p-4 sm:p-6 max-w-[1360px] mx-auto space-y-4">
+              <CardSkeleton />
+              <CardSkeleton />
             </div>
+          }
+        >
+          <Outlet />
+        </Suspense>
+      </main>
 
-            {/* Desktop: Active Page Title */}
-            <div className="hidden md:flex items-center gap-2">
-              <span className="text-base font-bold text-text truncate">
-                {pageTitle || t('app.name', 'Sanchay')}
-              </span>
-            </div>
-          </div>
+      {/* Mobile Bottom Navigation Bar (5 clean core actions, no More modal) */}
+      {!hideTabBar && (
+        <nav
+          aria-label="Main navigation"
+          className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-border bg-surface-elevated/95 backdrop-blur-md pb-safe-inset"
+        >
+          <div className="flex items-center justify-around h-[60px] px-1">
+            <TabBarItem to="/" icon={<Home size={19} />} label={t('nav.home', 'Home')} end />
+            <TabBarItem
+              to="/transactions"
+              icon={<ArrowLeftRight size={19} />}
+              label={t('nav.activity', 'Activity')}
+              forceActive={isActivityActive}
+            />
 
-          <div className="flex items-center gap-2.5 sm:gap-3">
-            {/* Desktop Command Palette Search Bar */}
+            {/* Compact Center Add Action */}
             <button
               type="button"
-              onClick={() => setIsCmdOpen(true)}
-              className={cn(
-                'hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl border border-border/70',
-                'bg-surface-elevated hover:bg-surface-overlay text-text-muted hover:text-text',
-                'transition-colors text-xs font-normal shadow-xs',
-              )}
+              onClick={() => {
+                lightTap()
+                navigate('/transactions/new')
+              }}
+              aria-label={t('transactions.addTransaction', 'Add Transaction')}
+              className="w-11 h-11 rounded-full flex items-center justify-center bg-primary text-primary-foreground shadow-sm active:scale-95 transition-transform"
             >
-              <Search size={14} />
-              <span>{t('common.search', 'Search...')}</span>
-              <kbd className="ml-2 px-1.5 py-0.2 text-[10px] font-mono bg-surface-overlay border border-border rounded">
-                ⌘K
-              </kbd>
+              <Plus size={22} strokeWidth={2.5} />
             </button>
 
-            <SyncStatusBadge />
-            <NotificationCenter />
-            <UserProfileMenu />
+            <TabBarItem
+              to="/budgets"
+              icon={<Target size={19} />}
+              label={t('nav.plan', 'Plan')}
+              forceActive={isPlanActive}
+            />
+            <TabBarItem
+              to="/accounts"
+              icon={<Wallet size={19} />}
+              label={t('nav.accounts', 'Accounts')}
+              forceActive={isAccountsActive}
+            />
           </div>
-        </header>
+        </nav>
+      )}
 
-        {/* Scrollable Content — remove tab-bar padding when tab bar is hidden */}
-        <main
-          ref={mainRef}
-          id="main-content"
-          tabIndex={-1}
-          onTouchStart={handleMainTouchStart}
-          onTouchEnd={handleMainTouchEnd}
-          onTouchCancel={() => {
-            tabSwipeStartRef.current = null
-          }}
-          className={cn(
-            'flex-1 overflow-y-auto outline-none scroll-pt-44',
-            hideTabBar
-              ? 'pb-[env(safe-area-inset-bottom)]'
-              : 'pb-[calc(var(--tab-bar-height)+env(safe-area-inset-bottom))] md:pb-0',
-          )}
-        >
-          <Suspense
-            fallback={
-              <div className="p-6 max-w-5xl mx-auto space-y-4">
-                <CardSkeleton />
-                <CardSkeleton />
-              </div>
-            }
-          >
-            <Outlet />
-          </Suspense>
-        </main>
-
-        {/* Mobile Bottom Tab Bar — hidden on editor routes (P1-J) */}
-        {!hideTabBar && (
-          <nav
-            aria-label="Main navigation"
-            className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-border/80 bg-surface-elevated/90 backdrop-blur pb-safe-inset"
-          >
-            <div className="relative flex items-center justify-around h-16 px-2">
-              <TabBarItem to="/" icon={<Home size={20} />} label={t('nav.home', 'Home')} end />
-              <TabBarItem
-                to="/transactions"
-                icon={<List size={20} />}
-                label={t('nav.transactions', 'Transactions')}
-              />
-
-              {/* Elevated Center Quick Add FAB */}
-              <div className="relative -top-5 flex flex-col items-center">
-                <button
-                  type="button"
-                  onClick={() => {
-                    lightTap()
-                    navigate('/transactions/new')
-                  }}
-                  aria-label={t('transactions.addTransaction', 'Add Transaction')}
-                  className={cn(
-                    'w-14 h-14 rounded-full flex items-center justify-center',
-                    'bg-primary text-primary-foreground hover:brightness-105',
-                    'shadow-lg ring-4 ring-surface active:scale-95 transition-all duration-150',
-                  )}
-                >
-                  <Plus size={26} strokeWidth={2.5} />
-                </button>
-              </div>
-
-              <TabBarItem to="/budgets" icon={<PiggyBank size={20} />} label={t('nav.budgets', 'Budgets')} />
-              <button
-                type="button"
-                onClick={() => setIsMoreOpen(true)}
-                className="flex flex-col items-center gap-0.5 px-3 py-1 rounded-lg touch-target text-text-muted hover:text-text transition-colors"
-              >
-                <MoreHorizontal size={20} />
-                <span className="text-[11px] font-medium leading-tight">{t('nav.more', 'More')}</span>
-              </button>
-            </div>
-          </nav>
-        )}
-      </div>
-
-      {/* Mobile More Features Bottom Sheet */}
-      <MoreBottomSheet isOpen={isMoreOpen} onClose={() => setIsMoreOpen(false)} />
+      {/* Slide-Over Navigation Drawer (Single Source of Truth — zero duplicates) */}
+      <SlideOverDrawer
+        isOpen={isDrawerOpen}
+        onClose={() => setIsDrawerOpen(false)}
+        theme={theme}
+        onThemeChange={setTheme}
+        activeFlags={{
+          activity: isActivityActive,
+          plan: isPlanActive,
+          insights: isInsightsActive,
+          accounts: isAccountsActive,
+          settings: isSettingsActive,
+        }}
+        onOpenCommandPalette={() => {
+          setIsDrawerOpen(false)
+          setIsCmdOpen(true)
+        }}
+      />
 
       {/* Global Command Palette */}
       <CommandPalette isOpen={isCmdOpen} onClose={() => setIsCmdOpen(false)} />
@@ -282,268 +326,231 @@ export function AppShell() {
   )
 }
 
-interface SidebarContentProps {
-  collapsed: boolean
-  onToggleCollapse: () => void
+interface SlideOverDrawerProps {
+  isOpen: boolean
+  onClose: () => void
+  theme: Theme
+  onThemeChange: (theme: Theme) => void
+  activeFlags: {
+    activity: boolean
+    plan: boolean
+    insights: boolean
+    accounts: boolean
+    settings: boolean
+  }
+  onOpenCommandPalette: () => void
 }
 
-function SidebarContent({ collapsed, onToggleCollapse }: SidebarContentProps) {
+function SlideOverDrawer({
+  isOpen,
+  onClose,
+  theme,
+  onThemeChange,
+  activeFlags,
+  onOpenCommandPalette,
+}: SlideOverDrawerProps) {
   const { t } = useTranslation()
-  const navigate = useNavigate()
 
-  return (
-    <>
-      {/* Brand Header */}
-      <div
-        className={cn(
-          'h-14 flex items-center border-b border-border/80 px-4 transition-all',
-          collapsed ? 'justify-center' : 'justify-between',
-        )}
+  if (!isOpen) return null
+
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex">
+      {/* Backdrop */}
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label={t('common.closeMenu', 'Close navigation menu')}
+        onClick={onClose}
+        className="fixed inset-0 bg-black/50 backdrop-blur-xs border-0 cursor-default animate-in fade-in duration-150"
+      />
+
+      {/* Left Slide-Over Sheet */}
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('nav.navigation', 'Navigation')}
+        className="relative z-10 w-[280px] max-w-[85vw] h-full bg-surface-elevated border-r border-border shadow-xl flex flex-col animate-in fade-in duration-150"
       >
-        <div className="flex items-center gap-2.5 min-w-0">
-          <Logo size={28} className="shadow-xs rounded-lg shrink-0" />
-          {!collapsed && <BrandName gradientText className="text-xl truncate" />}
+        {/* Drawer Brand Header */}
+        <div className="h-14 flex items-center justify-between px-4 border-b border-border shrink-0">
+          <div className="flex items-center gap-2.5">
+            <Logo size={24} className="rounded-md shrink-0" />
+            <BrandName className="text-lg text-text" />
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t('common.close', 'Close')}
+            className="p-1.5 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay transition-colors"
+          >
+            <X size={18} />
+          </button>
         </div>
-      </div>
 
-      {/* Primary Desktop Quick-Add Action */}
-      <div className="px-2.5 pt-3">
-        <button
-          type="button"
-          onClick={() => navigate('/transactions/new')}
-          title={collapsed ? t('nav.newTransaction', 'New Transaction') : undefined}
-          className={cn(
-            'w-full flex items-center justify-center gap-2 rounded-xl py-2.5 px-3 text-sm font-semibold',
-            'bg-primary text-primary-foreground hover:brightness-105 shadow-xs transition-all active:scale-[0.98]',
-            collapsed && 'px-0',
-          )}
-        >
-          <Plus size={18} strokeWidth={2.5} className="shrink-0" />
-          {!collapsed && <span className="truncate">{t('nav.newTransaction', 'New Transaction')}</span>}
-        </button>
-      </div>
-
-      {/* Nav Links with Section Headers */}
-      <nav
-        aria-label="Sidebar navigation"
-        className="flex-1 overflow-y-auto py-3 px-2.5 space-y-4 no-scrollbar"
-      >
-        {/* Overview */}
-        <div className="space-y-1">
-          {!collapsed && (
-            <span className="px-3 text-[10px] font-bold text-text-subtle uppercase tracking-wider block mb-1">
-              {t('nav.overview', 'Overview')}
+        {/* Core 5 Workspaces */}
+        <nav aria-label="Drawer navigation" className="flex-1 overflow-y-auto p-3 space-y-5">
+          <div className="space-y-1">
+            <span className="px-2.5 text-[10px] font-semibold uppercase tracking-wider text-text-subtle block mb-1.5">
+              {t('nav.workspace', 'Workspace')}
             </span>
-          )}
-          <SidebarLink
-            to="/"
-            icon={<Home size={18} />}
-            label={t('nav.home', 'Home')}
-            collapsed={collapsed}
-            end
-          />
-        </div>
+            <DrawerLink to="/" icon={<Home size={17} />} label={t('nav.home', 'Home')} onClick={onClose} end />
+            <DrawerLink
+              to="/transactions"
+              icon={<ArrowLeftRight size={17} />}
+              label={t('nav.activity', 'Activity')}
+              forceActive={activeFlags.activity}
+              onClick={onClose}
+            />
+            <DrawerLink
+              to="/accounts"
+              icon={<Wallet size={17} />}
+              label={t('nav.accounts', 'Accounts')}
+              forceActive={activeFlags.accounts}
+              onClick={onClose}
+            />
+            <DrawerLink
+              to="/budgets"
+              icon={<Target size={17} />}
+              label={t('nav.plan', 'Plan')}
+              hint="Budgets, Bills, Goals, Loans"
+              forceActive={activeFlags.plan}
+              onClick={onClose}
+            />
+            <DrawerLink
+              to="/reports/summary"
+              icon={<BarChart2 size={17} />}
+              label={t('nav.insights', 'Insights')}
+              forceActive={activeFlags.insights}
+              onClick={onClose}
+            />
+          </div>
 
-        {/* Money Section */}
-        <div className="space-y-1">
-          {!collapsed && (
-            <span className="px-3 text-[10px] font-bold text-text-subtle uppercase tracking-wider block mb-1">
-              {t('nav.money', 'Money')}
+          <div className="border-t border-border/70 pt-3 space-y-1">
+            <span className="px-2.5 text-[10px] font-semibold uppercase tracking-wider text-text-subtle block mb-1.5">
+              {t('nav.tools', 'Tools')}
             </span>
-          )}
-          <SidebarLink
-            to="/transactions"
-            icon={<List size={18} />}
-            label={t('nav.transactions', 'Transactions')}
-            collapsed={collapsed}
-          />
-          <SidebarLink
-            to="/accounts"
-            icon={<Wallet size={18} />}
-            label={t('nav.accounts', 'Accounts')}
-            collapsed={collapsed}
-          />
-          <SidebarLink
-            to="/categories"
-            icon={<Tag size={18} />}
-            label={t('nav.categories', 'Categories')}
-            collapsed={collapsed}
-          />
-        </div>
+            <DrawerLink
+              to="/import"
+              icon={<ArrowDownToLine size={17} />}
+              label={t('nav.import', 'Import & Export')}
+              onClick={onClose}
+            />
+            <DrawerLink
+              to="/settings"
+              icon={<Settings size={17} />}
+              label={t('nav.settings', 'Settings')}
+              forceActive={activeFlags.settings}
+              onClick={onClose}
+            />
+          </div>
+        </nav>
 
-        {/* Planning Section */}
-        <div className="space-y-1">
-          {!collapsed && (
-            <span className="px-3 text-[10px] font-bold text-text-subtle uppercase tracking-wider block mb-1">
-              {t('nav.plan', 'Plan')}
+        {/* Drawer Footer: Search & Theme Switch */}
+        <div className="p-3 border-t border-border bg-surface/60 space-y-2.5 pb-safe">
+          <button
+            type="button"
+            onClick={onOpenCommandPalette}
+            className="w-full flex items-center justify-between px-3 py-2 rounded-lg border border-border bg-surface-elevated hover:bg-surface-overlay text-xs text-text-muted hover:text-text transition-colors"
+          >
+            <span className="flex items-center gap-2">
+              <Search size={14} />
+              <span>{t('common.quickSearch', 'Quick Search')}</span>
             </span>
-          )}
-          <SidebarLink
-            to="/budgets"
-            icon={<PiggyBank size={18} />}
-            label={t('nav.budgets', 'Budgets')}
-            collapsed={collapsed}
-          />
-          <SidebarLink
-            to="/bills"
-            icon={<Receipt size={18} />}
-            label={t('nav.bills', 'Bills')}
-            collapsed={collapsed}
-          />
-          <SidebarLink
-            to="/loans"
-            icon={<Landmark size={18} />}
-            label={t('nav.loans', 'Loans')}
-            collapsed={collapsed}
-          />
-          <SidebarLink
-            to="/goals"
-            icon={<Target size={18} />}
-            label={t('nav.goals', 'Goals')}
-            collapsed={collapsed}
-          />
-        </div>
+            <kbd className="px-1.5 py-0.2 text-[10px] font-mono bg-surface-overlay border border-border rounded">
+              ⌘K
+            </kbd>
+          </button>
 
-        {/* Insights / Reports Section */}
-        <div className="space-y-1">
-          {!collapsed && (
-            <span className="px-3 text-[10px] font-bold text-text-subtle uppercase tracking-wider block mb-1">
-              {t('nav.insights', 'Insights')}
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-medium text-text-muted pl-1">
+              {t('settings.theme', 'Theme')}
             </span>
-          )}
-          <SidebarLink
-            to="/reports/summary"
-            icon={<BarChart2 size={18} />}
-            label={t('nav.reportsSummary', 'Summary')}
-            collapsed={collapsed}
-          />
-          <SidebarLink
-            to="/reports/categories"
-            icon={<PieChart size={18} />}
-            label={t('nav.reportsCategories', 'Categories')}
-            collapsed={collapsed}
-          />
-          <SidebarLink
-            to="/reports/trends"
-            icon={<TrendingUp size={18} />}
-            label={t('reports.trends', 'Trends')}
-            collapsed={collapsed}
-          />
-          <SidebarLink
-            to="/reports/net-worth"
-            icon={<Scale size={18} />}
-            label={t('reports.netWorth', 'Net Worth')}
-            collapsed={collapsed}
-          />
-          <SidebarLink
-            to="/reports/budget"
-            icon={<SlidersHorizontal size={18} />}
-            label={t('reports.budgetVsActual', 'Budget vs Actual')}
-            collapsed={collapsed}
-          />
-          <SidebarLink
-            to="/calendar"
-            icon={<CalendarDays size={18} />}
-            label={t('nav.calendar', 'Calendar')}
-            collapsed={collapsed}
-          />
+            <div className="inline-flex p-0.5 rounded-lg border border-border bg-surface-elevated">
+              {(['light', 'dark', 'system'] as Theme[]).map((thm) => (
+                <button
+                  key={thm}
+                  type="button"
+                  onClick={() => onThemeChange(thm)}
+                  aria-label={`Set ${thm} theme`}
+                  title={thm}
+                  className={cn(
+                    'p-1.5 rounded-md text-xs transition-colors',
+                    theme === thm
+                      ? 'bg-primary text-primary-foreground'
+                      : 'text-text-muted hover:text-text',
+                  )}
+                >
+                  {thm === 'light' ? <Sun size={13} /> : thm === 'dark' ? <Moon size={13} /> : <Monitor size={13} />}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
-      </nav>
-
-      {/* Pinned Bottom Navigation */}
-      <div className="p-2.5 border-t border-border/80 space-y-1 bg-surface/40">
-        <SidebarLink
-          to="/import"
-          icon={<ArrowDownToLine size={18} />}
-          label={t('nav.import', 'Import & Export')}
-          collapsed={collapsed}
-        />
-        <SidebarLink
-          to="/help"
-          icon={<HelpCircle size={18} />}
-          label={t('nav.help', 'Help')}
-          collapsed={collapsed}
-        />
-        <SidebarLink
-          to="/settings"
-          icon={<Settings size={18} />}
-          label={t('nav.settings', 'Settings')}
-          collapsed={collapsed}
-        />
-
-        {/* Sidebar Collapse Toggle Button */}
-        <button
-          type="button"
-          onClick={onToggleCollapse}
-          className={cn(
-            'w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs text-text-muted hover:text-text hover:bg-surface-overlay transition-colors',
-            collapsed && 'justify-center px-0',
-          )}
-          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-        >
-          {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
-          {!collapsed && <span>{t('common.collapse', 'Collapse')}</span>}
-        </button>
-      </div>
-    </>
+      </aside>
+    </div>,
+    document.body,
   )
 }
 
-interface NavItemProps {
+interface DrawerLinkProps {
   to: string
   icon: React.ReactNode
   label: string
+  hint?: string
   end?: boolean
-  collapsed?: boolean
+  forceActive?: boolean
+  onClick: () => void
 }
 
-function TabBarItem({ to, icon, label, end }: NavItemProps) {
+function DrawerLink({ to, icon, label, hint, end, forceActive, onClick }: DrawerLinkProps) {
   return (
     <NavLink
       to={to}
-      replace
       end={Boolean(end)}
-      className={({ isActive }) =>
-        cn(
-          'flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl touch-target text-text-muted transition-all duration-150',
-          isActive && 'text-primary font-semibold',
+      onClick={onClick}
+      className={({ isActive }) => {
+        const active = forceActive ?? isActive
+        return cn(
+          'relative flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors',
+          active
+            ? 'bg-primary/10 text-primary font-semibold before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[3px] before:rounded-r-full before:bg-primary'
+            : 'text-text-muted hover:bg-surface-overlay hover:text-text font-medium',
         )
-      }
+      }}
     >
-      {({ isActive }) => (
-        <>
-          <span className="relative">
-            {icon}
-            {isActive && (
-              <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1.5 h-1.5 bg-primary rounded-full" />
-            )}
-          </span>
-          <span className="text-[11px] leading-tight">{label}</span>
-        </>
-      )}
+      <span className="shrink-0">{icon}</span>
+      <div className="min-w-0 flex-1">
+        <span className="block truncate">{label}</span>
+        {hint && <span className="block text-[10px] text-text-subtle truncate">{hint}</span>}
+      </div>
     </NavLink>
   )
 }
 
-function SidebarLink({ to, icon, label, end, collapsed }: NavItemProps) {
+interface TabBarItemProps {
+  to: string
+  icon: React.ReactNode
+  label: string
+  end?: boolean
+  forceActive?: boolean
+}
+
+function TabBarItem({ to, icon, label, end, forceActive }: TabBarItemProps) {
   return (
     <NavLink
       to={to}
       replace
       end={Boolean(end)}
-      title={collapsed ? label : undefined}
-      className={({ isActive }) =>
-        cn(
-          'relative flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium transition-all duration-150 group',
-          collapsed && 'justify-center px-0 h-10 w-full',
-          isActive
-            ? 'bg-primary/10 text-primary font-semibold before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[3px] before:rounded-r-full before:bg-primary'
-            : 'text-text-muted hover:bg-surface-overlay hover:text-text',
+      className={({ isActive }) => {
+        const active = forceActive ?? isActive
+        return cn(
+          'flex flex-col items-center justify-center gap-0.5 px-2.5 py-1 rounded-lg touch-target transition-colors',
+          active ? 'text-primary font-semibold' : 'text-text-muted hover:text-text',
         )
-      }
+      }}
     >
-      <span className="shrink-0">{icon}</span>
-      {!collapsed && <span className="truncate">{label}</span>}
+      {icon}
+      <span className="text-[10px] leading-tight">{label}</span>
     </NavLink>
   )
 }

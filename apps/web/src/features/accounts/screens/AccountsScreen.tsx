@@ -86,8 +86,8 @@ export default function AccountsScreen() {
   )
 
   // Calculate totals in baseCurrency (excluding archived & excludeFromNetWorth accounts)
-  const { assets: totalAssetsMinor, liabilities: totalLiabilitiesMinor } = useMemo(() => {
-    if (!transactions) return { assets: 0, liabilities: 0 }
+  const { assets: totalAssetsMinor, liabilities: totalLiabilitiesMinor, netWorth: netWorthMinor } = useMemo(() => {
+    if (!transactions) return { assets: 0, liabilities: 0, netWorth: 0 }
     return netWorth(filteredAccounts, transactions, (minor, curr) => convertToSync(minor, curr, baseCurrency))
   }, [filteredAccounts, transactions, convertToSync, baseCurrency])
 
@@ -178,18 +178,18 @@ export default function AccountsScreen() {
           type="button"
           onClick={() => navigate(`/accounts/${account.id}`)}
           className={cn(
-            'group relative overflow-hidden rounded-2xl p-5 cursor-pointer transition-all duration-200 text-left w-full',
-            'bg-gradient-to-br from-slate-900 via-slate-800 to-teal-950 text-white shadow-md hover:shadow-lg',
-            'border border-slate-700/60 active:scale-[0.99] flex flex-col justify-between min-h-[170px]',
+            'group relative overflow-hidden rounded-xl p-4 cursor-pointer transition-colors duration-150 text-left w-full',
+            'bg-zinc-900 dark:bg-zinc-950 text-white hover:border-primary/60',
+            'border border-zinc-800 active:scale-[0.99] flex flex-col justify-between min-h-[152px]',
           )}
         >
           {/* Card Top: Chip & Type */}
           <div className="flex items-start justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-6 rounded bg-amber-400/90 border border-amber-300 flex items-center justify-center shadow-xs">
-                <div className="w-4 h-3 border border-amber-600/50 rounded-xs" />
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-5 rounded-sm bg-zinc-700 border border-zinc-600 flex items-center justify-center">
+                <div className="w-3.5 h-2.5 border border-zinc-400/50 rounded-xs" />
               </div>
-              <Wifi size={16} className="text-slate-400 rotate-90" />
+              <Wifi size={15} className="text-zinc-400 rotate-90" />
             </div>
 
             <div className="flex items-center gap-1.5">
@@ -284,21 +284,21 @@ export default function AccountsScreen() {
       )
     }
 
-    // Standard Clean Asset / Liability Card
+    // Standard Clean Asset / Liability Card (Monochrome Precision)
     return (
       <Card
         key={account.id}
         onClick={() => navigate(`/accounts/${account.id}`)}
-        className="cursor-pointer hover:border-primary/50 transition-all active:scale-[0.99] p-5 flex flex-col justify-between min-h-[140px] rounded-2xl"
+        className="cursor-pointer hover:border-primary/60 transition-colors active:scale-[0.99] p-4 flex flex-col justify-between min-h-[120px] rounded-xl"
       >
         <div className="flex items-start justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-lg bg-surface-overlay border border-border text-text flex items-center justify-center shrink-0">
               {renderIcon(account.kind as AccountKind)}
             </div>
             <div>
               <h4 className="font-semibold text-text text-sm truncate max-w-[170px]">{account.name}</h4>
-              <span className="text-xs text-text-muted capitalize block mt-0.5">
+              <span className="text-[11px] text-text-muted capitalize block mt-0.5">
                 {t(`account.kinds.${account.kind}`, account.kind.replace('_', ' '))}
               </span>
             </div>
@@ -348,7 +348,7 @@ export default function AccountsScreen() {
   }
 
   return (
-    <Page width="default" className="space-y-7 pb-20">
+    <Page width="wide" className="space-y-5 pb-16">
       {/* Header */}
       <PageHeader
         title={t('accounts.title', 'Accounts')}
@@ -362,32 +362,61 @@ export default function AccountsScreen() {
             >
               {showArchived ? t('accounts.hideArchived', 'Hide Archived') : t('accounts.showArchived', 'Show Archived')}
             </Button>
-            <Button variant="primary" size="sm" leftIcon={<Plus size={16} />} onClick={openCreateModal}>
+            <Button variant="primary" size="sm" leftIcon={<Plus size={15} />} onClick={openCreateModal}>
               {t('accounts.newAccount', 'New Account')}
             </Button>
           </div>
         }
       />
 
+      {/* Top Account Totals Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        <Card variant="hero" className="p-3.5">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted block">
+            {t('home.totalNetWorth', 'Net Worth')}
+          </span>
+          <Amount
+            minor={netWorthMinor}
+            currency={baseCurrency}
+            showSign={false}
+            className="text-xl font-extrabold text-text block mt-1"
+          />
+        </Card>
+        <Card className="p-3.5">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted block">
+            {t('accounts.totalAssets', 'Total Assets')}
+          </span>
+          <Amount
+            minor={totalAssetsMinor}
+            currency={baseCurrency}
+            tone="income"
+            showSign={false}
+            className="text-xl font-extrabold block mt-1"
+          />
+        </Card>
+        <Card className="p-3.5">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted block">
+            {t('accounts.totalLiabilities', 'Total Liabilities')}
+          </span>
+          <Amount
+            minor={totalLiabilitiesMinor}
+            currency={baseCurrency}
+            tone="danger"
+            showSign={false}
+            className="text-xl font-extrabold block mt-1"
+          />
+        </Card>
+      </div>
+
       {/* Asset Accounts */}
-      <div className="space-y-3.5">
+      <div className="space-y-3">
         <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-text-muted px-1">
           <span className="flex items-center gap-1.5">
             <span>{t('accounts.assetsGroup', 'Assets & Cash')}</span>
-            <span className="text-[11px] px-1.5 py-0.2 rounded-full bg-surface-overlay text-text">
+            <span className="text-[11px] px-1.5 py-0.2 rounded-md bg-surface-overlay text-text">
               {assetAccounts.length}
             </span>
           </span>
-          <div className="flex items-center gap-1">
-            <span className="font-normal text-text-muted">Total:</span>
-            <Amount
-              minor={totalAssetsMinor}
-              currency={baseCurrency}
-              tone="income"
-              showSign={false}
-              className="font-bold text-xs"
-            />
-          </div>
         </div>
 
         {assetAccounts.length === 0 ? (
@@ -399,31 +428,21 @@ export default function AccountsScreen() {
             onAction={openCreateModal}
           />
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
             {assetAccounts.map(renderAccountCard)}
           </div>
         )}
       </div>
 
       {/* Liability Accounts */}
-      <div className="space-y-3.5 pt-2">
+      <div className="space-y-3 pt-1">
         <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-text-muted px-1">
           <span className="flex items-center gap-1.5">
             <span>{t('accounts.liabilitiesGroup', 'Credit Cards & Debt')}</span>
-            <span className="text-[11px] px-1.5 py-0.2 rounded-full bg-surface-overlay text-text">
+            <span className="text-[11px] px-1.5 py-0.2 rounded-md bg-surface-overlay text-text">
               {liabilityAccounts.length}
             </span>
           </span>
-          <div className="flex items-center gap-1">
-            <span className="font-normal text-text-muted">Total:</span>
-            <Amount
-              minor={totalLiabilitiesMinor}
-              currency={baseCurrency}
-              tone="danger"
-              showSign={false}
-              className="font-bold text-xs"
-            />
-          </div>
         </div>
 
         {liabilityAccounts.length === 0 ? (
@@ -438,7 +457,7 @@ export default function AccountsScreen() {
             }}
           />
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
             {liabilityAccounts.map(renderAccountCard)}
           </div>
         )}

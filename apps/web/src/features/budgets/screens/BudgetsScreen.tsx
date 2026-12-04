@@ -33,6 +33,7 @@ import {
   PieChart,
 } from 'lucide-react'
 import type { Budget, Category } from '@sanchay/shared'
+import { PlanHeader } from '../../plan/components/PlanHeader'
 import { cn } from '../../../lib/cn'
 
 export default function BudgetsScreen() {
@@ -216,7 +217,8 @@ export default function BudgetsScreen() {
   }
 
   return (
-    <Page width="default" className="space-y-6 pb-20">
+    <Page width="default" className="space-y-5 pb-16">
+      <PlanHeader />
       {/* Header & Month Switcher */}
       <PageHeader
         title={t('budgets.title', 'Budgets')}

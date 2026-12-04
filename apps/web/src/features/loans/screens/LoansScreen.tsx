@@ -43,6 +43,7 @@ import {
   PieChart,
 } from 'lucide-react'
 import type { Account } from '@sanchay/shared'
+import { PlanHeader } from '../../plan/components/PlanHeader'
 import { cn } from '../../../lib/cn'
 
 export default function LoansScreen() {
@@ -247,7 +248,8 @@ export default function LoansScreen() {
   }
 
   return (
-    <Page width="default" className="space-y-6 pb-20">
+    <Page width="default" className="space-y-5 pb-16">
+      <PlanHeader />
       {/* Header */}
       <PageHeader
         title={t('nav.loans', 'Loans & Debt')}
@@ -298,7 +300,7 @@ export default function LoansScreen() {
           {selectedAccount && selectedTerms && (
             <>
               {/* Hero Payoff Progress Card */}
-              <Card variant="hero" className="p-6 sm:p-7 rounded-3xl relative overflow-hidden space-y-5">
+              <Card variant="hero" className="p-5 sm:p-6 relative overflow-hidden space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                   <div>
                     <span className="text-xs font-semibold uppercase tracking-wider text-text-muted block">

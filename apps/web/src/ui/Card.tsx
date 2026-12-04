@@ -7,18 +7,18 @@ export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
 
 export function Card({ className, variant = 'default', children, ...props }: CardProps) {
   const variants = {
-    default: 'bg-surface-elevated border border-border/70 rounded-2xl shadow-xs',
-    hero: 'bg-gradient-to-br from-surface-elevated via-surface-elevated to-primary/5 border border-primary/20 rounded-3xl shadow-sm',
+    default: 'bg-surface-elevated border border-border rounded-xl',
+    hero: 'bg-surface-elevated border border-border border-t-2 border-t-primary rounded-xl shadow-xs',
     interactive:
-      'bg-surface-elevated border border-border/70 rounded-2xl shadow-xs hover:-translate-y-0.5 hover:shadow-md hover:border-border transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-primary',
-    outline: 'bg-transparent border border-border/80 rounded-2xl',
-    elevated: 'bg-surface-elevated border border-border/80 rounded-2xl shadow-md',
+      'bg-surface-elevated border border-border rounded-xl hover:border-text-muted/50 transition-colors duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-primary',
+    outline: 'bg-transparent border border-border rounded-xl',
+    elevated: 'bg-surface-elevated border border-border rounded-xl shadow-sm',
   }
 
   return (
     <div
       className={cn(
-        'p-4 sm:p-5 transition-all',
+        'p-3.5 sm:p-4 transition-colors',
         variants[variant],
         className,
       )}
@@ -31,7 +31,7 @@ export function Card({ className, variant = 'default', children, ...props }: Car
 
 export function CardHeader({ className, children, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn('flex items-center justify-between pb-3 mb-2 border-b border-border/50', className)} {...props}>
+    <div className={cn('flex items-center justify-between pb-2.5 mb-2.5 border-b border-border/60', className)} {...props}>
       {children}
     </div>
   )
@@ -39,7 +39,7 @@ export function CardHeader({ className, children, ...props }: React.HTMLAttribut
 
 export function CardTitle({ className, children, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
   return (
-    <h3 className={cn('font-bold text-base text-text tracking-tight', className)} {...props}>
+    <h3 className={cn('font-semibold text-sm sm:text-base text-text tracking-tight', className)} {...props}>
       {children}
     </h3>
   )

@@ -26,27 +26,27 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     ref,
   ) => {
     const baseStyles =
-      'inline-flex items-center justify-center font-medium transition-all duration-150 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none min-h-[44px] select-none'
+      'inline-flex items-center justify-center font-medium transition-colors duration-150 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 active:scale-[0.99] disabled:opacity-50 disabled:pointer-events-none select-none'
 
     const variants = {
       primary:
-        'bg-primary text-primary-foreground hover:brightness-105 active:brightness-95 shadow-xs font-semibold',
+        'bg-primary text-primary-foreground hover:brightness-105 active:brightness-95 font-semibold',
       secondary:
-        'bg-surface-elevated text-text hover:bg-surface-overlay border border-border/80 shadow-xs font-medium',
+        'bg-surface-overlay text-text hover:bg-border/60 border border-border font-medium',
       outline:
-        'border border-border/80 bg-transparent text-text hover:bg-surface-overlay font-medium',
+        'border border-border bg-transparent text-text hover:bg-surface-overlay font-medium',
       ghost:
-        'bg-transparent text-text hover:bg-surface-overlay font-medium',
+        'bg-transparent text-text-muted hover:text-text hover:bg-surface-overlay font-medium',
       danger:
-        'bg-danger text-danger-foreground hover:brightness-110 shadow-xs font-semibold',
+        'bg-danger text-danger-foreground hover:brightness-110 font-semibold',
       gold:
-        'bg-gradient-to-b from-gold to-[hsl(43_96%_42%)] text-gold-foreground hover:brightness-105 shadow-xs font-semibold',
+        'bg-primary text-primary-foreground hover:brightness-105 font-semibold',
     }
 
     const sizes = {
-      sm: 'text-xs px-3 py-1.5 gap-1.5 min-h-[36px]',
-      md: 'text-sm px-4 py-2 gap-2 min-h-[44px]',
-      lg: 'text-base px-6 py-3 gap-2.5 min-h-[52px]',
+      sm: 'text-xs px-3 py-1.5 gap-1.5 min-h-[34px]',
+      md: 'text-sm px-3.5 py-2 gap-2 min-h-[40px]',
+      lg: 'text-sm sm:text-base px-5 py-2.5 gap-2 min-h-[46px]',
     }
 
     return (

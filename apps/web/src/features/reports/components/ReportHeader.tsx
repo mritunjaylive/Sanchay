@@ -21,20 +21,22 @@ export function ReportHeader({ rightElement }: ReportHeaderProps) {
   ]
 
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border/60">
-      {/* Scrollable segmented navigation */}
-      <div className="relative overflow-x-auto no-scrollbar -mx-1 px-1">
-        <nav className="inline-flex p-1 bg-surface-overlay/80 backdrop-blur-xs rounded-xl border border-border/50 gap-1" aria-label="Report navigation">
+    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-border">
+      <div className="overflow-x-auto no-scrollbar -mx-1 px-1">
+        <nav
+          className="inline-flex p-1 bg-surface-overlay rounded-lg border border-border gap-1"
+          aria-label="Report navigation"
+        >
           {tabs.map((tab) => {
             const isActive = location.pathname === tab.path
             return (
               <Link
                 key={tab.path}
                 to={tab.path}
-                className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg whitespace-nowrap transition-all duration-150 ${
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap transition-colors ${
                   isActive
-                    ? 'bg-primary text-primary-foreground shadow-xs'
-                    : 'text-text-muted hover:text-text hover:bg-surface-elevated/60'
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-text-muted hover:text-text hover:bg-surface-elevated/70'
                 }`}
                 aria-current={isActive ? 'page' : undefined}
               >

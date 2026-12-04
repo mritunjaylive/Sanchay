@@ -20,9 +20,9 @@ export function Badge({
     success: 'bg-success/10 text-success border-success/25',
     warning: 'bg-warning/10 text-warning border-warning/25',
     danger: 'bg-danger/10 text-danger border-danger/25',
-    neutral: 'bg-surface-overlay text-text-muted border-border/80',
+    neutral: 'bg-surface-overlay text-text-muted border-border',
     outline: 'bg-transparent text-text-muted border-border',
-    gold: 'bg-gold/15 text-[hsl(30_80%_25%)] dark:text-gold border-gold/30',
+    gold: 'bg-primary/10 text-primary border-primary/25',
   }
 
   const dotColors = {
@@ -32,18 +32,18 @@ export function Badge({
     danger: 'bg-danger',
     neutral: 'bg-text-muted',
     outline: 'bg-text-muted',
-    gold: 'bg-gold',
+    gold: 'bg-primary',
   }
 
   const sizes = {
     sm: 'text-[11px] px-2 py-0.5 font-medium',
-    md: 'text-xs px-2.5 py-1 font-semibold',
+    md: 'text-xs px-2.5 py-0.5 font-medium',
   }
 
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border leading-none select-none',
+        'inline-flex items-center gap-1.5 rounded-md border leading-tight select-none',
         variants[variant],
         sizes[size],
         className,

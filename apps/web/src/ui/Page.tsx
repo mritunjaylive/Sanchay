@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { cn } from '../lib/cn'
 
-export type PageWidth = 'narrow' | 'default' | 'wide'
+export type PageWidth = 'narrow' | 'default' | 'wide' | 'full'
 
 export interface PageProps {
   width?: PageWidth | undefined
@@ -13,9 +13,10 @@ export interface PageProps {
 }
 
 const WIDTH_MAP: Record<PageWidth, string> = {
-  narrow: 'max-w-2xl',
-  default: 'max-w-5xl',
-  wide: 'max-w-6xl',
+  narrow: 'max-w-3xl',
+  default: 'max-w-[1360px]',
+  wide: 'max-w-[1520px]',
+  full: 'max-w-full',
 }
 
 export function Page({ width = 'default', children, className, id }: PageProps) {
@@ -23,7 +24,7 @@ export function Page({ width = 'default', children, className, id }: PageProps) 
     <div
       id={id}
       className={cn(
-        'mx-auto w-full px-4 sm:px-6 lg:px-8 py-5 md:py-8 space-y-6',
+        'mx-auto w-full px-3 sm:px-5 lg:px-7 py-3 sm:py-5 space-y-4 sm:space-y-5',
         WIDTH_MAP[width],
         className,
       )}
@@ -69,24 +70,24 @@ export function PageHeader({
   }
 
   return (
-    <header className={cn('flex flex-col sm:flex-row sm:items-center justify-between gap-4', className)}>
-      <div className="flex items-start sm:items-center gap-3">
+    <header className={cn('flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4', className)}>
+      <div className="flex items-center gap-2.5 min-w-0">
         {backTo && (
           <button
             type="button"
             onClick={handleBack}
-            className="p-2 -ml-2 rounded-xl text-text-muted hover:text-text hover:bg-surface-overlay transition-colors shrink-0"
+            className="p-1.5 -ml-1.5 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay transition-colors shrink-0"
             aria-label="Back"
           >
-            <ArrowLeft size={20} />
+            <ArrowLeft size={18} />
           </button>
         )}
         <div className="min-w-0">
-          <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-text leading-tight truncate">
+          <h1 className="text-xl md:text-2xl font-bold tracking-tight text-text leading-tight truncate">
             {title}
           </h1>
           {subtitle && (
-            <p className="text-sm text-text-muted mt-0.5 leading-normal">
+            <p className="text-xs sm:text-sm text-text-muted mt-0.5 leading-snug">
               {subtitle}
             </p>
           )}
@@ -94,7 +95,7 @@ export function PageHeader({
       </div>
 
       {headerActions && (
-        <div className="flex items-center gap-2.5 flex-wrap sm:shrink-0">
+        <div className="flex items-center gap-2 flex-wrap sm:shrink-0">
           {headerActions}
         </div>
       )}

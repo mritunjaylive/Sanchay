@@ -1,43 +1,143 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useSettingsStore, type Accent } from '../features/settings/stores/settingsStore'
 
 interface ThemeProviderProps {
   children: ReactNode
 }
 
-const VALID_ACCENTS: Accent[] = ['teal', 'blue', 'violet', 'rose', 'amber', 'emerald']
+const VALID_ACCENTS: Accent[] = ['teal', 'blue', 'violet', 'rose', 'amber', 'emerald', 'custom']
+
+function hexToRgb(hex: string): { r: number; g: number; b: number } | null {
+  const match = /^#([0-9a-fA-F]{6})$/.exec(hex.trim())
+  if (!match || !match[1]) return null
+  const intVal = parseInt(match[1], 16)
+  return {
+    r: (intVal >> 16) & 255,
+    g: (intVal >> 8) & 255,
+    b: intVal & 255,
+  }
+}
+
+function rgbToHsl(r: number, g: number, b: number): { h: number; s: number; l: number } {
+  const rn = r / 255
+  const gn = g / 255
+  const bn = b / 255
+  const max = Math.max(rn, gn, bn)
+  const min = Math.min(rn, gn, bn)
+  let h = 0
+  let s = 0
+  const l = (max + min) / 2
+
+  if (max !== min) {
+    const d = max - min
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min)
+    switch (max) {
+      case rn:
+        h = (gn - bn) / d + (gn < bn ? 6 : 0)
+        break
+      case gn:
+        h = (bn - rn) / d + 2
+        break
+      case bn:
+        h = (rn - gn) / d + 4
+        break
+    }
+    h /= 6
+  }
+
+  return {
+    h: Math.round(h * 360),
+    s: Math.round(s * 100),
+    l: Math.round(l * 100),
+  }
+}
+
+function hslToRgb(h: number, s: number, l: number): { r: number; g: number; b: number } {
+  const sn = s / 100
+  const ln = l / 100
+  const c = (1 - Math.abs(2 * ln - 1)) * sn
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1))
+  const m = ln - c / 2
+  let r = 0
+  let g = 0
+  let b = 0
+
+  if (h < 60) {
+    r = c; g = x; b = 0
+  } else if (h < 120) {
+    r = x; g = c; b = 0
+  } else if (h < 180) {
+    r = 0; g = c; b = x
+  } else if (h < 240) {
+    r = 0; g = x; b = c
+  } else if (h < 300) {
+    r = x; g = 0; b = c
+  } else {
+    r = c; g = 0; b = x
+  }
+
+  return {
+    r: Math.round((r + m) * 255),
+    g: Math.round((g + m) * 255),
+    b: Math.round((b + m) * 255),
+  }
+}
+
+function relativeLuminance(r: number, g: number, b: number): number {
+  const [rs, gs, bs] = [r, g, b].map((c) => {
+    const s = c / 255
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4)
+  })
+  return 0.2126 * (rs ?? 0) + 0.7152 * (gs ?? 0) + 0.0722 * (bs ?? 0)
+}
 
 export function ThemeProvider({ children }: ThemeProviderProps) {
   const theme = useSettingsStore((s) => s.theme)
   const accent = useSettingsStore((s) => s.accent)
+  const customAccentColor = useSettingsStore((s) => s.customAccentColor)
+  const [systemIsDark, setSystemIsDark] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(prefers-color-scheme: dark)').matches : false,
+  )
 
-  useEffect(() => {
-    const root = document.documentElement
-
-    // Apply theme class
-    if (theme === 'system') {
-      const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches
-      root.classList.toggle('dark', isDark)
-    } else {
-      root.classList.toggle('dark', theme === 'dark')
-    }
-
-    // Set data-accent on <html> (no longer writes --color-primary or --color-accent inline)
-    const validAccent = VALID_ACCENTS.includes(accent as Accent) ? accent : 'teal'
-    root.setAttribute('data-accent', validAccent)
-  }, [theme, accent])
-
-  // Listen for system theme changes
   useEffect(() => {
     if (theme !== 'system') return
-
     const mq = window.matchMedia('(prefers-color-scheme: dark)')
-    const handler = (e: MediaQueryListEvent) => {
-      document.documentElement.classList.toggle('dark', e.matches)
-    }
+    setSystemIsDark(mq.matches)
+    const handler = (e: MediaQueryListEvent) => setSystemIsDark(e.matches)
     mq.addEventListener('change', handler)
     return () => mq.removeEventListener('change', handler)
   }, [theme])
+
+  const isDark = theme === 'system' ? systemIsDark : theme === 'dark'
+
+  useEffect(() => {
+    const root = document.documentElement
+    root.classList.toggle('dark', isDark)
+
+    const validAccent = VALID_ACCENTS.includes(accent) ? accent : 'teal'
+    root.setAttribute('data-accent', validAccent)
+
+    if (validAccent === 'custom') {
+      const rgb = hexToRgb(customAccentColor)
+      if (rgb) {
+        const hsl = rgbToHsl(rgb.r, rgb.g, rgb.b)
+        // Ensure legible primary against black in dark mode and white in light mode
+        const adjustedL = isDark ? Math.max(46, Math.min(72, hsl.l)) : Math.max(24, Math.min(54, hsl.l))
+        const adjustedRgb = hslToRgb(hsl.h, hsl.s, adjustedL)
+        const lum = relativeLuminance(adjustedRgb.r, adjustedRgb.g, adjustedRgb.b)
+        const fg = lum > 0.36 ? '240 10% 4%' : '0 0% 100%'
+        const hslValue = `${hsl.h} ${hsl.s}% ${adjustedL}%`
+        root.style.setProperty('--color-primary', hslValue)
+        root.style.setProperty('--color-accent', hslValue)
+        root.style.setProperty('--color-primary-foreground', fg)
+        return
+      }
+    }
+
+    root.style.removeProperty('--color-primary')
+    root.style.removeProperty('--color-accent')
+    root.style.removeProperty('--color-primary-foreground')
+  }, [isDark, accent, customAccentColor])
 
   return <>{children}</>
 }

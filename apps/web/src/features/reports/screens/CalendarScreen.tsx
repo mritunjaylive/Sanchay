@@ -19,6 +19,7 @@ import {
   SkeletonCard,
 } from '../../../ui'
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, ArrowUpRight, ArrowDownLeft, Plus } from 'lucide-react'
+import { ActivityViewTabs } from '../../transactions/components/ActivityViewTabs'
 
 export default function CalendarScreen() {
   const { t } = useTranslation()
@@ -116,39 +117,42 @@ export default function CalendarScreen() {
   }
 
   return (
-    <Page width="wide" className="space-y-6">
+    <Page width="wide" className="space-y-5">
       <PageHeader
         title={t('calendar.title', 'Financial Calendar')}
         subtitle="Daily cash flow distribution, transactions, and scheduled bills"
         action={
-          <div className="flex items-center gap-1 bg-surface-elevated border border-border/60 rounded-xl p-1 shadow-xs">
-            <button
-              type="button"
-              onClick={() => setCurrentMonth(subtractOneMonth(currentMonth))}
-              className="p-1 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay focus:outline-none focus:ring-1 focus:ring-primary min-w-[32px] min-h-[32px] flex items-center justify-center transition-colors"
-              aria-label="Previous month"
-            >
-              <ChevronLeft size={16} />
-            </button>
-            <span className="px-3 text-xs font-bold text-text min-w-[70px] text-center">
-              {currentMonth}
-            </span>
-            <button
-              type="button"
-              onClick={() => setCurrentMonth(addOneMonth(currentMonth))}
-              className="p-1 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay focus:outline-none focus:ring-1 focus:ring-primary min-w-[32px] min-h-[32px] flex items-center justify-center transition-colors"
-              aria-label="Next month"
-            >
-              <ChevronRight size={16} />
-            </button>
+          <div className="flex items-center gap-2 flex-wrap">
+            <ActivityViewTabs />
+            <div className="flex items-center gap-1 bg-surface-elevated border border-border rounded-lg p-1">
+              <button
+                type="button"
+                onClick={() => setCurrentMonth(subtractOneMonth(currentMonth))}
+                className="p-1 rounded-md text-text-muted hover:text-text hover:bg-surface-overlay focus:outline-none focus:ring-1 focus:ring-primary min-w-[30px] min-h-[30px] flex items-center justify-center transition-colors"
+                aria-label="Previous month"
+              >
+                <ChevronLeft size={16} />
+              </button>
+              <span className="px-2.5 text-xs font-semibold text-text min-w-[70px] text-center">
+                {currentMonth}
+              </span>
+              <button
+                type="button"
+                onClick={() => setCurrentMonth(addOneMonth(currentMonth))}
+                className="p-1 rounded-md text-text-muted hover:text-text hover:bg-surface-overlay focus:outline-none focus:ring-1 focus:ring-primary min-w-[30px] min-h-[30px] flex items-center justify-center transition-colors"
+                aria-label="Next month"
+              >
+                <ChevronRight size={16} />
+              </button>
+            </div>
           </div>
         }
       />
 
       {/* Two-column layout: Calendar Grid Left (8 cols), Selected-Day Panel Right (4 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Calendar Grid */}
-        <Card className="lg:col-span-8 p-3 sm:p-5 rounded-3xl space-y-3">
+        <Card className="lg:col-span-8 p-3 sm:p-4 space-y-3">
           {/* Day of Week Headers */}
           <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-text-muted uppercase pb-2 border-b border-border/50">
             {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (

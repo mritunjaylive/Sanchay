@@ -34,6 +34,7 @@ import {
   ArrowRight,
 } from 'lucide-react'
 import type { Goal, Account } from '@sanchay/shared'
+import { PlanHeader } from '../../plan/components/PlanHeader'
 import { cn } from '../../../lib/cn'
 
 export default function GoalsScreen() {
@@ -137,7 +138,8 @@ export default function GoalsScreen() {
   }
 
   return (
-    <Page width="default" className="space-y-6 pb-20">
+    <Page width="default" className="space-y-5 pb-16">
+      <PlanHeader />
       {/* Header */}
       <PageHeader
         title={t('goals.title', 'Savings Goals')}

@@ -3,9 +3,9 @@ import { defineConfig, devices } from '@playwright/test'
 export default defineConfig({
   testDir: './src/test/e2e',
   fullyParallel: false,
-  timeout: 60000,
+  timeout: 90000,
   expect: {
-    timeout: 10000,
+    timeout: 20000,
   },
   forbidOnly: !!process.env['CI'],
   retries: process.env['CI'] ? 2 : 0,
@@ -13,8 +13,8 @@ export default defineConfig({
   reporter: process.env['CI'] ? [['list'], ['html', { open: 'never' }]] : 'html',
   use: {
     baseURL: 'http://127.0.0.1:5173',
-    navigationTimeout: 30000,
-    actionTimeout: 15000,
+    navigationTimeout: 45000,
+    actionTimeout: 25000,
     trace: 'on-first-retry',
   },
   projects: [

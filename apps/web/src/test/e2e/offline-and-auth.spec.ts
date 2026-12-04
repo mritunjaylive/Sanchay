@@ -49,4 +49,28 @@ test.describe('Offline and Core UI Flows', () => {
     const hideBalancesText = page.locator('text=Hide Account Balances')
     await expect(hideBalancesText).toBeVisible()
   })
+
+  test('Slide-over navigation drawer opens and manual custom accent updates theme variable', async ({ page }) => {
+    await page.goto('/')
+
+    // Open slide-over drawer via menu trigger
+    await page.getByRole('button', { name: /open navigation menu/i }).click()
+    const drawer = page.getByRole('dialog', { name: /navigation/i })
+    await expect(drawer).toBeVisible()
+
+    // Navigate to Settings from the drawer
+    await drawer.getByRole('link', { name: /settings/i }).click()
+    await page.waitForURL('**/settings')
+
+    // Switch to Preferences and set a custom hex accent color
+    await page.getByRole('button', { name: /preferences/i }).first().click()
+    const hexInput = page.getByLabel(/custom accent hex/i)
+    await hexInput.fill('#2563EB')
+
+    await expect(page.locator('html')).toHaveAttribute('data-accent', 'custom')
+    const primaryVar = await page.evaluate(() =>
+      document.documentElement.style.getPropertyValue('--color-primary').trim(),
+    )
+    expect(primaryVar).toMatch(/^\d+\s+\d+%\s+\d+%$/)
+  })
 })
