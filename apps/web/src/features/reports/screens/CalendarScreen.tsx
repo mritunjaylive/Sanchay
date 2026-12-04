@@ -8,6 +8,7 @@ import { calculateDailyTotals } from '../../../domain/reports'
 import { addOneMonth, subtractOneMonth, todayLocal } from '../../../domain/dates'
 import { occurrences } from '../../../domain/recurrence'
 import { formatMoney } from '../../../lib/money'
+import { formatDayLabel } from '../../../lib/formatDayLabel'
 import {
   Page,
   PageHeader,
@@ -18,7 +19,15 @@ import {
   EmptyState,
   SkeletonCard,
 } from '../../../ui'
-import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, ArrowUpRight, ArrowDownLeft, Plus } from 'lucide-react'
+import {
+  ChevronLeft,
+  ChevronRight,
+  Calendar as CalendarIcon,
+  ArrowUpRight,
+  ArrowDownLeft,
+  Plus,
+  Flame,
+} from 'lucide-react'
 import { ActivityViewTabs } from '../../transactions/components/ActivityViewTabs'
 
 export default function CalendarScreen() {
@@ -28,6 +37,8 @@ export default function CalendarScreen() {
 
   const todayStr = todayLocal()
   const [currentMonth, setCurrentMonth] = useState(todayStr.substring(0, 7)) // YYYY-MM
+  const [viewMode, setViewMode] = useState<'month' | 'heatmap'>('month')
+  const [heatmapYear, setHeatmapYear] = useState(todayStr.substring(0, 4))
   const [selectedDate, setSelectedDate] = useState<string>(todayStr)
 
   // Calculate days in the current month
@@ -62,10 +73,52 @@ export default function CalendarScreen() {
     return map
   }, [accounts])
 
+  const rangeStartStr = viewMode === 'heatmap' ? `${heatmapYear}-01-01` : monthStartStr
+  const rangeEndStr = viewMode === 'heatmap' ? `${heatmapYear}-12-31` : monthEndStr
+
   const dailyTotals = useMemo(() => {
     if (!transactions) return new Map<string, { incomeMinor: number; expenseMinor: number; count: number }>()
-    return calculateDailyTotals(transactions, monthStartStr, monthEndStr)
-  }, [transactions, monthStartStr, monthEndStr])
+    return calculateDailyTotals(transactions, rangeStartStr, rangeEndStr)
+  }, [transactions, rangeStartStr, rangeEndStr])
+
+  const availableYears = useMemo(() => {
+    const years = new Set<string>([todayStr.substring(0, 4)])
+    transactions?.forEach((tx) => {
+      if (tx.occurredOn && tx.occurredOn.length >= 4) years.add(tx.occurredOn.substring(0, 4))
+    })
+    return Array.from(years).sort((a, b) => b.localeCompare(a))
+  }, [transactions, todayStr])
+
+  const yearHeatmapWeeks = useMemo(() => {
+    if (viewMode !== 'heatmap') return { weeks: [] as Array<Array<string | null>>, maxExpenseMinor: 0 }
+    const yr = parseInt(heatmapYear, 10) || 2026
+    const jan1 = new Date(yr, 0, 1)
+    const dec31 = new Date(yr, 11, 31)
+    const startPadCols = jan1.getDay()
+    const weeks: Array<Array<string | null>> = []
+    let currentWeek: Array<string | null> = Array.from({ length: startPadCols }, () => null)
+
+    let maxExpenseMinor = 0
+    for (let d = new Date(jan1); d <= dec31; d.setDate(d.getDate() + 1)) {
+      const m = String(d.getMonth() + 1).padStart(2, '0')
+      const day = String(d.getDate()).padStart(2, '0')
+      const ds = `${yr}-${m}-${day}`
+      const stats = dailyTotals.get(ds)
+      if (stats && stats.expenseMinor > maxExpenseMinor) {
+        maxExpenseMinor = stats.expenseMinor
+      }
+      currentWeek.push(ds)
+      if (currentWeek.length === 7) {
+        weeks.push(currentWeek)
+        currentWeek = []
+      }
+    }
+    if (currentWeek.length > 0) {
+      while (currentWeek.length < 7) currentWeek.push(null)
+      weeks.push(currentWeek)
+    }
+    return { weeks, maxExpenseMinor }
+  }, [viewMode, heatmapYear, dailyTotals])
 
   // Map dates to due bills in this month
   const billDatesSet = useMemo(() => {
@@ -124,34 +177,131 @@ export default function CalendarScreen() {
         action={
           <div className="flex items-center gap-2 flex-wrap">
             <ActivityViewTabs />
-            <div className="flex items-center gap-1 bg-surface-elevated border border-border rounded-lg p-1">
+            <div className="inline-flex p-0.5 bg-surface-overlay border border-border rounded-lg text-xs">
               <button
                 type="button"
-                onClick={() => setCurrentMonth(subtractOneMonth(currentMonth))}
-                className="p-1 rounded-md text-text-muted hover:text-text hover:bg-surface-overlay focus:outline-none focus:ring-1 focus:ring-primary min-w-[30px] min-h-[30px] flex items-center justify-center transition-colors"
-                aria-label="Previous month"
+                onClick={() => setViewMode('month')}
+                className={`px-2.5 py-1 rounded-md font-semibold flex items-center gap-1 transition-colors ${
+                  viewMode === 'month' ? 'bg-primary text-primary-foreground' : 'text-text-muted hover:text-text'
+                }`}
               >
-                <ChevronLeft size={16} />
+                <CalendarIcon size={13} />
+                <span>Month</span>
               </button>
-              <span className="px-2.5 text-xs font-semibold text-text min-w-[70px] text-center">
-                {currentMonth}
-              </span>
               <button
                 type="button"
-                onClick={() => setCurrentMonth(addOneMonth(currentMonth))}
-                className="p-1 rounded-md text-text-muted hover:text-text hover:bg-surface-overlay focus:outline-none focus:ring-1 focus:ring-primary min-w-[30px] min-h-[30px] flex items-center justify-center transition-colors"
-                aria-label="Next month"
+                onClick={() => setViewMode('heatmap')}
+                className={`px-2.5 py-1 rounded-md font-semibold flex items-center gap-1 transition-colors ${
+                  viewMode === 'heatmap' ? 'bg-primary text-primary-foreground' : 'text-text-muted hover:text-text'
+                }`}
               >
-                <ChevronRight size={16} />
+                <Flame size={13} />
+                <span>Year Heatmap</span>
               </button>
             </div>
+
+            {viewMode === 'month' ? (
+              <div className="flex items-center gap-1 bg-surface-elevated border border-border rounded-lg p-1">
+                <button
+                  type="button"
+                  onClick={() => setCurrentMonth(subtractOneMonth(currentMonth))}
+                  className="p-1 rounded-md text-text-muted hover:text-text hover:bg-surface-overlay focus:outline-none focus:ring-1 focus:ring-primary min-w-[30px] min-h-[30px] flex items-center justify-center transition-colors"
+                  aria-label="Previous month"
+                >
+                  <ChevronLeft size={16} />
+                </button>
+                <span className="px-2.5 text-xs font-semibold text-text min-w-[70px] text-center">
+                  {currentMonth}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setCurrentMonth(addOneMonth(currentMonth))}
+                  className="p-1 rounded-md text-text-muted hover:text-text hover:bg-surface-overlay focus:outline-none focus:ring-1 focus:ring-primary min-w-[30px] min-h-[30px] flex items-center justify-center transition-colors"
+                  aria-label="Next month"
+                >
+                  <ChevronRight size={16} />
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-1">
+                {availableYears.map((yr) => (
+                  <button
+                    key={yr}
+                    type="button"
+                    onClick={() => setHeatmapYear(yr)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors ${
+                      heatmapYear === yr
+                        ? 'bg-primary text-primary-foreground border-primary'
+                        : 'bg-surface border-border text-text-muted hover:text-text'
+                    }`}
+                  >
+                    {yr}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         }
       />
 
-      {/* Two-column layout: Calendar Grid Left (8 cols), Selected-Day Panel Right (4 cols) */}
+      {/* Two-column layout: Calendar Grid / Heatmap Left (8 cols), Selected-Day Panel Right (4 cols) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Calendar Grid */}
+        {viewMode === 'heatmap' ? (
+          <Card className="lg:col-span-8 p-4 space-y-4">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <h2 className="text-sm font-bold text-text">{heatmapYear} Daily Spending Heatmap</h2>
+                <p className="text-[11px] text-text-muted">Click any square to inspect transactions for that date</p>
+              </div>
+              <div className="flex items-center gap-1.5 text-[10px] text-text-muted">
+                <span>Less</span>
+                <span className="w-3 h-3 rounded-xs bg-surface-overlay border border-border/50" />
+                <span className="w-3 h-3 rounded-xs bg-primary/25" />
+                <span className="w-3 h-3 rounded-xs bg-primary/50" />
+                <span className="w-3 h-3 rounded-xs bg-primary/80" />
+                <span className="w-3 h-3 rounded-xs bg-danger/85" />
+                <span>High spend</span>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto pb-1">
+              <div className="inline-flex gap-1 min-w-max">
+                {yearHeatmapWeeks.weeks.map((week, wIdx) => (
+                  <div key={wIdx} className="flex flex-col gap-1">
+                    {week.map((ds, dIdx) => {
+                      if (!ds) {
+                        return <div key={`empty-${wIdx}-${dIdx}`} className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                      }
+                      const stats = dailyTotals.get(ds)
+                      const exp = stats?.expenseMinor ?? 0
+                      const max = yearHeatmapWeeks.maxExpenseMinor || 1
+                      const ratio = exp > 0 ? exp / max : 0
+                      let cellColor = 'bg-surface-overlay border border-border/40'
+                      if (ratio > 0.75) cellColor = 'bg-danger/85 border border-danger'
+                      else if (ratio > 0.45) cellColor = 'bg-primary/85 border border-primary'
+                      else if (ratio > 0.2) cellColor = 'bg-primary/50 border border-primary/40'
+                      else if (ratio > 0) cellColor = 'bg-primary/25 border border-primary/20'
+
+                      const isSelected = ds === selectedDate
+                      return (
+                        <button
+                          key={ds}
+                          type="button"
+                          onClick={() => setSelectedDate(ds)}
+                          title={`${ds}: -${formatMoney(exp, baseCurrency, locale)} (${stats?.count ?? 0} tx)`}
+                          aria-label={`${ds}, spent ${formatMoney(exp, baseCurrency, locale)}`}
+                          className={`w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-xs transition-transform hover:scale-125 ${cellColor} ${
+                            isSelected ? 'ring-2 ring-text ring-offset-1 ring-offset-surface' : ''
+                          }`}
+                        />
+                      )
+                    })}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </Card>
+        ) : (
         <Card className="lg:col-span-8 p-3 sm:p-4 space-y-3">
           {/* Day of Week Headers */}
           <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-text-muted uppercase pb-2 border-b border-border/50">
@@ -255,6 +405,7 @@ export default function CalendarScreen() {
             </span>
           </div>
         </Card>
+        )}
 
         {/* Selected-Day Panel (Right on Desktop, Below on Mobile) */}
         <Card className="lg:col-span-4 p-5 rounded-3xl space-y-4">
@@ -263,17 +414,28 @@ export default function CalendarScreen() {
               <span className="text-[11px] font-bold uppercase tracking-wider text-text-muted block">
                 Selected Day
               </span>
-              <h3 className="text-base font-black text-text">{selectedDate}</h3>
+              <h3 className="text-base font-black text-text">{formatDayLabel(selectedDate, locale)}</h3>
+              <span className="text-[11px] font-mono text-text-muted">{selectedDate}</span>
             </div>
-            <Button
-              variant="outline"
-              size="sm"
-              leftIcon={<Plus size={14} />}
-              onClick={() => navigate(`/transactions/new?date=${selectedDate}`)}
-              className="h-8 text-xs px-2.5"
-            >
-              Add
-            </Button>
+            <div className="flex items-center gap-1.5">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => navigate(`/transactions?from=${selectedDate}&to=${selectedDate}`)}
+                className="h-8 text-xs px-2.5"
+              >
+                Ledger
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                leftIcon={<Plus size={14} />}
+                onClick={() => navigate(`/transactions/new?date=${selectedDate}`)}
+                className="h-8 text-xs px-2.5"
+              >
+                Add
+              </Button>
+            </div>
           </div>
 
           {/* Day Totals Summary */}

@@ -1,15 +1,16 @@
-import React, { useState, useMemo, useRef, useLayoutEffect } from 'react'
+import React, { useState, useMemo, useRef, useLayoutEffect, useEffect } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
+import { BarChart, Bar, XAxis, Tooltip, ResponsiveContainer } from 'recharts'
 import { db } from '../../../db/db'
 import { transactionRepo } from '../../../db/repositories/transactionRepo'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { useToastStore } from '../../../ui/Toast'
 import { todayLocal } from '../../../domain/dates'
-import { minorToDecimalString } from '../../../lib/money'
+import { formatMoney, minorToDecimalString } from '../../../lib/money'
 import { formatDayLabel } from '../../../lib/formatDayLabel'
 import {
   Page,
@@ -60,18 +61,36 @@ type VirtualTxItem =
 export default function TransactionListScreen() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const user = useAuthStore((s) => s.session?.user)
   const { baseCurrency, locale } = useSettingsStore()
   const showToast = useToastStore((s) => s.showToast)
 
-  // Search & Filter state
-  const [searchQuery, setSearchQuery] = useState('')
-  const [typeFilter, setTypeFilter] = useState<string>('all')
-  const [accountFilter, setAccountFilter] = useState<string>('all')
-  const [categoryFilter, setCategoryFilter] = useState<string>('all')
+  // Search & Filter state (synced with deep-link URL params from Insights/Calendar)
+  const [searchQuery, setSearchQuery] = useState(() => searchParams.get('q') ?? '')
+  const [typeFilter, setTypeFilter] = useState<string>(() => searchParams.get('type') ?? 'all')
+  const [accountFilter, setAccountFilter] = useState<string>(() => searchParams.get('accountId') ?? 'all')
+  const [categoryFilter, setCategoryFilter] = useState<string>(() => searchParams.get('categoryId') ?? 'all')
+  const [dateFrom, setDateFrom] = useState<string>(() => searchParams.get('from') ?? '')
+  const [dateTo, setDateTo] = useState<string>(() => searchParams.get('to') ?? '')
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false)
   const listContainerRef = useRef<HTMLDivElement>(null)
   const [scrollMargin, setScrollMargin] = useState(0)
+
+  useEffect(() => {
+    const qParam = searchParams.get('q')
+    const typeParam = searchParams.get('type')
+    const fromParam = searchParams.get('from')
+    const toParam = searchParams.get('to')
+    const accParam = searchParams.get('accountId')
+    const catParam = searchParams.get('categoryId')
+    if (qParam !== null) setSearchQuery(qParam)
+    if (typeParam !== null) setTypeFilter(typeParam)
+    if (fromParam !== null) setDateFrom(fromParam)
+    if (toParam !== null) setDateTo(toParam)
+    if (accParam !== null) setAccountFilter(accParam)
+    if (catParam !== null) setCategoryFilter(catParam)
+  }, [searchParams])
 
   // Multi-select bulk state
   const [isSelectMode, setIsSelectMode] = useState(false)
@@ -123,10 +142,25 @@ export default function TransactionListScreen() {
   }, [categories])
 
   // Filtered transactions
+  const availableYears = useMemo(() => {
+    if (!transactions) return []
+    const years = new Set<string>()
+    for (const tx of transactions) {
+      if (tx.occurredOn && tx.occurredOn.length >= 4) {
+        years.add(tx.occurredOn.substring(0, 4))
+      }
+    }
+    return Array.from(years).sort((a, b) => b.localeCompare(a))
+  }, [transactions])
+
   const filtered = useMemo(() => {
     if (!transactions) return []
 
     return transactions.filter((tx) => {
+      // Date window filter
+      if (dateFrom && tx.occurredOn < dateFrom) return false
+      if (dateTo && tx.occurredOn > dateTo) return false
+
       // Type filter
       if (typeFilter !== 'all' && tx.type !== typeFilter) return false
 
@@ -154,7 +188,7 @@ export default function TransactionListScreen() {
 
       return true
     })
-  }, [transactions, typeFilter, accountFilter, categoryFilter, searchQuery, categoryMap])
+  }, [transactions, dateFrom, dateTo, typeFilter, accountFilter, categoryFilter, searchQuery, categoryMap])
 
   // Group by day with daily totals
   const groupedByDay = useMemo(() => {
@@ -189,7 +223,7 @@ export default function TransactionListScreen() {
     return Array.from(map.values())
   }, [filtered])
 
-  // Filtered totals for desktop summary panel
+  // Filtered totals & daily activity chart data for desktop rail
   const filteredSummary = useMemo(() => {
     let incomeMinor = 0
     let expenseMinor = 0
@@ -202,6 +236,18 @@ export default function TransactionListScreen() {
       expenseMinor,
       netMinor: incomeMinor - expenseMinor,
     }
+  }, [groupedByDay])
+
+  const railChartData = useMemo(() => {
+    return groupedByDay
+      .slice(0, 14)
+      .reverse()
+      .map((g) => ({
+        date: g.date,
+        label: g.date.substring(5),
+        income: g.dayIncomeMinor,
+        expense: g.dayExpenseMinor,
+      }))
   }, [groupedByDay])
 
   const flatItems = useMemo<VirtualTxItem[]>(() => {
@@ -229,7 +275,12 @@ export default function TransactionListScreen() {
 
   // Active filters check
   const hasActiveFilters =
-    typeFilter !== 'all' || accountFilter !== 'all' || categoryFilter !== 'all' || searchQuery !== ''
+    typeFilter !== 'all' ||
+    accountFilter !== 'all' ||
+    categoryFilter !== 'all' ||
+    searchQuery !== '' ||
+    dateFrom !== '' ||
+    dateTo !== ''
 
   useLayoutEffect(() => {
     const el = listContainerRef.current
@@ -285,6 +336,30 @@ export default function TransactionListScreen() {
     setAccountFilter('all')
     setCategoryFilter('all')
     setSearchQuery('')
+    setDateFrom('')
+    setDateTo('')
+  }
+
+  const applyDatePreset = (preset: 'all' | 'thisMonth' | 'last30' | string) => {
+    if (preset === 'all') {
+      setDateFrom('')
+      setDateTo('')
+    } else if (preset === 'thisMonth') {
+      const ym = todayStr.substring(0, 7)
+      setDateFrom(`${ym}-01`)
+      setDateTo(`${ym}-31`)
+    } else if (preset === 'last30') {
+      const d = new Date(todayStr)
+      d.setDate(d.getDate() - 29)
+      const y = d.getFullYear()
+      const m = String(d.getMonth() + 1).padStart(2, '0')
+      const day = String(d.getDate()).padStart(2, '0')
+      setDateFrom(`${y}-${m}-${day}`)
+      setDateTo(todayStr)
+    } else if (/^\d{4}$/.test(preset)) {
+      setDateFrom(`${preset}-01-01`)
+      setDateTo(`${preset}-12-31`)
+    }
   }
 
   // Multi-select handlers
@@ -498,9 +573,70 @@ export default function TransactionListScreen() {
               </Button>
             </div>
 
+            {/* Quick Date Preset Bar */}
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+              <button
+                type="button"
+                onClick={() => applyDatePreset('all')}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border whitespace-nowrap transition-colors ${
+                  !dateFrom && !dateTo
+                    ? 'bg-primary text-primary-foreground border-primary'
+                    : 'bg-surface border-border text-text-muted hover:text-text'
+                }`}
+              >
+                {t('transactions.allDates', 'All Dates')}
+              </button>
+              <button
+                type="button"
+                onClick={() => applyDatePreset('thisMonth')}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border whitespace-nowrap transition-colors ${
+                  dateFrom === `${todayStr.substring(0, 7)}-01` && dateTo === `${todayStr.substring(0, 7)}-31`
+                    ? 'bg-primary text-primary-foreground border-primary'
+                    : 'bg-surface border-border text-text-muted hover:text-text'
+                }`}
+              >
+                {t('reports.thisMonth', 'This Month')}
+              </button>
+              <button
+                type="button"
+                onClick={() => applyDatePreset('last30')}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border whitespace-nowrap transition-colors ${
+                  dateFrom !== '' && dateTo === todayStr && !dateFrom.endsWith('-01-01')
+                    ? 'bg-primary text-primary-foreground border-primary'
+                    : 'bg-surface border-border text-text-muted hover:text-text'
+                }`}
+              >
+                {t('reports.last30Days', 'Last 30d')}
+              </button>
+              {availableYears.map((yr) => (
+                <button
+                  key={yr}
+                  type="button"
+                  onClick={() => applyDatePreset(yr)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border whitespace-nowrap transition-colors ${
+                    dateFrom === `${yr}-01-01` && dateTo === `${yr}-12-31`
+                      ? 'bg-primary text-primary-foreground border-primary'
+                      : 'bg-surface border-border text-text-muted hover:text-text'
+                  }`}
+                >
+                  {yr}
+                </button>
+              ))}
+            </div>
+
             {/* Filter Chips Pill Row */}
             {hasActiveFilters && (
               <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+                {(dateFrom || dateTo) && (
+                  <Chip
+                    label={`Dates: ${dateFrom || '…'} → ${dateTo || '…'}`}
+                    selected={true}
+                    onRemove={() => {
+                      setDateFrom('')
+                      setDateTo('')
+                    }}
+                  />
+                )}
                 {typeFilter !== 'all' && (
                   <Chip
                     label={`Type: ${typeFilter}`}
@@ -745,8 +881,8 @@ export default function TransactionListScreen() {
                 <Amount
                   minor={filteredSummary.expenseMinor}
                   currency={baseCurrency}
-                  tone="neutral"
-                  showSign={false}
+                  tone="expense"
+                  showSign={filteredSummary.expenseMinor > 0}
                   className="font-bold"
                 />
               </div>
@@ -762,6 +898,38 @@ export default function TransactionListScreen() {
               </div>
             </div>
           </Card>
+
+          {railChartData.length > 1 && (
+            <Card className="p-4 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+                  {t('transactions.dailyPulse', 'Daily Cashflow Pulse')}
+                </span>
+                <span className="text-[10px] text-text-muted font-mono">
+                  {railChartData.length}d
+                </span>
+              </div>
+              <div className="h-32 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={railChartData} margin={{ top: 4, right: 2, left: 2, bottom: 0 }}>
+                    <XAxis dataKey="label" tick={{ fontSize: 9 }} tickLine={false} axisLine={false} stroke="var(--color-text-muted)" />
+                    <Tooltip
+                      formatter={(val: number) => formatMoney(val, baseCurrency, locale)}
+                      contentStyle={{
+                        backgroundColor: 'var(--color-surface-elevated)',
+                        borderColor: 'var(--color-border)',
+                        borderRadius: '0.5rem',
+                        fontSize: '11px',
+                        color: 'var(--color-text)',
+                      }}
+                    />
+                    <Bar dataKey="income" name="Income" fill="#10B981" radius={[3, 3, 0, 0]} />
+                    <Bar dataKey="expense" name="Expense" fill="#EF4444" radius={[3, 3, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </Card>
+          )}
 
           <Card className="p-4 space-y-3">
             <span className="text-xs font-semibold uppercase tracking-wider text-text-muted block">
@@ -831,6 +999,21 @@ export default function TransactionListScreen() {
               ...uniqueCategories.map((c) => ({ value: c.id, label: c.name })),
             ]}
           />
+
+          <div className="grid grid-cols-2 gap-3">
+            <Input
+              type="date"
+              label={t('transactions.fromDate', 'From Date')}
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+            />
+            <Input
+              type="date"
+              label={t('transactions.toDate', 'To Date')}
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
+            />
+          </div>
 
           <div className="flex items-center gap-3 pt-4 border-t border-border">
             <Button

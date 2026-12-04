@@ -1,10 +1,28 @@
 import React, { useState, useMemo } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
+import {
+  AreaChart,
+  Area,
+  BarChart,
+  Bar,
+  Cell,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ResponsiveContainer,
+  CartesianGrid,
+} from 'recharts'
 import { db } from '../../../db/db'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { useAuthStore } from '../../auth/stores/authStore'
-import { calculatePeriodSummary, calculateTopPayees } from '../../../domain/reports'
+import {
+  calculatePeriodSummary,
+  calculateTopPayees,
+  calculateWeekdaySpendPattern,
+  calculateCumulativeCashflowSeries,
+} from '../../../domain/reports'
 import { periodFor, periodForLabel, subtractOneMonth, todayLocal } from '../../../domain/dates'
 import { formatMoney } from '../../../lib/money'
 import {
@@ -13,36 +31,78 @@ import {
   Card,
   Amount,
   ProgressBar,
-  Select,
   Badge,
+  Input,
   EmptyState,
   SkeletonCard,
 } from '../../../ui'
 import { ReportHeader } from '../components/ReportHeader'
-import { TrendingUp, TrendingDown, PiggyBank, Receipt } from 'lucide-react'
+import { TrendingUp, TrendingDown, PiggyBank, Receipt, CalendarRange, ArrowUpRight } from 'lucide-react'
+
+type RangePreset = '7d' | '30d' | '90d' | 'thisMonth' | 'lastMonth' | 'thisYear' | 'all' | 'custom'
+
+function shiftDaysBack(dateStr: string, daysBack: number): string {
+  const parts = dateStr.split('-').map(Number)
+  const dt = new Date(parts[0] ?? 2026, (parts[1] ?? 1) - 1, parts[2] ?? 1)
+  dt.setDate(dt.getDate() - daysBack)
+  const y = dt.getFullYear()
+  const m = String(dt.getMonth() + 1).padStart(2, '0')
+  const d = String(dt.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
 
 export default function SummaryScreen() {
   const { t } = useTranslation()
+  const navigate = useNavigate()
   const { baseCurrency, locale } = useSettingsStore()
   const monthStartDay = useAuthStore((s) => s.profile?.monthStartDay) ?? 1
 
   const todayStr = todayLocal()
-  const [periodPreset, setPeriodPreset] = useState<'thisMonth' | 'lastMonth' | 'thisYear'>('thisMonth')
+  const [periodPreset, setPeriodPreset] = useState<RangePreset>('thisMonth')
+  const [customStart, setCustomStart] = useState<string>(() => shiftDaysBack(todayStr, 29))
+  const [customEnd, setCustomEnd] = useState<string>(todayStr)
+  const [selectedWeekday, setSelectedWeekday] = useState<number | null>(null)
+
+  const transactions = useLiveQuery(() => db.transactions.filter((tx) => !tx.deletedAt).toArray(), [])
 
   const { start, end } = useMemo(() => {
+    if (periodPreset === '7d') {
+      return { start: shiftDaysBack(todayStr, 6), end: todayStr }
+    }
+    if (periodPreset === '30d') {
+      return { start: shiftDaysBack(todayStr, 29), end: todayStr }
+    }
+    if (periodPreset === '90d') {
+      return { start: shiftDaysBack(todayStr, 89), end: todayStr }
+    }
     if (periodPreset === 'thisMonth') {
       return periodFor(todayStr, monthStartDay)
-    } else if (periodPreset === 'lastMonth') {
+    }
+    if (periodPreset === 'lastMonth') {
       const currentPeriod = periodFor(todayStr, monthStartDay)
       const lastMonthStr = subtractOneMonth(currentPeriod.label)
       return periodForLabel(lastMonthStr, monthStartDay)
-    } else {
+    }
+    if (periodPreset === 'thisYear') {
       const year = todayStr.substring(0, 4)
       return { start: `${year}-01-01`, end: `${year}-12-31` }
     }
-  }, [periodPreset, todayStr, monthStartDay])
-
-  const transactions = useLiveQuery(() => db.transactions.filter((tx) => !tx.deletedAt).toArray(), [])
+    if (periodPreset === 'custom') {
+      const s = customStart || todayStr
+      const e = customEnd || todayStr
+      return s <= e ? { start: s, end: e } : { start: e, end: s }
+    }
+    // all time
+    let earliest = todayStr
+    let latest = todayStr
+    if (transactions && transactions.length > 0) {
+      for (const tx of transactions) {
+        if (tx.occurredOn < earliest) earliest = tx.occurredOn
+        if (tx.occurredOn > latest) latest = tx.occurredOn
+      }
+    }
+    return { start: earliest, end: latest }
+  }, [periodPreset, todayStr, monthStartDay, customStart, customEnd, transactions])
 
   const summary = useMemo(() => {
     if (!transactions) {
@@ -55,6 +115,21 @@ export default function SummaryScreen() {
     if (!transactions) return []
     return calculateTopPayees(transactions, start, end, 8)
   }, [transactions, start, end])
+
+  const weekdayPattern = useMemo(() => {
+    if (!transactions) return []
+    return calculateWeekdaySpendPattern(transactions, start, end)
+  }, [transactions, start, end])
+
+  const cumulativeSeries = useMemo(() => {
+    if (!transactions) return []
+    return calculateCumulativeCashflowSeries(transactions, start, end)
+  }, [transactions, start, end])
+
+  const activeWeekdayItem = useMemo(() => {
+    if (selectedWeekday === null) return null
+    return weekdayPattern.find((w) => w.weekdayIndex === selectedWeekday) ?? null
+  }, [weekdayPattern, selectedWeekday])
 
   if (transactions === undefined) {
     return (
@@ -70,26 +145,65 @@ export default function SummaryScreen() {
     )
   }
 
+  const PRESETS: Array<{ id: RangePreset; label: string }> = [
+    { id: '7d', label: '7D' },
+    { id: '30d', label: '30D' },
+    { id: '90d', label: '90D' },
+    { id: 'thisMonth', label: t('reports.thisMonth', 'This Month') },
+    { id: 'lastMonth', label: t('reports.lastMonth', 'Last Month') },
+    { id: 'thisYear', label: t('reports.thisYear', 'This Year') },
+    { id: 'all', label: t('reports.allTime', 'All Time') },
+    { id: 'custom', label: t('reports.customRange', 'Custom') },
+  ]
+
   return (
-    <Page width="default" className="space-y-6">
+    <Page width="wide" className="space-y-5">
       <ReportHeader />
 
-      <PageHeader
-        title={t('reports.financialSummary', 'Financial Summary')}
-        subtitle={`${start} → ${end}`}
-        action={
-          <Select
-            value={periodPreset}
-            onChange={(e) => setPeriodPreset(e.target.value as 'thisMonth' | 'lastMonth' | 'thisYear')}
-            className="w-40 text-xs h-9"
-            options={[
-              { value: 'thisMonth', label: t('reports.thisMonth', 'This Month') },
-              { value: 'lastMonth', label: t('reports.lastMonth', 'Last Month') },
-              { value: 'thisYear', label: t('reports.thisYear', 'This Year') },
-            ]}
-          />
-        }
-      />
+      <div className="space-y-3">
+        <PageHeader
+          title={t('reports.financialSummary', 'Financial Summary')}
+          subtitle={`${start} → ${end}`}
+        />
+
+        {/* Interactive Date Range Pills & Custom Picker */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {PRESETS.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              onClick={() => setPeriodPreset(preset.id)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                periodPreset === preset.id
+                  ? 'bg-primary text-primary-foreground border-primary'
+                  : 'bg-surface border-border text-text-muted hover:text-text hover:bg-surface-overlay'
+              }`}
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
+
+        {periodPreset === 'custom' && (
+          <div className="flex flex-wrap items-end gap-3 p-3 rounded-xl bg-surface-elevated border border-border">
+            <CalendarRange size={16} className="text-primary mb-2 hidden sm:block" />
+            <Input
+              type="date"
+              label={t('transactions.fromDate', 'From Date')}
+              value={customStart}
+              onChange={(e) => setCustomStart(e.target.value)}
+              className="w-44"
+            />
+            <Input
+              type="date"
+              label={t('transactions.toDate', 'To Date')}
+              value={customEnd}
+              onChange={(e) => setCustomEnd(e.target.value)}
+              className="w-44"
+            />
+          </div>
+        )}
+      </div>
 
       {/* Desktop Split: Left KPI Stack + Right Top Payees */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -158,11 +272,183 @@ export default function SummaryScreen() {
           </Card>
         </div>
 
-        {/* Top Payees / Merchants */}
-        <Card className="lg:col-span-8 p-5 rounded-2xl space-y-4">
+        {/* Interactive Analytics & Top Payees Column */}
+        <div className="lg:col-span-8 space-y-5">
+          {/* Cumulative Cashflow Trajectory */}
+          <Card className="p-5 rounded-2xl space-y-3">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <h2 className="text-sm font-bold text-text">
+                  {t('reports.cumulativeCashflow', 'Cumulative Cashflow')}
+                </h2>
+                <span className="text-[11px] text-text-muted">
+                  Running income vs spending over {start} → {end}
+                </span>
+              </div>
+              <div className="flex items-center gap-3 text-[11px] font-semibold">
+                <span className="flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-success" />
+                  Income
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-danger" />
+                  Expense
+                </span>
+              </div>
+            </div>
+
+            {cumulativeSeries.length === 0 ? (
+              <p className="text-xs text-text-muted py-10 text-center">
+                No income or expense activity inside this date range.
+              </p>
+            ) : (
+              <div className="h-56 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={cumulativeSeries} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="cumIncGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#10B981" stopOpacity={0.35} />
+                        <stop offset="95%" stopColor="#10B981" stopOpacity={0} />
+                      </linearGradient>
+                      <linearGradient id="cumExpGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#EF4444" stopOpacity={0.3} />
+                        <stop offset="95%" stopColor="#EF4444" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" opacity={0.3} />
+                    <XAxis dataKey="label" stroke="var(--color-text-muted)" fontSize={10} tickLine={false} />
+                    <YAxis
+                      stroke="var(--color-text-muted)"
+                      fontSize={10}
+                      tickLine={false}
+                      tickFormatter={(val) => formatMoney(val, baseCurrency, locale)}
+                    />
+                    <Tooltip
+                      labelFormatter={(_label, payload) => payload?.[0]?.payload?.date ?? _label}
+                      formatter={(val: number) => formatMoney(val, baseCurrency, locale)}
+                      contentStyle={{
+                        backgroundColor: 'var(--color-surface-elevated)',
+                        borderColor: 'var(--color-border)',
+                        borderRadius: '0.75rem',
+                        fontSize: '12px',
+                        color: 'var(--color-text)',
+                      }}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="cumulativeIncomeMinor"
+                      name="Cumulative Income"
+                      stroke="#10B981"
+                      strokeWidth={2}
+                      fill="url(#cumIncGrad)"
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="cumulativeExpenseMinor"
+                      name="Cumulative Expense"
+                      stroke="#EF4444"
+                      strokeWidth={2}
+                      fill="url(#cumExpGrad)"
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </Card>
+
+          {/* Interactive Day-of-Week Spending Pattern */}
+          <Card className="p-5 rounded-2xl space-y-3">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <h2 className="text-sm font-bold text-text">
+                  {t('reports.weekdaySpend', 'Spending by Day of Week')}
+                </h2>
+                <span className="text-[11px] text-text-muted">
+                  Click any bar or weekday pill to inspect average daily spend
+                </span>
+              </div>
+              {activeWeekdayItem && (
+                <Badge variant="neutral" size="sm">
+                  {activeWeekdayItem.label}: {formatMoney(activeWeekdayItem.avgExpenseMinor, baseCurrency, locale)} avg · {activeWeekdayItem.count} tx
+                </Badge>
+              )}
+            </div>
+
+            <div className="h-44 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={weekdayPattern} margin={{ top: 6, right: 6, left: -12, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" opacity={0.25} />
+                  <XAxis dataKey="label" stroke="var(--color-text-muted)" fontSize={11} tickLine={false} />
+                  <YAxis
+                    stroke="var(--color-text-muted)"
+                    fontSize={10}
+                    tickLine={false}
+                    tickFormatter={(val) => formatMoney(val, baseCurrency, locale)}
+                  />
+                  <Tooltip
+                    formatter={(val: number) => formatMoney(val, baseCurrency, locale)}
+                    contentStyle={{
+                      backgroundColor: 'var(--color-surface-elevated)',
+                      borderColor: 'var(--color-border)',
+                      borderRadius: '0.75rem',
+                      fontSize: '12px',
+                      color: 'var(--color-text)',
+                    }}
+                  />
+                  <Bar
+                    dataKey="expenseMinor"
+                    name="Total Spent"
+                    radius={[5, 5, 0, 0]}
+                    onClick={(data) => {
+                      const idx = (data as { weekdayIndex?: number })?.weekdayIndex
+                      if (typeof idx === 'number') {
+                        setSelectedWeekday((prev) => (prev === idx ? null : idx))
+                      }
+                    }}
+                    className="cursor-pointer"
+                  >
+                    {weekdayPattern.map((entry) => (
+                      <Cell
+                        key={entry.weekdayIndex}
+                        fill={
+                          selectedWeekday === entry.weekdayIndex
+                            ? '#EF4444'
+                            : selectedWeekday === null
+                            ? '#0F766E'
+                            : 'rgba(15, 118, 110, 0.35)'
+                        }
+                      />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {weekdayPattern.map((w) => (
+                <button
+                  key={w.weekdayIndex}
+                  type="button"
+                  onClick={() =>
+                    setSelectedWeekday((prev) => (prev === w.weekdayIndex ? null : w.weekdayIndex))
+                  }
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors ${
+                    selectedWeekday === w.weekdayIndex
+                      ? 'bg-primary text-primary-foreground border-primary'
+                      : 'bg-surface border-border text-text-muted hover:text-text'
+                  }`}
+                >
+                  {w.label}
+                </button>
+              ))}
+            </div>
+          </Card>
+
+          {/* Clickable Top Payees / Merchants */}
+          <Card className="p-5 rounded-2xl space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-bold text-text">{t('reports.topPayees', 'Top Payees / Merchants')}</h2>
-          <span className="text-xs text-text-muted">{topPayees.length} payees</span>
+          <span className="text-xs text-text-muted">{topPayees.length} payees · click to filter</span>
         </div>
 
         {topPayees.length === 0 ? (
@@ -172,20 +458,28 @@ export default function SummaryScreen() {
             description="Add transactions to see your top merchants and payees ranked here."
           />
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-3">
             {topPayees.map((p, idx) => {
               const percentOfTotal =
                 summary.expenseMinor > 0 ? (p.amountMinor / summary.expenseMinor) * 100 : 0
 
               return (
-                <div key={p.payee} className="space-y-1.5">
+                <button
+                  key={p.payee}
+                  type="button"
+                  onClick={() =>
+                    navigate(`/transactions?q=${encodeURIComponent(p.payee)}&from=${start}&to=${end}&type=expense`)
+                  }
+                  className="w-full text-left space-y-1.5 p-2 -mx-2 rounded-xl hover:bg-surface-overlay/70 transition-colors group"
+                >
                   <div className="flex justify-between items-center text-xs font-semibold">
-                    <span className="text-text flex items-center gap-2">
+                    <span className="text-text flex items-center gap-2 min-w-0">
                       <span className="text-[11px] text-text-muted w-4 font-normal">{idx + 1}.</span>
-                      {p.payee}
+                      <span className="truncate">{p.payee}</span>
+                      <ArrowUpRight size={12} className="text-text-muted opacity-0 group-hover:opacity-100 transition-opacity" />
                     </span>
-                    <span className="text-text">
-                      {formatMoney(p.amountMinor, baseCurrency, locale)}{' '}
+                    <span className="text-danger shrink-0">
+                      -{formatMoney(p.amountMinor, baseCurrency, locale)}{' '}
                       <span className="text-[10px] text-text-muted font-normal">
                         ({Math.round(percentOfTotal)}%)
                       </span>
@@ -197,12 +491,13 @@ export default function SummaryScreen() {
                     tone="primary"
                     size="sm"
                   />
-                </div>
+                </button>
               )
             })}
           </div>
         )}
       </Card>
+        </div>
       </div>
     </Page>
   )

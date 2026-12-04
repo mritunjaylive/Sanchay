@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import {
@@ -22,47 +23,71 @@ import {
   Card,
   Amount,
   Button,
+  Badge,
   EmptyState,
   SkeletonCard,
 } from '../../../ui'
 import { ReportHeader } from '../components/ReportHeader'
-import { Table as TableIcon, BarChart3, TrendingUp, TrendingDown, LineChart } from 'lucide-react'
+import { Table as TableIcon, BarChart3, TrendingUp, TrendingDown, LineChart, ArrowUpRight } from 'lucide-react'
+
+type Horizon = '3m' | '6m' | '12m' | '24m' | 'all'
 
 export default function TrendsScreen() {
   const { t } = useTranslation()
+  const navigate = useNavigate()
   const { baseCurrency, locale } = useSettingsStore()
   const [viewMode, setViewMode] = useState<'visual' | 'table'>('visual')
+  const [horizon, setHorizon] = useState<Horizon>('6m')
+  const [selectedMonth, setSelectedMonth] = useState<string | null>(null)
 
   const todayStr = todayLocal()
   const currentMonth = todayStr.substring(0, 7)
 
-  // Past 6 months in chronological order
-  const past6Months = useMemo(() => {
+  const transactions = useLiveQuery(() => db.transactions.filter((tx) => !tx.deletedAt).toArray(), [])
+
+  // Dynamic month list for selected horizon (supports 3M, 6M, 12M, 24M, or full multi-year history)
+  const monthList = useMemo(() => {
+    let count = horizon === '3m' ? 3 : horizon === '6m' ? 6 : horizon === '12m' ? 12 : 24
+    if (horizon === 'all' && transactions && transactions.length > 0) {
+      let earliestYm = currentMonth
+      for (const tx of transactions) {
+        const ym = tx.occurredOn.substring(0, 7)
+        if (ym && ym < earliestYm) earliestYm = ym
+      }
+      const [ey, em] = earliestYm.split('-').map(Number)
+      const [cy, cm] = currentMonth.split('-').map(Number)
+      const diff = ((cy ?? 2026) - (ey ?? 2026)) * 12 + ((cm ?? 1) - (em ?? 1)) + 1
+      count = Math.min(60, Math.max(1, diff))
+    }
+
     const list: string[] = []
     let cursor = currentMonth
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < count; i++) {
       list.unshift(cursor)
       cursor = subtractOneMonth(cursor)
     }
     return list
-  }, [currentMonth])
-
-  const transactions = useLiveQuery(() => db.transactions.filter((tx) => !tx.deletedAt).toArray(), [])
+  }, [currentMonth, horizon, transactions])
 
   const trends = useMemo(() => {
     if (!transactions) return []
-    return calculateMonthlyTrends(transactions, past6Months)
-  }, [transactions, past6Months])
+    return calculateMonthlyTrends(transactions, monthList)
+  }, [transactions, monthList])
 
   const chartData = useMemo(() => {
     return trends.map((item) => ({
       month: item.month,
-      monthLabel: item.month.substring(5), // MM
+      monthLabel: item.month.length >= 7 ? `${item.month.substring(2, 4)}-${item.month.substring(5)}` : item.month,
       income: item.incomeMinor,
       expense: item.expenseMinor,
       savings: item.incomeMinor - item.expenseMinor,
     }))
   }, [trends])
+
+  const inspectedMonthItem = useMemo(() => {
+    const key = selectedMonth ?? trends[trends.length - 1]?.month
+    return trends.find((t) => t.month === key) ?? null
+  }, [trends, selectedMonth])
 
   const totals = useMemo(() => {
     const totalIncome = trends.reduce((acc, t) => acc + t.incomeMinor, 0)
@@ -86,24 +111,52 @@ export default function TrendsScreen() {
   }
 
   return (
-    <Page width="default" className="space-y-6">
+    <Page width="wide" className="space-y-5">
       <ReportHeader />
 
-      <PageHeader
-        title={t('reports.monthlyTrends', 'Monthly Cash Flow Trends')}
-        subtitle="Income vs Expense comparisons across the last 6 months"
-        action={
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setViewMode(viewMode === 'visual' ? 'table' : 'visual')}
-            aria-label={viewMode === 'visual' ? 'View as table' : 'View chart'}
-            className="h-9 px-2.5"
-          >
-            {viewMode === 'visual' ? <TableIcon size={16} /> : <BarChart3 size={16} />}
-          </Button>
-        }
-      />
+      <div className="space-y-3">
+        <PageHeader
+          title={t('reports.monthlyTrends', 'Monthly Cash Flow Trends')}
+          subtitle={`Income vs Expense across ${monthList.length} month(s)`}
+          action={
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setViewMode(viewMode === 'visual' ? 'table' : 'visual')}
+              aria-label={viewMode === 'visual' ? 'View as table' : 'View chart'}
+              className="h-9 px-2.5"
+            >
+              {viewMode === 'visual' ? <TableIcon size={16} /> : <BarChart3 size={16} />}
+            </Button>
+          }
+        />
+
+        {/* Interactive Horizon Pills */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(
+            [
+              { id: '3m', label: '3M' },
+              { id: '6m', label: '6M' },
+              { id: '12m', label: '12M' },
+              { id: '24m', label: '24M' },
+              { id: 'all', label: t('common.all', 'All History') },
+            ] as Array<{ id: Horizon; label: string }>
+          ).map((h) => (
+            <button
+              key={h.id}
+              type="button"
+              onClick={() => setHorizon(h.id)}
+              className={`px-3 py-1 rounded-lg text-xs font-semibold border transition-colors ${
+                horizon === h.id
+                  ? 'bg-primary text-primary-foreground border-primary'
+                  : 'bg-surface border-border text-text-muted hover:text-text hover:bg-surface-overlay'
+              }`}
+            >
+              {h.label}
+            </button>
+          ))}
+        </div>
+      </div>
 
       {/* Desktop Split: Left 6-Month Summary Rail + Right Trajectory Chart/Table */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -144,7 +197,7 @@ export default function TrendsScreen() {
 
         <Card className="p-4 rounded-2xl space-y-2">
           <div className="flex items-center justify-between text-xs text-text-muted">
-            <span className="font-semibold uppercase tracking-wider">6-Month Net Savings</span>
+            <span className="font-semibold uppercase tracking-wider">{monthList.length}M Net Savings</span>
             <div className="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
               <LineChart size={14} />
             </div>
@@ -158,6 +211,36 @@ export default function TrendsScreen() {
             className="font-black block"
           />
         </Card>
+
+        {inspectedMonthItem && (
+          <Card className="p-4 rounded-2xl space-y-2.5 sm:col-span-3 lg:col-span-1">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-bold text-text">Inspecting {inspectedMonthItem.month}</span>
+              <Badge variant={inspectedMonthItem.netMinor >= 0 ? 'success' : 'danger'} size="sm">
+                Net {inspectedMonthItem.netMinor >= 0 ? '+' : ''}
+                {formatMoney(inspectedMonthItem.netMinor, baseCurrency, locale)}
+              </Badge>
+            </div>
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div>
+                <span className="text-text-muted block text-[11px]">Income</span>
+                <Amount minor={inspectedMonthItem.incomeMinor} currency={baseCurrency} tone="income" showSign={true} className="font-bold text-xs" />
+              </div>
+              <div className="text-right">
+                <span className="text-text-muted block text-[11px]">Expense</span>
+                <Amount minor={inspectedMonthItem.expenseMinor} currency={baseCurrency} tone="expense" showSign={inspectedMonthItem.expenseMinor > 0} className="font-bold text-xs" />
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate(`/transactions?from=${inspectedMonthItem.month}-01&to=${inspectedMonthItem.month}-31`)}
+              className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 pt-0.5"
+            >
+              <span>View Month in Ledger</span>
+              <ArrowUpRight size={13} />
+            </button>
+          </Card>
+        )}
       </div>
 
       <div className="lg:col-span-8">
@@ -173,7 +256,9 @@ export default function TrendsScreen() {
             <Card className="p-6 rounded-2xl space-y-4">
               {/* Legend */}
               <div className="flex items-center justify-between text-xs pb-2 border-b border-border/40">
-                <span className="font-bold text-text-muted uppercase tracking-wider">6-Month Trajectory</span>
+                <span className="font-bold text-text-muted uppercase tracking-wider">
+                  {monthList.length}-Month Trajectory
+                </span>
                 <div className="flex items-center gap-4 font-semibold">
                   <div className="flex items-center gap-1.5">
                     <span className="w-3 h-3 rounded-full bg-success/80" />
@@ -254,7 +339,13 @@ export default function TrendsScreen() {
                   {trends.map((item) => {
                     const net = item.incomeMinor - item.expenseMinor
                     return (
-                      <tr key={item.month} className="hover:bg-surface-overlay/40 transition-colors">
+                      <tr
+                        key={item.month}
+                        onClick={() => setSelectedMonth(item.month)}
+                        className={`cursor-pointer hover:bg-surface-overlay/50 transition-colors ${
+                          inspectedMonthItem?.month === item.month ? 'bg-primary/5' : ''
+                        }`}
+                      >
                         <td className="p-3.5 font-bold">{item.month}</td>
                         <td className="p-3.5 text-success font-semibold">
                           +{formatMoney(item.incomeMinor, baseCurrency, locale)}

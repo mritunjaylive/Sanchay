@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { Transaction, Category, Account } from '@sanchay/shared'
 import { CategoryIcon, Amount } from '../../../ui'
+import { formatDayLabel } from '../../../lib/formatDayLabel'
 import { ArrowRight, Check, Pencil, Copy, Trash2 } from 'lucide-react'
 import { cn } from '../../../lib/cn'
 import { lightTap, mediumTap } from '../../../lib/haptics'
@@ -39,7 +40,7 @@ export function TransactionRow({
   showDate = false,
   className,
 }: TransactionRowProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const [swipeOffset, setSwipeOffset] = useState(0)
   const [isSwiping, setIsSwiping] = useState(false)
@@ -315,7 +316,7 @@ export function TransactionRow({
           <div className="flex items-center gap-1.5 text-xs text-text-muted truncate mt-0.5">
             {showDate && (
               <>
-                <span>{transaction.occurredOn}</span>
+                <span>{formatDayLabel(transaction.occurredOn, i18n.language)}</span>
                 {subtitleParts.length > 0 && <span>•</span>}
               </>
             )}

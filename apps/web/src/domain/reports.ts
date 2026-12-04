@@ -51,6 +51,25 @@ export interface PayeeSummaryItem {
   count: number
 }
 
+export interface WeekdaySpendItem {
+  weekdayIndex: number // 0 (Sun) - 6 (Sat)
+  label: string
+  expenseMinor: number
+  incomeMinor: number
+  count: number
+  avgExpenseMinor: number
+}
+
+export interface CumulativeCashflowPoint {
+  date: string
+  label: string
+  dailyIncomeMinor: number
+  dailyExpenseMinor: number
+  cumulativeIncomeMinor: number
+  cumulativeExpenseMinor: number
+  cumulativeNetMinor: number
+}
+
 /**
  * Calculates high-level income, expense, net savings, and savings rate for a date range.
  */
@@ -338,4 +357,89 @@ export function calculateTopPayees(
     }))
     .sort((a, b) => b.amountMinor - a.amountMinor)
     .slice(0, limit)
+}
+
+const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
+
+/**
+ * Aggregates spending and income by day of week over the given date window.
+ */
+export function calculateWeekdaySpendPattern(
+  transactions: Transaction[],
+  startDate: string,
+  endDate: string,
+): WeekdaySpendItem[] {
+  const buckets = WEEKDAY_LABELS.map((label, weekdayIndex) => ({
+    weekdayIndex,
+    label,
+    expenseMinor: 0,
+    incomeMinor: 0,
+    count: 0,
+    activeDates: new Set<string>(),
+  }))
+
+  for (const tx of transactions) {
+    if (tx.deletedAt) continue
+    if (tx.type !== 'expense' && tx.type !== 'income') continue
+    if (tx.occurredOn < startDate || tx.occurredOn > endDate) continue
+
+    const parts = tx.occurredOn.split('-').map(Number)
+    const dt = new Date(parts[0] ?? 2026, (parts[1] ?? 1) - 1, parts[2] ?? 1)
+    const dow = dt.getDay()
+    const bucket = buckets[dow]
+    if (!bucket) continue
+
+    const amt = tx.baseAmountMinor ?? tx.amountMinor
+    if (tx.type === 'expense') {
+      bucket.expenseMinor += amt
+      bucket.count += 1
+      bucket.activeDates.add(tx.occurredOn)
+    } else {
+      bucket.incomeMinor += amt
+    }
+  }
+
+  return buckets.map((b) => ({
+    weekdayIndex: b.weekdayIndex,
+    label: b.label,
+    expenseMinor: b.expenseMinor,
+    incomeMinor: b.incomeMinor,
+    count: b.count,
+    avgExpenseMinor: b.activeDates.size > 0 ? Math.round(b.expenseMinor / b.activeDates.size) : 0,
+  }))
+}
+
+/**
+ * Builds chronological cumulative income, expense, and net savings series across active days
+ * in the selected date window (capped/sampled cleanly when spanning many days).
+ */
+export function calculateCumulativeCashflowSeries(
+  transactions: Transaction[],
+  startDate: string,
+  endDate: string,
+): CumulativeCashflowPoint[] {
+  const dailyMap = calculateDailyTotals(transactions, startDate, endDate)
+  const sortedDates = Array.from(dailyMap.keys()).sort()
+  if (sortedDates.length === 0) return []
+
+  let cumIncome = 0
+  let cumExpense = 0
+  const fullSeries: CumulativeCashflowPoint[] = sortedDates.map((date) => {
+    const day = dailyMap.get(date)!
+    cumIncome += day.incomeMinor
+    cumExpense += day.expenseMinor
+    return {
+      date,
+      label: date.length >= 10 ? `${date.substring(5, 7)}/${date.substring(8, 10)}` : date,
+      dailyIncomeMinor: day.incomeMinor,
+      dailyExpenseMinor: day.expenseMinor,
+      cumulativeIncomeMinor: cumIncome,
+      cumulativeExpenseMinor: cumExpense,
+      cumulativeNetMinor: cumIncome - cumExpense,
+    }
+  })
+
+  if (fullSeries.length <= 90) return fullSeries
+  const step = Math.ceil(fullSeries.length / 90)
+  return fullSeries.filter((_, idx) => idx % step === 0 || idx === fullSeries.length - 1)
 }

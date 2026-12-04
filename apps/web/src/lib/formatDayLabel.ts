@@ -3,7 +3,7 @@ import { subtractOneDay, todayLocal } from '../domain/dates'
 
 /**
  * Formats a calendar date string (YYYY-MM-DD) into a friendly label:
- * "Today", "Yesterday", or formatted like "Mon, 5 Oct" based on current locale.
+ * "Today", "Yesterday", or formatted like "Mon, 5 Oct 2026" based on current locale.
  */
 export function formatDayLabel(dateStr: string, customLocale?: string): string {
   if (!dateStr) return ''
@@ -34,6 +34,7 @@ export function formatDayLabel(dateStr: string, customLocale?: string): string {
       weekday: 'short',
       day: 'numeric',
       month: 'short',
+      year: 'numeric',
     })
     return formatter.format(dateObj)
   } catch {

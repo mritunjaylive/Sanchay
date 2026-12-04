@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { seedTestUser, clearDatabase } from './helpers/seed'
+import { seedTestUser, seedAccounts, seedTransactions, clearDatabase } from './helpers/seed'
 
 test.describe('Offline and Core UI Flows', () => {
   test.beforeEach(async ({ page }) => {
@@ -87,5 +87,33 @@ test.describe('Offline and Core UI Flows', () => {
     await expect(page.locator('text=HDFC Millennia')).toBeVisible()
     await expect(page.locator('text=10,000').first()).toBeVisible()
     await expect(page.locator('text=25,000').first()).toBeVisible()
+  })
+
+  test('Transactions display year with date and date analytics & year heatmap work interactively', async ({ page }) => {
+    await seedAccounts(page, [{ id: 'acc-hist', name: 'Bank Hist', openingBalanceMinor: 50000 }])
+    await seedTransactions(page, [
+      { id: 'tx-2024', accountId: 'acc-hist', type: 'expense', amountMinor: 12000, occurredOn: '2024-10-16', payee: 'Old Cafe' },
+      { id: 'tx-2026', accountId: 'acc-hist', type: 'income', amountMinor: 90000, occurredOn: '2026-12-01', payee: 'Bonus' },
+    ])
+
+    await page.goto('/transactions')
+    await expect(page.locator('text=2024').first()).toBeVisible()
+    await expect(page.locator('text=Old Cafe')).toBeVisible()
+
+    // Filter by year preset button 2024
+    await page.getByRole('button', { name: '2024', exact: true }).click()
+    await expect(page.locator('text=Old Cafe')).toBeVisible()
+    await expect(page.locator('text=Bonus')).toHaveCount(0)
+
+    // Insights Summary shows interactive date ranges and weekday/cumulative charts
+    await page.goto('/reports/summary')
+    await page.getByRole('button', { name: 'All Time' }).click()
+    await expect(page.locator('text=Cumulative Cashflow')).toBeVisible()
+    await expect(page.locator('text=Spending by Day of Week')).toBeVisible()
+
+    // Calendar Year Heatmap renders interactively
+    await page.goto('/calendar')
+    await page.getByRole('button', { name: /year heatmap/i }).click()
+    await expect(page.locator('text=Daily Spending Heatmap')).toBeVisible()
   })
 })

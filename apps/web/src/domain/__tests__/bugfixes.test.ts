@@ -10,7 +10,12 @@ import { calculateBudgetStatus } from '../budgets'
 import { getCardStatementDates, getCreditCardSummary, UNBILLED_OPENING_NOTE } from '../creditCards'
 import { amortizationSchedule, outstandingAsOf, recordEmiTransactions } from '../loans'
 import { accountBalance, balanceOn, netWorth } from '../balance'
-import { calculateTopPayees } from '../reports'
+import {
+  calculateTopPayees,
+  calculateWeekdaySpendPattern,
+  calculateCumulativeCashflowSeries,
+} from '../reports'
+import { formatDayLabel } from '../../lib/formatDayLabel'
 import { suggestPayees } from '../suggestions'
 import { parseAmountToMinor, parseDecimalToScaled, multiplyMinor, evaluateExpression } from '../../lib/money'
 import { uuidv7 } from '../../lib/ids'
@@ -434,5 +439,45 @@ describe('money & id fixes', () => {
     await new Promise((r) => setTimeout(r, 5))
     const b = uuidv7()
     expect(a < b).toBe(true)
+  })
+})
+
+describe('date analytics & year visibility', () => {
+  it('formatDayLabel includes the year for non-today/yesterday dates', () => {
+    const label = formatDayLabel('2024-10-16', 'en-IN')
+    expect(label).toContain('2024')
+    expect(label).toContain('16')
+  })
+
+  it('calculateWeekdaySpendPattern buckets expenses by weekday with averages', () => {
+    const txs = [
+      { id: 't1', type: 'expense', amountMinor: 2000, baseAmountMinor: 2000, occurredOn: '2026-11-30', deletedAt: null } as unknown as Transaction, // Mon
+      { id: 't2', type: 'expense', amountMinor: 4000, baseAmountMinor: 4000, occurredOn: '2026-12-07', deletedAt: null } as unknown as Transaction, // Mon
+      { id: 't3', type: 'expense', amountMinor: 1500, baseAmountMinor: 1500, occurredOn: '2026-12-02', deletedAt: null } as unknown as Transaction, // Wed
+    ]
+    const pattern = calculateWeekdaySpendPattern(txs, '2026-11-01', '2026-12-31')
+    expect(pattern).toHaveLength(7)
+    const mon = pattern.find((w) => w.label === 'Mon')!
+    expect(mon.expenseMinor).toBe(6000)
+    expect(mon.count).toBe(2)
+    expect(mon.avgExpenseMinor).toBe(3000)
+    const wed = pattern.find((w) => w.label === 'Wed')!
+    expect(wed.expenseMinor).toBe(1500)
+    expect(wed.avgExpenseMinor).toBe(1500)
+  })
+
+  it('calculateCumulativeCashflowSeries computes running totals chronologically', () => {
+    const txs = [
+      { id: 'c2', type: 'expense', amountMinor: 500, baseAmountMinor: 500, occurredOn: '2026-12-02', deletedAt: null } as unknown as Transaction,
+      { id: 'c1', type: 'income', amountMinor: 3000, baseAmountMinor: 3000, occurredOn: '2026-12-01', deletedAt: null } as unknown as Transaction,
+    ]
+    const series = calculateCumulativeCashflowSeries(txs, '2026-12-01', '2026-12-31')
+    expect(series).toHaveLength(2)
+    expect(series[0]?.date).toBe('2026-12-01')
+    expect(series[0]?.cumulativeIncomeMinor).toBe(3000)
+    expect(series[0]?.cumulativeNetMinor).toBe(3000)
+    expect(series[1]?.date).toBe('2026-12-02')
+    expect(series[1]?.cumulativeExpenseMinor).toBe(500)
+    expect(series[1]?.cumulativeNetMinor).toBe(2500)
   })
 })
