@@ -469,6 +469,7 @@
     "sync": "Sync",
     "about": "About",
     "help": "Help & Support",
+    "themeLabel": "Theme",
     "theme": {
       "light": "Light",
       "dark": "Dark",

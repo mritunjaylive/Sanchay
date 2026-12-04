@@ -78,4 +78,47 @@ test.describe('Import & Export Flows (F-058, F-074, F-081)', () => {
     // Assert that zero external requests were made
     expect(networkRequests).toHaveLength(0)
   })
+
+  test('Multi-account Money Manager CSV detects accounts, maps columns, and imports into separate accounts', async ({ page }) => {
+    await page.goto('/import')
+
+    const multiCsv = [
+      'Date,Time,Type,Amount,Currency,Account,To Account,Category,Payee,Note,Tag',
+      '2026-09-01,09:30 AM,Expense,250.00,INR,Kotak Rupay,,Food,Cafe,Coffee,morning',
+      '2026-09-02,10:00 AM,Transfer,250.00,INR,Kotak Bank,Kotak Rupay,CC Bill,,Card repayment,bill',
+      '2026-09-03,11:15 AM,Expense,1200.00,INR,ICICI PL,,Shopping,Store,Pay later order,',
+      '2026-09-04,01:00 PM,Expense,400.00,INR,Amazonpay,,Recharge,Mobile,Wallet pay,',
+      '2026-09-05,06:20 PM,Expense,150.00,INR,Cash,,Groceries,Market,Veggies,',
+    ].join('\n')
+
+    await page.setInputFiles('#fileUploadInput', {
+      name: 'sanchay_multi_account.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(multiCsv),
+    })
+
+    await expect(page.locator('text=Multi-Account Mode')).toBeVisible()
+    await expect(page.locator('text=Account Mapping (5 CSV accounts)')).toBeVisible()
+    await expect(page.getByLabel('Target Account')).toHaveCount(0)
+
+    // Whole-file inference should detect Kotak Rupay as credit_card even though row 1 is Expense
+    await expect(page.getByLabel('Account type for Kotak Rupay')).toHaveValue('credit_card')
+    await expect(page.getByLabel('Account type for ICICI PL')).toHaveValue('pay_later')
+    await expect(page.getByLabel('Account type for Amazonpay')).toHaveValue('wallet')
+
+    // Map Kotak Bank to existing Primary Account (seeded in beforeEach)
+    const kotakBankSelect = page.getByLabel('Map account Kotak Bank')
+    await kotakBankSelect.selectOption({ label: 'Map to: Primary Account' })
+
+    const importBtn = page.getByRole('button', { name: /import 5 records/i })
+    await importBtn.click()
+
+    await expect(page.locator('text=Import Complete!')).toBeVisible({ timeout: 10000 })
+    await expect(page.locator('text=Successfully imported 5 transactions into your accounts.')).toBeVisible()
+    await expect(page.locator('text=Auto-created: 4 account(s)')).toBeVisible()
+
+    // Click Undo and verify reset
+    await page.getByRole('button', { name: /undo import/i }).click()
+    await expect(page.locator('text=Click to choose a file')).toBeVisible()
+  })
 })

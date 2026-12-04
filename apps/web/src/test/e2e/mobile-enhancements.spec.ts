@@ -67,7 +67,9 @@ test.describe('Mobile Enhancements & Split / SMS Flows', () => {
   }) => {
     await page.goto('/transactions/new?type=expense')
 
-    // Amount field suppresses native keyboard while keypad is active
+    // Built-in keypad starts collapsed (native decimal keyboard), expands on demand
+    await expect(page.getByTestId('tx-amount-input')).toHaveAttribute('inputmode', 'decimal')
+    await page.getByRole('button', { name: /show keypad/i }).click()
     await expect(page.getByTestId('tx-amount-input')).toHaveAttribute('inputmode', 'none')
 
     // Paste SMS / UPI modal fallback

@@ -1,4 +1,4 @@
-import type { AccountKind, CategoryKind, TransactionType } from '@sanchay/shared'
+import type { Account, AccountKind, CategoryKind, TransactionType } from '@sanchay/shared'
 import { db } from '../../../db/db'
 import { accountRepo } from '../../../db/repositories/accountRepo'
 import { categoryRepo, tagRepo, cleanEntityName } from '../../../db/repositories/categoryRepo'
@@ -27,6 +27,20 @@ export interface CsvParseResult {
   detectedMapping: CsvColumnMapping
 }
 
+export interface DetectedCsvAccount {
+  normKey: string
+  name: string
+  rowCount: number
+  currency: string
+  suggestedKind: AccountKind
+  matchedAccountId: string | null
+}
+
+export interface CsvAccountOverride {
+  targetAccountId: string // '__create__' or existing Account ID
+  createKind: AccountKind
+}
+
 export interface CsvImportSummary {
   batchId: string
   createdCount: number
@@ -35,10 +49,21 @@ export interface CsvImportSummary {
   createdTags: number
 }
 
+function detectCsvDelimiter(headerLine: string): ',' | ';' | '\t' {
+  const counts: Record<',' | ';' | '\t', number> = {
+    ',': (headerLine.match(/,/g) ?? []).length,
+    ';': (headerLine.match(/;/g) ?? []).length,
+    '\t': (headerLine.match(/\t/g) ?? []).length,
+  }
+  if (counts['\t'] > counts[','] && counts['\t'] >= counts[';']) return '\t'
+  if (counts[';'] > counts[',']) return ';'
+  return ','
+}
+
 /**
- * Splits a single CSV line following RFC 4180 quoting rules (supports commas & "" escapes).
+ * Splits a single CSV/TSV line following RFC 4180 quoting rules (supports delimiter & "" escapes).
  */
-export function parseCsvLine(line: string): string[] {
+export function parseCsvLine(line: string, delimiter: ',' | ';' | '\t' = ','): string[] {
   const cols: string[] = []
   let current = ''
   let inQuotes = false
@@ -58,7 +83,7 @@ export function parseCsvLine(line: string): string[] {
       }
     } else if (ch === '"') {
       inQuotes = true
-    } else if (ch === ',') {
+    } else if (ch === delimiter) {
       cols.push(current.trim())
       current = ''
     } else {
@@ -84,8 +109,9 @@ export function parseCsvText(rawText: string): CsvParseResult {
     }
   }
 
-  const headers = parseCsvLine(lines[0]!)
-  const rows = lines.slice(1).map((line) => parseCsvLine(line))
+  const delimiter = detectCsvDelimiter(lines[0]!)
+  const headers = parseCsvLine(lines[0]!, delimiter)
+  const rows = lines.slice(1).map((line) => parseCsvLine(line, delimiter))
   return {
     headers,
     rows,
@@ -100,23 +126,27 @@ export function detectCsvColumns(headers: string[]): CsvColumnMapping {
   }
 
   return {
-    dateCol: findCol(['date', 'occurred_on', 'transaction date', 'tx date']) || (headers.length > 0 ? '0' : ''),
+    dateCol: findCol(['date', 'occurred_on', 'transaction date', 'tx date', 'period']) || (headers.length > 0 ? '0' : ''),
     timeCol: findCol(['time', 'occurred_time']),
-    typeCol: findCol(['type', 'transaction type', 'tx type']),
-    amountCol: findCol(['amount', 'value', 'amount_minor']) || (headers.length > 1 ? '1' : ''),
+    typeCol: findCol(['type', 'transaction type', 'tx type', 'income/expense']),
+    amountCol: findCol(['amount', 'value', 'amount_minor', 'inr']) || (headers.length > 1 ? '1' : ''),
     currencyCol: findCol(['currency', 'curr']),
-    accountCol: findCol(['account', 'from account', 'source account']),
+    accountCol: findCol(['account', 'accounts', 'from account', 'source account', 'account name']),
     toAccountCol: findCol(['to account', 'to_account', 'destination account', 'dest account']),
     categoryCol: findCol(['category', 'cat']),
-    payeeCol: findCol(['payee', 'merchant', 'description', 'title']),
+    payeeCol: findCol(['payee', 'merchant', 'description', 'title', 'subcategory']),
     noteCol: findCol(['note', 'notes', 'memo', 'remarks']),
     tagCol: findCol(['tag', 'tags', 'label', 'labels']),
   }
 }
 
 export function normalizeCsvDate(raw: string, fallbackDate = todayLocal()): string {
-  const s = raw.trim()
+  const s = raw.trim().split(/\s+/)[0] ?? ''
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s
+  const ymdSlash = /^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/.exec(s)
+  if (ymdSlash) {
+    return `${ymdSlash[1]!}-${ymdSlash[2]!.padStart(2, '0')}-${ymdSlash[3]!.padStart(2, '0')}`
+  }
   const dmy = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(s)
   if (dmy) {
     const day = dmy[1]!.padStart(2, '0')
@@ -127,36 +157,91 @@ export function normalizeCsvDate(raw: string, fallbackDate = todayLocal()): stri
   return fallbackDate
 }
 
-export function normalizeCsvTime(raw: string): string | null {
-  const s = raw.trim()
-  if (!s) return null
-  const m = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(s)
-  if (!m) return null
-  const hh = parseInt(m[1]!, 10)
-  const mm = parseInt(m[2]!, 10)
-  if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return null
-  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`
+export function normalizeCsvTime(raw: string, rawDateWithTime?: string): string | null {
+  const candidates = [raw.trim(), rawDateWithTime?.trim().split(/\s+/).slice(1).join(' ') ?? '']
+  for (const s of candidates) {
+    if (!s) continue
+    const m12 = /^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)$/i.exec(s)
+    if (m12) {
+      let hh = parseInt(m12[1]!, 10)
+      const mm = parseInt(m12[2]!, 10)
+      const meridiem = m12[3]!.toUpperCase()
+      if (hh >= 1 && hh <= 12 && mm >= 0 && mm <= 59) {
+        if (meridiem === 'AM' && hh === 12) hh = 0
+        else if (meridiem === 'PM' && hh !== 12) hh += 12
+        return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`
+      }
+    }
+    const m24 = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(s)
+    if (m24) {
+      const hh = parseInt(m24[1]!, 10)
+      const mm = parseInt(m24[2]!, 10)
+      if (hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) {
+        return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`
+      }
+    }
+  }
+  return null
 }
 
 function normalizeCsvType(raw: string): TransactionType {
   const lower = raw.trim().toLowerCase()
-  if (lower === 'income' || lower === 'credit' || lower === 'cr') return 'income'
-  if (lower === 'transfer' || lower === 'trf') return 'transfer'
+  if (lower === 'income' || lower === 'credit' || lower === 'cr' || lower === 'transfer-in') return 'income'
+  if (lower === 'transfer' || lower === 'trf' || lower === 'transfer-out') return 'transfer'
   return 'expense'
 }
 
-function inferAccountKind(name: string, isCreditPaymentTarget = false): AccountKind {
-  const lower = name.toLowerCase()
-  if (lower.includes('paylater') || lower.includes('pay later') || lower.includes('simpl') || lower.includes('lazypay')) {
+export function inferAccountKind(name: string, isCreditPaymentTarget = false): AccountKind {
+  const lower = name.trim().toLowerCase()
+  if (
+    lower.includes('paylater') ||
+    lower.includes('pay later') ||
+    lower.includes('simpl') ||
+    lower.includes('lazypay') ||
+    /\bpl$/.test(lower)
+  ) {
     return 'pay_later'
   }
-  if (isCreditPaymentTarget || lower.includes('credit card') || lower.includes('card') || /\bcc\b/.test(lower)) {
+  if (
+    isCreditPaymentTarget ||
+    lower.includes('credit card') ||
+    /\bcc\b/.test(lower) ||
+    lower.includes('rupay') ||
+    lower.includes('visa') ||
+    lower.includes('mastercard') ||
+    lower.includes('amex') ||
+    lower.includes('diners') ||
+    lower.includes('coral') ||
+    lower.includes('sapphiro') ||
+    lower.includes('rubyx') ||
+    lower.includes('millennia') ||
+    lower.includes('regalia') ||
+    lower.includes('icici amazon') ||
+    lower.includes('amazon icici') ||
+    (lower.includes('card') && !lower.includes('gift card'))
+  ) {
     return 'credit_card'
   }
   if (lower.includes('cash')) return 'cash'
-  if (lower.includes('wallet') || lower.includes('paytm') || lower.includes('upi')) return 'wallet'
+  if (
+    lower.includes('wallet') ||
+    lower.includes('amazonpay') ||
+    lower.includes('amazon pay') ||
+    lower.includes('bajaj pay') ||
+    lower === 'cred' ||
+    lower.includes('cred ') ||
+    lower.includes('paytm') ||
+    lower.includes('phonepe') ||
+    lower.includes('mobikwik') ||
+    lower.includes('gift card') ||
+    lower.includes('upi')
+  ) {
+    return 'wallet'
+  }
   if (lower.includes('saving')) return 'savings'
-  if (lower.includes('invest') || lower.includes('demat') || lower.includes('mf')) return 'investment'
+  if (lower.includes('invest') || lower.includes('demat') || lower.includes('mutual') || /\bmf\b/.test(lower)) {
+    return 'investment'
+  }
   if (lower.includes('loan') || lower.includes('emi')) return 'loan'
   return 'bank'
 }
@@ -167,14 +252,124 @@ function colIndex(colStr: string): number | null {
   return Number.isNaN(parsed) || parsed < 0 ? null : parsed
 }
 
+/**
+ * Inspects all CSV rows to discover unique Source/Destination accounts,
+ * count their occurrences, infer accurate AccountKind across all rows
+ * (e.g. detecting CC targets even if first seen as expense), and match existing accounts.
+ */
+export function inspectCsvAccounts(params: {
+  rows: string[][]
+  mapping: CsvColumnMapping
+  existingAccounts: Account[]
+  baseCurrency: string
+}): { accounts: DetectedCsvAccount[]; hasBlankSourceAccountRows: boolean } {
+  const { rows, mapping, existingAccounts, baseCurrency } = params
+  const accIdx = colIndex(mapping.accountCol)
+  const toAccIdx = colIndex(mapping.toAccountCol)
+  const typeIdx = colIndex(mapping.typeCol)
+  const curIdx = colIndex(mapping.currencyCol)
+  const catIdx = colIndex(mapping.categoryCol)
+  const payeeIdx = colIndex(mapping.payeeCol)
+  const noteIdx = colIndex(mapping.noteCol)
+
+  const existingByNorm = new Map(
+    existingAccounts.filter((a) => !a.deletedAt).map((a) => [cleanEntityName(a.name).toLowerCase(), a]),
+  )
+
+  const map = new Map<
+    string,
+    {
+      name: string
+      rowCount: number
+      currency: string
+      isCreditTarget: boolean
+      isPayLaterTarget: boolean
+    }
+  >()
+
+  let hasBlankSourceAccountRows = false
+
+  const touch = (rawName: string, currency: string, creditTarget = false, payLaterTarget = false) => {
+    const cleaned = cleanEntityName(rawName)
+    if (!cleaned) return
+    const norm = cleaned.toLowerCase()
+    const prev = map.get(norm)
+    if (prev) {
+      prev.rowCount += 1
+      if (creditTarget) prev.isCreditTarget = true
+      if (payLaterTarget) prev.isPayLaterTarget = true
+      if (!prev.currency && currency) prev.currency = currency
+    } else {
+      map.set(norm, {
+        name: cleaned,
+        rowCount: 1,
+        currency: currency || baseCurrency,
+        isCreditTarget: creditTarget,
+        isPayLaterTarget: payLaterTarget,
+      })
+    }
+  }
+
+  for (const row of rows) {
+    const rawCurrency = curIdx !== null ? (row[curIdx] ?? '').trim().toUpperCase() : ''
+    const txType = typeIdx !== null ? normalizeCsvType(row[typeIdx] ?? '') : 'expense'
+    const cat = catIdx !== null ? cleanEntityName(row[catIdx] ?? '').toLowerCase() : ''
+    const payee = payeeIdx !== null ? cleanEntityName(row[payeeIdx] ?? '').toLowerCase() : ''
+    const note = noteIdx !== null ? (row[noteIdx] ?? '').trim().toLowerCase() : ''
+    const combinedContext = `${cat} ${payee} ${note}`
+
+    const rawAccount = accIdx !== null ? row[accIdx] ?? '' : ''
+    if (accIdx !== null && !cleanEntityName(rawAccount)) {
+      hasBlankSourceAccountRows = true
+    } else if (accIdx !== null) {
+      const sourceIsCredit =
+        combinedContext.includes('cc to savings') || combinedContext.includes('credit card')
+      touch(rawAccount, rawCurrency || baseCurrency, sourceIsCredit, false)
+    }
+
+    if (txType === 'transfer' && toAccIdx !== null) {
+      const rawTo = row[toAccIdx] ?? ''
+      if (cleanEntityName(rawTo)) {
+        const destIsCredit =
+          cat === 'cc bill' ||
+          combinedContext.includes('cc bill') ||
+          combinedContext.includes('credit card')
+        const destIsPayLater =
+          combinedContext.includes('pay later') || combinedContext.includes('paylater')
+        touch(rawTo, rawCurrency || baseCurrency, destIsCredit, destIsPayLater)
+      }
+    }
+  }
+
+  const accounts: DetectedCsvAccount[] = Array.from(map.entries())
+    .map(([normKey, info]) => {
+      const matched = existingByNorm.get(normKey)
+      const suggestedKind: AccountKind = info.isPayLaterTarget
+        ? 'pay_later'
+        : inferAccountKind(info.name, info.isCreditTarget)
+      return {
+        normKey,
+        name: info.name,
+        rowCount: info.rowCount,
+        currency: info.currency || baseCurrency,
+        suggestedKind,
+        matchedAccountId: matched?.id ?? null,
+      }
+    })
+    .sort((a, b) => b.rowCount - a.rowCount || a.name.localeCompare(b.name))
+
+  return { accounts, hasBlankSourceAccountRows }
+}
+
 export async function importCsvBatch(params: {
   rows: string[][]
   mapping: CsvColumnMapping
   userId: string
   baseCurrency: string
   fallbackAccountId?: string
+  accountOverrides?: Record<string, CsvAccountOverride>
 }): Promise<CsvImportSummary> {
-  const { rows, mapping, userId, baseCurrency, fallbackAccountId } = params
+  const { rows, mapping, userId, baseCurrency, fallbackAccountId, accountOverrides } = params
   const batchId = crypto.randomUUID()
   const fallbackToday = todayLocal()
 
@@ -201,6 +396,14 @@ export async function importCsvBatch(params: {
   }
 
   const existingAccounts = await db.accounts.filter((a) => !a.deletedAt).toArray()
+  const { accounts: inspectedAccounts } = inspectCsvAccounts({
+    rows,
+    mapping,
+    existingAccounts,
+    baseCurrency,
+  })
+  const suggestedKindByNorm = new Map(inspectedAccounts.map((item) => [item.normKey, item.suggestedKind]))
+
   const accountByNorm = new Map(existingAccounts.map((a) => [cleanEntityName(a.name).toLowerCase(), a]))
   const accountById = new Map(existingAccounts.map((a) => [a.id, a]))
 
@@ -216,13 +419,35 @@ export async function importCsvBatch(params: {
     const cleaned = cleanEntityName(rawName)
     if (!cleaned) return undefined
     const norm = cleaned.toLowerCase()
-    const found = accountByNorm.get(norm)
-    if (found) return found
+
+    // Explicit per-CSV-account user mapping takes top priority
+    const override = accountOverrides?.[norm]
+    if (override && override.targetAccountId && override.targetAccountId !== '__create__') {
+      const explicitTarget = accountById.get(override.targetAccountId)
+      if (explicitTarget) return explicitTarget
+    }
+
+    // Check existing or already-resolved accounts (unless user explicitly requested a new create override)
+    if (!override || override.targetAccountId !== '__create__') {
+      const found = accountByNorm.get(norm)
+      if (found) return found
+    } else {
+      // Even under __create__, reuse if already created earlier inside this import batch
+      const alreadyCreated = accountByNorm.get(norm)
+      if (alreadyCreated && !existingAccounts.some((e) => e.id === alreadyCreated.id)) {
+        return alreadyCreated
+      }
+    }
+
+    const chosenKind: AccountKind =
+      override?.createKind ??
+      suggestedKindByNorm.get(norm) ??
+      inferAccountKind(cleaned, isCreditTarget)
 
     const created = await accountRepo.create({
       userId,
       name: cleaned,
-      kind: inferAccountKind(cleaned, isCreditTarget),
+      kind: chosenKind,
       currency: currency || baseCurrency,
       openingBalanceMinor: 0,
       openingDate: earliestDate,
@@ -252,7 +477,7 @@ export async function importCsvBatch(params: {
   for (const row of rows) {
     const rawDate = dIdx !== null ? row[dIdx] ?? '' : ''
     const occurredOn = normalizeCsvDate(rawDate, fallbackToday)
-    const occurredTime = tmIdx !== null ? normalizeCsvTime(row[tmIdx] ?? '') : null
+    const occurredTime = tmIdx !== null ? normalizeCsvTime(row[tmIdx] ?? '', rawDate) : normalizeCsvTime('', rawDate)
     const rawType = tIdx !== null ? row[tIdx] ?? '' : 'expense'
     let txType: TransactionType = normalizeCsvType(rawType)
     const rawAmount = aIdx !== null ? row[aIdx] ?? '0' : '0'

@@ -94,7 +94,7 @@ export default function TransactionEditorScreen() {
   const [payee, setPayee] = useState('')
   const [note, setNote] = useState('')
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([])
-  const [showKeypad, setShowKeypad] = useState(true)
+  const [showKeypad, setShowKeypad] = useState(false)
   const [isNoteExpanded, setIsNoteExpanded] = useState(false)
   const [budgetWarning, setBudgetWarning] = useState<string | null>(null)
 
@@ -799,10 +799,11 @@ export default function TransactionEditorScreen() {
               <button
                 type="button"
                 onClick={() => setShowKeypad(!showKeypad)}
-                className="flex items-center gap-1 text-primary hover:underline font-medium"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-border bg-surface hover:bg-surface-overlay text-xs font-medium text-primary transition-colors"
               >
-                <Calculator size={14} />
+                <Calculator size={13} />
                 <span>{showKeypad ? t('transactions.hideKeypad', 'Hide Keypad') : t('transactions.showKeypad', 'Show Keypad')}</span>
+                {showKeypad ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
               </button>
             </div>
 

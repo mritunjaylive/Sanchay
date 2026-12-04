@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../../db/db'
@@ -10,10 +10,13 @@ import { Upload, CheckCircle2, RotateCcw, FileText, Database as DbIcon, AlertTri
 import { parseMmbak, importMmbakBatch, undoImportBatch, type MmbakParseResult } from '../services/mmbakParser'
 import {
   parseCsvText,
+  inspectCsvAccounts,
   importCsvBatch,
+  type CsvAccountOverride,
   type CsvColumnMapping,
   type CsvImportSummary,
 } from '../services/csvImporter'
+import type { AccountKind } from '@sanchay/shared'
 import { prefetchSqlWasm } from '../services/wasmLoader'
 import {
   parseEncryptedBackup,
@@ -46,6 +49,7 @@ export default function ImportScreen() {
     tagCol: '',
   })
   const [targetAccountId, setTargetAccountId] = useState('')
+  const [accountOverrides, setAccountOverrides] = useState<Record<string, CsvAccountOverride>>({})
   const [isImportingCsv, setIsImportingCsv] = useState(false)
   const [csvSummary, setCsvSummary] = useState<CsvImportSummary | null>(null)
 
@@ -140,6 +144,7 @@ export default function ImportScreen() {
         setHeaders(parsed.headers)
         setRows(parsed.rows)
         setCsvMapping(parsed.detectedMapping)
+        setAccountOverrides({})
         setTargetAccountId(parsed.detectedMapping.accountCol !== '' ? '__auto__' : '')
       }
     }
@@ -163,6 +168,18 @@ export default function ImportScreen() {
     }
   }
 
+  const csvAccountAnalysis = useMemo(() => {
+    if (rows.length === 0 || csvMapping.accountCol === '') {
+      return { accounts: [], hasBlankSourceAccountRows: false }
+    }
+    return inspectCsvAccounts({
+      rows,
+      mapping: csvMapping,
+      existingAccounts: accounts ?? [],
+      baseCurrency,
+    })
+  }, [rows, csvMapping, accounts, baseCurrency])
+
   // Execute CSV Import
   const handleCsvImport = async () => {
     const hasAccountColumn = csvMapping.accountCol !== ''
@@ -177,6 +194,7 @@ export default function ImportScreen() {
         userId: user.id,
         baseCurrency,
         fallbackAccountId: targetAccountId,
+        accountOverrides,
       })
 
       setCsvSummary(summary)
@@ -397,20 +415,38 @@ export default function ImportScreen() {
 
           {/* CSV Column Mapping Form */}
           {activeTab === 'csv' && headers.length > 0 && (
-            <Card className="p-5 space-y-4">
-              <CardTitle className="text-base">Map CSV Columns</CardTitle>
+            <Card className="p-5 space-y-5">
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <CardTitle className="text-base">Map CSV Columns</CardTitle>
+                {csvMapping.accountCol !== '' && csvAccountAnalysis.accounts.length > 0 && (
+                  <Badge variant="primary">
+                    Multi-Account Mode · {csvAccountAnalysis.accounts.length} accounts detected
+                  </Badge>
+                )}
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <Select
-                  label={t('import.targetAccount', 'Target Account')}
-                  value={targetAccountId}
-                  onChange={(e) => setTargetAccountId(e.target.value)}
-                  options={[
-                    ...(csvMapping.accountCol !== ''
-                      ? [{ value: '__auto__', label: t('import.autoFromColumn', 'Auto-match / create from Account column') }]
-                      : [{ value: '', label: '-- Select Destination Account --' }]),
-                    ...(accounts?.map((a) => ({ value: a.id, label: a.name })) ?? []),
-                  ]}
-                />
+                {csvMapping.accountCol === '' ? (
+                  <Select
+                    label={t('import.targetAccount', 'Target Account')}
+                    value={targetAccountId}
+                    onChange={(e) => setTargetAccountId(e.target.value)}
+                    options={[
+                      { value: '', label: '-- Select Destination Account --' },
+                      ...(accounts?.map((a) => ({ value: a.id, label: a.name })) ?? []),
+                    ]}
+                  />
+                ) : csvAccountAnalysis.hasBlankSourceAccountRows ? (
+                  <Select
+                    label={t('import.fallbackBlankAccount', 'Fallback for Blank Account Rows')}
+                    value={targetAccountId}
+                    onChange={(e) => setTargetAccountId(e.target.value)}
+                    options={[
+                      { value: '__auto__', label: '-- Skip rows with blank Account --' },
+                      ...(accounts?.map((a) => ({ value: a.id, label: a.name })) ?? []),
+                    ]}
+                  />
+                ) : null}
                 <Select
                   label="Date Column"
                   value={csvMapping.dateCol}
@@ -505,6 +541,106 @@ export default function ImportScreen() {
                   ]}
                 />
               </div>
+
+              {/* Multi-Account Mapping Section (when CSV has an Account column) */}
+              {csvMapping.accountCol !== '' && csvAccountAnalysis.accounts.length > 0 && (
+                <div className="pt-4 border-t border-border space-y-3">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div>
+                      <span className="text-xs font-bold text-text uppercase tracking-wider block">
+                        Account Mapping ({csvAccountAnalysis.accounts.length} CSV accounts)
+                      </span>
+                      <span className="text-[11px] text-text-muted">
+                        Each transaction routes to its matched account, or auto-creates a new account with the selected type.
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="divide-y divide-border/60 border border-border rounded-xl overflow-hidden bg-surface">
+                    {csvAccountAnalysis.accounts.map((item) => {
+                      const override = accountOverrides[item.normKey]
+                      const effectiveTarget =
+                        override?.targetAccountId ?? (item.matchedAccountId || '__create__')
+                      const effectiveKind: AccountKind =
+                        override?.createKind ?? item.suggestedKind
+
+                      return (
+                        <div
+                          key={item.normKey}
+                          className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-xs font-semibold text-text truncate">
+                                {item.name}
+                              </span>
+                              <Badge variant="neutral" size="sm" className="text-[10px] font-mono">
+                                {item.currency}
+                              </Badge>
+                              <span className="text-[11px] text-text-muted">
+                                {item.rowCount} {item.rowCount === 1 ? 'row' : 'rows'}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
+                            <Select
+                              aria-label={`Map account ${item.name}`}
+                              value={effectiveTarget}
+                              onChange={(e) => {
+                                const nextTarget = e.target.value
+                                setAccountOverrides((prev) => ({
+                                  ...prev,
+                                  [item.normKey]: {
+                                    targetAccountId: nextTarget,
+                                    createKind: effectiveKind,
+                                  },
+                                }))
+                              }}
+                              options={[
+                                { value: '__create__', label: `+ Auto-create "${item.name}"` },
+                                ...(accounts?.map((a) => ({
+                                  value: a.id,
+                                  label: `Map to: ${a.name}`,
+                                })) ?? []),
+                              ]}
+                              className="w-48 sm:w-52"
+                            />
+
+                            {effectiveTarget === '__create__' && (
+                              <Select
+                                aria-label={`Account type for ${item.name}`}
+                                value={effectiveKind}
+                                onChange={(e) => {
+                                  const nextKind = e.target.value as AccountKind
+                                  setAccountOverrides((prev) => ({
+                                    ...prev,
+                                    [item.normKey]: {
+                                      targetAccountId: '__create__',
+                                      createKind: nextKind,
+                                    },
+                                  }))
+                                }}
+                                options={[
+                                  { value: 'bank', label: 'Bank' },
+                                  { value: 'credit_card', label: 'Credit Card' },
+                                  { value: 'cash', label: 'Cash' },
+                                  { value: 'wallet', label: 'Digital Wallet' },
+                                  { value: 'pay_later', label: 'PayLater' },
+                                  { value: 'savings', label: 'Savings' },
+                                  { value: 'investment', label: 'Investment' },
+                                  { value: 'loan', label: 'Loan' },
+                                ]}
+                                className="w-36"
+                              />
+                            )}
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
 
               {/* Preview table (first 5 rows) */}
               <div className="pt-4 border-t border-border">

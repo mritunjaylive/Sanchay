@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto'
 import { db } from '../../../db/db'
 import { accountRepo } from '../../../db/repositories/accountRepo'
 import { cleanEntityName } from '../../../db/repositories/categoryRepo'
-import { parseCsvText, importCsvBatch } from '../services/csvImporter'
+import { parseCsvText, inspectCsvAccounts, importCsvBatch } from '../services/csvImporter'
 import { calculatePeriodSummary } from '../../../domain/reports'
 
 const USER_ID = '11111111-1111-7111-8111-111111111111'
@@ -87,5 +87,88 @@ describe('Full Multi-Account CSV Importer', () => {
     const report = calculatePeriodSummary(allTxs, '2024-09-01', '2024-10-31')
     expect(report.expenseMinor).toBe(45050)
     expect(report.incomeMinor).toBe(7500000)
+  })
+
+  it('inspects all rows before inferring account kinds and honors accountOverrides on import', async () => {
+    const existingBank = await accountRepo.create({
+      userId: USER_ID,
+      name: 'Primary Bank',
+      kind: 'bank',
+      currency: 'INR',
+      openingBalanceMinor: 0,
+      openingDate: '2024-01-01',
+      icon: null,
+      color: null,
+      sortOrder: 0,
+      archivedAt: null,
+      excludeFromNetWorth: false,
+      creditLimitMinor: null,
+      statementDay: null,
+      dueDay: null,
+      note: null,
+    })
+
+    const csv = [
+      'Date,Time,Type,Amount,Currency,Account,To Account,Category,Payee,Note,Tag',
+      '2026-09-01,09:30 AM,Expense,250,INR,Kotak Rupay,,Food,Cafe,Coffee,morning',
+      '2026-09-02,10:00 AM,Transfer,250,INR,Kotak Bank,Kotak Rupay,CC Bill,,Card repayment,bill',
+      '2026-09-03,11:15 AM,Expense,1200,INR,ICICI PL,,Shopping,Store,Pay later order,',
+      '2026-09-04,01:00 PM,Expense,400,INR,Bajaj Pay,,Recharge,Mobile,Wallet pay,',
+      '2026-09-05,03:45 PM,Expense,5000,INR,Investments,,Mutual Fund,SIP,Monthly SIP,',
+      '2026-09-06,06:20 PM,Expense,150,INR,Cash,,Groceries,Market,Veggies,',
+    ].join('\n')
+
+    const parsed = parseCsvText(csv)
+    const inspection = inspectCsvAccounts({
+      rows: parsed.rows,
+      mapping: parsed.detectedMapping,
+      existingAccounts: [existingBank],
+      baseCurrency: 'INR',
+    })
+
+    expect(inspection.hasBlankSourceAccountRows).toBe(false)
+    const byName = new Map(inspection.accounts.map((a) => [a.name, a]))
+    expect(byName.get('Kotak Rupay')?.suggestedKind).toBe('credit_card')
+    expect(byName.get('ICICI PL')?.suggestedKind).toBe('pay_later')
+    expect(byName.get('Bajaj Pay')?.suggestedKind).toBe('wallet')
+    expect(byName.get('Investments')?.suggestedKind).toBe('investment')
+    expect(byName.get('Cash')?.suggestedKind).toBe('cash')
+    expect(byName.get('Kotak Bank')?.suggestedKind).toBe('bank')
+
+    const summary = await importCsvBatch({
+      rows: parsed.rows,
+      mapping: parsed.detectedMapping,
+      userId: 'user-1',
+      baseCurrency: 'INR',
+      accountOverrides: {
+        [byName.get('Kotak Bank')!.normKey]: {
+          targetAccountId: existingBank.id,
+          createKind: 'bank',
+        },
+        [byName.get('Investments')!.normKey]: {
+          targetAccountId: '__create__',
+          createKind: 'savings',
+        },
+      },
+    })
+
+    expect(summary.createdCount).toBe(6)
+    expect(summary.createdAccounts).toBe(5)
+
+    const allAccounts = await db.accounts.filter((a) => !a.deletedAt).toArray()
+    expect(allAccounts).toHaveLength(6)
+    const findAcc = (name: string) => allAccounts.find((a) => cleanEntityName(a.name) === cleanEntityName(name))!
+    expect(findAcc('Kotak Rupay').kind).toBe('credit_card')
+    expect(findAcc('ICICI PL').kind).toBe('pay_later')
+    expect(findAcc('Bajaj Pay').kind).toBe('wallet')
+    expect(findAcc('Investments').kind).toBe('savings')
+    expect(findAcc('Cash').kind).toBe('cash')
+
+    const allTxs = await db.transactions.filter((tx) => !tx.deletedAt).toArray()
+    const transfer = allTxs.find((tx) => tx.type === 'transfer')!
+    expect(transfer.accountId).toBe(existingBank.id)
+    expect(transfer.toAccountId).toBe(findAcc('Kotak Rupay').id)
+    expect(allTxs.filter((tx) => tx.accountId === findAcc('Kotak Rupay').id)).toHaveLength(1)
+    expect(allTxs.filter((tx) => tx.accountId === findAcc('ICICI PL').id)).toHaveLength(1)
   })
 })
