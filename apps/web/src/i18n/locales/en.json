@@ -127,6 +127,7 @@
     "adjustment": "Adjustment",
     "amount": "Amount",
     "date": "Date",
+    "dateTime": "Date & Time",
     "time": "Time",
     "account": "Account",
     "toAccount": "To account",
@@ -189,6 +190,7 @@
     "adjustment": "Adjustment",
     "amount": "Amount",
     "date": "Date",
+    "dateTime": "Date & Time",
     "time": "Time",
     "account": "Account",
     "category": "Category",
@@ -224,7 +226,9 @@
     "addSplitLine": "Add Split Category",
     "splitMinRows": "Add at least 2 split lines",
     "splitInvalidRow": "Each split needs a category and amount > 0",
-    "splitRemainingMustBeZero": "Split amounts must equal total transaction amount"
+    "splitRemainingMustBeZero": "Split amounts must equal total transaction amount",
+    "destinationAmount": "Destination Amount ({{currency}})",
+    "autoConvertedPlaceholder": "Auto-converted if left blank"
   },
   "account": {
     "kinds": {
@@ -235,6 +239,7 @@
       "investment": "Investment",
       "other_asset": "Other asset",
       "credit_card": "Credit card",
+      "pay_later": "PayLater",
       "loan": "Loan",
       "other_liability": "Other liability"
     },
@@ -254,8 +259,8 @@
     "accountName": "Account Name",
     "accountKind": "Account Type",
     "creditLimit": "Credit Limit",
-    "statementDay": "Statement Day (1–28)",
-    "paymentDueDay": "Due Day (1–28)",
+    "statementDay": "Statement Day (1–31)",
+    "paymentDueDay": "Due Day (1–31)",
     "utilization": "Utilization",
     "deleteConfirm": "Are you sure you want to delete this account?",
     "accountNotFound": "Account not found",
@@ -417,6 +422,7 @@
       "savings": "Savings Account",
       "investment": "Investment",
       "credit_card": "Credit Card",
+      "pay_later": "PayLater",
       "loan": "Loan",
       "other_asset": "Other Asset",
       "other_liability": "Other Liability"
@@ -434,9 +440,19 @@
     "noLiabilities": "No credit cards or debt accounts",
     "editAccount": "Edit Account",
     "accountKind": "Account Type",
-    "paymentDueDay": "Due Day (1–28)",
+    "statementDay": "Statement Day (1–31)",
+    "paymentDueDay": "Due Day (1–31)",
     "totalAssets": "Assets",
-    "totalLiabilities": "Liabilities"
+    "totalLiabilities": "Liabilities",
+    "openingOutstanding": "Opening Outstanding / Used Balance",
+    "payLaterDetails": "PayLater Details",
+    "creditCardDetails": "Credit Card Details",
+    "dueDayShort": "Due Day",
+    "duesBilled": "Dues (Billed)",
+    "dueLabel": "Due",
+    "outstandingUsed": "Outstanding Balance (Used)",
+    "limitLabel": "Limit",
+    "availableCreditLabel": "Available Credit"
   },
   "settings": {
     "title": "Settings",

@@ -8,6 +8,8 @@ import { transactionRepo } from '../../../db/repositories/transactionRepo'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { useToastStore } from '../../../ui/Toast'
+import { todayLocal } from '../../../domain/dates'
+import { minorToDecimalString } from '../../../lib/money'
 import { formatDayLabel } from '../../../lib/formatDayLabel'
 import {
   Page,
@@ -73,13 +75,17 @@ export default function TransactionListScreen() {
   const [isSelectMode, setIsSelectMode] = useState(false)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
 
-  const todayStr = useMemo(() => new Date().toISOString().substring(0, 10), [])
+  const todayStr = useMemo(() => todayLocal(), [])
 
   // Reactive DB queries
-  const transactions = useLiveQuery(
-    () => db.transactions.filter((tx) => !tx.deletedAt).reverse().sortBy('occurredOn'),
-    [],
-  )
+  const transactions = useLiveQuery(async () => {
+    const list = await db.transactions.filter((tx) => !tx.deletedAt).toArray()
+    return list.sort((a, b) => {
+      const dateCmp = b.occurredOn.localeCompare(a.occurredOn)
+      if (dateCmp !== 0) return dateCmp
+      return (b.occurredTime ?? '').localeCompare(a.occurredTime ?? '') || b.createdAt.localeCompare(a.createdAt)
+    })
+  }, [])
   const accounts = useLiveQuery(() => db.accounts.filter((a) => !a.deletedAt).toArray(), [])
   const categories = useLiveQuery(() => db.categories.filter((c) => !c.deletedAt).toArray(), [])
 
@@ -173,7 +179,7 @@ export default function TransactionListScreen() {
       }
       group.items.push(tx)
 
-      const amount = tx.amountMinor
+      const amount = tx.baseAmountMinor ?? tx.amountMinor
       if (tx.type === 'income') group.dayIncomeMinor += amount
       else if (tx.type === 'expense') group.dayExpenseMinor += amount
     }
@@ -349,6 +355,7 @@ export default function TransactionListScreen() {
 
     const headers = [
       'Date',
+      'Time',
       'Type',
       'Amount',
       'Currency',
@@ -358,17 +365,21 @@ export default function TransactionListScreen() {
       'Payee',
       'Note',
     ]
-    const rows = filtered.map((tx) => [
-      tx.occurredOn,
-      tx.type,
-      (tx.amountMinor / 100).toFixed(2),
-      accountMap.get(tx.accountId)?.currency ?? baseCurrency,
-      accountMap.get(tx.accountId)?.name ?? '',
-      tx.toAccountId ? accountMap.get(tx.toAccountId)?.name ?? '' : '',
-      tx.categoryId ? categoryMap.get(tx.categoryId)?.name ?? '' : '',
-      `"${(tx.payee ?? '').replace(/"/g, '""')}"`,
-      `"${(tx.note ?? '').replace(/"/g, '""')}"`,
-    ])
+    const rows = filtered.map((tx) => {
+      const txCurr = accountMap.get(tx.accountId)?.currency ?? baseCurrency
+      return [
+        tx.occurredOn,
+        tx.occurredTime ?? '',
+        tx.type,
+        minorToDecimalString(tx.amountMinor, txCurr),
+        txCurr,
+        accountMap.get(tx.accountId)?.name ?? '',
+        tx.toAccountId ? accountMap.get(tx.toAccountId)?.name ?? '' : '',
+        tx.categoryId ? categoryMap.get(tx.categoryId)?.name ?? '' : '',
+        `"${(tx.payee ?? '').replace(/"/g, '""')}"`,
+        `"${(tx.note ?? '').replace(/"/g, '""')}"`,
+      ]
+    })
 
     const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n')
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
@@ -447,7 +458,7 @@ export default function TransactionListScreen() {
       />
 
       {/* Sticky Search & Filter Bar */}
-      <div className="sticky top-14 z-10 bg-surface/95 backdrop-blur-md pt-1 pb-3 space-y-2.5 -mx-4 px-4 sm:-mx-6 sm:px-6">
+      <div className="sticky top-0 z-10 bg-surface/95 backdrop-blur-md pt-1 pb-3 space-y-2.5 -mx-4 px-4 sm:-mx-6 sm:px-6">
         <div className="flex items-center gap-2">
           <Input
             placeholder={t('transactions.searchPlaceholder', 'Search payee, note, category…')}
@@ -515,7 +526,7 @@ export default function TransactionListScreen() {
 
       {/* Bulk actions banner */}
       {isSelectMode && (
-        <div className="sticky top-32 z-20 p-3 bg-primary/10 border border-primary/20 backdrop-blur-md rounded-2xl flex items-center justify-between text-sm shadow-sm animate-in fade-in slide-in-from-top-2 duration-150">
+        <div className="sticky top-[4.5rem] z-20 p-3 bg-primary/10 border border-primary/20 backdrop-blur-md rounded-2xl flex items-center justify-between text-sm shadow-sm animate-in fade-in slide-in-from-top-2 duration-150">
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -574,9 +585,9 @@ export default function TransactionListScreen() {
         <div ref={listContainerRef} className="relative">
           {/* Sticky current-day summary header when scrolled inside #main-content */}
           {activeStickyGroup && (
-            <div className="sticky top-[7.5rem] z-10 -mx-1 px-4 py-1.5 mb-1 rounded-xl bg-surface-elevated/95 backdrop-blur-md border border-border/60 shadow-xs flex items-center justify-between text-xs pointer-events-none">
+            <div className="sticky top-[4.25rem] z-10 -mx-1 px-4 py-1.5 mb-1 rounded-xl bg-surface-elevated/95 backdrop-blur-md border border-border/60 shadow-xs flex items-center justify-between text-xs pointer-events-none">
               <span className="font-bold text-text">
-                {formatDayLabel(activeStickyGroup.date, todayStr)}
+                {formatDayLabel(activeStickyGroup.date, locale)}
               </span>
               <div className="flex items-center gap-3 font-semibold">
                 {activeStickyGroup.dayIncomeMinor > 0 && (
@@ -634,7 +645,7 @@ export default function TransactionListScreen() {
                       }
                     >
                       <span className="font-bold text-text">
-                        {formatDayLabel(item.date, todayStr)}
+                        {formatDayLabel(item.date, locale)}
                       </span>
                       <div className="flex items-center gap-3 font-semibold">
                         {item.dayIncomeMinor > 0 && (

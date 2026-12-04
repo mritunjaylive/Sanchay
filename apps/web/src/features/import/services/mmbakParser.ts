@@ -26,6 +26,7 @@ import { db } from '../../../db/db'
 import { transactionRepo } from '../../../db/repositories/transactionRepo'
 import { accountRepo } from '../../../db/repositories/accountRepo'
 import { categoryRepo } from '../../../db/repositories/categoryRepo'
+import { todayLocal } from '../../../domain/dates'
 
 export interface ParsedMmbakTransaction {
   sourceId: string
@@ -492,7 +493,7 @@ export async function importMmbakBatch(
         kind: 'general',
         currency: acc.currency || baseCurrency,
         openingBalanceMinor: 0,
-        openingDate: new Date().toISOString().substring(0, 10),
+        openingDate: todayLocal(),
         creditLimitMinor: null,
         statementDay: null,
         dueDay: null,
@@ -542,7 +543,7 @@ export async function importMmbakBatch(
         kind: 'general',
         currency: tx.currency || baseCurrency,
         openingBalanceMinor: 0,
-        openingDate: new Date().toISOString().substring(0, 10),
+        openingDate: todayLocal(),
         creditLimitMinor: null,
         statementDay: null,
         dueDay: null,
@@ -567,7 +568,7 @@ export async function importMmbakBatch(
           kind: 'general',
           currency: tx.currency || baseCurrency,
           openingBalanceMinor: 0,
-          openingDate: new Date().toISOString().substring(0, 10),
+          openingDate: todayLocal(),
           creditLimitMinor: null,
           statementDay: null,
           dueDay: null,

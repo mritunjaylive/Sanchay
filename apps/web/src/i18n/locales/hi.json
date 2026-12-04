@@ -142,6 +142,7 @@
     "adjustment": "समायोजन",
     "amount": "राशि",
     "date": "तारीख",
+    "dateTime": "तारीख और समय",
     "time": "समय",
     "account": "खाता",
     "toAccount": "को खाता",
@@ -204,6 +205,7 @@
     "adjustment": "समायोजन",
     "amount": "राशि",
     "date": "तारीख",
+    "dateTime": "तारीख और समय",
     "time": "समय",
     "account": "खाता",
     "category": "श्रेणी",
@@ -239,7 +241,9 @@
     "addSplitLine": "विभाजन श्रेणी जोड़ें",
     "splitMinRows": "कम से कम 2 विभाजन पंक्तियाँ जोड़ें",
     "splitInvalidRow": "प्रत्येक विभाजन के लिए श्रेणी और 0 से अधिक राशि आवश्यक है",
-    "splitRemainingMustBeZero": "विभाजित राशियों का योग कुल लेन-देन राशि के बराबर होना चाहिए"
+    "splitRemainingMustBeZero": "विभाजित राशियों का योग कुल लेन-देन राशि के बराबर होना चाहिए",
+    "destinationAmount": "गंतव्य राशि ({{currency}})",
+    "autoConvertedPlaceholder": "खाली छोड़ने पर स्वतः परिवर्तित"
   },
   "account": {
     "kinds": {
@@ -250,6 +254,7 @@
       "investment": "निवेश",
       "other_asset": "अन्य संपत्ति",
       "credit_card": "क्रेडिट कार्ड",
+      "pay_later": "पे-लेटर",
       "loan": "ऋण (लोन)",
       "other_liability": "अन्य देनदारी"
     },
@@ -269,8 +274,8 @@
     "accountName": "खाता नाम",
     "accountKind": "खाता प्रकार",
     "creditLimit": "क्रेडिट सीमा",
-    "statementDay": "विवरण दिन (1–28)",
-    "paymentDueDay": "देय दिन (1–28)",
+    "statementDay": "विवरण दिन (1–31)",
+    "paymentDueDay": "देय दिन (1–31)",
     "utilization": "उपयोग",
     "deleteConfirm": "क्या आप वाकई इस खाते को हटाना चाहते हैं?",
     "accountNotFound": "खाता नहीं मिला",
@@ -417,6 +422,7 @@
       "savings": "बचत खाता",
       "investment": "निवेश",
       "credit_card": "क्रेडिट कार्ड",
+      "pay_later": "पे-लेटर",
       "loan": "ऋण (लोन)",
       "other_asset": "अन्य संपत्ति",
       "other_liability": "अन्य देनदारी"
@@ -434,9 +440,19 @@
     "noLiabilities": "कोई क्रेडिट कार्ड या ऋण खाता नहीं है",
     "editAccount": "खाता संपादित करें",
     "accountKind": "खाते का प्रकार",
-    "paymentDueDay": "देय दिन (1–28)",
+    "statementDay": "विवरण दिन (1–31)",
+    "paymentDueDay": "देय दिन (1–31)",
     "totalAssets": "कुल संपत्ति",
-    "totalLiabilities": "देनदारियां"
+    "totalLiabilities": "देनदारियां",
+    "openingOutstanding": "प्रारंभिक बकाया / उपयोग किया गया शेष",
+    "payLaterDetails": "पे-लेटर विवरण",
+    "creditCardDetails": "क्रेडिट कार्ड विवरण",
+    "dueDayShort": "देय दिन",
+    "duesBilled": "देय राशि (बिल)",
+    "dueLabel": "देय",
+    "outstandingUsed": "बकाया शेष (उपयोग)",
+    "limitLabel": "सीमा",
+    "availableCreditLabel": "उपलब्ध क्रेडिट"
   },
   "settings": {
     "title": "सेटिंग्स",

@@ -11,6 +11,7 @@ export const AccountKind = {
   INVESTMENT: 'investment',
   OTHER_ASSET: 'other_asset',
   CREDIT_CARD: 'credit_card',
+  PAY_LATER: 'pay_later',
   LOAN: 'loan',
   OTHER_LIABILITY: 'other_liability',
 } as const
@@ -18,7 +19,7 @@ export type AccountKind = (typeof AccountKind)[keyof typeof AccountKind]
 
 export const ACCOUNT_KINDS: AccountKind[] = Object.values(AccountKind)
 export const ASSET_KINDS: AccountKind[] = ['cash', 'bank', 'wallet', 'savings', 'investment', 'other_asset']
-export const LIABILITY_KINDS: AccountKind[] = ['credit_card', 'loan', 'other_liability']
+export const LIABILITY_KINDS: AccountKind[] = ['credit_card', 'pay_later', 'loan', 'other_liability']
 
 export const TransactionType = {
   INCOME: 'income',

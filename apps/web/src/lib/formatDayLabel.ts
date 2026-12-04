@@ -1,4 +1,5 @@
 import i18n from '../i18n/i18n'
+import { subtractOneDay, todayLocal } from '../domain/dates'
 
 /**
  * Formats a calendar date string (YYYY-MM-DD) into a friendly label:
@@ -7,12 +8,8 @@ import i18n from '../i18n/i18n'
 export function formatDayLabel(dateStr: string, customLocale?: string): string {
   if (!dateStr) return ''
 
-  const today = new Date()
-  const todayStr = today.toISOString().substring(0, 10)
-
-  const yesterday = new Date(today)
-  yesterday.setDate(yesterday.getDate() - 1)
-  const yesterdayStr = yesterday.toISOString().substring(0, 10)
+  const todayStr = todayLocal()
+  const yesterdayStr = subtractOneDay(todayStr)
 
   const currentLang = customLocale || i18n.resolvedLanguage || i18n.language || 'en'
   const isHindi = currentLang.startsWith('hi')

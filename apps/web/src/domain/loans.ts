@@ -191,11 +191,12 @@ export function recordEmiTransactions(
   }
 
   const params = paramsOrTerms as RecordEmiParams
+  const isLent = params.terms.direction === 'lent'
   const principalTx = {
     userId: params.userId,
     type: 'transfer' as const,
-    accountId: params.payingAccountId,
-    toAccountId: params.loanAccount.id,
+    accountId: isLent ? params.loanAccount.id : params.payingAccountId,
+    toAccountId: isLent ? params.payingAccountId : params.loanAccount.id,
     amountMinor: params.principalMinor,
     toAmountMinor: params.principalMinor,
     baseAmountMinor: params.principalMinor,
@@ -204,7 +205,7 @@ export function recordEmiTransactions(
     occurredTime: null,
     categoryId: null,
     payee: `Loan EMI #${params.installmentNumber} Principal`,
-    note: `EMI payment for ${params.loanAccount.name}`,
+    note: `${isLent ? 'EMI receipt' : 'EMI payment'} for ${params.loanAccount.name}`,
     paymentMethod: null,
     adjustmentSign: null,
     recurringRuleId: null,
@@ -214,7 +215,7 @@ export function recordEmiTransactions(
 
   const interestTx = {
     userId: params.userId,
-    type: 'expense' as const,
+    type: (isLent ? 'income' : 'expense') as 'income' | 'expense',
     accountId: params.payingAccountId,
     toAccountId: null,
     amountMinor: params.interestMinor,

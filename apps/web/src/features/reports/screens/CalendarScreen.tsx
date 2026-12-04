@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { db } from '../../../db/db'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { calculateDailyTotals } from '../../../domain/reports'
-import { addOneMonth, subtractOneMonth } from '../../../domain/dates'
+import { addOneMonth, subtractOneMonth, todayLocal } from '../../../domain/dates'
 import { occurrences } from '../../../domain/recurrence'
 import { formatMoney } from '../../../lib/money'
 import {
@@ -25,7 +25,7 @@ export default function CalendarScreen() {
   const navigate = useNavigate()
   const { baseCurrency, locale } = useSettingsStore()
 
-  const todayStr = new Date().toISOString().substring(0, 10)
+  const todayStr = todayLocal()
   const [currentMonth, setCurrentMonth] = useState(todayStr.substring(0, 7)) // YYYY-MM
   const [selectedDate, setSelectedDate] = useState<string>(todayStr)
 

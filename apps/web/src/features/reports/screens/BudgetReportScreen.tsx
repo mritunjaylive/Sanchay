@@ -15,7 +15,7 @@ import { db } from '../../../db/db'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { calculateBudgetStatus, getEffectiveBudget } from '../../../domain/budgets'
-import { addOneMonth, subtractOneMonth } from '../../../domain/dates'
+import { addOneMonth, subtractOneMonth, todayLocal } from '../../../domain/dates'
 import { formatMoney } from '../../../lib/money'
 import {
   Page,
@@ -37,7 +37,7 @@ export default function BudgetReportScreen() {
   const monthStartDay = useAuthStore((s) => s.profile?.monthStartDay) ?? 1
   const [viewMode, setViewMode] = useState<'visual' | 'table'>('visual')
 
-  const todayStr = new Date().toISOString().substring(0, 10)
+  const todayStr = todayLocal()
   const [currentMonth, setCurrentMonth] = useState(todayStr.substring(0, 7))
 
   const allBudgets = useLiveQuery(() => db.budgets.filter((b) => !b.deletedAt).toArray(), [])

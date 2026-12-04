@@ -8,6 +8,7 @@ import { categoryRepo } from '../../../db/repositories/categoryRepo'
 import { profileRepo } from '../../../db/repositories/profileRepo'
 import { requestPersistentStorage } from '../../../db/db'
 import { db } from '../../../db/db'
+import { todayLocal } from '../../../domain/dates'
 import { parseAmountToMinor } from '../../../lib/money'
 import {
   Globe,
@@ -67,7 +68,7 @@ export default function OnboardingScreen() {
           kind: accountKind,
           currency: baseCurrency,
           openingBalanceMinor: openingMinor,
-          openingDate: new Date().toISOString().substring(0, 10),
+          openingDate: todayLocal(),
           creditLimitMinor: null,
           statementDay: null,
           dueDay: null,

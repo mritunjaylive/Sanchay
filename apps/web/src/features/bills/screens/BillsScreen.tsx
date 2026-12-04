@@ -7,7 +7,8 @@ import { transactionRepo } from '../../../db/repositories/transactionRepo'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { occurrences } from '../../../domain/recurrence'
-import { addOneMonth } from '../../../domain/dates'
+import { addOneMonth, todayLocal } from '../../../domain/dates'
+import { fxService } from '../../fx/services/fxService'
 import { uuidv5 } from '../../../lib/ids'
 import { formatDayLabel } from '../../../lib/formatDayLabel'
 import { formatMoney, parseAmountToMinor } from '../../../lib/money'
@@ -49,19 +50,20 @@ export default function BillsScreen() {
   const [activeTab, setActiveTab] = useState<'upcoming' | 'rules'>('upcoming')
   const [isModalOpen, setIsModalOpen] = useState(false)
 
+  const todayStr = useMemo(() => todayLocal(), [])
+  const next30DaysStr = useMemo(() => addOneMonth(todayStr), [todayStr])
+
   // Form fields
   const [title, setTitle] = useState('')
   const [type, setType] = useState<TransactionType>('expense')
   const [amountStr, setAmountStr] = useState('')
   const [accountId, setAccountId] = useState('')
+  const [toAccountId, setToAccountId] = useState('')
   const [categoryId, setCategoryId] = useState('')
   const [freq, setFreq] = useState<RecurringFreq>('monthly')
   const [interval, setInterval] = useState('1')
   const [mode, setMode] = useState<RecurringMode>('remind_only')
-  const [startDate, setStartDate] = useState(new Date().toISOString().substring(0, 10))
-
-  const todayStr = useMemo(() => new Date().toISOString().substring(0, 10), [])
-  const next30DaysStr = useMemo(() => addOneMonth(todayStr), [todayStr])
+  const [startDate, setStartDate] = useState(todayStr)
 
   // DB queries
   const rules = useLiveQuery(() => db.recurringRules.filter((r) => !r.deletedAt).toArray(), [])
@@ -155,6 +157,25 @@ export default function BillsScreen() {
     if (!user) return
 
     const deterministicId = await uuidv5(rule.id, occurrenceDate)
+    const ruleAccount = accountMap.get(rule.accountId)
+    const ruleCurrency = ruleAccount?.currency ?? baseCurrency
+    const { baseAmountMinor, rateUsed } = await fxService.convert(
+      amountMinor,
+      ruleCurrency,
+      baseCurrency,
+      occurrenceDate,
+    )
+
+    let toAmountMinor: number | null = null
+    if (rule.type === 'transfer') {
+      const destAccount = rule.toAccountId ? accountMap.get(rule.toAccountId) : undefined
+      if (destAccount && destAccount.currency !== ruleCurrency) {
+        const conv = await fxService.convert(amountMinor, ruleCurrency, destAccount.currency, occurrenceDate)
+        toAmountMinor = conv.baseAmountMinor
+      } else {
+        toAmountMinor = amountMinor
+      }
+    }
 
     await transactionRepo.create({
       id: deterministicId,
@@ -163,9 +184,9 @@ export default function BillsScreen() {
       accountId: rule.accountId,
       toAccountId: rule.toAccountId ?? null,
       amountMinor,
-      toAmountMinor: rule.type === 'transfer' ? amountMinor : null,
-      baseAmountMinor: amountMinor,
-      fxRate: '1',
+      toAmountMinor,
+      baseAmountMinor,
+      fxRate: rateUsed,
       occurredOn: occurrenceDate,
       occurredTime: null,
       categoryId: rule.categoryId,
@@ -192,11 +213,26 @@ export default function BillsScreen() {
     })
   }
 
+  const openCreateModal = () => {
+    const firstId = accounts && accounts.length > 0 ? accounts[0]!.id : ''
+    const resolvedAccountId = accountId || firstId
+    if (!accountId && firstId) {
+      setAccountId(firstId)
+    }
+    if (!toAccountId && accounts && accounts.length > 1) {
+      const other = accounts.find((a) => a.id !== resolvedAccountId)
+      if (other) setToAccountId(other.id)
+    }
+    setIsModalOpen(true)
+  }
+
   const handleSaveRule = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!user || !title.trim() || !amountStr.trim() || !accountId) return
+    if (type === 'transfer' && (!toAccountId || toAccountId === accountId)) return
 
-    const amountMinor = parseAmountToMinor(amountStr, baseCurrency)
+    const ruleAccount = accountMap.get(accountId)
+    const amountMinor = parseAmountToMinor(amountStr, ruleAccount?.currency ?? baseCurrency)
     const intervalNum = parseInt(interval, 10) || 1
 
     await recurringRepo.createRule({
@@ -204,9 +240,9 @@ export default function BillsScreen() {
       title: title.trim(),
       type: type as 'income' | 'expense' | 'transfer',
       accountId,
-      toAccountId: null,
+      toAccountId: type === 'transfer' ? toAccountId || null : null,
       amountMinor,
-      categoryId: categoryId || null,
+      categoryId: type === 'transfer' ? null : categoryId || null,
       payee: title.trim(),
       note: null,
       freq,
@@ -253,12 +289,7 @@ export default function BillsScreen() {
             variant="primary"
             size="sm"
             leftIcon={<Plus size={16} />}
-            onClick={() => {
-              if (accounts && accounts.length > 0 && !accountId) {
-                setAccountId(accounts[0]!.id)
-              }
-              setIsModalOpen(true)
-            }}
+            onClick={openCreateModal}
           >
             Add Recurring Rule
           </Button>
@@ -284,7 +315,7 @@ export default function BillsScreen() {
             title="No upcoming bills"
             description="You don't have any bills or recurring payments due in the next 30 days."
             actionLabel="Add Recurring Rule"
-            onAction={() => setIsModalOpen(true)}
+            onAction={openCreateModal}
           />
         ) : (
           <div className="space-y-6">
@@ -315,7 +346,7 @@ export default function BillsScreen() {
                           <div className="min-w-0">
                             <h4 className="font-bold text-sm text-text truncate">{rule.title}</h4>
                             <p className="text-xs text-danger font-semibold mt-0.5">
-                              Due {formatDayLabel(occurrenceDate, todayStr)} • Overdue
+                              Due {formatDayLabel(occurrenceDate, locale)} • Overdue
                             </p>
                             <span className="text-[11px] text-text-muted">
                               {account?.name}
@@ -384,7 +415,7 @@ export default function BillsScreen() {
                           <div className="min-w-0">
                             <h4 className="font-bold text-sm text-text truncate">{rule.title}</h4>
                             <p className="text-xs text-text-muted mt-0.5">
-                              Due {formatDayLabel(occurrenceDate, todayStr)} • {account?.name}
+                              Due {formatDayLabel(occurrenceDate, locale)} • {account?.name}
                             </p>
                           </div>
                         </div>
@@ -433,7 +464,7 @@ export default function BillsScreen() {
             title="No recurring rules"
             description="Create recurring rules for rent, subscriptions, or salaries to automate tracking."
             actionLabel="Add Recurring Rule"
-            onAction={() => setIsModalOpen(true)}
+            onAction={openCreateModal}
           />
         ) : (
           <div className="space-y-3">
@@ -529,18 +560,32 @@ export default function BillsScreen() {
               value={accountId}
               onChange={(e) => setAccountId(e.target.value)}
               required
-              options={accounts?.map((a) => ({ value: a.id, label: a.name })) ?? []}
+              options={accounts?.map((a) => ({ value: a.id, label: `${a.name} (${a.currency})` })) ?? []}
             />
 
-            <Select
-              label={t('transaction.category', 'Category')}
-              value={categoryId}
-              onChange={(e) => setCategoryId(e.target.value)}
-              options={[
-                { value: '', label: '-- None --' },
-                ...uniqueRelevantCategories.map((c) => ({ value: c.id, label: c.name })),
-              ]}
-            />
+            {type === 'transfer' ? (
+              <Select
+                label={t('transactions.toAccount', 'To Account')}
+                value={toAccountId}
+                onChange={(e) => setToAccountId(e.target.value)}
+                required
+                options={
+                  accounts
+                    ?.filter((a) => a.id !== accountId)
+                    .map((a) => ({ value: a.id, label: `${a.name} (${a.currency})` })) ?? []
+                }
+              />
+            ) : (
+              <Select
+                label={t('transaction.category', 'Category')}
+                value={categoryId}
+                onChange={(e) => setCategoryId(e.target.value)}
+                options={[
+                  { value: '', label: '-- None --' },
+                  ...uniqueRelevantCategories.map((c) => ({ value: c.id, label: c.name })),
+                ]}
+              />
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-3">

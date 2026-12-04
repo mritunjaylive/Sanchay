@@ -6,7 +6,7 @@ import { db } from '../../../db/db'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { calculateCategoryBreakdown } from '../../../domain/reports'
-import { periodFor, addOneMonth, subtractOneMonth } from '../../../domain/dates'
+import { periodForLabel, addOneMonth, subtractOneMonth, todayLocal } from '../../../domain/dates'
 import { formatMoney } from '../../../lib/money'
 import {
   Page,
@@ -42,13 +42,13 @@ export default function CategoriesScreen() {
   const { baseCurrency, locale } = useSettingsStore()
   const monthStartDay = useAuthStore((s) => s.profile?.monthStartDay) ?? 1
 
-  const todayStr = new Date().toISOString().substring(0, 10)
+  const todayStr = todayLocal()
   const [currentMonth, setCurrentMonth] = useState(todayStr.substring(0, 7))
   const [kind, setKind] = useState<'expense' | 'income'>('expense')
   const [viewMode, setViewMode] = useState<'visual' | 'table'>('visual')
 
   const { start, end } = useMemo(() => {
-    return periodFor(`${currentMonth}-01`, monthStartDay)
+    return periodForLabel(currentMonth, monthStartDay)
   }, [currentMonth, monthStartDay])
 
   const transactions = useLiveQuery(() => db.transactions.filter((tx) => !tx.deletedAt).toArray(), [])

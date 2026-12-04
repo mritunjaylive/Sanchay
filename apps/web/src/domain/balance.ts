@@ -5,8 +5,7 @@
  *
  * @see Sanchay_spec.md section 10.1
  */
-import type { Transaction } from '@sanchay/shared'
-import type { Account } from '@sanchay/shared'
+import { LIABILITY_KINDS, type Account, type Transaction } from '@sanchay/shared'
 
 /**
  * Calculate the current balance of an account.
@@ -75,8 +74,9 @@ export function netWorth(
   accounts: Account[],
   allTransactions: Transaction[],
   getBaseAmount: (minor: number, currency: string) => number,
+  asOfDate?: string,
 ): { assets: number; liabilities: number; netWorth: number } {
-  const LIABILITY_KINDS = new Set(['credit_card', 'loan', 'other_liability'])
+  const liabilityKindSet = new Set<string>(LIABILITY_KINDS)
   let assets = 0
   let liabilities = 0
 
@@ -88,15 +88,20 @@ export function netWorth(
     const txs = allTransactions.filter(
       (tx) => tx.accountId === account.id || tx.toAccountId === account.id,
     )
-    const balance = accountBalance(account, txs)
+    const balance = asOfDate ? balanceOn(account, txs, asOfDate) : accountBalance(account, txs)
     const baseBalance = getBaseAmount(balance, account.currency)
 
-    if (LIABILITY_KINDS.has(account.kind)) {
-      liabilities += baseBalance
+    if (liabilityKindSet.has(account.kind)) {
+      if (baseBalance < 0) {
+        liabilities += -baseBalance
+      } else {
+        // Overpayment on a credit card / liability acts as an asset credit
+        assets += baseBalance
+      }
     } else {
       assets += baseBalance
     }
   }
 
-  return { assets, liabilities, netWorth: assets + liabilities }
+  return { assets, liabilities, netWorth: assets - liabilities }
 }

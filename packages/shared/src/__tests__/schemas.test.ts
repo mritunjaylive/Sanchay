@@ -58,6 +58,9 @@ describe('@sanchay/shared — Schema Validation & Business Rules', () => {
 
       const result = accountSchema.safeParse(valid)
       expect(result.success).toBe(true)
+
+      const payLaterResult = accountSchema.safeParse({ ...valid, kind: 'pay_later' })
+      expect(payLaterResult.success).toBe(true)
     })
   })
 

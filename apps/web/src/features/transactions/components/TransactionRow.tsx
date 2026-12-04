@@ -84,6 +84,10 @@ export function TransactionRow({
     subtitleParts.push(category.name)
   }
 
+  if (transaction.occurredTime) {
+    subtitleParts.push(transaction.occurredTime)
+  }
+
   if (transaction.note?.trim()) {
     subtitleParts.push(transaction.note.trim())
   }
@@ -196,7 +200,7 @@ export function TransactionRow({
 
   return (
     <div
-      data-swipe-row="true"
+      data-swipe-row={swipeEnabled ? 'true' : undefined}
       className={cn('relative overflow-hidden rounded-xl', className)}
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}

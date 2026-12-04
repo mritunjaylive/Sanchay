@@ -6,8 +6,8 @@ import { budgetRepo } from '../../../db/repositories/budgetRepo'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { calculateBudgetStatus, getEffectiveBudget } from '../../../domain/budgets'
-import { addOneMonth, subtractOneMonth, periodFor } from '../../../domain/dates'
-import { formatMoney, parseAmountToMinor } from '../../../lib/money'
+import { addOneMonth, subtractOneMonth, periodForLabel, todayLocal, daysBetween } from '../../../domain/dates'
+import { formatMoney, parseAmountToMinor, minorToDecimalString } from '../../../lib/money'
 import {
   Page,
   PageHeader,
@@ -41,7 +41,7 @@ export default function BudgetsScreen() {
   const { baseCurrency, locale } = useSettingsStore()
   const monthStartDay = useAuthStore((s) => s.profile?.monthStartDay) ?? 1
 
-  const todayStr = useMemo(() => new Date().toISOString().substring(0, 10), [])
+  const todayStr = useMemo(() => todayLocal(), [])
   const [currentMonth, setCurrentMonth] = useState(() => todayStr.substring(0, 7)) // YYYY-MM
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingBudget, setEditingBudget] = useState<Budget | null>(null)
@@ -135,11 +135,8 @@ export default function BudgetsScreen() {
     const percentUsed = totalBudgetMinor > 0 ? Math.round((totalSpentMinor / totalBudgetMinor) * 100) : 0
 
     // Days left in current period
-    const { end: monthEnd } = periodFor(`${currentMonth}-01`, monthStartDay)
-    const today = new Date(todayStr)
-    const end = new Date(monthEnd)
-    const diffTime = end.getTime() - today.getTime()
-    const daysLeft = Math.max(1, Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1)
+    const { end: monthEnd } = periodForLabel(currentMonth, monthStartDay)
+    const daysLeft = Math.max(1, daysBetween(todayStr, monthEnd) + 1)
     const dailyMinor = Math.round(remainingMinor / daysLeft)
 
     return {
@@ -164,7 +161,7 @@ export default function BudgetsScreen() {
   const handleEdit = (budget: Budget) => {
     setEditingBudget(budget)
     setSelectedCategory(budget.categoryId ?? 'overall')
-    setAmountStr((budget.amountMinor / 100).toString())
+    setAmountStr(minorToDecimalString(budget.amountMinor, baseCurrency))
     setRollover(budget.rollover)
     setThresholdPercent((budget.alertThresholds?.[0] ?? 80).toString())
     setIsModalOpen(true)

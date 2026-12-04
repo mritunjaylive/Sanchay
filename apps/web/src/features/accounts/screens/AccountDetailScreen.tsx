@@ -7,9 +7,11 @@ import { accountRepo } from '../../../db/repositories/accountRepo'
 import { transactionRepo } from '../../../db/repositories/transactionRepo'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { accountBalance, balanceOn } from '../../../domain/balance'
+import { subtractOneDay, todayLocal } from '../../../domain/dates'
 import { getCreditCardSummary } from '../../../domain/creditCards'
+import { fxService } from '../../fx/services/fxService'
 import { formatDayLabel } from '../../../lib/formatDayLabel'
-import { formatMoney, parseAmountToMinor } from '../../../lib/money'
+import { formatMoney, minorToDecimalString, parseAmountToMinor } from '../../../lib/money'
 import {
   Page,
   PageHeader,
@@ -35,6 +37,7 @@ import {
   CreditCard,
   Building,
   Plus,
+  Pencil,
 } from 'lucide-react'
 import type { Transaction, Account, Category } from '@sanchay/shared'
 
@@ -48,7 +51,14 @@ export default function AccountDetailScreen() {
   const [actualBalanceStr, setActualBalanceStr] = useState('')
   const [reconcileNote, setReconcileNote] = useState('')
 
-  const todayStr = useMemo(() => new Date().toISOString().substring(0, 10), [])
+  const [isEditOpen, setIsEditOpen] = useState(false)
+  const [editName, setEditName] = useState('')
+  const [editCreditLimitStr, setEditCreditLimitStr] = useState('')
+  const [editStatementDay, setEditStatementDay] = useState('')
+  const [editDueDay, setEditDueDay] = useState('')
+  const [editExcludeNetWorth, setEditExcludeNetWorth] = useState(false)
+
+  const todayStr = todayLocal()
 
   const account = useLiveQuery(() => (id ? db.accounts.get(id) : undefined), [id])
   const categories = useLiveQuery(() => db.categories.filter((c) => !c.deletedAt).toArray(), [])
@@ -78,14 +88,13 @@ export default function AccountDetailScreen() {
   // 30-day balance history for Sparkline
   const last30Days = useMemo(() => {
     const dates: string[] = []
-    const d = new Date()
-    for (let i = 29; i >= 0; i--) {
-      const cur = new Date(d)
-      cur.setDate(d.getDate() - i)
-      dates.push(cur.toISOString().substring(0, 10))
+    let cursor = todayStr
+    for (let i = 0; i < 30; i++) {
+      dates.unshift(cursor)
+      cursor = subtractOneDay(cursor)
     }
     return dates
-  }, [])
+  }, [todayStr])
 
   const sparklineData = useMemo(() => {
     if (!account || !transactions) return []
@@ -135,8 +144,38 @@ export default function AccountDetailScreen() {
   }
 
   const currentBalance = transactions ? accountBalance(account, transactions) : account.openingBalanceMinor
-  const isCreditCard = account.kind === 'credit_card'
-  const cardSummary = isCreditCard && transactions ? getCreditCardSummary(account, transactions) : null
+  const isCreditCard = account.kind === 'credit_card' || account.kind === 'pay_later'
+  const cardSummary = isCreditCard && transactions ? getCreditCardSummary(account, transactions, todayStr) : null
+
+  const openEditModal = () => {
+    setEditName(account.name)
+    setEditCreditLimitStr(
+      account.creditLimitMinor ? minorToDecimalString(account.creditLimitMinor, account.currency) : '',
+    )
+    setEditStatementDay(account.statementDay ? String(account.statementDay) : '')
+    setEditDueDay(account.dueDay ? String(account.dueDay) : '')
+    setEditExcludeNetWorth(Boolean(account.excludeFromNetWorth))
+    setIsEditOpen(true)
+  }
+
+  const handleEditSave = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!editName.trim()) return
+
+    const creditLimitMinor = editCreditLimitStr.trim()
+      ? parseAmountToMinor(editCreditLimitStr, account.currency)
+      : null
+
+    await accountRepo.update(account.id, {
+      name: editName.trim(),
+      creditLimitMinor,
+      statementDay: editStatementDay ? parseInt(editStatementDay, 10) : null,
+      dueDay: editDueDay ? parseInt(editDueDay, 10) : null,
+      excludeFromNetWorth: editExcludeNetWorth,
+    })
+
+    setIsEditOpen(false)
+  }
 
   const handleReconcile = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -148,6 +187,12 @@ export default function AccountDetailScreen() {
     if (diffMinor !== 0) {
       const sign = diffMinor > 0 ? '+' : '-'
       const amountMinor = Math.abs(diffMinor)
+      const { baseAmountMinor, rateUsed } = await fxService.convert(
+        amountMinor,
+        account.currency,
+        baseCurrency,
+        todayStr,
+      )
 
       await transactionRepo.create({
         userId: account.userId,
@@ -156,9 +201,9 @@ export default function AccountDetailScreen() {
         toAccountId: null,
         amountMinor,
         toAmountMinor: null,
-        baseAmountMinor: amountMinor,
-        fxRate: '1',
-        occurredOn: new Date().toISOString().substring(0, 10),
+        baseAmountMinor,
+        fxRate: rateUsed,
+        occurredOn: todayStr,
         occurredTime: null,
         categoryId: null,
         payee: t('transactions.reconciliationAdjustment', 'Balance Reconciliation'),
@@ -206,13 +251,21 @@ export default function AccountDetailScreen() {
         }
         backTo="/accounts"
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <Button
+              variant="outline"
+              size="sm"
+              leftIcon={<Pencil size={15} />}
+              onClick={openEditModal}
+            >
+              {t('common.edit', 'Edit')}
+            </Button>
             <Button
               variant="outline"
               size="sm"
               leftIcon={<SlidersHorizontal size={15} />}
               onClick={() => {
-                setActualBalanceStr((currentBalance / 100).toString())
+                setActualBalanceStr(minorToDecimalString(currentBalance, account.currency))
                 setIsReconcileOpen(true)
               }}
             >
@@ -243,13 +296,15 @@ export default function AccountDetailScreen() {
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div>
             <span className="text-xs font-semibold uppercase tracking-wider text-text-muted block">
-              {t('accounts.currentBalance', 'Current Balance')}
+              {isCreditCard
+                ? t('accounts.outstandingUsed', 'Outstanding Balance (Used)')
+                : t('accounts.currentBalance', 'Current Balance')}
             </span>
             <div className="mt-1">
               <Amount
-                minor={currentBalance}
+                minor={isCreditCard && cardSummary ? cardSummary.owedMinor : currentBalance}
                 currency={account.currency}
-                tone={currentBalance < 0 ? 'danger' : 'neutral'}
+                tone={!isCreditCard && currentBalance < 0 ? 'danger' : 'neutral'}
                 showSign={false}
                 size="display"
                 className="font-extrabold text-text"
@@ -272,35 +327,74 @@ export default function AccountDetailScreen() {
           )}
         </div>
 
-        {/* Credit Card Specific Progress & Dates */}
+        {/* Credit Card / PayLater 2-Column Breakdown, Progress & Dates */}
         {isCreditCard && cardSummary && (
-          <div className="mt-6 pt-5 border-t border-border/40 space-y-3">
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-text-muted">
-                Limit: {formatMoney(cardSummary.creditLimitMinor ?? 0, account.currency, locale)}
-              </span>
-              <span className="font-semibold text-text">
-                Available: {formatMoney(cardSummary.availableCreditMinor ?? 0, account.currency, locale)}
-              </span>
+          <div className="mt-6 pt-5 border-t border-border/40 space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <span className="text-xs text-text-muted block">
+                  {t('accounts.duesBilled', 'Dues (Billed)')}
+                </span>
+                <Amount
+                  minor={cardSummary.statementAmountDueMinor}
+                  currency={account.currency}
+                  tone={cardSummary.statementAmountDueMinor > 0 ? 'danger' : 'neutral'}
+                  showSign={false}
+                  size="lg"
+                  className="font-bold block mt-0.5"
+                />
+                {cardSummary.paymentDueDate && (
+                  <span className="text-[11px] text-text-muted block mt-0.5">
+                    {t('accounts.dueLabel', 'Due')}: {cardSummary.paymentDueDate}
+                  </span>
+                )}
+              </div>
+              <div>
+                <span className="text-xs text-text-muted block">
+                  {t('accounts.outstandingUsed', 'Outstanding Balance (Used)')}
+                </span>
+                <Amount
+                  minor={cardSummary.owedMinor}
+                  currency={account.currency}
+                  tone="neutral"
+                  showSign={false}
+                  size="lg"
+                  className="font-bold block mt-0.5"
+                />
+              </div>
             </div>
 
-            <ProgressBar
-              value={cardSummary.utilizationPercent ?? 0}
-              max={100}
-              tone={
-                (cardSummary.utilizationPercent ?? 0) > 80
-                  ? 'danger'
-                  : (cardSummary.utilizationPercent ?? 0) > 50
-                  ? 'warning'
-                  : 'primary'
-              }
-              showLabel={true}
-            />
+            {cardSummary.creditLimitMinor !== null && (
+              <>
+                <ProgressBar
+                  value={cardSummary.utilizationPercent ?? 0}
+                  max={100}
+                  tone={
+                    (cardSummary.utilizationPercent ?? 0) > 80
+                      ? 'danger'
+                      : (cardSummary.utilizationPercent ?? 0) > 50
+                      ? 'warning'
+                      : 'primary'
+                  }
+                  showLabel={true}
+                />
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-text-muted">
+                    {t('accounts.limitLabel', 'Limit')}:{' '}
+                    {formatMoney(cardSummary.creditLimitMinor, account.currency, locale)}
+                  </span>
+                  <span className="font-semibold text-text">
+                    {t('accounts.availableCreditLabel', 'Available Credit')}:{' '}
+                    {formatMoney(cardSummary.availableCreditMinor ?? 0, account.currency, locale)}
+                  </span>
+                </div>
+              </>
+            )}
 
             {(account.statementDay || account.dueDay) && (
               <div className="flex gap-4 pt-1 text-xs text-text-muted">
-                {account.statementDay && <span>Statement day: {account.statementDay}th</span>}
-                {account.dueDay && <span>Payment due: {account.dueDay}th</span>}
+                {account.statementDay && <span>Statement day: {account.statementDay}</span>}
+                {account.dueDay && <span>Payment due: {account.dueDay}</span>}
               </div>
             )}
           </div>
@@ -317,7 +411,7 @@ export default function AccountDetailScreen() {
             variant="primary"
             size="sm"
             leftIcon={<Plus size={16} />}
-            onClick={() => navigate(`/transactions/new?type=expense`)}
+            onClick={() => navigate(`/transactions/new?type=expense&accountId=${account.id}`)}
           >
             {t('transactions.addTransaction', 'Add')}
           </Button>
@@ -329,14 +423,14 @@ export default function AccountDetailScreen() {
             title="No transactions recorded"
             description="Transactions linked to this account will show up here."
             actionLabel={t('transactions.addTransaction', 'Add Transaction')}
-            onAction={() => navigate('/transactions/new')}
+            onAction={() => navigate(`/transactions/new?type=expense&accountId=${account.id}`)}
           />
         ) : (
           <div className="space-y-4">
             {groupedByDay.map(({ date, items }) => (
               <Card key={date} className="p-0 overflow-hidden rounded-2xl border-border/60">
                 <div className="px-4 py-2 bg-surface-elevated/90 border-b border-border/40 text-xs font-bold text-text">
-                  {formatDayLabel(date, todayStr)}
+                  {formatDayLabel(date, locale)}
                 </div>
                 <div className="divide-y divide-border/30 p-1">
                   {items.map((tx) => (
@@ -395,6 +489,80 @@ export default function AccountDetailScreen() {
             </Button>
             <Button type="submit" variant="primary" className="flex-1">
               {t('accounts.reconcile', 'Reconcile')}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Edit Account Modal */}
+      <Modal
+        isOpen={isEditOpen}
+        onClose={() => setIsEditOpen(false)}
+        title={t('accounts.editAccount', 'Edit Account')}
+      >
+        <form onSubmit={handleEditSave} className="space-y-4 py-1">
+          <Input
+            label={t('accounts.accountName', 'Account Name')}
+            value={editName}
+            onChange={(e) => setEditName(e.target.value)}
+            required
+          />
+
+          {isCreditCard && (
+            <div className="p-3 bg-surface-overlay/50 rounded-xl space-y-3 border border-border/40">
+              <Input
+                type="text"
+                inputMode="decimal"
+                label={t('accounts.creditLimit', 'Credit Limit')}
+                placeholder="e.g. 100000"
+                value={editCreditLimitStr}
+                onChange={(e) => setEditCreditLimitStr(e.target.value)}
+              />
+              <div className="grid grid-cols-2 gap-3">
+                <Input
+                  type="number"
+                  min="1"
+                  max="31"
+                  label={t('accounts.statementDay', 'Statement Day (1–31)')}
+                  value={editStatementDay}
+                  onChange={(e) => setEditStatementDay(e.target.value)}
+                />
+                <Input
+                  type="number"
+                  min="1"
+                  max="31"
+                  label={t('accounts.paymentDueDay', 'Due Day (1–31)')}
+                  value={editDueDay}
+                  onChange={(e) => setEditDueDay(e.target.value)}
+                />
+              </div>
+            </div>
+          )}
+
+          <div className="flex items-center gap-2 pt-1">
+            <input
+              type="checkbox"
+              id="editExcludeNetWorth"
+              checked={editExcludeNetWorth}
+              onChange={(e) => setEditExcludeNetWorth(e.target.checked)}
+              className="w-4 h-4 rounded border-border text-primary focus:ring-primary"
+            />
+            <label htmlFor="editExcludeNetWorth" className="text-xs font-medium text-text cursor-pointer">
+              {t('account.excludeFromNetWorth', 'Exclude from net worth')}
+            </label>
+          </div>
+
+          <div className="flex items-center gap-3 pt-3 border-t border-border">
+            <Button
+              type="button"
+              variant="outline"
+              className="flex-1"
+              onClick={() => setIsEditOpen(false)}
+            >
+              {t('common.cancel', 'Cancel')}
+            </Button>
+            <Button type="submit" variant="primary" className="flex-1">
+              {t('common.save', 'Save')}
             </Button>
           </div>
         </form>

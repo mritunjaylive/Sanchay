@@ -146,6 +146,8 @@ export async function seedTransactions(
       const anyWindow = window as unknown as { __SANCHAY_DB__?: { transactions: { bulkPut: (items: unknown[]) => Promise<void> } } }
       if (!anyWindow.__SANCHAY_DB__) return
 
+      const now = new Date()
+      const localToday = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
       const formatted = txs.map((t, i) => ({
         id: t.id || `tx-${i + 1}`,
         userId,
@@ -156,7 +158,7 @@ export async function seedTransactions(
         toAmountMinor: t.toAmountMinor ?? null,
         baseAmountMinor: t.baseAmountMinor ?? t.amountMinor,
         fxRate: t.fxRate ?? '1',
-        occurredOn: t.occurredOn || new Date().toISOString().substring(0, 10),
+        occurredOn: t.occurredOn || localToday,
         occurredTime: t.occurredTime ?? null,
         categoryId: t.categoryId ?? null,
         payee: t.payee ?? null,

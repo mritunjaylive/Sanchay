@@ -210,6 +210,21 @@ describe('credit card fixes', () => {
     ]
     expect(getCreditCardSummary(acc, txs, '2026-10-10').statementAmountDueMinor).toBe(1000)
   })
+
+  it('supports pay_later accounts with due days up to 31 cleanly', () => {
+    const payLater = {
+      id: 'pl1',
+      kind: 'pay_later',
+      openingBalanceMinor: -5000,
+      openingDate: '2026-01-01',
+      statementDay: 31,
+      dueDay: 31,
+      creditLimitMinor: 25000,
+    } as unknown as Account
+    const summary = getCreditCardSummary(payLater, [], '2026-02-15')
+    expect(summary.owedMinor).toBe(5000)
+    expect(summary.availableCreditMinor).toBe(20000)
+  })
 })
 
 describe('loan fixes', () => {
@@ -256,6 +271,23 @@ describe('loan fixes', () => {
   it('recordEmiTransactions does not fall back to installment 1 when out of range', () => {
     expect(recordEmiTransactions(terms(), 99)).toEqual({ principalMinor: 0, interestMinor: 0, totalMinor: 0 })
   })
+
+  it('recordEmiTransactions flips cashflow direction when direction is lent', () => {
+    const { principalTx, interestTx } = recordEmiTransactions({
+      userId: 'u1',
+      loanAccount: { id: 'loan-1', name: 'Friend Loan' },
+      payingAccountId: 'bank-1',
+      terms: terms({ direction: 'lent' }),
+      installmentNumber: 1,
+      principalMinor: 10000,
+      interestMinor: 500,
+      occurredOn: '2026-02-05',
+    })
+    expect(principalTx.accountId).toBe('loan-1')
+    expect(principalTx.toAccountId).toBe('bank-1')
+    expect(interestTx.type).toBe('income')
+    expect(interestTx.accountId).toBe('bank-1')
+  })
 })
 
 describe('balance fixes', () => {
@@ -280,6 +312,21 @@ describe('balance fixes', () => {
     const deleted = { ...acc, id: 'a2', deletedAt: '2026-04-01T00:00:00Z' } as Account
     const r = netWorth([acc, deleted], [], (m) => m)
     expect(r.assets).toBe(5000)
+  })
+
+  it('netWorth deducts positive liabilities (including pay_later), handles overpayments, and respects asOfDate', () => {
+    const cc = { ...acc, id: 'cc1', kind: 'credit_card', openingBalanceMinor: -2000 } as Account
+    const pl = { ...acc, id: 'pl1', kind: 'pay_later', openingBalanceMinor: -1000 } as Account
+    const overpaid = { ...acc, id: 'cc2', kind: 'credit_card', openingBalanceMinor: 300 } as Account
+
+    const r = netWorth([acc, cc, pl, overpaid], [], (m) => m)
+    expect(r.assets).toBe(5300)
+    expect(r.liabilities).toBe(3000)
+    expect(r.netWorth).toBe(2300)
+
+    // Before openingDate (2026-03-01), accounts do not appear in historical netWorth
+    const historical = netWorth([acc, cc, pl], [], (m) => m, '2026-02-28')
+    expect(historical).toEqual({ assets: 0, liabilities: 0, netWorth: 0 })
   })
 })
 

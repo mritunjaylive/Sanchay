@@ -6,6 +6,7 @@ import { transactionRepo } from '../../../db/repositories/transactionRepo'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { parseAmountToMinor, formatMoney } from '../../../lib/money'
+import { todayLocal } from '../../../domain/dates'
 import { Page, PageHeader, Card, CardTitle, Button, Select, Badge, Modal, Input, toast } from '../../../ui'
 import { Upload, CheckCircle2, RotateCcw, FileText, Database as DbIcon, AlertTriangle, KeyRound } from 'lucide-react'
 import { parseMmbak, importMmbakBatch, undoImportBatch, type MmbakParseResult } from '../services/mmbakParser'
@@ -169,7 +170,7 @@ export default function ImportScreen() {
     const nIdx = parseInt(noteCol, 10)
 
     for (const row of rows) {
-      const dateVal = row[dIdx] || new Date().toISOString().substring(0, 10)
+      const dateVal = row[dIdx] || todayLocal()
       const amountVal = row[aIdx] || '0'
       const typeVal = row[tIdx]?.toLowerCase() === 'income' ? 'income' : 'expense'
       const payeeVal = row[pIdx] || 'Imported Transaction'

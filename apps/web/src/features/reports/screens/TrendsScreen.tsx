@@ -14,7 +14,7 @@ import {
 import { db } from '../../../db/db'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { calculateMonthlyTrends } from '../../../domain/reports'
-import { subtractOneMonth } from '../../../domain/dates'
+import { subtractOneMonth, todayLocal } from '../../../domain/dates'
 import { formatMoney } from '../../../lib/money'
 import {
   Page,
@@ -33,7 +33,7 @@ export default function TrendsScreen() {
   const { baseCurrency, locale } = useSettingsStore()
   const [viewMode, setViewMode] = useState<'visual' | 'table'>('visual')
 
-  const todayStr = new Date().toISOString().substring(0, 10)
+  const todayStr = todayLocal()
   const currentMonth = todayStr.substring(0, 7)
 
   // Past 6 months in chronological order

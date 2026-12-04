@@ -20,7 +20,7 @@ export interface CategoryRef {
  * The set of category ids a budget on `categoryId` covers: the category itself plus all of its
  * descendants. Returns null for the overall budget (every category).
  */
-function coveredCategoryIds(categoryId: string | null, categories?: CategoryRef[]): Set<string> | null {
+export function coveredCategoryIds(categoryId: string | null, categories?: CategoryRef[]): Set<string> | null {
   if (!categoryId) return null
   const ids = new Set<string>([categoryId])
   if (!categories || categories.length === 0) return ids

@@ -17,8 +17,14 @@ import { parseSmsOrUpiText } from '../../../domain/smsParser'
 import { consumePendingShare } from '../../../lib/shareHandoff'
 import type { ReceiptSuggestions } from '../services/ocrService'
 import { suggestPayees, suggestCategoryForPayee } from '../../../domain/suggestions'
-import { checkBudgetThreshold, getEffectiveBudget } from '../../../domain/budgets'
-import { periodFor } from '../../../domain/dates'
+import {
+  checkBudgetThreshold,
+  getEffectiveBudget,
+  calculateSpentForCategories,
+  coveredCategoryIds,
+} from '../../../domain/budgets'
+import { groupActiveSplitsByTransaction } from '../../../domain/splits'
+import { periodFor, subtractOneDay, todayLocal } from '../../../domain/dates'
 import { fxService } from '../../fx/services/fxService'
 import { useFxRatesMap } from '../../fx/hooks/useFxRatesMap'
 import {
@@ -72,10 +78,18 @@ export default function TransactionEditorScreen() {
   const [amountExpr, setAmountExpr] = useState('0')
   const [toAmountExpr, setToAmountExpr] = useState('')
   const [customFxRate, setCustomFxRate] = useState('1')
-  const [accountId, setAccountId] = useState('')
+  const [accountId, setAccountId] = useState(() => searchParams.get('accountId') ?? '')
   const [toAccountId, setToAccountId] = useState('')
   const [categoryId, setCategoryId] = useState('')
-  const [occurredOn, setOccurredOn] = useState(new Date().toISOString().substring(0, 10))
+  const [occurredOn, setOccurredOn] = useState(() => {
+    const qDate = searchParams.get('date')
+    return qDate && /^\d{4}-\d{2}-\d{2}$/.test(qDate) ? qDate : todayLocal()
+  })
+  const [occurredTime, setOccurredTime] = useState(() => {
+    if (isEditing) return ''
+    const now = new Date()
+    return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+  })
   const [payee, setPayee] = useState('')
   const [note, setNote] = useState('')
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([])
@@ -98,12 +112,8 @@ export default function TransactionEditorScreen() {
   const [receiptPreviewUrl, setReceiptPreviewUrl] = useState<string | null>(null)
   const [receiptSuggestions, setReceiptSuggestions] = useState<ReceiptSuggestions | null>(null)
 
-  const todayStr = useMemo(() => new Date().toISOString().substring(0, 10), [])
-  const yesterdayStr = useMemo(() => {
-    const d = new Date()
-    d.setDate(d.getDate() - 1)
-    return d.toISOString().substring(0, 10)
-  }, [])
+  const todayStr = useMemo(() => todayLocal(), [])
+  const yesterdayStr = useMemo(() => subtractOneDay(todayStr), [todayStr])
 
   // DB queries
   const existingTx = useLiveQuery(() => (isEditing && id ? db.transactions.get(id) : undefined), [
@@ -122,6 +132,7 @@ export default function TransactionEditorScreen() {
   const categories = useLiveQuery(() => db.categories.filter((c) => !c.deletedAt).sortBy('sortOrder'), [])
   const tags = useLiveQuery(() => db.tags.filter((t) => !t.deletedAt).toArray(), [])
   const allTxs = useLiveQuery(() => db.transactions.filter((tx) => !tx.deletedAt).toArray(), [])
+  const allSplits = useLiveQuery(() => db.transactionSplits.filter((s) => !s.deletedAt).toArray(), [])
   const allBudgets = useLiveQuery(() => db.budgets.filter((b) => !b.deletedAt).toArray(), [])
 
   // Initialize form when editing
@@ -130,11 +141,18 @@ export default function TransactionEditorScreen() {
       setType(existingTx.type)
       const txAccount = accounts?.find((a) => a.id === existingTx.accountId)
       const txCurr = txAccount?.currency ?? baseCurrency
+      const destAcc = accounts?.find((a) => a.id === existingTx.toAccountId)
+      const destCurr = destAcc?.currency ?? baseCurrency
       setAmountExpr(minorToDecimalString(existingTx.amountMinor, txCurr))
+      setToAmountExpr(
+        existingTx.toAmountMinor !== null ? minorToDecimalString(existingTx.toAmountMinor, destCurr) : '',
+      )
+      setCustomFxRate(existingTx.fxRate || '1')
       setAccountId(existingTx.accountId)
       setToAccountId(existingTx.toAccountId ?? '')
       setCategoryId(existingTx.categoryId ?? '')
       setOccurredOn(existingTx.occurredOn)
+      setOccurredTime(existingTx.occurredTime ?? '')
       setPayee(existingTx.payee ?? '')
       setNote(existingTx.note ?? '')
       if (existingTx.note) setIsNoteExpanded(true)
@@ -171,10 +189,13 @@ export default function TransactionEditorScreen() {
     }
   }, [receiptPreviewUrl])
 
-  // Default account selection for new transaction
+  // Default account selection for new transaction (validate query param if supplied)
   useEffect(() => {
-    if (!isEditing && accounts && accounts.length > 0 && !accountId) {
-      setAccountId(accounts[0]!.id)
+    if (!isEditing && accounts && accounts.length > 0) {
+      const exists = accountId && accounts.some((a) => a.id === accountId)
+      if (!exists) {
+        setAccountId(accounts[0]!.id)
+      }
     }
   }, [isEditing, accounts, accountId])
 
@@ -197,8 +218,10 @@ export default function TransactionEditorScreen() {
 
   // Currency resolution: follows active account currency, falls back to baseCurrency
   const activeAccount = accounts?.find((a) => a.id === accountId)
+  const toAccount = accounts?.find((a) => a.id === toAccountId)
   const txCurrency = activeAccount?.currency ?? baseCurrency
   const { convertToSync } = useFxRatesMap()
+  const collapseKeypad = () => setShowKeypad(false)
 
   const applyParsedSms = (rawText: string) => {
     const parsed = parseSmsOrUpiText(rawText, txCurrency)
@@ -325,20 +348,14 @@ export default function TransactionEditorScreen() {
       // Convert expense to baseCurrency before checking against monthly budget
       const newExpenseInBase = convertToSync(newExpenseMinor, txCurrency, baseCurrency)
 
-      const targetMonth = occurredOn.substring(0, 7)
+      const { label: targetMonth, start, end } = periodFor(occurredOn, monthStartDay)
       const effective = getEffectiveBudget(allBudgets, categoryId || null, targetMonth)
 
       if (effective && effective.amountMinor > 0) {
-        const { start, end } = periodFor(occurredOn, monthStartDay)
-        const spentBeforeMinor = allTxs
-          .filter((tx) => {
-            if (tx.deletedAt || tx.type !== 'expense') return false
-            if (tx.occurredOn < start || tx.occurredOn > end) return false
-            if (categoryId && tx.categoryId !== categoryId) return false
-            if (isEditing && tx.id === id) return false
-            return true
-          })
-          .reduce((sum, tx) => sum + (tx.baseAmountMinor ?? tx.amountMinor), 0)
+        const otherTxs = isEditing && id ? allTxs.filter((tx) => tx.id !== id) : allTxs
+        const covered = coveredCategoryIds(effective.categoryId, categories ?? undefined)
+        const splitsByTx = groupActiveSplitsByTransaction(allSplits)
+        const spentBeforeMinor = calculateSpentForCategories(otherTxs, start, end, covered, splitsByTx)
 
         const threshold = checkBudgetThreshold(
           spentBeforeMinor,
@@ -364,7 +381,7 @@ export default function TransactionEditorScreen() {
     } catch {
       setBudgetWarning(null)
     }
-  }, [type, amountExpr, categoryId, occurredOn, allBudgets, allTxs, isEditing, id, txCurrency, baseCurrency, locale, monthStartDay, convertToSync])
+  }, [type, amountExpr, categoryId, occurredOn, allBudgets, allTxs, allSplits, categories, isEditing, id, txCurrency, baseCurrency, locale, monthStartDay, convertToSync])
 
   const handleSave = async (andAddAnother = false) => {
     if (!user || !accountId) return
@@ -422,9 +439,8 @@ export default function TransactionEditorScreen() {
       }
     }
 
-    const account = accounts?.find((a) => a.id === accountId)
     const currency = txCurrency
-    const toAccount = accounts?.find((a) => a.id === toAccountId)
+    const destAccount = accounts?.find((a) => a.id === toAccountId)
 
     // Calculate baseAmountMinor and FX rate
     const { baseAmountMinor, rateUsed } = await fxService.convert(
@@ -436,11 +452,11 @@ export default function TransactionEditorScreen() {
     )
 
     let finalToAmountMinor: number | null = null
-    if (type === 'transfer' && toAccount) {
+    if (type === 'transfer' && destAccount) {
       if (toAmountExpr.trim()) {
-        finalToAmountMinor = parseAmountToMinor(toAmountExpr, toAccount.currency)
-      } else if (toAccount.currency !== currency) {
-        const converted = await fxService.convert(amountMinor, currency, toAccount.currency, occurredOn)
+        finalToAmountMinor = parseAmountToMinor(toAmountExpr, destAccount.currency)
+      } else if (destAccount.currency !== currency) {
+        const converted = await fxService.convert(amountMinor, currency, destAccount.currency, occurredOn)
         finalToAmountMinor = converted.baseAmountMinor
       } else {
         finalToAmountMinor = amountMinor
@@ -459,6 +475,7 @@ export default function TransactionEditorScreen() {
           baseAmountMinor,
           fxRate: rateUsed,
           occurredOn,
+          occurredTime: occurredTime || null,
           categoryId: type === 'expense' || type === 'income' ? categoryId || null : null,
           payee: payee.trim() || null,
           note: note.trim() || null,
@@ -478,7 +495,7 @@ export default function TransactionEditorScreen() {
         baseAmountMinor,
         fxRate: rateUsed,
         occurredOn,
-        occurredTime: null,
+        occurredTime: occurredTime || null,
         categoryId: type === 'expense' || type === 'income' ? categoryId || null : null,
         payee: payee.trim() || null,
         note: note.trim() || null,
@@ -492,10 +509,12 @@ export default function TransactionEditorScreen() {
       })
 
       if (andAddAnother) {
+        const now = new Date()
         setAmountExpr('0')
         setToAmountExpr('')
         setPayee('')
         setNote('')
+        setOccurredTime(`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`)
         setBudgetWarning(null)
         setIsSplitMode(false)
         setSplitRows([])
@@ -879,6 +898,7 @@ export default function TransactionEditorScreen() {
                             placeholder="0.00"
                             aria-label={`Split amount ${idx + 1}`}
                             value={row.amountExpr}
+                            onFocus={collapseKeypad}
                             onChange={(e) => {
                               const next = [...splitRows]
                               next[idx] = { ...row, amountExpr: e.target.value }
@@ -903,6 +923,7 @@ export default function TransactionEditorScreen() {
                           type="text"
                           placeholder={t('common.note', 'Note (Optional)')}
                           value={row.note}
+                          onFocus={collapseKeypad}
                           onChange={(e) => {
                             const next = [...splitRows]
                             next[idx] = { ...row, note: e.target.value }
@@ -1041,15 +1062,32 @@ export default function TransactionEditorScreen() {
                       )
                     })}
                 </div>
+                {toAccount && activeAccount && toAccount.currency !== activeAccount.currency && (
+                  <div className="pt-2">
+                    <Input
+                      type="text"
+                      inputMode="decimal"
+                      label={t('transactions.destinationAmount', {
+                        currency: toAccount.currency,
+                        defaultValue: `Destination Amount (${toAccount.currency})`,
+                      })}
+                      placeholder={t('transactions.autoConvertedPlaceholder', 'Auto-converted if left blank')}
+                      value={toAmountExpr}
+                      onFocus={collapseKeypad}
+                      onChange={(e) => setToAmountExpr(e.target.value)}
+                      className="h-10 text-sm"
+                    />
+                  </div>
+                )}
               </div>
             )}
           </Card>
 
-          {/* Date with Quick Chips */}
+          {/* Date & Time with Quick Chips */}
           <Card className="p-4 sm:p-5 space-y-3">
             <div className="flex items-center justify-between">
               <label className="text-xs font-semibold uppercase tracking-wider text-text-muted">
-                {t('transaction.date', 'Date')}
+                {t('transaction.dateTime', 'Date & Time')}
               </label>
               <div className="flex items-center gap-1.5">
                 <button
@@ -1079,13 +1117,23 @@ export default function TransactionEditorScreen() {
               </div>
             </div>
 
-            <Input
-              type="date"
-              value={occurredOn}
-              onChange={(e) => setOccurredOn(e.target.value)}
-              className="h-10 text-sm"
-              required
-            />
+            <div className="grid grid-cols-2 gap-3">
+              <Input
+                type="date"
+                aria-label={t('transaction.date', 'Date')}
+                value={occurredOn}
+                onChange={(e) => setOccurredOn(e.target.value)}
+                className="h-10 text-sm"
+                required
+              />
+              <Input
+                type="time"
+                aria-label={t('transaction.time', 'Time')}
+                value={occurredTime}
+                onChange={(e) => setOccurredTime(e.target.value)}
+                className="h-10 text-sm"
+              />
+            </div>
           </Card>
 
           {/* Payee with Autocomplete Suggestions */}
@@ -1094,6 +1142,7 @@ export default function TransactionEditorScreen() {
               label={type === 'income' ? t('transactions.payer', 'Payer / Source') : t('transaction.payee', 'Payee / Merchant')}
               placeholder="e.g. Swiggy, Amazon, Salary"
               value={payee}
+              onFocus={collapseKeypad}
               onChange={(e) => handlePayeeChange(e.target.value)}
               className="h-10 text-sm"
             />
@@ -1133,6 +1182,7 @@ export default function TransactionEditorScreen() {
                   label={t('common.note', 'Note (Optional)')}
                   placeholder={t('transactions.notePlaceholder', 'Add remarks or details…')}
                   value={note}
+                  onFocus={collapseKeypad}
                   onChange={(e) => setNote(e.target.value)}
                 />
 
@@ -1176,13 +1226,13 @@ export default function TransactionEditorScreen() {
       </div>
 
       {/* Sticky Bottom Save Bar */}
-      <div className="fixed bottom-0 inset-x-0 bg-surface/95 backdrop-blur-md border-t border-border/60 p-4 sticky-safe-footer z-40 shadow-lg">
+      <div className="fixed bottom-0 inset-x-0 md:sticky md:bottom-0 md:-mx-6 md:px-6 bg-surface/95 backdrop-blur-md border-t border-border/60 p-4 sticky-safe-footer z-30 shadow-lg">
         <div className="max-w-3xl mx-auto flex items-center gap-3">
           <Button
             type="button"
             variant="outline"
             className="flex-1 sm:flex-none sm:w-32"
-            onClick={() => navigate('/transactions')}
+            onClick={handleCancel}
           >
             {t('common.cancel', 'Cancel')}
           </Button>
@@ -1202,7 +1252,7 @@ export default function TransactionEditorScreen() {
             type="button"
             variant="primary"
             data-testid="tx-save"
-            className="flex-2 sm:flex-1"
+            className="flex-[2] sm:flex-1"
             onClick={() => handleSave(false)}
           >
             {isEditing ? t('common.saveChanges', 'Save Changes') : t('common.save', 'Save')}

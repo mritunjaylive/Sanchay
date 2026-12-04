@@ -6,8 +6,10 @@ import { db } from '../../../db/db'
 import { accountRepo } from '../../../db/repositories/accountRepo'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
-import { accountBalance } from '../../../domain/balance'
+import { accountBalance, netWorth } from '../../../domain/balance'
+import { todayLocal } from '../../../domain/dates'
 import { getCreditCardSummary } from '../../../domain/creditCards'
+import { useFxRatesMap } from '../../fx/hooks/useFxRatesMap'
 import { formatMoney, parseAmountToMinor } from '../../../lib/money'
 import {
   Page,
@@ -36,11 +38,8 @@ import {
   Wifi,
   Wallet,
 } from 'lucide-react'
-import type { Account, AccountKind } from '@sanchay/shared'
+import { ASSET_KINDS, LIABILITY_KINDS, type Account, type AccountKind } from '@sanchay/shared'
 import { cn } from '../../../lib/cn'
-
-const ASSET_KINDS: AccountKind[] = ['cash', 'bank', 'wallet', 'savings', 'investment', 'other_asset']
-const LIABILITY_KINDS: AccountKind[] = ['credit_card', 'loan', 'other_liability']
 
 export default function AccountsScreen() {
   const { t } = useTranslation()
@@ -64,6 +63,7 @@ export default function AccountsScreen() {
 
   const accounts = useLiveQuery(() => db.accounts.orderBy('sortOrder').toArray(), [])
   const transactions = useLiveQuery(() => db.transactions.filter((tx) => !tx.deletedAt).toArray(), [])
+  const { convertToSync } = useFxRatesMap()
 
   const isLoading = accounts === undefined || transactions === undefined
 
@@ -85,16 +85,11 @@ export default function AccountsScreen() {
     [filteredAccounts],
   )
 
-  // Calculate totals
-  const totalAssetsMinor = useMemo(() => {
-    if (!transactions) return 0
-    return assetAccounts.reduce((sum, acc) => sum + accountBalance(acc, transactions), 0)
-  }, [assetAccounts, transactions])
-
-  const totalLiabilitiesMinor = useMemo(() => {
-    if (!transactions) return 0
-    return liabilityAccounts.reduce((sum, acc) => sum + accountBalance(acc, transactions), 0)
-  }, [liabilityAccounts, transactions])
+  // Calculate totals in baseCurrency (excluding archived & excludeFromNetWorth accounts)
+  const { assets: totalAssetsMinor, liabilities: totalLiabilitiesMinor } = useMemo(() => {
+    if (!transactions) return { assets: 0, liabilities: 0 }
+    return netWorth(filteredAccounts, transactions, (minor, curr) => convertToSync(minor, curr, baseCurrency))
+  }, [filteredAccounts, transactions, convertToSync, baseCurrency])
 
   const openCreateModal = () => {
     setEditingAccount(null)
@@ -114,6 +109,8 @@ export default function AccountsScreen() {
     if (!user || !name.trim()) return
 
     const openingMinor = parseAmountToMinor(openingBalanceStr || '0', currency)
+    const isLiability = LIABILITY_KINDS.includes(kind)
+    const signedOpeningMinor = isLiability ? -Math.abs(openingMinor) : openingMinor
     const creditLimitMinor = creditLimitStr ? parseAmountToMinor(creditLimitStr, currency) : null
 
     if (editingAccount) {
@@ -132,8 +129,8 @@ export default function AccountsScreen() {
         name: name.trim(),
         kind,
         currency,
-        openingBalanceMinor: openingMinor,
-        openingDate: new Date().toISOString().substring(0, 10),
+        openingBalanceMinor: signedOpeningMinor,
+        openingDate: todayLocal(),
         creditLimitMinor,
         statementDay: statementDay ? parseInt(statementDay, 10) : null,
         dueDay: paymentDueDay ? parseInt(paymentDueDay, 10) : null,
@@ -155,7 +152,9 @@ export default function AccountsScreen() {
       case 'cash': return <Banknote size={20} />
       case 'wallet': return <Smartphone size={20} />
       case 'savings': return <PiggyBank size={20} />
-      case 'credit_card': return <CreditCardIcon size={20} />
+      case 'credit_card':
+      case 'pay_later':
+        return <CreditCardIcon size={20} />
       case 'loan': return <Building size={20} />
       default: return <Landmark size={20} />
     }
@@ -163,13 +162,15 @@ export default function AccountsScreen() {
 
   const renderAccountCard = (account: Account) => {
     const currentBalance = transactions ? accountBalance(account, transactions) : account.openingBalanceMinor
-    const isCreditCard = account.kind === 'credit_card'
+    const isCreditLine = account.kind === 'credit_card' || account.kind === 'pay_later'
 
-    // Credit Card physical-card layout
-    if (isCreditCard) {
+    // Credit Card / PayLater physical-card layout
+    if (isCreditLine) {
       const summary = transactions ? getCreditCardSummary(account, transactions) : null
       const creditLimit = account.creditLimitMinor ?? 0
       const utilization = summary?.utilizationPercent ?? 0
+      const owedMinor = summary?.owedMinor ?? (currentBalance < 0 ? Math.abs(currentBalance) : 0)
+      const billedDueMinor = summary?.statementAmountDueMinor ?? owedMinor
 
       return (
         <button
@@ -214,31 +215,50 @@ export default function AccountsScreen() {
               {account.name}
             </h4>
             <span className="text-[11px] text-slate-400 uppercase tracking-wider block mt-0.5">
-              {account.dueDay ? `Due Day: ${account.dueDay}` : 'Credit Card'}
+              {account.dueDay
+                ? `${t('accounts.dueDayShort', 'Due Day')}: ${account.dueDay}`
+                : account.kind === 'pay_later'
+                ? t('account.kinds.pay_later', 'PayLater')
+                : t('account.kinds.credit_card', 'Credit Card')}
             </span>
           </div>
 
-          {/* Card Bottom: Balance & Utilization */}
-          <div className="space-y-1.5 pt-2 border-t border-slate-700/60">
-            <div className="flex justify-between items-baseline">
-              <span className="text-[11px] text-slate-400">Current Balance</span>
-              <Amount
-                minor={Math.abs(currentBalance)}
-                currency={account.currency}
-                tone="neutral"
-                showSign={false}
-                className="text-base font-extrabold text-white"
-              />
+          {/* Card Bottom: 2-Column Dues vs Outstanding Balance & Utilization */}
+          <div className="space-y-2 pt-2 border-t border-slate-700/60">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <span className="text-[10px] text-slate-400 block">
+                  {t('accounts.duesBilled', 'Dues (Billed)')}
+                </span>
+                <Amount
+                  minor={billedDueMinor}
+                  currency={account.currency}
+                  tone="neutral"
+                  showSign={false}
+                  className="text-sm font-bold text-white block mt-0.5"
+                />
+                {summary?.paymentDueDate && (
+                  <span className="text-[10px] text-slate-400 block">
+                    {t('accounts.dueLabel', 'Due')}: {summary.paymentDueDate}
+                  </span>
+                )}
+              </div>
+              <div className="text-right">
+                <span className="text-[10px] text-slate-400 block">
+                  {t('accounts.outstandingUsed', 'Outstanding Balance')}
+                </span>
+                <Amount
+                  minor={owedMinor}
+                  currency={account.currency}
+                  tone="neutral"
+                  showSign={false}
+                  className="text-base font-extrabold text-white block mt-0.5"
+                />
+              </div>
             </div>
 
             {creditLimit > 0 && (
               <div className="space-y-1">
-                <div className="flex justify-between text-[10px] text-slate-400">
-                  <span>Limit: {formatMoney(creditLimit, account.currency, locale)}</span>
-                  <span className={utilization > 70 ? 'text-amber-400 font-bold' : ''}>
-                    {utilization}% used
-                  </span>
-                </div>
                 <div className="w-full h-1.5 bg-slate-700/80 rounded-full overflow-hidden">
                   <div
                     className={cn(
@@ -247,6 +267,15 @@ export default function AccountsScreen() {
                     )}
                     style={{ width: `${Math.min(100, utilization)}%` }}
                   />
+                </div>
+                <div className="flex justify-between text-[10px] text-slate-400">
+                  <span>
+                    {t('accounts.limitLabel', 'Limit')}: {formatMoney(creditLimit, account.currency, locale)}
+                  </span>
+                  <span>
+                    {t('accounts.availableCreditLabel', 'Available')}:{' '}
+                    {formatMoney(summary?.availableCreditMinor ?? Math.max(0, creditLimit - owedMinor), account.currency, locale)}
+                  </span>
                 </div>
               </div>
             )}
@@ -441,6 +470,7 @@ export default function AccountsScreen() {
                 { value: 'wallet', label: t('account.kinds.wallet', 'Digital Wallet') },
                 { value: 'savings', label: t('account.kinds.savings', 'Savings') },
                 { value: 'credit_card', label: t('account.kinds.credit_card', 'Credit Card') },
+                { value: 'pay_later', label: t('account.kinds.pay_later', 'PayLater') },
                 { value: 'loan', label: t('account.kinds.loan', 'Loan / Debt') },
                 { value: 'investment', label: t('account.kinds.investment', 'Investment') },
                 { value: 'other_asset', label: t('account.kinds.other_asset', 'Other Asset') },
@@ -461,16 +491,24 @@ export default function AccountsScreen() {
             <Input
               type="text"
               inputMode="decimal"
-              label={t('account.openingBalance', 'Opening Balance')}
+              label={
+                LIABILITY_KINDS.includes(kind)
+                  ? t('accounts.openingOutstanding', 'Opening Outstanding / Used Balance')
+                  : t('account.openingBalance', 'Opening Balance')
+              }
               placeholder="0.00"
               value={openingBalanceStr}
               onChange={(e) => setOpeningBalanceStr(e.target.value)}
             />
           )}
 
-          {kind === 'credit_card' && (
+          {(kind === 'credit_card' || kind === 'pay_later') && (
             <div className="p-3 bg-surface-overlay/50 rounded-xl space-y-3 border border-border/40">
-              <span className="text-xs font-semibold text-text block">Credit Card Details</span>
+              <span className="text-xs font-semibold text-text block">
+                {kind === 'pay_later'
+                  ? t('accounts.payLaterDetails', 'PayLater Details')
+                  : t('accounts.creditCardDetails', 'Credit Card Details')}
+              </span>
               <Input
                 type="text"
                 inputMode="decimal"
@@ -483,8 +521,8 @@ export default function AccountsScreen() {
                 <Input
                   type="number"
                   min="1"
-                  max="28"
-                  label={t('accounts.statementDay', 'Statement Day (1–28)')}
+                  max="31"
+                  label={t('accounts.statementDay', 'Statement Day (1–31)')}
                   placeholder="e.g. 15"
                   value={statementDay}
                   onChange={(e) => setStatementDay(e.target.value)}
@@ -492,8 +530,8 @@ export default function AccountsScreen() {
                 <Input
                   type="number"
                   min="1"
-                  max="28"
-                  label={t('accounts.paymentDueDay', 'Due Day (1–28)')}
+                  max="31"
+                  label={t('accounts.paymentDueDay', 'Due Day (1–31)')}
                   placeholder="e.g. 5"
                   value={paymentDueDay}
                   onChange={(e) => setPaymentDueDay(e.target.value)}

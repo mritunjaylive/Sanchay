@@ -5,7 +5,7 @@ import { db } from '../../../db/db'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { calculatePeriodSummary, calculateTopPayees } from '../../../domain/reports'
-import { periodFor, subtractOneMonth } from '../../../domain/dates'
+import { periodFor, periodForLabel, subtractOneMonth, todayLocal } from '../../../domain/dates'
 import { formatMoney } from '../../../lib/money'
 import {
   Page,
@@ -26,15 +26,16 @@ export default function SummaryScreen() {
   const { baseCurrency, locale } = useSettingsStore()
   const monthStartDay = useAuthStore((s) => s.profile?.monthStartDay) ?? 1
 
-  const todayStr = new Date().toISOString().substring(0, 10)
+  const todayStr = todayLocal()
   const [periodPreset, setPeriodPreset] = useState<'thisMonth' | 'lastMonth' | 'thisYear'>('thisMonth')
 
   const { start, end } = useMemo(() => {
     if (periodPreset === 'thisMonth') {
       return periodFor(todayStr, monthStartDay)
     } else if (periodPreset === 'lastMonth') {
-      const lastMonthStr = subtractOneMonth(todayStr.substring(0, 7))
-      return periodFor(`${lastMonthStr}-01`, monthStartDay)
+      const currentPeriod = periodFor(todayStr, monthStartDay)
+      const lastMonthStr = subtractOneMonth(currentPeriod.label)
+      return periodForLabel(lastMonthStr, monthStartDay)
     } else {
       const year = todayStr.substring(0, 4)
       return { start: `${year}-01-01`, end: `${year}-12-31` }

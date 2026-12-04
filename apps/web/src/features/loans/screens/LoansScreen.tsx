@@ -16,6 +16,7 @@ import {
   type DebtAccountInput,
 } from '../../../domain/loans'
 import { accountBalance } from '../../../domain/balance'
+import { todayLocal } from '../../../domain/dates'
 import { formatMoney, parseAmountToMinor, minorToDecimalString } from '../../../lib/money'
 import {
   Page,
@@ -91,6 +92,22 @@ export default function LoansScreen() {
     return amortizationSchedule(selectedTerms)
   }, [selectedTerms])
 
+  // Track already-recorded loan_schedule principal transfers for this loan
+  const paidInstallmentsCount = useMemo(() => {
+    if (!selectedAccount || !transactions) return 0
+    return transactions.filter(
+      (tx) =>
+        !tx.deletedAt &&
+        tx.source === 'loan_schedule' &&
+        tx.type === 'transfer' &&
+        (tx.toAccountId === selectedAccount.id || tx.accountId === selectedAccount.id),
+    ).length
+  }, [selectedAccount, transactions])
+
+  const nextInstallmentIndex = paidInstallmentsCount
+  const nextInstallment = schedule[nextInstallmentIndex]
+  const remainingTenure = Math.max(0, schedule.length - paidInstallmentsCount)
+
   // Current balance of selected loan
   const currentBalanceMinor = useMemo(() => {
     if (!selectedAccount || !transactions) return 0
@@ -128,7 +145,7 @@ export default function LoansScreen() {
     }
     if (debts.length === 0) return null
     const extraMinor = parseAmountToMinor(String(extraMonthlyMajor), baseCurrency)
-    const today = new Date().toISOString().substring(0, 10)
+    const today = todayLocal()
     return comparePayoffStrategies(debts, extraMinor, today)
   }, [accounts, loanAccounts, loanTerms, transactions, extraMonthlyMajor, baseCurrency])
 
@@ -137,12 +154,11 @@ export default function LoansScreen() {
     if (!user || !selectedAccount || !selectedTerms || !payingAccountId) return
 
     // Find the next unpaid installment
-    const installmentIndex = 0
-    const installment = schedule[installmentIndex]
+    const installment = schedule[nextInstallmentIndex]
     if (!installment) return
 
     const now = new Date().toISOString()
-    const occurredOn = new Date().toISOString().substring(0, 10)
+    const occurredOn = todayLocal()
 
     const params = {
       userId: user.id,
@@ -159,7 +175,9 @@ export default function LoansScreen() {
     const { principalTx, interestTx } = recordEmiTransactions(params)
 
     await transactionRepo.create(principalTx as unknown as Parameters<typeof transactionRepo.create>[0])
-    await transactionRepo.create(interestTx as unknown as Parameters<typeof transactionRepo.create>[0])
+    if (installment.interestPartMinor > 0) {
+      await transactionRepo.create(interestTx as unknown as Parameters<typeof transactionRepo.create>[0])
+    }
 
     setIsRecordEmiOpen(false)
   }
@@ -173,18 +191,18 @@ export default function LoansScreen() {
     const rateBps = percentToBps(ratePercent)
     const tenure = parseInt(tenureMonths, 10) || 12
     const payDay = parseInt(paymentDay, 10) || 1
-    const today = new Date().toISOString().substring(0, 10)
+    const today = todayLocal()
 
     // Compute monthly EMI
     const emiMinor = computeReducingEmi(principalMinor, rateBps, tenure)
 
-    // 1. Create the loan Account
+    // 1. Create the loan Account (borrowed = negative liability; lent = positive receivable asset)
     const createdAccount = await accountRepo.create({
       userId: user.id,
       name: loanName.trim(),
       kind: 'loan',
       currency: baseCurrency,
-      openingBalanceMinor: -principalMinor, // Debt is negative balance
+      openingBalanceMinor: direction === 'lent' ? principalMinor : -principalMinor,
       openingDate: today,
       creditLimitMinor: null,
       statementDay: null,
@@ -304,6 +322,7 @@ export default function LoansScreen() {
                     <Button
                       variant="primary"
                       size="sm"
+                      disabled={!nextInstallment}
                       leftIcon={<CheckCircle2 size={16} />}
                       onClick={() => {
                         const bankAccounts = accounts?.filter((a) => a.kind !== 'loan')
@@ -357,7 +376,7 @@ export default function LoansScreen() {
                   <div>
                     <span className="text-text-muted block">Remaining Tenure</span>
                     <span className="font-bold text-sm text-text block mt-0.5">
-                      {schedule.length} months
+                      {remainingTenure} months
                     </span>
                   </div>
                 </div>
@@ -495,24 +514,30 @@ export default function LoansScreen() {
         title="Record EMI Installment"
       >
         <form onSubmit={handleRecordEmi} className="space-y-4 py-1">
-          {schedule[0] && (
+          {nextInstallment && (
             <div className="p-3 bg-surface-overlay/50 rounded-xl space-y-1.5 text-xs border border-border/40">
+              <div className="flex justify-between">
+                <span className="text-text-muted">Installment:</span>
+                <span className="font-semibold text-text">
+                  #{nextInstallment.installmentNumber} / {schedule.length}
+                </span>
+              </div>
               <div className="flex justify-between">
                 <span className="text-text-muted">EMI Amount:</span>
                 <span className="font-bold text-text">
-                  {formatMoney(schedule[0].emiMinor, selectedAccount?.currency ?? baseCurrency, locale)}
+                  {formatMoney(nextInstallment.emiMinor, selectedAccount?.currency ?? baseCurrency, locale)}
                 </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-text-muted">Principal Component:</span>
                 <span className="font-medium text-success">
-                  {formatMoney(schedule[0].principalPartMinor, selectedAccount?.currency ?? baseCurrency, locale)}
+                  {formatMoney(nextInstallment.principalPartMinor, selectedAccount?.currency ?? baseCurrency, locale)}
                 </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-text-muted">Interest Component:</span>
                 <span className="font-medium text-danger">
-                  {formatMoney(schedule[0].interestPartMinor, selectedAccount?.currency ?? baseCurrency, locale)}
+                  {formatMoney(nextInstallment.interestPartMinor, selectedAccount?.currency ?? baseCurrency, locale)}
                 </span>
               </div>
             </div>
@@ -604,7 +629,7 @@ export default function LoansScreen() {
             <Input
               type="number"
               min="1"
-              max="28"
+              max="31"
               label="Payment Day"
               value={paymentDay}
               onChange={(e) => setPaymentDay(e.target.value)}

@@ -7,6 +7,7 @@ import { useAuthStore } from '../../auth/stores/authStore'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { calculateGoalProgress, calculateSinkingFundPlan } from '../../../domain/goals'
 import { accountBalance } from '../../../domain/balance'
+import { todayLocal } from '../../../domain/dates'
 import { formatMoney, parseAmountToMinor, minorToDecimalString } from '../../../lib/money'
 import {
   Page,
@@ -54,7 +55,7 @@ export default function GoalsScreen() {
   const [contribAmountStr, setContribAmountStr] = useState('')
   const [contribNote, setContribNote] = useState('')
 
-  const todayStr = useMemo(() => new Date().toISOString().substring(0, 10), [])
+  const todayStr = useMemo(() => todayLocal(), [])
 
   // DB queries
   const goals = useLiveQuery(() => db.goals.filter((g) => !g.deletedAt).toArray(), [])

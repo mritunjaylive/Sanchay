@@ -5,8 +5,8 @@ import { useTranslation } from 'react-i18next'
 import { db } from '../../../db/db'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { useAuthStore } from '../../auth/stores/authStore'
-import { periodFor, addOneMonth } from '../../../domain/dates'
-import { accountBalance, balanceOn, netWorth } from '../../../domain/balance'
+import { periodFor, addOneMonth, subtractOneDay, todayLocal } from '../../../domain/dates'
+import { accountBalance, netWorth } from '../../../domain/balance'
 import { calculatePeriodSummary } from '../../../domain/reports'
 import { calculateGoalProgress } from '../../../domain/goals'
 import { calculateSpentForCategories } from '../../../domain/budgets'
@@ -53,7 +53,7 @@ export default function HomeScreen() {
   const profile = useAuthStore((s) => s.profile)
   const monthStartDay = profile?.monthStartDay ?? 1
 
-  const todayStr = useMemo(() => new Date().toISOString().substring(0, 10), [])
+  const todayStr = useMemo(() => todayLocal(), [])
   const next30DaysStr = useMemo(() => addOneMonth(todayStr), [todayStr])
   const { start: monthStart, end: monthEnd } = useMemo(
     () => periodFor(todayStr, monthStartDay),
@@ -111,31 +111,17 @@ export default function HomeScreen() {
   // 30-day Net worth history for Sparkline
   const last30Days = useMemo(() => {
     const dates: string[] = []
-    const d = new Date()
-    for (let i = 29; i >= 0; i--) {
-      const cur = new Date(d)
-      cur.setDate(d.getDate() - i)
-      dates.push(cur.toISOString().substring(0, 10))
+    let cursor = todayStr
+    for (let i = 0; i < 30; i++) {
+      dates.unshift(cursor)
+      cursor = subtractOneDay(cursor)
     }
     return dates
-  }, [])
+  }, [todayStr])
 
   const sparklineData = useMemo(() => {
     if (!accounts || !transactions) return []
-    return last30Days.map((date) => {
-      let total = 0
-      for (const acc of accounts) {
-        if (acc.archivedAt || acc.excludeFromNetWorth) continue
-        const bal = balanceOn(acc, transactions, date)
-        const baseBal = convertToSync(bal, acc.currency, baseCurrency)
-        if (['credit_card', 'loan', 'other_liability'].includes(acc.kind)) {
-          total -= Math.abs(baseBal)
-        } else {
-          total += baseBal
-        }
-      }
-      return total
-    })
+    return last30Days.map((date) => netWorth(accounts, transactions, getBaseAmount, date).netWorth)
   }, [accounts, transactions, last30Days, convertToSync, baseCurrency])
 
   // Net worth delta (this month's net savings or 30-day delta)
@@ -243,7 +229,11 @@ export default function HomeScreen() {
   const recentTransactions = useMemo(() => {
     if (!transactions) return []
     return [...transactions]
-      .sort((a, b) => b.occurredOn.localeCompare(a.occurredOn) || b.createdAt.localeCompare(a.createdAt))
+      .sort((a, b) => {
+        const dateCmp = b.occurredOn.localeCompare(a.occurredOn)
+        if (dateCmp !== 0) return dateCmp
+        return (b.occurredTime ?? '').localeCompare(a.occurredTime ?? '') || b.createdAt.localeCompare(a.createdAt)
+      })
       .slice(0, 6)
   }, [transactions])
 
@@ -318,25 +308,37 @@ export default function HomeScreen() {
           <p className="text-xs sm:text-sm text-text-muted mt-0.5">{formattedDate}</p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setHideBalances(!hideBalances)}
-          aria-label={hideBalances ? t('settings.hideBalances') : t('settings.hideBalances')}
-          title={hideBalances ? 'Show balances' : 'Hide balances'}
-          className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-text-muted hover:text-text bg-surface-elevated/70 hover:bg-surface-elevated border border-border/40 transition-colors text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary/40"
-        >
-          {hideBalances ? (
-            <>
-              <EyeOff size={16} />
-              <span className="hidden sm:inline">Hidden</span>
-            </>
-          ) : (
-            <>
-              <Eye size={16} />
-              <span className="hidden sm:inline">Visible</span>
-            </>
-          )}
-        </button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="primary"
+            size="sm"
+            leftIcon={<Plus size={16} />}
+            onClick={() => navigate('/transactions/new')}
+            className="hidden md:inline-flex"
+          >
+            {t('transactions.addTransaction', 'Add Transaction')}
+          </Button>
+
+          <button
+            type="button"
+            onClick={() => setHideBalances(!hideBalances)}
+            aria-label={hideBalances ? t('settings.hideBalances') : t('settings.hideBalances')}
+            title={hideBalances ? 'Show balances' : 'Hide balances'}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-text-muted hover:text-text bg-surface-elevated/70 hover:bg-surface-elevated border border-border/40 transition-colors text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary/40"
+          >
+            {hideBalances ? (
+              <>
+                <EyeOff size={16} />
+                <span className="hidden sm:inline">Hidden</span>
+              </>
+            ) : (
+              <>
+                <Eye size={16} />
+                <span className="hidden sm:inline">Visible</span>
+              </>
+            )}
+          </button>
+        </div>
       </div>
 
       {/* 2. Main 12-Column Responsive Layout */}
@@ -418,6 +420,7 @@ export default function HomeScreen() {
                   minor={nw.liabilities}
                   currency={baseCurrency}
                   tone="danger"
+                  showSign={false}
                   className="text-base sm:text-lg font-bold block mt-0.5"
                 />
               </div>
@@ -658,7 +661,7 @@ export default function HomeScreen() {
                           bill.isOverdue ? 'text-danger font-bold' : 'text-text-muted'
                         }`}
                       >
-                        {formatDayLabel(bill.occurrenceDate, todayStr)}
+                        {formatDayLabel(bill.occurrenceDate, locale)}
                         {bill.isOverdue ? ' · Overdue' : ''}
                       </span>
                     </div>

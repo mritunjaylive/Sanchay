@@ -13,7 +13,7 @@ import {
 import { db } from '../../../db/db'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { netWorth } from '../../../domain/balance'
-import { subtractOneMonth } from '../../../domain/dates'
+import { daysInMonth, subtractOneMonth, todayLocal } from '../../../domain/dates'
 import { formatMoney } from '../../../lib/money'
 import {
   Page,
@@ -34,7 +34,7 @@ export default function NetWorthScreen() {
   const { baseCurrency, locale } = useSettingsStore()
   const [viewMode, setViewMode] = useState<'visual' | 'table'>('visual')
 
-  const todayStr = new Date().toISOString().substring(0, 10)
+  const todayStr = todayLocal()
   const currentMonth = todayStr.substring(0, 7)
 
   const accounts = useLiveQuery(() => db.accounts.filter((a) => !a.deletedAt).toArray(), [])
@@ -73,11 +73,10 @@ export default function NetWorthScreen() {
       const parts = m.split('-').map(Number)
       const year = parts[0] ?? 2026
       const month = parts[1] ?? 1
-      const lastDay = new Date(year, month, 0).getDate()
+      const lastDay = daysInMonth(year, month)
       const dateStr = `${m}-${String(lastDay).padStart(2, '0')}`
 
-      const txUpToDate = transactions.filter((tx) => tx.occurredOn <= dateStr)
-      const nw = netWorth(accounts, txUpToDate, getBaseAmount)
+      const nw = netWorth(accounts, transactions, getBaseAmount, dateStr)
       history.push({
         month: m,
         monthLabel: m.substring(5),

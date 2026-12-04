@@ -36,7 +36,7 @@ import { cn } from '../lib/cn'
 import { useBackExitGuard } from '../ui/useBackExitGuard'
 import { lightTap } from '../lib/haptics'
 
-const PRIMARY_TABS = ['/', '/transactions', '/budgets', '/reports/summary'] as const
+const PRIMARY_TABS = ['/', '/transactions', '/budgets'] as const
 
 function hasHorizontalScrollableAncestor(target: HTMLElement | null, boundary: HTMLElement | null): boolean {
   let el: HTMLElement | null = target
@@ -288,6 +288,7 @@ interface SidebarContentProps {
 
 function SidebarContent({ collapsed, onToggleCollapse }: SidebarContentProps) {
   const { t } = useTranslation()
+  const navigate = useNavigate()
 
   return (
     <>
@@ -302,6 +303,23 @@ function SidebarContent({ collapsed, onToggleCollapse }: SidebarContentProps) {
           <Logo size={28} className="shadow-xs rounded-lg shrink-0" />
           {!collapsed && <BrandName gradientText className="text-xl truncate" />}
         </div>
+      </div>
+
+      {/* Primary Desktop Quick-Add Action */}
+      <div className="px-2.5 pt-3">
+        <button
+          type="button"
+          onClick={() => navigate('/transactions/new')}
+          title={collapsed ? t('nav.newTransaction', 'New Transaction') : undefined}
+          className={cn(
+            'w-full flex items-center justify-center gap-2 rounded-xl py-2.5 px-3 text-sm font-semibold',
+            'bg-primary text-primary-foreground hover:brightness-105 shadow-xs transition-all active:scale-[0.98]',
+            collapsed && 'px-0',
+          )}
+        >
+          <Plus size={18} strokeWidth={2.5} className="shrink-0" />
+          {!collapsed && <span className="truncate">{t('nav.newTransaction', 'New Transaction')}</span>}
+        </button>
       </div>
 
       {/* Nav Links with Section Headers */}

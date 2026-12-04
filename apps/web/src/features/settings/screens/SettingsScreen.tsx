@@ -23,6 +23,7 @@ import {
 } from '../../../ui'
 import { EditProfileModal } from '../../auth/components/EditProfileModal'
 import { fxService } from '../../fx/services/fxService'
+import { todayLocal } from '../../../domain/dates'
 import { useAppLock } from '../../auth/hooks/useAppLock'
 import { AUTO_LOCK_OPTIONS } from '../../auth/stores/appLockStore'
 import { isPlatformBiometricAvailable } from '../../../lib/webauthn'
@@ -271,7 +272,7 @@ export default function SettingsScreen() {
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
-      link.download = `sanchay-backup-${new Date().toISOString().substring(0, 10)}.json`
+      link.download = `sanchay-backup-${todayLocal()}.json`
       link.click()
       URL.revokeObjectURL(url)
     } finally {
@@ -298,7 +299,7 @@ export default function SettingsScreen() {
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
-      link.download = `sanchay-backup-${new Date().toISOString().substring(0, 10)}.sanchay.enc`
+      link.download = `sanchay-backup-${todayLocal()}.sanchay.enc`
       link.click()
       URL.revokeObjectURL(url)
       setIsEncModalOpen(false)
