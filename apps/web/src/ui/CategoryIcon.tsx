@@ -27,6 +27,14 @@ import {
   Fuel,
   Dumbbell,
   ShieldAlert,
+  CreditCard,
+  ArrowLeftRight,
+  Smartphone,
+  Sparkles,
+  RotateCcw,
+  Shirt,
+  HandCoins,
+  Banknote,
   type LucideIcon,
 } from 'lucide-react'
 import { cn } from '../lib/cn'
@@ -57,44 +65,82 @@ const ICON_MAP: Record<string, LucideIcon> = {
   Fuel,
   Dumbbell,
   ShieldAlert,
+  CreditCard,
+  ArrowLeftRight,
+  Smartphone,
+  Sparkles,
+  Tag,
+  RotateCcw,
+  Shirt,
+  HandCoins,
+  Banknote,
 }
+
+export const CATEGORY_ICON_OPTIONS = Object.keys(ICON_MAP)
+
+export const CATEGORY_COLOR_OPTIONS = [
+  '#0F766E',
+  '#3b82f6',
+  '#22c55e',
+  '#10b981',
+  '#14b8a6',
+  '#f97316',
+  '#f59e0b',
+  '#eab308',
+  '#ef4444',
+  '#ec4899',
+  '#8b5cf6',
+  '#6366f1',
+  '#06b6d4',
+  '#d946ef',
+  '#64748b',
+] as const
 
 // Fallback icon resolver based on category name
 function resolveIconByName(name?: string | null): LucideIcon {
   if (!name) return Tag
   const lower = name.toLowerCase()
 
-  if (lower.includes('food') || lower.includes('dining') || lower.includes('eat') || lower.includes('restaurant'))
+  if (lower.includes('cc bill') || lower.includes('credit card')) return CreditCard
+  if (lower.includes('transfer')) return ArrowLeftRight
+  if (lower.includes('wallet')) return Wallet
+  if (lower.includes('recharge') || lower.includes('mobile') || lower.includes('phone')) return Smartphone
+  if (lower.includes('vegetable') || lower.includes('food') || lower.includes('dining') || lower.includes('eat') || lower.includes('restaurant'))
     return Utensils
   if (lower.includes('grocer') || lower.includes('market') || lower.includes('supermarket'))
     return ShoppingCart
   if (lower.includes('transport') || lower.includes('fuel') || lower.includes('gas') || lower.includes('car'))
     return Car
-  if (lower.includes('shop') || lower.includes('cloth'))
-    return ShoppingBag
+  if (lower.includes('apparel') || lower.includes('cloth')) return Shirt
+  if (lower.includes('shop')) return ShoppingBag
+  if (lower.includes('emi') || lower.includes('loan')) return Landmark
   if (lower.includes('bill') || lower.includes('utilit') || lower.includes('electric') || lower.includes('water'))
     return Receipt
   if (lower.includes('house') || lower.includes('rent') || lower.includes('home'))
     return Home
   if (lower.includes('health') || lower.includes('med') || lower.includes('doctor') || lower.includes('hospital'))
     return HeartPulse
+  if (lower.includes('social') || lower.includes('coffee')) return Coffee
   if (lower.includes('entertain') || lower.includes('movie') || lower.includes('film') || lower.includes('stream'))
     return Film
   if (lower.includes('edu') || lower.includes('school') || lower.includes('college') || lower.includes('course'))
     return GraduationCap
-  if (lower.includes('personal') || lower.includes('care') || lower.includes('salon'))
-    return Smile
-  if (lower.includes('gift') || lower.includes('donat'))
-    return Gift
+  if (lower.includes('beauty') || lower.includes('personal') || lower.includes('care') || lower.includes('salon'))
+    return Sparkles
+  if (lower.includes('electronic') || lower.includes('laptop') || lower.includes('freelance') || lower.includes('business') || lower.includes('client'))
+    return Laptop
+  if (lower.includes('lend') || lower.includes('borrow')) return HandCoins
+  if (lower.includes('cashback') || lower.includes('gift') || lower.includes('donat')) return Gift
+  if (lower.includes('refund')) return RotateCcw
   if (lower.includes('salary') || lower.includes('job') || lower.includes('wage'))
     return Briefcase
-  if (lower.includes('freelance') || lower.includes('business') || lower.includes('client'))
-    return Laptop
   if (lower.includes('invest') || lower.includes('dividend') || lower.includes('stock'))
     return TrendingUp
   if (lower.includes('interest'))
     return Percent
-  if (lower.includes('income'))
+  if (lower.includes('saving') || lower.includes('allowance')) return PiggyBank
+  if (lower.includes('petty') || lower.includes('cash')) return Banknote
+  if (lower.includes('voucher') || lower.includes('adjustment') || lower.includes('income'))
     return Coins
 
   return Tag
@@ -134,7 +180,7 @@ export function CategoryIcon({
   const { box, iconSize } = sizeMap[size]
 
   // Safe background tint and text color
-  const fallbackColor = kind === 'income' ? '#10b981' : '#0F766E'
+  const fallbackColor = kind === 'income' ? '#10b981' : kind === 'transfer' ? '#2563eb' : '#0F766E'
   const activeColor = color || fallbackColor
 
   return (

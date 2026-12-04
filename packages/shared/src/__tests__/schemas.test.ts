@@ -125,6 +125,47 @@ describe('@sanchay/shared — Schema Validation & Business Rules', () => {
       expect(result.success).toBe(false)
     })
 
+    it('accepts transfer categoryId and transfer category kind, while rejecting adjustment categoryId', () => {
+      const transferWithCat = {
+        ...baseTx,
+        type: 'transfer' as const,
+        categoryId: '44444444-4444-7444-8444-444444444444',
+        toAccountId: '55555555-5555-7555-8555-555555555555',
+        toAmountMinor: 50000,
+        adjustmentSign: null,
+      }
+      expect(transactionSchema.safeParse(transferWithCat).success).toBe(true)
+
+      const transferCategory = {
+        id: '44444444-4444-7444-8444-444444444444',
+        userId: '22222222-2222-7222-8222-222222222222',
+        name: 'CC Bill',
+        kind: 'transfer',
+        parentId: null,
+        icon: 'CreditCard',
+        color: '#0F766E',
+        sortOrder: 0,
+        archivedAt: null,
+        systemKey: null,
+        createdAt: '2026-01-15T00:00:00Z',
+        updatedAt: '2026-01-15T00:00:00Z',
+        deletedAt: null,
+        serverSeq: null,
+        version: 1,
+      }
+      expect(categorySchema.safeParse(transferCategory).success).toBe(true)
+
+      const adjustmentWithCat = {
+        ...baseTx,
+        type: 'adjustment' as const,
+        categoryId: '44444444-4444-7444-8444-444444444444',
+        toAccountId: null,
+        toAmountMinor: null,
+        adjustmentSign: '+' as const,
+      }
+      expect(transactionSchema.safeParse(adjustmentWithCat).success).toBe(false)
+    })
+
     it('rejects adjustment without adjustmentSign', () => {
       const invalidAdjustment = {
         ...baseTx,

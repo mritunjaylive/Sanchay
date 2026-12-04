@@ -23,6 +23,7 @@ import {
   Search,
   ChevronLeft,
   ChevronRight,
+  Tag,
 } from 'lucide-react'
 import { SyncStatusBadge } from '../features/sync/components/SyncStatusBadge'
 import { NotificationCenter } from '../features/notifications/components/NotificationCenter'
@@ -360,6 +361,12 @@ function SidebarContent({ collapsed, onToggleCollapse }: SidebarContentProps) {
             to="/accounts"
             icon={<Wallet size={18} />}
             label={t('nav.accounts', 'Accounts')}
+            collapsed={collapsed}
+          />
+          <SidebarLink
+            to="/categories"
+            icon={<Tag size={18} />}
+            label={t('nav.categories', 'Categories')}
             collapsed={collapsed}
           />
         </div>

@@ -32,6 +32,7 @@ export type TransactionType = (typeof TransactionType)[keyof typeof TransactionT
 export const CategoryKind = {
   INCOME: 'income',
   EXPENSE: 'expense',
+  TRANSFER: 'transfer',
 } as const
 export type CategoryKind = (typeof CategoryKind)[keyof typeof CategoryKind]
 

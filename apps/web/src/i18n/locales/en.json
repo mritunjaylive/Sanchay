@@ -12,6 +12,7 @@
     "reports": "Reports",
     "more": "More",
     "accounts": "Accounts",
+    "categories": "Categories",
     "accountDetail": "Account Details",
     "budgets": "Budgets",
     "bills": "Bills",
@@ -338,7 +339,8 @@
     "navigateWithArrows": "Use ↑ ↓ to navigate, Enter to select",
     "pullToSync": "Pull down to sync",
     "releaseToSync": "Release to sync",
-    "syncing": "Syncing…"
+    "syncing": "Syncing…",
+    "open": "Open"
   },
   "profile": {
     "editTitle": "Edit Profile",
@@ -591,12 +593,42 @@
   },
   "import": {
     "title": "Data Import",
+    "targetAccount": "Target Account",
+    "autoFromColumn": "Auto-match / create from Account column",
     "decryptBackupTitle": "Decrypt Backup (.sanchay.enc)",
     "decryptBackupDesc": "Enter the passphrase used when creating this encrypted backup.",
     "decryptAndRestore": "Decrypt & Restore",
     "decryptFailed": "Incorrect passphrase or corrupted encrypted backup file.",
     "encryptedRestored": "Restored {{count}} records from encrypted backup",
     "encryptedRestoreComplete": "Encrypted Backup Restored"
+  },
+  "categories": {
+    "manageTitle": "Manage Categories",
+    "manageSubtitle": "Organize Expense, Income, and Transfer categories",
+    "newCategory": "New Category",
+    "editTitle": "Edit Category",
+    "newTitle": "New Category",
+    "nameLabel": "Category Name",
+    "namePlaceholder": "e.g. CC Bill, Dining, Subscriptions",
+    "nameRequired": "Please enter a valid category name.",
+    "duplicateError": "A category with this name already exists for this type.",
+    "kindLabel": "Type",
+    "parentLabel": "Parent Category",
+    "noParent": "None (Top-level)",
+    "iconLabel": "Icon",
+    "colorLabel": "Color",
+    "created": "Category created",
+    "updated": "Category updated",
+    "deleted": "Category deleted",
+    "deleteTitle": "Delete Category",
+    "deletePrompt": "Delete \"{{name}}\"?",
+    "deleteRefWarning": "{{count}} transaction(s) reference this category. Choose how to handle them:",
+    "reassignLabel": "Reassign transactions to",
+    "clearCategoryOption": "Clear category (Uncategorized)",
+    "empty": "No categories yet",
+    "emptyDesc": "Create custom categories for organizing transactions.",
+    "txCount": "{{count}} transactions",
+    "quickNew": "New"
   },
   "calendar": {
     "title": "Financial Calendar"

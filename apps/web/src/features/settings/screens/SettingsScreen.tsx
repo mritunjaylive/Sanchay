@@ -50,6 +50,7 @@ import {
   ChevronRight,
   Fingerprint,
   KeyRound,
+  Tag,
 } from 'lucide-react'
 import type { Theme } from '@sanchay/shared'
 import type { Accent } from '../stores/settingsStore'
@@ -566,6 +567,26 @@ export default function SettingsScreen() {
                   onChange={(e) => handleMonthStartChange(e.target.value)}
                   helperText={t('settings.monthStartHelper', 'Aligns monthly reports with your salary date')}
                 />
+
+                <div className="flex items-center justify-between p-4 bg-surface-elevated rounded-2xl border border-border/50">
+                  <div>
+                    <span className="text-sm font-bold text-text block">
+                      {t('categories.manageTitle', 'Manage Categories')}
+                    </span>
+                    <span className="text-xs text-text-muted">
+                      {t('categories.manageSubtitle', 'Organize Expense, Income, and Transfer categories')}
+                    </span>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    leftIcon={<Tag size={14} />}
+                    onClick={() => navigate('/categories')}
+                    className="h-8 text-xs shrink-0"
+                  >
+                    {t('common.open', 'Open')}
+                  </Button>
+                </div>
               </div>
             </Card>
           )}

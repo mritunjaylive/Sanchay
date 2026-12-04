@@ -15,6 +15,7 @@ import {
   Monitor,
   Globe,
   X,
+  Tag,
 } from 'lucide-react'
 import { Modal } from '../../../ui/Modal'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
@@ -60,6 +61,12 @@ export function MoreBottomSheet({ isOpen, onClose }: MoreBottomSheetProps) {
       icon: <Wallet size={22} />,
       label: t('nav.accounts', 'Accounts'),
       color: '#0F766E', // primary teal
+    },
+    {
+      to: '/categories',
+      icon: <Tag size={22} />,
+      label: t('nav.categories', 'Categories'),
+      color: '#14b8a6', // teal
     },
     {
       to: '/bills',

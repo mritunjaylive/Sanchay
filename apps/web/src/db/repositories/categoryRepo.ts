@@ -10,7 +10,71 @@
 import { db } from '../db'
 import { upsertWithOutbox, softDeleteWithOutbox } from '../outboxHelper'
 import { uuidv7 } from '../../lib/ids'
-import type { Category, Tag } from '@sanchay/shared'
+import type { Category, CategoryKind, Tag } from '@sanchay/shared'
+
+export interface CategorySeedItem {
+  name: string
+  kind: CategoryKind
+  icon: string
+  color: string
+}
+
+export const DEFAULT_EXPENSE_CATEGORY_SEEDS: CategorySeedItem[] = [
+  { name: 'Transport', kind: 'expense', icon: 'Car', color: '#3b82f6' },
+  { name: 'Food', kind: 'expense', icon: 'Utensils', color: '#f97316' },
+  { name: 'Other', kind: 'expense', icon: 'CircleEllipsis', color: '#64748b' },
+  { name: 'Recharge', kind: 'expense', icon: 'Smartphone', color: '#8b5cf6' },
+  { name: 'Vegetables', kind: 'expense', icon: 'ShoppingCart', color: '#10b981' },
+  { name: 'Education', kind: 'expense', icon: 'GraduationCap', color: '#14b8a6' },
+  { name: 'Lending', kind: 'expense', icon: 'HandCoins', color: '#6366f1' },
+  { name: 'Groceries', kind: 'expense', icon: 'ShoppingBag', color: '#22c55e' },
+  { name: 'Social Life', kind: 'expense', icon: 'Coffee', color: '#f59e0b' },
+  { name: 'Health', kind: 'expense', icon: 'HeartPulse', color: '#ef4444' },
+  { name: 'EMI', kind: 'expense', icon: 'Landmark', color: '#d946ef' },
+  { name: 'Apparel', kind: 'expense', icon: 'Shirt', color: '#ec4899' },
+  { name: 'Rent', kind: 'expense', icon: 'Home', color: '#6366f1' },
+  { name: 'Beauty', kind: 'expense', icon: 'Sparkles', color: '#06b6d4' },
+  { name: 'Electronics', kind: 'expense', icon: 'Laptop', color: '#3b82f6' },
+]
+
+export const DEFAULT_INCOME_CATEGORY_SEEDS: CategorySeedItem[] = [
+  { name: 'Cashback', kind: 'income', icon: 'Gift', color: '#a855f7' },
+  { name: 'Other', kind: 'income', icon: 'Coins', color: '#64748b' },
+  { name: 'Petty cash', kind: 'income', icon: 'Banknote', color: '#10b981' },
+  { name: 'Refund', kind: 'income', icon: 'RotateCcw', color: '#06b6d4' },
+  { name: 'Salary', kind: 'income', icon: 'Briefcase', color: '#22c55e' },
+  { name: 'Interest', kind: 'income', icon: 'Percent', color: '#eab308' },
+  { name: 'Lending', kind: 'income', icon: 'HandCoins', color: '#3b82f6' },
+  { name: 'Borrowing', kind: 'income', icon: 'Landmark', color: '#f97316' },
+  { name: 'Allowance', kind: 'income', icon: 'Wallet', color: '#ec4899' },
+  { name: 'Savings', kind: 'income', icon: 'PiggyBank', color: '#0F766E' },
+  { name: 'Voucher', kind: 'income', icon: 'Tag', color: '#d946ef' },
+  { name: 'Balance Adjustment', kind: 'income', icon: 'Coins', color: '#64748b' },
+]
+
+export const DEFAULT_TRANSFER_CATEGORY_SEEDS: CategorySeedItem[] = [
+  { name: 'CC Bill', kind: 'transfer', icon: 'CreditCard', color: '#0F766E' },
+  { name: 'Self Transfer', kind: 'transfer', icon: 'ArrowLeftRight', color: '#3b82f6' },
+  { name: 'Wallet Top-up', kind: 'transfer', icon: 'Wallet', color: '#8b5cf6' },
+  { name: 'Investment', kind: 'transfer', icon: 'TrendingUp', color: '#10b981' },
+  { name: 'Loan EMI', kind: 'transfer', icon: 'Landmark', color: '#ef4444' },
+]
+
+export const DEFAULT_CATEGORY_SEEDS: CategorySeedItem[] = [
+  ...DEFAULT_EXPENSE_CATEGORY_SEEDS,
+  ...DEFAULT_INCOME_CATEGORY_SEEDS,
+  ...DEFAULT_TRANSFER_CATEGORY_SEEDS,
+]
+
+/**
+ * Strips leading emojis / pictographs / variation selectors and collapses whitespace.
+ */
+export function cleanEntityName(raw: string): string {
+  return raw
+    .replace(/^(?:\p{Extended_Pictographic}|\p{Emoji_Presentation}|\u200d|\ufe0f|\s)+/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
 
 export const categoryRepo = {
   async getById(id: string): Promise<Category | undefined> {
@@ -66,16 +130,24 @@ export const categoryRepo = {
     const now = new Date().toISOString()
     const target = targetId ? await db.categories.get(targetId) : undefined
 
-    if (targetId) {
-      const txs = await db.transactions.filter((tx) => !tx.deletedAt && tx.categoryId === id).toArray()
-      for (const tx of txs) {
-        await upsertWithOutbox(db.transactions, 'transactions', {
-          ...tx,
-          categoryId: targetId,
-          updatedAt: now,
-          version: (tx.version ?? 1) + 1,
-        })
-      }
+    const txs = await db.transactions.filter((tx) => !tx.deletedAt && tx.categoryId === id).toArray()
+    for (const tx of txs) {
+      await upsertWithOutbox(db.transactions, 'transactions', {
+        ...tx,
+        categoryId: targetId ?? null,
+        updatedAt: now,
+        version: (tx.version ?? 1) + 1,
+      })
+    }
+
+    const splits = await db.transactionSplits.filter((s) => !s.deletedAt && s.categoryId === id).toArray()
+    for (const s of splits) {
+      await upsertWithOutbox(db.transactionSplits, 'transaction_splits', {
+        ...s,
+        categoryId: targetId ?? null,
+        updatedAt: now,
+        version: (s.version ?? 1) + 1,
+      })
     }
 
     const budgets = await db.budgets.filter((b) => !b.deletedAt && b.categoryId === id).toArray()
@@ -170,49 +242,51 @@ export const categoryRepo = {
   },
 
   /**
-   * Seeds default categories for a new user if none exist.
-   * Idempotent: skips any category whose name already exists.
-   * Spec section 20 standard categories.
+   * Seeds default categories (15 expense, 12 income, 5 transfer) for a new user.
+   * Idempotent: matches case-insensitively by `${kind}:${normalizedName}` so duplicates are never created.
    */
   async seedDefaultCategories(userId: string): Promise<void> {
     const existing = await db.categories.filter((c) => !c.deletedAt).toArray()
     const existingKeys = new Set(
-      existing.map((c) => `${c.kind}:${c.name.trim().toLowerCase()}`),
+      existing.map((c) => `${c.kind}:${cleanEntityName(c.name).toLowerCase()}`),
     )
 
-    const defaultExpense = [
-      { name: 'Food & Dining', icon: 'Utensils', color: '#f97316' },
-      { name: 'Groceries', icon: 'ShoppingCart', color: '#10b981' },
-      { name: 'Transport & Fuel', icon: 'Car', color: '#3b82f6' },
-      { name: 'Shopping', icon: 'ShoppingBag', color: '#ec4899' },
-      { name: 'Bills & Utilities', icon: 'Receipt', color: '#8b5cf6' },
-      { name: 'Housing & Rent', icon: 'Home', color: '#6366f1' },
-      { name: 'Health & Medical', icon: 'HeartPulse', color: '#ef4444' },
-      { name: 'Entertainment', icon: 'Film', color: '#f59e0b' },
-      { name: 'Education', icon: 'GraduationCap', color: '#14b8a6' },
-      { name: 'Personal Care', icon: 'Smile', color: '#06b6d4' },
-      { name: 'Gifts & Donations', icon: 'Gift', color: '#d946ef' },
-      { name: 'Other Expense', icon: 'CircleEllipsis', color: '#64748b' },
-    ]
+    let sortOrder = existing.length
+    for (const item of DEFAULT_CATEGORY_SEEDS) {
+      const key = `${item.kind}:${item.name.trim().toLowerCase()}`
+      if (existingKeys.has(key)) continue
+      existingKeys.add(key)
+      await this.create({
+        userId,
+        name: item.name,
+        kind: item.kind,
+        parentId: null,
+        icon: item.icon,
+        color: item.color,
+        sortOrder: sortOrder++,
+        archivedAt: null,
+        systemKey: null,
+      })
+    }
+  },
 
-    const defaultIncome = [
-      { name: 'Salary', icon: 'Briefcase', color: '#22c55e' },
-      { name: 'Business / Freelance', icon: 'Laptop', color: '#06b6d4' },
-      { name: 'Investments & Dividends', icon: 'TrendingUp', color: '#3b82f6' },
-      { name: 'Gifts Received', icon: 'Gift', color: '#a855f7' },
-      { name: 'Interest', icon: 'Percent', color: '#eab308' },
-      { name: 'Other Income', icon: 'Coins', color: '#64748b' },
-    ]
+  /**
+   * Ensures default transfer categories (`CC Bill` etc.) exist idempotently.
+   */
+  async ensureTransferCategories(userId: string): Promise<void> {
+    const existing = await db.categories.filter((c) => !c.deletedAt && c.kind === 'transfer').toArray()
+    const existingKeys = new Set(
+      existing.map((c) => cleanEntityName(c.name).toLowerCase()),
+    )
 
     let sortOrder = existing.length
-    for (const item of defaultExpense) {
-      const key = `expense:${item.name.trim().toLowerCase()}`
-      if (existingKeys.has(key)) continue
-      existingKeys.add(key)
+    for (const item of DEFAULT_TRANSFER_CATEGORY_SEEDS) {
+      if (existingKeys.has(item.name.toLowerCase())) continue
+      existingKeys.add(item.name.toLowerCase())
       await this.create({
         userId,
         name: item.name,
-        kind: 'expense',
+        kind: 'transfer',
         parentId: null,
         icon: item.icon,
         color: item.color,
@@ -220,24 +294,46 @@ export const categoryRepo = {
         archivedAt: null,
         systemKey: null,
       })
+    }
+  },
+
+  /**
+   * Finds an existing non-deleted category by kind + normalized name (stripping emojis)
+   * or creates it with matching seed metadata / fallback styling.
+   */
+  async findOrCreate(
+    userId: string,
+    kind: CategoryKind,
+    rawName: string,
+    defaults?: { icon?: string | null; color?: string | null; parentId?: string | null },
+  ): Promise<Category> {
+    const cleanedName = cleanEntityName(rawName)
+    if (!cleanedName) {
+      throw new Error('Category name cannot be empty')
     }
 
-    for (const item of defaultIncome) {
-      const key = `income:${item.name.trim().toLowerCase()}`
-      if (existingKeys.has(key)) continue
-      existingKeys.add(key)
-      await this.create({
-        userId,
-        name: item.name,
-        kind: 'income',
-        parentId: null,
-        icon: item.icon,
-        color: item.color,
-        sortOrder: sortOrder++,
-        archivedAt: null,
-        systemKey: null,
-      })
-    }
+    const normalized = cleanedName.toLowerCase()
+    const existing = await db.categories
+      .filter((c) => !c.deletedAt && c.kind === kind && cleanEntityName(c.name).toLowerCase() === normalized)
+      .first()
+    if (existing) return existing
+
+    const seedMatch = DEFAULT_CATEGORY_SEEDS.find(
+      (s) => s.kind === kind && s.name.toLowerCase() === normalized,
+    )
+    const count = await db.categories.count()
+
+    return this.create({
+      userId,
+      name: cleanedName,
+      kind,
+      parentId: defaults?.parentId ?? null,
+      icon: defaults?.icon ?? seedMatch?.icon ?? null,
+      color: defaults?.color ?? seedMatch?.color ?? (kind === 'income' ? '#10b981' : kind === 'transfer' ? '#0F766E' : '#3b82f6'),
+      sortOrder: count,
+      archivedAt: null,
+      systemKey: null,
+    })
   },
 }
 
@@ -281,6 +377,24 @@ export const tagRepo = {
 
   async delete(id: string): Promise<void> {
     await softDeleteWithOutbox(db.tags, 'tags', id)
+  },
+
+  async findOrCreate(userId: string, rawName: string): Promise<Tag> {
+    const cleanedName = cleanEntityName(rawName)
+    if (!cleanedName) {
+      throw new Error('Tag name cannot be empty')
+    }
+    const normalized = cleanedName.toLowerCase()
+    const existing = await db.tags
+      .filter((t) => !t.deletedAt && cleanEntityName(t.name).toLowerCase() === normalized)
+      .first()
+    if (existing) return existing
+
+    return this.create({
+      userId,
+      name: cleanedName,
+      color: null,
+    })
   },
 
   async merge(sourceTagId: string, targetTagId: string): Promise<void> {

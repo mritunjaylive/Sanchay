@@ -2,14 +2,18 @@ import React, { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../../db/db'
-import { transactionRepo } from '../../../db/repositories/transactionRepo'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
-import { parseAmountToMinor, formatMoney } from '../../../lib/money'
-import { todayLocal } from '../../../domain/dates'
+import { formatMoney } from '../../../lib/money'
 import { Page, PageHeader, Card, CardTitle, Button, Select, Badge, Modal, Input, toast } from '../../../ui'
 import { Upload, CheckCircle2, RotateCcw, FileText, Database as DbIcon, AlertTriangle, KeyRound } from 'lucide-react'
 import { parseMmbak, importMmbakBatch, undoImportBatch, type MmbakParseResult } from '../services/mmbakParser'
+import {
+  parseCsvText,
+  importCsvBatch,
+  type CsvColumnMapping,
+  type CsvImportSummary,
+} from '../services/csvImporter'
 import { prefetchSqlWasm } from '../services/wasmLoader'
 import {
   parseEncryptedBackup,
@@ -28,12 +32,22 @@ export default function ImportScreen() {
   // CSV states
   const [headers, setHeaders] = useState<string[]>([])
   const [rows, setRows] = useState<string[][]>([])
-  const [dateCol, setDateCol] = useState('0')
-  const [amountCol, setAmountCol] = useState('1')
-  const [typeCol, setTypeCol] = useState('2')
-  const [payeeCol, setPayeeCol] = useState('3')
-  const [noteCol, setNoteCol] = useState('4')
+  const [csvMapping, setCsvMapping] = useState<CsvColumnMapping>({
+    dateCol: '0',
+    timeCol: '',
+    typeCol: '',
+    amountCol: '1',
+    currencyCol: '',
+    accountCol: '',
+    toAccountCol: '',
+    categoryCol: '',
+    payeeCol: '',
+    noteCol: '',
+    tagCol: '',
+  })
   const [targetAccountId, setTargetAccountId] = useState('')
+  const [isImportingCsv, setIsImportingCsv] = useState(false)
+  const [csvSummary, setCsvSummary] = useState<CsvImportSummary | null>(null)
 
   // MMBAK states
   const [mmbakResult, setMmbakResult] = useState<MmbakParseResult | null>(null)
@@ -53,7 +67,6 @@ export default function ImportScreen() {
   const [isSuccess, setIsSuccess] = useState(false)
 
   const accounts = useLiveQuery(() => db.accounts.filter((a) => !a.deletedAt).toArray(), [])
-  const existingTransactions = useLiveQuery(() => db.transactions.filter((tx) => !tx.deletedAt).toArray(), [])
 
   const processImportedFile = async (file: File) => {
     const lowerName = file.name.toLowerCase()
@@ -121,20 +134,13 @@ export default function ImportScreen() {
   const handleCsvUpload = (file: File) => {
     const reader = new FileReader()
     reader.onload = (event) => {
-      const text = event.target?.result as string
-      const lines = text
-        .split('\n')
-        .map((l) => l.trim())
-        .filter(Boolean)
-
-      if (lines.length > 0) {
-        const headerCols = lines[0]!.split(',').map((h) => h.replace(/^["']|["']$/g, '').trim())
-        setHeaders(headerCols)
-
-        const dataRows = lines.slice(1).map((l) =>
-          l.split(',').map((c) => c.replace(/^["']|["']$/g, '').trim()),
-        )
-        setRows(dataRows)
+      const text = (event.target?.result as string) || ''
+      const parsed = parseCsvText(text)
+      if (parsed.headers.length > 0) {
+        setHeaders(parsed.headers)
+        setRows(parsed.rows)
+        setCsvMapping(parsed.detectedMapping)
+        setTargetAccountId(parsed.detectedMapping.accountCol !== '' ? '__auto__' : '')
       }
     }
     reader.readAsText(file)
@@ -159,67 +165,27 @@ export default function ImportScreen() {
 
   // Execute CSV Import
   const handleCsvImport = async () => {
-    if (!user || !targetAccountId || rows.length === 0) return
+    const hasAccountColumn = csvMapping.accountCol !== ''
+    const hasFallbackAccount = Boolean(targetAccountId && targetAccountId !== '__auto__')
+    if (!user || (!hasAccountColumn && !hasFallbackAccount) || rows.length === 0) return
 
-    const batchId = crypto.randomUUID()
-    const createdIds: string[] = []
-    const dIdx = parseInt(dateCol, 10)
-    const aIdx = parseInt(amountCol, 10)
-    const tIdx = parseInt(typeCol, 10)
-    const pIdx = parseInt(payeeCol, 10)
-    const nIdx = parseInt(noteCol, 10)
-
-    for (const row of rows) {
-      const dateVal = row[dIdx] || todayLocal()
-      const amountVal = row[aIdx] || '0'
-      const typeVal = row[tIdx]?.toLowerCase() === 'income' ? 'income' : 'expense'
-      const payeeVal = row[pIdx] || 'Imported Transaction'
-      const noteVal = row[nIdx] || ''
-
-      let amountMinor = 0
-      try {
-        amountMinor = parseAmountToMinor(amountVal, baseCurrency)
-      } catch {
-        continue
-      }
-
-      if (amountMinor <= 0) continue
-
-      const tx = await transactionRepo.create({
+    setIsImportingCsv(true)
+    try {
+      const summary = await importCsvBatch({
+        rows,
+        mapping: csvMapping,
         userId: user.id,
-        type: typeVal,
-        accountId: targetAccountId,
-        toAccountId: null,
-        amountMinor,
-        toAmountMinor: null,
-        baseAmountMinor: amountMinor,
-        fxRate: '1',
-        occurredOn: dateVal,
-        categoryId: null,
-        payee: payeeVal || null,
-        note: noteVal ? `${noteVal} (batch:${batchId})` : `batch:${batchId}`,
-        paymentMethod: null,
-        recurringRuleId: null,
-        recurringOccurrenceDate: null,
-        adjustmentSign: null,
+        baseCurrency,
+        fallbackAccountId: targetAccountId,
       })
 
-      createdIds.push(tx.id)
+      setCsvSummary(summary)
+      setCurrentBatchId(summary.batchId)
+      setImportedCount(summary.createdCount)
+      setIsSuccess(true)
+    } finally {
+      setIsImportingCsv(false)
     }
-
-    await db.kv.put({
-      key: `import_batch_${batchId}`,
-      value: {
-        batchId,
-        createdAt: new Date().toISOString(),
-        transactionIds: createdIds,
-        source: 'csv',
-      },
-    })
-
-    setCurrentBatchId(batchId)
-    setImportedCount(createdIds.length)
-    setIsSuccess(true)
   }
 
   // Execute Money Manager Import
@@ -227,6 +193,7 @@ export default function ImportScreen() {
     if (!user || !mmbakResult) return
 
     const res = await importMmbakBatch(mmbakResult, user.id, baseCurrency)
+    setCsvSummary(null)
     setCurrentBatchId(res.batchId)
     setImportedCount(res.createdCount)
     setIsSuccess(true)
@@ -239,6 +206,7 @@ export default function ImportScreen() {
     setIsSuccess(false)
     setCurrentBatchId(null)
     setImportedCount(0)
+    setCsvSummary(null)
     setRows([])
     setHeaders([])
     setMmbakResult(null)
@@ -259,6 +227,11 @@ export default function ImportScreen() {
           <h2 className="text-xl font-bold text-text">Import Complete!</h2>
           <p className="text-sm text-text-muted">
             Successfully imported <span className="font-bold text-text">{importedCount}</span> transactions into your accounts.
+            {csvSummary && (csvSummary.createdAccounts > 0 || csvSummary.createdCategories > 0 || csvSummary.createdTags > 0) && (
+              <span className="block text-xs mt-1">
+                Auto-created: {csvSummary.createdAccounts} account(s), {csvSummary.createdCategories} category(ies), {csvSummary.createdTags} tag(s).
+              </span>
+            )}
           </p>
           <div className="flex justify-center gap-3 pt-2">
             <Button
@@ -428,44 +401,108 @@ export default function ImportScreen() {
               <CardTitle className="text-base">Map CSV Columns</CardTitle>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <Select
-                  label="Target Account"
+                  label={t('import.targetAccount', 'Target Account')}
                   value={targetAccountId}
                   onChange={(e) => setTargetAccountId(e.target.value)}
-                  required
                   options={[
-                    { value: '', label: '-- Select Destination Account --' },
+                    ...(csvMapping.accountCol !== ''
+                      ? [{ value: '__auto__', label: t('import.autoFromColumn', 'Auto-match / create from Account column') }]
+                      : [{ value: '', label: '-- Select Destination Account --' }]),
                     ...(accounts?.map((a) => ({ value: a.id, label: a.name })) ?? []),
                   ]}
                 />
                 <Select
                   label="Date Column"
-                  value={dateCol}
-                  onChange={(e) => setDateCol(e.target.value)}
+                  value={csvMapping.dateCol}
+                  onChange={(e) => setCsvMapping({ ...csvMapping, dateCol: e.target.value })}
                   options={headers.map((h, i) => ({ value: i.toString(), label: `${h} (Col ${i + 1})` }))}
                 />
                 <Select
                   label="Amount Column"
-                  value={amountCol}
-                  onChange={(e) => setAmountCol(e.target.value)}
+                  value={csvMapping.amountCol}
+                  onChange={(e) => setCsvMapping({ ...csvMapping, amountCol: e.target.value })}
                   options={headers.map((h, i) => ({ value: i.toString(), label: `${h} (Col ${i + 1})` }))}
+                />
+                <Select
+                  label="Time Column (Optional)"
+                  value={csvMapping.timeCol}
+                  onChange={(e) => setCsvMapping({ ...csvMapping, timeCol: e.target.value })}
+                  options={[
+                    { value: '', label: '-- None --' },
+                    ...headers.map((h, i) => ({ value: i.toString(), label: `${h} (Col ${i + 1})` })),
+                  ]}
                 />
                 <Select
                   label="Type Column (Optional)"
-                  value={typeCol}
-                  onChange={(e) => setTypeCol(e.target.value)}
-                  options={headers.map((h, i) => ({ value: i.toString(), label: `${h} (Col ${i + 1})` }))}
+                  value={csvMapping.typeCol}
+                  onChange={(e) => setCsvMapping({ ...csvMapping, typeCol: e.target.value })}
+                  options={[
+                    { value: '', label: '-- Default (Expense) --' },
+                    ...headers.map((h, i) => ({ value: i.toString(), label: `${h} (Col ${i + 1})` })),
+                  ]}
                 />
                 <Select
-                  label="Payee Column"
-                  value={payeeCol}
-                  onChange={(e) => setPayeeCol(e.target.value)}
-                  options={headers.map((h, i) => ({ value: i.toString(), label: `${h} (Col ${i + 1})` }))}
+                  label="Currency Column (Optional)"
+                  value={csvMapping.currencyCol}
+                  onChange={(e) => setCsvMapping({ ...csvMapping, currencyCol: e.target.value })}
+                  options={[
+                    { value: '', label: '-- Account / Base Currency --' },
+                    ...headers.map((h, i) => ({ value: i.toString(), label: `${h} (Col ${i + 1})` })),
+                  ]}
+                />
+                <Select
+                  label="Account Column (Optional)"
+                  value={csvMapping.accountCol}
+                  onChange={(e) => setCsvMapping({ ...csvMapping, accountCol: e.target.value })}
+                  options={[
+                    { value: '', label: '-- Use Target Account --' },
+                    ...headers.map((h, i) => ({ value: i.toString(), label: `${h} (Col ${i + 1})` })),
+                  ]}
+                />
+                <Select
+                  label="To Account Column (Optional)"
+                  value={csvMapping.toAccountCol}
+                  onChange={(e) => setCsvMapping({ ...csvMapping, toAccountCol: e.target.value })}
+                  options={[
+                    { value: '', label: '-- None --' },
+                    ...headers.map((h, i) => ({ value: i.toString(), label: `${h} (Col ${i + 1})` })),
+                  ]}
+                />
+                <Select
+                  label="Category Column (Optional)"
+                  value={csvMapping.categoryCol}
+                  onChange={(e) => setCsvMapping({ ...csvMapping, categoryCol: e.target.value })}
+                  options={[
+                    { value: '', label: '-- Uncategorized --' },
+                    ...headers.map((h, i) => ({ value: i.toString(), label: `${h} (Col ${i + 1})` })),
+                  ]}
+                />
+                <Select
+                  label="Payee Column (Optional)"
+                  value={csvMapping.payeeCol}
+                  onChange={(e) => setCsvMapping({ ...csvMapping, payeeCol: e.target.value })}
+                  options={[
+                    { value: '', label: '-- None --' },
+                    ...headers.map((h, i) => ({ value: i.toString(), label: `${h} (Col ${i + 1})` })),
+                  ]}
                 />
                 <Select
                   label="Note Column (Optional)"
-                  value={noteCol}
-                  onChange={(e) => setNoteCol(e.target.value)}
-                  options={headers.map((h, i) => ({ value: i.toString(), label: `${h} (Col ${i + 1})` }))}
+                  value={csvMapping.noteCol}
+                  onChange={(e) => setCsvMapping({ ...csvMapping, noteCol: e.target.value })}
+                  options={[
+                    { value: '', label: '-- None --' },
+                    ...headers.map((h, i) => ({ value: i.toString(), label: `${h} (Col ${i + 1})` })),
+                  ]}
+                />
+                <Select
+                  label="Tag Column (Optional)"
+                  value={csvMapping.tagCol}
+                  onChange={(e) => setCsvMapping({ ...csvMapping, tagCol: e.target.value })}
+                  options={[
+                    { value: '', label: '-- None --' },
+                    ...headers.map((h, i) => ({ value: i.toString(), label: `${h} (Col ${i + 1})` })),
+                  ]}
                 />
               </div>
 
@@ -499,8 +536,9 @@ export default function ImportScreen() {
               <div className="flex justify-end pt-3">
                 <Button
                   variant="primary"
-                  disabled={!targetAccountId || rows.length === 0}
-                  onClick={handleCsvImport}
+                  isLoading={isImportingCsv}
+                  disabled={(!csvMapping.accountCol && (!targetAccountId || targetAccountId === '__auto__')) || rows.length === 0}
+                  onClick={() => void handleCsvImport()}
                 >
                   Import {rows.length} Records
                 </Button>

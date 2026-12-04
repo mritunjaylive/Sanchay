@@ -1,0 +1,91 @@
+import { describe, it, expect, beforeEach } from 'vitest'
+import 'fake-indexeddb/auto'
+import { db } from '../../../db/db'
+import { accountRepo } from '../../../db/repositories/accountRepo'
+import { cleanEntityName } from '../../../db/repositories/categoryRepo'
+import { parseCsvText, importCsvBatch } from '../services/csvImporter'
+import { calculatePeriodSummary } from '../../../domain/reports'
+
+const USER_ID = '11111111-1111-7111-8111-111111111111'
+
+describe('Full Multi-Account CSV Importer', () => {
+  beforeEach(async () => {
+    await Promise.all([
+      db.transactions.clear(),
+      db.transactionTags.clear(),
+      db.transactionSplits.clear(),
+      db.tags.clear(),
+      db.categories.clear(),
+      db.accounts.clear(),
+      db.kv.clear(),
+      db.outbox.clear(),
+    ])
+  })
+
+  it('parses quoted commas, strips emojis cleanly, and auto-creates accounts, categories, and tags', async () => {
+    await accountRepo.create({
+      userId: USER_ID,
+      name: 'HDFC Bank',
+      kind: 'bank',
+      currency: 'INR',
+      openingBalanceMinor: 500000,
+      openingDate: '2024-01-01',
+      icon: null,
+      color: null,
+      sortOrder: 0,
+      archivedAt: null,
+      excludeFromNetWorth: false,
+      creditLimitMinor: null,
+      statementDay: null,
+      dueDay: null,
+      note: null,
+    })
+
+    const csv = [
+      'Date,Time,Type,Amount,Currency,Account,To Account,Category,Payee,Note,Tag',
+      '2024-09-20,09:15,expense,450.50,INR,🏦 HDFC Bank,,🍔 Food,"Cafe, Delhi",Morning coffee,"dining, work"',
+      '2024-09-25,18:30,transfer,12000.00,INR,HDFC Bank,ICICI Amazon Card,💳 CC Bill,Card Payment,Monthly bill,credit-bill',
+      '2024-10-01,10:00,income,75000.00,INR,HDFC Bank,,Salary,Acme Corp,October salary,',
+    ].join('\n')
+
+    const parsed = parseCsvText(csv)
+    expect(parsed.headers).toHaveLength(11)
+    expect(parsed.rows).toHaveLength(3)
+    expect(parsed.detectedMapping.accountCol).toBe('5')
+    expect(parsed.detectedMapping.toAccountCol).toBe('6')
+    expect(parsed.detectedMapping.categoryCol).toBe('7')
+    expect(parsed.detectedMapping.tagCol).toBe('10')
+
+    const summary = await importCsvBatch({
+      rows: parsed.rows,
+      mapping: parsed.detectedMapping,
+      userId: USER_ID,
+      baseCurrency: 'INR',
+      fallbackAccountId: '__auto__',
+    })
+
+    expect(summary.createdCount).toBe(3)
+    // ICICI Amazon Card auto-created; HDFC Bank matched despite leading emoji
+    expect(summary.createdAccounts).toBe(1)
+
+    const allAccounts = await db.accounts.filter((a) => !a.deletedAt).toArray()
+    expect(allAccounts).toHaveLength(2)
+    const iciciCard = allAccounts.find((a) => cleanEntityName(a.name) === 'ICICI Amazon Card')!
+    expect(iciciCard.kind).toBe('credit_card')
+    expect(iciciCard.openingDate).toBe('2024-09-20')
+
+    const allCategories = await db.categories.filter((c) => !c.deletedAt).toArray()
+    expect(allCategories.some((c) => c.kind === 'transfer' && c.name === 'CC Bill')).toBe(true)
+    expect(allCategories.some((c) => c.kind === 'expense' && c.name === 'Food')).toBe(true)
+    expect(allCategories.some((c) => c.kind === 'income' && c.name === 'Salary')).toBe(true)
+
+    const allTags = await db.tags.filter((tg) => !tg.deletedAt).toArray()
+    expect(allTags.map((tg) => tg.name).sort()).toEqual(['credit-bill', 'dining', 'work'])
+
+    // Verify transfer does NOT get counted in expense/income report totals
+    const allTxs = await db.transactions.filter((tx) => !tx.deletedAt).toArray()
+    const report = calculatePeriodSummary(allTxs, '2024-09-01', '2024-10-31')
+    expect(report.expenseMinor).toBe(45050)
+    expect(report.incomeMinor).toBe(7500000)
+  })
+})

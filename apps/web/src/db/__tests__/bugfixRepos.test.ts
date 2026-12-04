@@ -177,6 +177,26 @@ describe('repository bug fixes', () => {
     expect((await db.categories.get('old'))?.deletedAt).not.toBeNull()
   })
 
+  it('deleting a category without a target clears categoryId on referencing transactions', async () => {
+    await db.categories.put(cat({ id: 'cat-x', name: 'Temporary' }))
+    const createdTx = await transactionRepo.create({ ...baseTx, categoryId: 'cat-x' })
+
+    await categoryRepo.delete('cat-x')
+
+    expect((await db.transactions.get(createdTx.id))?.categoryId).toBeNull()
+    expect((await db.categories.get('cat-x'))?.deletedAt).not.toBeNull()
+  })
+
+  it('seedDefaultCategories seeds all 15 expense, 12 income, and transfer defaults idempotently', async () => {
+    await categoryRepo.seedDefaultCategories(U)
+    await categoryRepo.seedDefaultCategories(U) // second call must be a no-op
+
+    const seeded = await db.categories.filter((c) => !c.deletedAt).toArray()
+    expect(seeded.filter((c) => c.kind === 'expense')).toHaveLength(15)
+    expect(seeded.filter((c) => c.kind === 'income')).toHaveLength(12)
+    expect(seeded.some((c) => c.kind === 'transfer' && c.name === 'CC Bill')).toBe(true)
+  })
+
   it('deduplicate keeps same-named sub-categories under different parents and soft-deletes real duplicates', async () => {
     await db.categories.bulkPut([
       cat({ id: 'food', name: 'Food' }),

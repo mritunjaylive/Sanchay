@@ -3,7 +3,7 @@ import { syncRowSchema } from './sync.js'
 
 export const categorySchema = syncRowSchema.extend({
   name: z.string().min(1).max(80),
-  kind: z.enum(['income', 'expense']),
+  kind: z.enum(['income', 'expense', 'transfer']),
   parentId: z.string().uuid().nullable(),
   icon: z.string().max(40).nullable(),
   color: z.string().max(20).nullable(),

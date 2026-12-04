@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { db } from '../../../db/db'
 import { transactionRepo } from '../../../db/repositories/transactionRepo'
 import { categoryRepo } from '../../../db/repositories/categoryRepo'
+import { CategoryFormModal } from '../../categories/components/CategoryFormModal'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import {
@@ -106,6 +107,7 @@ export default function TransactionEditorScreen() {
   // SMS/UPI paste modal fallback state (4.2)
   const [isSmsModalOpen, setIsSmsModalOpen] = useState(false)
   const [smsTextInput, setSmsTextInput] = useState('')
+  const [isNewCatModalOpen, setIsNewCatModalOpen] = useState(false)
 
   // Receipt OCR capture & suggestion chips (4.3)
   const [isScanningReceipt, setIsScanningReceipt] = useState(false)
@@ -199,6 +201,27 @@ export default function TransactionEditorScreen() {
     }
   }, [isEditing, accounts, accountId])
 
+  // Ensure default transfer categories (such as CC Bill) exist for existing users
+  useEffect(() => {
+    if (user?.id && categories !== undefined && !categories.some((c) => c.kind === 'transfer')) {
+      void categoryRepo.ensureTransferCategories(user.id)
+    }
+  }, [user?.id, categories])
+
+  // Auto-select CC Bill when transferring to a credit card or PayLater account
+  useEffect(() => {
+    if (type !== 'transfer' || categoryId || !toAccountId || !accounts || !categories) return
+    const dest = accounts.find((a) => a.id === toAccountId)
+    if (dest && (dest.kind === 'credit_card' || dest.kind === 'pay_later')) {
+      const ccBill = categories.find(
+        (c) => !c.deletedAt && c.kind === 'transfer' && c.name.trim().toLowerCase() === 'cc bill',
+      )
+      if (ccBill) {
+        setCategoryId(ccBill.id)
+      }
+    }
+  }, [type, toAccountId, categoryId, accounts, categories])
+
   // Payee autocomplete suggestions
   const payeeSuggestions = useMemo(() => {
     if (!allTxs || !payee.trim() || payee.length < 2) return []
@@ -210,8 +233,11 @@ export default function TransactionEditorScreen() {
     setPayee(value)
     if (allTxs && value.trim().length >= 2 && !categoryId) {
       const suggestions = suggestCategoryForPayee(allTxs, value)
-      if (suggestions.length > 0) {
-        setCategoryId(suggestions[0]!.categoryId)
+      const matched = suggestions
+        .map((s) => categories?.find((c) => c.id === s.categoryId))
+        .find((c) => c && !c.deletedAt && c.kind === type)
+      if (matched) {
+        setCategoryId(matched.id)
       }
     }
   }
@@ -476,7 +502,7 @@ export default function TransactionEditorScreen() {
           fxRate: rateUsed,
           occurredOn,
           occurredTime: occurredTime || null,
-          categoryId: type === 'expense' || type === 'income' ? categoryId || null : null,
+          categoryId: type === 'expense' || type === 'income' || type === 'transfer' ? categoryId || null : null,
           payee: payee.trim() || null,
           note: note.trim() || null,
         },
@@ -496,7 +522,7 @@ export default function TransactionEditorScreen() {
         fxRate: rateUsed,
         occurredOn,
         occurredTime: occurredTime || null,
-        categoryId: type === 'expense' || type === 'income' ? categoryId || null : null,
+        categoryId: type === 'expense' || type === 'income' || type === 'transfer' ? categoryId || null : null,
         payee: payee.trim() || null,
         note: note.trim() || null,
         paymentMethod: null,
@@ -540,13 +566,12 @@ export default function TransactionEditorScreen() {
   }
 
   const relevantCategories = useMemo(() => {
-    if (!categories) return []
+    if (!categories || type === 'adjustment') return []
     const seen = new Set<string>()
     const list: Category[] = []
     for (const c of categories) {
       if (user?.id && c.userId && c.userId !== user.id) continue
-      if (type === 'expense' && c.kind !== 'expense') continue
-      if (type === 'income' && c.kind !== 'income') continue
+      if (c.kind !== type) continue
       const norm = c.name.trim().toLowerCase()
       if (!seen.has(norm)) {
         seen.add(norm)
@@ -751,7 +776,17 @@ export default function TransactionEditorScreen() {
               { value: 'transfer', label: t('transaction.transfer', 'Transfer') },
             ]}
             value={type}
-            onChange={(val) => setType(val as TransactionType)}
+            onChange={(val) => {
+              const nextType = val as TransactionType
+              setType(nextType)
+              if (nextType === 'transfer') {
+                setIsSplitMode(false)
+              }
+              const currentCat = categories?.find((c) => c.id === categoryId)
+              if (currentCat && currentCat.kind !== nextType) {
+                setCategoryId('')
+              }
+            }}
           />
 
           {/* Hero Amount Display Card */}
@@ -826,8 +861,8 @@ export default function TransactionEditorScreen() {
 
         {/* Right Column (Details: Category, Account, Date, Payee, Note, Tags) */}
         <div className="lg:col-span-6 space-y-5">
-          {/* Category Icon Grid (for expense & income) */}
-          {(type === 'expense' || type === 'income') && (
+          {/* Category Icon Grid (for expense, income, & transfer) */}
+          {(type === 'expense' || type === 'income' || type === 'transfer') && (
             <Card className="p-4 sm:p-5 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <label className="text-xs font-semibold uppercase tracking-wider text-text-muted">
@@ -839,23 +874,25 @@ export default function TransactionEditorScreen() {
                       {categories?.find((c) => c.id === categoryId)?.name}
                     </span>
                   )}
-                  <button
-                    type="button"
-                    onClick={toggleSplitMode}
-                    className={cn(
-                      'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors',
-                      isSplitMode
-                        ? 'border-primary bg-primary/10 text-primary'
-                        : 'border-border bg-surface-elevated text-text-muted hover:text-text',
-                    )}
-                  >
-                    <Split size={13} />
-                    <span>{t('transactions.split', 'Split')}</span>
-                  </button>
+                  {(type === 'expense' || type === 'income') && (
+                    <button
+                      type="button"
+                      onClick={toggleSplitMode}
+                      className={cn(
+                        'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors',
+                        isSplitMode
+                          ? 'border-primary bg-primary/10 text-primary'
+                          : 'border-border bg-surface-elevated text-text-muted hover:text-text',
+                      )}
+                    >
+                      <Split size={13} />
+                      <span>{t('transactions.split', 'Split')}</span>
+                    </button>
+                  )}
                 </div>
               </div>
 
-              {isSplitMode ? (
+              {isSplitMode && (type === 'expense' || type === 'income') ? (
                 <div className="space-y-3 pt-1">
                   <div
                     className={cn(
@@ -982,7 +1019,9 @@ export default function TransactionEditorScreen() {
                     >
                       <CategoryIcon
                         icon={cat.icon}
+                        name={cat.name}
                         color={cat.color}
+                        kind={cat.kind}
                         size="md"
                       />
                       <span className="text-[11px] font-medium text-text truncate max-w-full mt-1.5 leading-tight">
@@ -991,6 +1030,21 @@ export default function TransactionEditorScreen() {
                     </button>
                   )
                 })}
+                <button
+                  type="button"
+                  onClick={() => {
+                    lightTap()
+                    setIsNewCatModalOpen(true)
+                  }}
+                  className="flex flex-col items-center justify-center p-2 rounded-xl border border-dashed border-border/80 bg-surface-overlay/20 hover:bg-surface-overlay hover:border-primary/50 text-text-muted hover:text-primary transition-all duration-150 active:scale-95 focus:outline-none focus:ring-2 focus:ring-primary/40"
+                >
+                  <div className="w-10 h-10 rounded-xl border border-dashed border-border flex items-center justify-center">
+                    <Plus size={18} />
+                  </div>
+                  <span className="text-[11px] font-medium truncate max-w-full mt-1.5 leading-tight">
+                    {t('categories.quickNew', 'New')}
+                  </span>
+                </button>
               </div>
               )}
             </Card>
@@ -1298,6 +1352,17 @@ export default function TransactionEditorScreen() {
           </div>
         </div>
       </Modal>
+
+      {user && (
+        <CategoryFormModal
+          isOpen={isNewCatModalOpen}
+          onClose={() => setIsNewCatModalOpen(false)}
+          userId={user.id}
+          categories={categories ?? []}
+          initialKind={type === 'income' ? 'income' : type === 'transfer' ? 'transfer' : 'expense'}
+          onSaved={(saved) => setCategoryId(saved.id)}
+        />
+      )}
     </Page>
   )
 }

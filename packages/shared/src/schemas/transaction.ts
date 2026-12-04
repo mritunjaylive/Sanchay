@@ -37,11 +37,11 @@ export const transactionSchema = syncRowSchema.extend({
     }
   }
 
-  // category_shape: only income/expense have category
-  if (!['income', 'expense'].includes(data.type) && data.categoryId) {
+  // category_shape: income, expense, and transfer may have a categoryId (only disallowed on adjustment)
+  if (!['income', 'expense', 'transfer'].includes(data.type) && data.categoryId) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
-      message: 'Only income/expense transactions can have a categoryId',
+      message: 'Only income/expense/transfer transactions can have a categoryId',
     })
   }
 

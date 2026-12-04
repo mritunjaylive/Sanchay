@@ -24,6 +24,7 @@ const ReportBudgetPage = lazy(() => import('../features/reports/screens/BudgetRe
 const CalendarPage = lazy(() => import('../features/reports/screens/CalendarScreen'))
 const ImportPage = lazy(() => import('../features/import/screens/ImportScreen'))
 const ShareTargetPage = lazy(() => import('../features/import/screens/ShareTargetScreen'))
+const ManageCategoriesPage = lazy(() => import('../features/categories/screens/ManageCategoriesScreen'))
 const SettingsPage = lazy(() => import('../features/settings/screens/SettingsScreen'))
 const OnboardingPage = lazy(() => import('../features/onboarding/screens/OnboardingScreen'))
 const SignInPage = lazy(() => import('../features/auth/screens/SignInScreen'))
@@ -227,6 +228,7 @@ const router = createBrowserRouter([
       { path: 'calendar', element: <CalendarPage />, handle: { titleKey: 'nav.calendar' } },
       { path: 'import', element: <ImportPage />, handle: { titleKey: 'nav.import' } },
       { path: 'share-target', element: <ShareTargetPage />, handle: { titleKey: 'nav.shareTarget', hideTabBar: true } },
+      { path: 'categories', element: <ManageCategoriesPage />, handle: { titleKey: 'nav.categories' } },
       { path: 'settings/*', element: <SettingsPage />, handle: { titleKey: 'nav.settings' } },
       { path: 'help', element: <HelpPage />, handle: { titleKey: 'nav.help' } },
     ],

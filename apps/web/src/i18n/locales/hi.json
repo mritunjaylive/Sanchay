@@ -12,6 +12,7 @@
     "reports": "रिपोर्ट",
     "more": "अधिक",
     "accounts": "खाते",
+    "categories": "श्रेणियाँ",
     "accountDetail": "खाता विवरण",
     "budgets": "बजट",
     "bills": "बिल",
@@ -353,7 +354,8 @@
     "navigateWithArrows": "नेविगेट करने के लिए ↑ ↓ का उपयोग करें, चुनने के लिए Enter दबाएं",
     "pullToSync": "सिंक करने के लिए नीचे खींचें",
     "releaseToSync": "सिंक करने के लिए छोड़ें",
-    "syncing": "सिंक हो रहा है…"
+    "syncing": "सिंक हो रहा है…",
+    "open": "खोलें"
   },
   "sync": {
     "synced": "समन्वयित",
@@ -591,12 +593,42 @@
   },
   "import": {
     "title": "डेटा आयात",
+    "targetAccount": "लक्ष्य खाता",
+    "autoFromColumn": "Account कॉलम से स्वतः मिलान / निर्माण करें",
     "decryptBackupTitle": "बैकअप डिक्रिप्ट करें (.sanchay.enc)",
     "decryptBackupDesc": "यह एन्क्रिप्टेड बैकअप बनाते समय उपयोग किया गया पासफ़्रेज़ दर्ज करें।",
     "decryptAndRestore": "डिक्रिप्ट और पुनर्स्थापित करें",
     "decryptFailed": "गलत पासफ़्रेज़ या दूषित एन्क्रिप्टेड बैकअप फ़ाइल।",
     "encryptedRestored": "एन्क्रिप्टेड बैकअप से {{count}} रिकॉर्ड पुनर्स्थापित किए गए",
     "encryptedRestoreComplete": "एन्क्रिप्टेड बैकअप पुनर्स्थापित"
+  },
+  "categories": {
+    "manageTitle": "श्रेणियाँ प्रबंधित करें",
+    "manageSubtitle": "खर्च, आय और स्थानांतरण श्रेणियों को व्यवस्थित करें",
+    "newCategory": "नई श्रेणी",
+    "editTitle": "श्रेणी संपादित करें",
+    "newTitle": "नई श्रेणी",
+    "nameLabel": "श्रेणी नाम",
+    "namePlaceholder": "जैसे CC Bill, भोजन, सब्सक्रिप्शन",
+    "nameRequired": "कृपया एक मान्य श्रेणी नाम दर्ज करें।",
+    "duplicateError": "इस प्रकार के लिए इस नाम की श्रेणी पहले से मौजूद है।",
+    "kindLabel": "प्रकार",
+    "parentLabel": "मूल श्रेणी",
+    "noParent": "कोई नहीं (शीर्ष-स्तरीय)",
+    "iconLabel": "आइकन",
+    "colorLabel": "रंग",
+    "created": "श्रेणी बनाई गई",
+    "updated": "श्रेणी अपडेट की गई",
+    "deleted": "श्रेणी हटाई गई",
+    "deleteTitle": "श्रेणी हटाएं",
+    "deletePrompt": "\"{{name}}\" को हटाएं?",
+    "deleteRefWarning": "{{count}} लेन-देन इस श्रेणी का उपयोग करते हैं। उन्हें कैसे संभालें:",
+    "reassignLabel": "लेन-देन को नई श्रेणी में बदलें",
+    "clearCategoryOption": "श्रेणी हटाएं (अवर्गीकृत)",
+    "empty": "अभी तक कोई श्रेणी नहीं",
+    "emptyDesc": "लेन-देन व्यवस्थित करने के लिए कस्टम श्रेणियाँ बनाएं।",
+    "txCount": "{{count}} लेन-देन",
+    "quickNew": "नया"
   },
   "calendar": {
     "title": "वित्तीय कैलेंडर"
