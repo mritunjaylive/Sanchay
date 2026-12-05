@@ -24,9 +24,15 @@ import type { Theme } from '@sanchay/shared'
 import { SyncStatusBadge } from '../features/sync/components/SyncStatusBadge'
 import { NotificationCenter } from '../features/notifications/components/NotificationCenter'
 import { UserProfileMenu } from '../features/auth'
-import { CommandPalette } from '../ui/CommandPalette'
-import { QuickAddModal } from '../features/transactions/components/QuickAddModal'
-import { Logo, BrandName } from '../ui'
+import { Logo, BrandName } from '../ui/Logo'
+const CommandPalette = React.lazy(() =>
+  import('../ui/CommandPalette').then((m) => ({ default: m.CommandPalette })),
+)
+const QuickAddModal = React.lazy(() =>
+  import('../features/transactions/components/QuickAddModal').then((m) => ({
+    default: m.QuickAddModal,
+  })),
+)
 import { CardSkeleton } from '../ui/Skeleton'
 import { useSettingsStore } from '../features/settings/stores/settingsStore'
 import { cn } from '../lib/cn'
@@ -353,10 +359,18 @@ export function AppShell() {
       />
 
       {/* Global Command Palette */}
-      <CommandPalette isOpen={isCmdOpen} onClose={() => setIsCmdOpen(false)} />
+      {isCmdOpen && (
+        <Suspense fallback={null}>
+          <CommandPalette isOpen={isCmdOpen} onClose={() => setIsCmdOpen(false)} />
+        </Suspense>
+      )}
 
       {/* Desktop Quick Add Modal */}
-      <QuickAddModal isOpen={isQuickAddOpen} onClose={() => setIsQuickAddOpen(false)} />
+      {isQuickAddOpen && (
+        <Suspense fallback={null}>
+          <QuickAddModal isOpen={isQuickAddOpen} onClose={() => setIsQuickAddOpen(false)} />
+        </Suspense>
+      )}
     </div>
   )
 }
