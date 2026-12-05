@@ -27,6 +27,13 @@ import {
   EmptyState,
   SkeletonCard,
 } from '../../../ui'
+import {
+  CHART_BAR_CURSOR,
+  CHART_COLORS,
+  CHART_TOOLTIP_ITEM_STYLE,
+  CHART_TOOLTIP_LABEL_STYLE,
+  CHART_TOOLTIP_STYLE,
+} from '../../../ui/chartTheme'
 import { ReportHeader } from '../components/ReportHeader'
 import { Table as TableIcon, BarChart3, TrendingUp, TrendingDown, LineChart, ArrowUpRight } from 'lucide-react'
 
@@ -265,7 +272,7 @@ export default function TrendsScreen() {
                     <span className="text-text">{t('reports.income', 'Income')} (Area)</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className="w-3 h-3 rounded-xs bg-[#0F766E]" />
+                    <span className="w-3 h-3 rounded-sm bg-primary" />
                     <span className="text-text">{t('reports.expenses', 'Expenses')} (Bar)</span>
                   </div>
                 </div>
@@ -281,28 +288,27 @@ export default function TrendsScreen() {
                         <stop offset="95%" stopColor="#10B981" stopOpacity={0.0} />
                       </linearGradient>
                     </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" opacity={0.3} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.border} opacity={0.35} />
                     <XAxis
                       dataKey="monthLabel"
-                      stroke="var(--color-text-muted)"
+                      stroke={CHART_COLORS.textMuted}
+                      tick={{ fill: CHART_COLORS.textMuted }}
                       fontSize={11}
                       tickLine={false}
                     />
                     <YAxis
-                      stroke="var(--color-text-muted)"
+                      stroke={CHART_COLORS.textMuted}
+                      tick={{ fill: CHART_COLORS.textMuted }}
                       fontSize={11}
                       tickLine={false}
                       tickFormatter={(val) => formatMoney(val, baseCurrency, locale)}
                     />
                     <Tooltip
                       formatter={(val: number) => formatMoney(val, baseCurrency, locale)}
-                      contentStyle={{
-                        backgroundColor: 'var(--color-surface-elevated)',
-                        borderColor: 'var(--color-border)',
-                        borderRadius: '0.75rem',
-                        fontSize: '12px',
-                        color: 'var(--color-text)',
-                      }}
+                      cursor={CHART_BAR_CURSOR}
+                      contentStyle={CHART_TOOLTIP_STYLE}
+                      itemStyle={CHART_TOOLTIP_ITEM_STYLE}
+                      labelStyle={CHART_TOOLTIP_LABEL_STYLE}
                     />
                     <Area
                       type="monotone"
@@ -316,7 +322,7 @@ export default function TrendsScreen() {
                     <Bar
                       dataKey="expense"
                       name="Expense"
-                      fill="#0F766E"
+                      fill={CHART_COLORS.primary}
                       radius={[4, 4, 0, 0]}
                       maxBarSize={36}
                     />

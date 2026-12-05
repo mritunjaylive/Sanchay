@@ -19,6 +19,11 @@ import {
   SkeletonCard,
   ProgressBar,
 } from '../../../ui'
+import {
+  CHART_TOOLTIP_ITEM_STYLE,
+  CHART_TOOLTIP_LABEL_STYLE,
+  CHART_TOOLTIP_STYLE,
+} from '../../../ui/chartTheme'
 import { ReportHeader } from '../components/ReportHeader'
 import { PieChart, Table as TableIcon, ChevronLeft, ChevronRight, FolderMinus } from 'lucide-react'
 import { cn } from '../../../lib/cn'
@@ -286,13 +291,9 @@ export default function CategoriesScreen() {
                     <RechartsPie>
                       <Tooltip
                         formatter={(val: number) => formatMoney(val, baseCurrency, locale)}
-                        contentStyle={{
-                          backgroundColor: 'var(--color-surface-elevated)',
-                          borderColor: 'var(--color-border)',
-                          borderRadius: '0.75rem',
-                          fontSize: '12px',
-                          color: 'var(--color-text)',
-                        }}
+                        contentStyle={CHART_TOOLTIP_STYLE}
+                        itemStyle={CHART_TOOLTIP_ITEM_STYLE}
+                        labelStyle={CHART_TOOLTIP_LABEL_STYLE}
                       />
                       <Pie
                         data={chartData}

@@ -36,6 +36,14 @@ import {
   EmptyState,
   SkeletonCard,
 } from '../../../ui'
+import {
+  CHART_BAR_CURSOR,
+  CHART_COLORS,
+  CHART_LINE_CURSOR,
+  CHART_TOOLTIP_ITEM_STYLE,
+  CHART_TOOLTIP_LABEL_STYLE,
+  CHART_TOOLTIP_STYLE,
+} from '../../../ui/chartTheme'
 import { ReportHeader } from '../components/ReportHeader'
 import { TrendingUp, TrendingDown, PiggyBank, Receipt, CalendarRange, ArrowUpRight } from 'lucide-react'
 
@@ -285,7 +293,7 @@ export default function SummaryScreen() {
                   Running income vs spending over {start} → {end}
                 </span>
               </div>
-              <div className="flex items-center gap-3 text-[11px] font-semibold">
+              <div className="flex items-center gap-3 text-[11px] font-semibold text-text">
                 <span className="flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-success" />
                   Income
@@ -315,10 +323,17 @@ export default function SummaryScreen() {
                         <stop offset="95%" stopColor="#EF4444" stopOpacity={0} />
                       </linearGradient>
                     </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" opacity={0.3} />
-                    <XAxis dataKey="label" stroke="var(--color-text-muted)" fontSize={10} tickLine={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.border} opacity={0.35} />
+                    <XAxis
+                      dataKey="label"
+                      stroke={CHART_COLORS.textMuted}
+                      tick={{ fill: CHART_COLORS.textMuted }}
+                      fontSize={10}
+                      tickLine={false}
+                    />
                     <YAxis
-                      stroke="var(--color-text-muted)"
+                      stroke={CHART_COLORS.textMuted}
+                      tick={{ fill: CHART_COLORS.textMuted }}
                       fontSize={10}
                       tickLine={false}
                       tickFormatter={(val) => formatMoney(val, baseCurrency, locale)}
@@ -326,13 +341,10 @@ export default function SummaryScreen() {
                     <Tooltip
                       labelFormatter={(_label, payload) => payload?.[0]?.payload?.date ?? _label}
                       formatter={(val: number) => formatMoney(val, baseCurrency, locale)}
-                      contentStyle={{
-                        backgroundColor: 'var(--color-surface-elevated)',
-                        borderColor: 'var(--color-border)',
-                        borderRadius: '0.75rem',
-                        fontSize: '12px',
-                        color: 'var(--color-text)',
-                      }}
+                      cursor={CHART_LINE_CURSOR}
+                      contentStyle={CHART_TOOLTIP_STYLE}
+                      itemStyle={CHART_TOOLTIP_ITEM_STYLE}
+                      labelStyle={CHART_TOOLTIP_LABEL_STYLE}
                     />
                     <Area
                       type="monotone"
@@ -377,23 +389,27 @@ export default function SummaryScreen() {
             <div className="h-44 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={weekdayPattern} margin={{ top: 6, right: 6, left: -12, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" opacity={0.25} />
-                  <XAxis dataKey="label" stroke="var(--color-text-muted)" fontSize={11} tickLine={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.border} opacity={0.3} />
+                  <XAxis
+                    dataKey="label"
+                    stroke={CHART_COLORS.textMuted}
+                    tick={{ fill: CHART_COLORS.textMuted }}
+                    fontSize={11}
+                    tickLine={false}
+                  />
                   <YAxis
-                    stroke="var(--color-text-muted)"
+                    stroke={CHART_COLORS.textMuted}
+                    tick={{ fill: CHART_COLORS.textMuted }}
                     fontSize={10}
                     tickLine={false}
                     tickFormatter={(val) => formatMoney(val, baseCurrency, locale)}
                   />
                   <Tooltip
                     formatter={(val: number) => formatMoney(val, baseCurrency, locale)}
-                    contentStyle={{
-                      backgroundColor: 'var(--color-surface-elevated)',
-                      borderColor: 'var(--color-border)',
-                      borderRadius: '0.75rem',
-                      fontSize: '12px',
-                      color: 'var(--color-text)',
-                    }}
+                    cursor={CHART_BAR_CURSOR}
+                    contentStyle={CHART_TOOLTIP_STYLE}
+                    itemStyle={CHART_TOOLTIP_ITEM_STYLE}
+                    labelStyle={CHART_TOOLTIP_LABEL_STYLE}
                   />
                   <Bar
                     dataKey="expenseMinor"
@@ -412,10 +428,10 @@ export default function SummaryScreen() {
                         key={entry.weekdayIndex}
                         fill={
                           selectedWeekday === entry.weekdayIndex
-                            ? '#EF4444'
+                            ? CHART_COLORS.danger
                             : selectedWeekday === null
-                            ? '#0F766E'
-                            : 'rgba(15, 118, 110, 0.35)'
+                            ? CHART_COLORS.primary
+                            : 'hsl(var(--color-primary) / 0.35)'
                         }
                       />
                     ))}

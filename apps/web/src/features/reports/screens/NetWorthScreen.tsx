@@ -24,6 +24,13 @@ import {
   EmptyState,
   SkeletonCard,
 } from '../../../ui'
+import {
+  CHART_COLORS,
+  CHART_LINE_CURSOR,
+  CHART_TOOLTIP_ITEM_STYLE,
+  CHART_TOOLTIP_LABEL_STYLE,
+  CHART_TOOLTIP_STYLE,
+} from '../../../ui/chartTheme'
 import { ReportHeader } from '../components/ReportHeader'
 import { ShieldCheck, TrendingUp, Table as TableIcon, AreaChart as AreaChartIcon } from 'lucide-react'
 
@@ -192,38 +199,37 @@ export default function NetWorthScreen() {
                   <AreaChart data={monthlyHistory} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                     <defs>
                       <linearGradient id="netWorthGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#0F766E" stopOpacity={0.4} />
-                        <stop offset="95%" stopColor="#0F766E" stopOpacity={0.0} />
+                        <stop offset="5%" stopColor={CHART_COLORS.primary} stopOpacity={0.4} />
+                        <stop offset="95%" stopColor={CHART_COLORS.primary} stopOpacity={0.0} />
                       </linearGradient>
                     </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" opacity={0.3} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.border} opacity={0.35} />
                     <XAxis
                       dataKey="monthLabel"
-                      stroke="var(--color-text-muted)"
+                      stroke={CHART_COLORS.textMuted}
+                      tick={{ fill: CHART_COLORS.textMuted }}
                       fontSize={11}
                       tickLine={false}
                     />
                     <YAxis
-                      stroke="var(--color-text-muted)"
+                      stroke={CHART_COLORS.textMuted}
+                      tick={{ fill: CHART_COLORS.textMuted }}
                       fontSize={11}
                       tickLine={false}
                       tickFormatter={(val) => formatMoney(val, baseCurrency, locale)}
                     />
                     <Tooltip
                       formatter={(val: number) => formatMoney(val, baseCurrency, locale)}
-                      contentStyle={{
-                        backgroundColor: 'var(--color-surface-elevated)',
-                        borderColor: 'var(--color-border)',
-                        borderRadius: '0.75rem',
-                        fontSize: '12px',
-                        color: 'var(--color-text)',
-                      }}
+                      cursor={CHART_LINE_CURSOR}
+                      contentStyle={CHART_TOOLTIP_STYLE}
+                      itemStyle={CHART_TOOLTIP_ITEM_STYLE}
+                      labelStyle={CHART_TOOLTIP_LABEL_STYLE}
                     />
                     <Area
                       type="monotone"
                       dataKey="netWorth"
                       name="Net Worth"
-                      stroke="#0F766E"
+                      stroke={CHART_COLORS.primary}
                       strokeWidth={2.5}
                       fillOpacity={1}
                       fill="url(#netWorthGrad)"

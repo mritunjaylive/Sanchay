@@ -4,6 +4,13 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import { BarChart, Bar, XAxis, Tooltip, ResponsiveContainer } from 'recharts'
+import {
+  CHART_BAR_CURSOR,
+  CHART_COLORS,
+  CHART_TOOLTIP_ITEM_STYLE,
+  CHART_TOOLTIP_LABEL_STYLE,
+  CHART_TOOLTIP_STYLE,
+} from '../../../ui/chartTheme'
 import { db } from '../../../db/db'
 import { transactionRepo } from '../../../db/repositories/transactionRepo'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
@@ -1221,16 +1228,19 @@ export default function TransactionListScreen() {
               <div className="h-32 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={railChartData} margin={{ top: 4, right: 2, left: 2, bottom: 0 }}>
-                    <XAxis dataKey="label" tick={{ fontSize: 9 }} tickLine={false} axisLine={false} stroke="var(--color-text-muted)" />
+                    <XAxis
+                      dataKey="label"
+                      tick={{ fontSize: 9, fill: CHART_COLORS.textMuted }}
+                      tickLine={false}
+                      axisLine={false}
+                      stroke={CHART_COLORS.textMuted}
+                    />
                     <Tooltip
                       formatter={(val: number) => formatMoney(val, baseCurrency, locale)}
-                      contentStyle={{
-                        backgroundColor: 'var(--color-surface-elevated)',
-                        borderColor: 'var(--color-border)',
-                        borderRadius: '0.5rem',
-                        fontSize: '11px',
-                        color: 'var(--color-text)',
-                      }}
+                      cursor={CHART_BAR_CURSOR}
+                      contentStyle={{ ...CHART_TOOLTIP_STYLE, borderRadius: '0.5rem', fontSize: '11px' }}
+                      itemStyle={CHART_TOOLTIP_ITEM_STYLE}
+                      labelStyle={CHART_TOOLTIP_LABEL_STYLE}
                     />
                     <Bar dataKey="income" name="Income" fill="#10B981" radius={[3, 3, 0, 0]} />
                     <Bar dataKey="expense" name="Expense" fill="#EF4444" radius={[3, 3, 0, 0]} />

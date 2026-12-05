@@ -28,6 +28,13 @@ import {
   SkeletonCard,
   ProgressBar,
 } from '../../../ui'
+import {
+  CHART_BAR_CURSOR,
+  CHART_COLORS,
+  CHART_TOOLTIP_ITEM_STYLE,
+  CHART_TOOLTIP_LABEL_STYLE,
+  CHART_TOOLTIP_STYLE,
+} from '../../../ui/chartTheme'
 import { ReportHeader } from '../components/ReportHeader'
 import { ChevronLeft, ChevronRight, Table as TableIcon, BarChart2, Target } from 'lucide-react'
 
@@ -162,13 +169,13 @@ export default function BudgetReportScreen() {
                 <span className="font-bold text-text-muted uppercase tracking-wider">
                   Limits vs Actual Spending
                 </span>
-                <div className="flex items-center gap-3 font-semibold">
+                <div className="flex items-center gap-3 font-semibold text-text">
                   <span className="flex items-center gap-1.5">
-                    <span className="w-3 h-3 rounded-xs bg-[#CBD5E1] dark:bg-slate-700" />
+                    <span className="w-3 h-3 rounded-sm bg-[#94A3B8]" />
                     Budget Limit
                   </span>
                   <span className="flex items-center gap-1.5">
-                    <span className="w-3 h-3 rounded-xs bg-[#0F766E]" />
+                    <span className="w-3 h-3 rounded-sm bg-primary" />
                     Actual Spent
                   </span>
                 </div>
@@ -181,10 +188,11 @@ export default function BudgetReportScreen() {
                     data={chartData}
                     margin={{ top: 10, right: 10, left: 20, bottom: 0 }}
                   >
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" opacity={0.3} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.border} opacity={0.35} />
                     <XAxis
                       type="number"
-                      stroke="var(--color-text-muted)"
+                      stroke={CHART_COLORS.textMuted}
+                      tick={{ fill: CHART_COLORS.textMuted }}
                       fontSize={11}
                       tickLine={false}
                       tickFormatter={(val) => formatMoney(val, baseCurrency, locale)}
@@ -192,23 +200,21 @@ export default function BudgetReportScreen() {
                     <YAxis
                       type="category"
                       dataKey="name"
-                      stroke="var(--color-text)"
+                      stroke={CHART_COLORS.text}
+                      tick={{ fill: CHART_COLORS.text }}
                       fontSize={11}
                       tickLine={false}
                       width={90}
                     />
                     <Tooltip
                       formatter={(val: number) => formatMoney(val, baseCurrency, locale)}
-                      contentStyle={{
-                        backgroundColor: 'var(--color-surface-elevated)',
-                        borderColor: 'var(--color-border)',
-                        borderRadius: '0.75rem',
-                        fontSize: '12px',
-                        color: 'var(--color-text)',
-                      }}
+                      cursor={CHART_BAR_CURSOR}
+                      contentStyle={CHART_TOOLTIP_STYLE}
+                      itemStyle={CHART_TOOLTIP_ITEM_STYLE}
+                      labelStyle={CHART_TOOLTIP_LABEL_STYLE}
                     />
                     <Bar dataKey="budget" name="Budget" fill="#94A3B8" radius={[0, 4, 4, 0]} maxBarSize={18} />
-                    <Bar dataKey="spent" name="Spent" fill="#0F766E" radius={[0, 4, 4, 0]} maxBarSize={18} />
+                    <Bar dataKey="spent" name="Spent" fill={CHART_COLORS.primary} radius={[0, 4, 4, 0]} maxBarSize={18} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
