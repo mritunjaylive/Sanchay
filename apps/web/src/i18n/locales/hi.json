@@ -283,7 +283,8 @@
     "totalOverview": "अवधि का कुल योग",
     "viewDaily": "दैनिक",
     "viewMonthly": "मासिक",
-    "viewTotal": "कुल"
+    "viewTotal": "कुल",
+    "adjustmentDirection": "समायोजन प्रकार"
   },
   "account": {
     "kinds": {
@@ -522,7 +523,19 @@
     "outstBalance": "कुल बकाया",
     "totalOutstanding": "कुल बकाया शेष",
     "totalShort": "कुल",
-    "unbilledLabel": "अनबिल्ड खर्च"
+    "unbilledLabel": "अनबिल्ड खर्च",
+    "addAction": "राशि जोड़ें",
+    "addBalanceDesc": "इस खाते के शेष में सीधे राशि जोड़ें।",
+    "addedMoney": "जोड़ी गई राशि",
+    "adjustBalanceTitle": "शेष समायोजित / मिलान करें",
+    "amountToAdd": "जोड़ने की राशि",
+    "amountToDeduct": "घटाने की राशि",
+    "deductAction": "राशि घटाएं",
+    "deductBalanceDesc": "इस खाते के शेष से सीधे राशि घटाएं।",
+    "deductedMoney": "घटाई गई राशि",
+    "modeAddMoney": "+ जोड़ें",
+    "modeDeductMoney": "- घटाएं",
+    "modeSetActual": "शेष सेट करें"
   },
   "settings": {
     "title": "सेटिंग्स",

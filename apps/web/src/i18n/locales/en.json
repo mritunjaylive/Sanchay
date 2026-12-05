@@ -268,7 +268,8 @@
     "totalOverview": "Period Totals",
     "viewDaily": "Daily",
     "viewMonthly": "Monthly",
-    "viewTotal": "Total"
+    "viewTotal": "Total",
+    "adjustmentDirection": "Adjustment Type"
   },
   "account": {
     "kinds": {
@@ -522,7 +523,19 @@
     "outstBalance": "Outst. Balance",
     "totalOutstanding": "Total Outstanding Balance",
     "totalShort": "Total",
-    "unbilledLabel": "Unbilled Spend"
+    "unbilledLabel": "Unbilled Spend",
+    "addAction": "Add Money",
+    "addBalanceDesc": "Add money directly to this account balance.",
+    "addedMoney": "Added Money",
+    "adjustBalanceTitle": "Adjust / Reconcile Balance",
+    "amountToAdd": "Amount to Add",
+    "amountToDeduct": "Amount to Deduct",
+    "deductAction": "Deduct Money",
+    "deductBalanceDesc": "Deduct money directly from this account balance.",
+    "deductedMoney": "Deducted Money",
+    "modeAddMoney": "+ Add",
+    "modeDeductMoney": "- Deduct",
+    "modeSetActual": "Set Balance"
   },
   "settings": {
     "title": "Settings",

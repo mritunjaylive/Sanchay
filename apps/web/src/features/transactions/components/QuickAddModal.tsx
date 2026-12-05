@@ -617,11 +617,9 @@ export function QuickAddModal({
             <div className="mt-2 border-t border-border/60 pt-2">
               <Keypad
                 value={amountExpr || '0'}
+                currency={txCurrency}
                 onChange={setAmountExpr}
-                onConfirm={() => {
-                  handleEvaluateInline()
-                  setIsCalcOpen(false)
-                }}
+                onConfirm={() => setIsCalcOpen(false)}
               />
             </div>
           )}

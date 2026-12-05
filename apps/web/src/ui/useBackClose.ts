@@ -7,6 +7,16 @@
 
 import { useEffect, useRef } from 'react'
 
+let ignoreExitGuardUntil = 0
+
+export function markProgrammaticOverlayClose() {
+  ignoreExitGuardUntil = Date.now() + 350
+}
+
+export function shouldIgnoreExitGuardPopstate(): boolean {
+  return Date.now() < ignoreExitGuardUntil
+}
+
 export function useBackClose(isOpen: boolean, onClose: () => void) {
   const isPushedRef = useRef(false)
   const onCloseRef = useRef(onClose)
@@ -17,6 +27,7 @@ export function useBackClose(isOpen: boolean, onClose: () => void) {
       if (isPushedRef.current) {
         isPushedRef.current = false
         if (window.history.state?.overlayCloseSentinel) {
+          markProgrammaticOverlayClose()
           window.history.back()
         }
       }

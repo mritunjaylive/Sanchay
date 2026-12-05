@@ -5,12 +5,23 @@
  * - On Home (/): arms sentinel. On first Back, shows toast "Press back again to exit".
  *   Second Back within 2s exits PWA natively.
  * - On other top-level tabs: Back navigates to Home (/) first.
+ * - On detail routes (e.g. /accounts/:id) or programmatic overlay closes: does not hijack Back.
  */
 
 import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from './Toast'
+import { shouldIgnoreExitGuardPopstate } from './useBackClose'
+
+const TOP_LEVEL_NON_HOME_TABS = new Set([
+  '/transactions',
+  '/calendar',
+  '/reports/summary',
+  '/budgets',
+  '/accounts',
+  '/settings',
+])
 
 export function isStandaloneAndroid(): boolean {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') return false
@@ -42,6 +53,9 @@ export function useBackExitGuard() {
     }
 
     const handlePopState = () => {
+      if (shouldIgnoreExitGuardPopstate()) {
+        return
+      }
       if (location.pathname === '/' || window.location.pathname === '/') {
         const now = Date.now()
         if (now - lastBackPressTimeRef.current <= 2000) {
@@ -56,7 +70,7 @@ export function useBackExitGuard() {
             navigate('/', { state: { backGuard: true }, replace: false })
           }
         }, 2100)
-      } else {
+      } else if (TOP_LEVEL_NON_HOME_TABS.has(location.pathname)) {
         navigate('/', { replace: true })
       }
     }

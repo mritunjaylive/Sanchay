@@ -19,6 +19,7 @@ import {
   Button,
   Input,
   Modal,
+  Select,
   Badge,
   Amount,
   Sparkline,
@@ -28,6 +29,7 @@ import {
   SkeletonRow,
 } from '../../../ui'
 import { TransactionRow } from '../../transactions'
+import { cn } from '../../../lib/cn'
 import {
   CheckCircle2,
   SlidersHorizontal,
@@ -39,7 +41,7 @@ import {
   Plus,
   Pencil,
 } from 'lucide-react'
-import type { Transaction, Account, Category } from '@sanchay/shared'
+import { LIABILITY_KINDS, type Transaction, type Account, type AccountKind, type Category } from '@sanchay/shared'
 
 export default function AccountDetailScreen() {
   const { id } = useParams<{ id: string }>()
@@ -48,11 +50,14 @@ export default function AccountDetailScreen() {
   const { hideBalances, baseCurrency, locale } = useSettingsStore()
 
   const [isReconcileOpen, setIsReconcileOpen] = useState(false)
+  const [adjustMode, setAdjustMode] = useState<'set' | 'add' | 'deduct'>('set')
   const [actualBalanceStr, setActualBalanceStr] = useState('')
   const [reconcileNote, setReconcileNote] = useState('')
 
   const [isEditOpen, setIsEditOpen] = useState(false)
   const [editName, setEditName] = useState('')
+  const [editKind, setEditKind] = useState<AccountKind>('bank')
+  const [editOpeningBalanceStr, setEditOpeningBalanceStr] = useState('0')
   const [editCreditLimitStr, setEditCreditLimitStr] = useState('')
   const [editStatementDay, setEditStatementDay] = useState('')
   const [editDueDay, setEditDueDay] = useState('')
@@ -61,6 +66,7 @@ export default function AccountDetailScreen() {
   const todayStr = todayLocal()
 
   const account = useLiveQuery(() => (id ? db.accounts.get(id) : undefined), [id])
+  const allAccounts = useLiveQuery(() => db.accounts.filter((a) => !a.deletedAt).toArray(), [])
   const categories = useLiveQuery(() => db.categories.filter((c) => !c.deletedAt).toArray(), [])
   const transactions = useLiveQuery(
     async () => {
@@ -76,6 +82,12 @@ export default function AccountDetailScreen() {
     },
     [id],
   )
+
+  const accountMap = useMemo(() => {
+    const map = new Map<string, Account>()
+    allAccounts?.forEach((a) => map.set(a.id, a))
+    return map
+  }, [allAccounts])
 
   const categoryMap = useMemo(() => {
     const map = new Map<string, Category>()
@@ -149,6 +161,8 @@ export default function AccountDetailScreen() {
 
   const openEditModal = () => {
     setEditName(account.name)
+    setEditKind(account.kind as AccountKind)
+    setEditOpeningBalanceStr(minorToDecimalString(account.openingBalanceMinor, account.currency))
     setEditCreditLimitStr(
       account.creditLimitMinor ? minorToDecimalString(account.creditLimitMinor, account.currency) : '',
     )
@@ -166,8 +180,16 @@ export default function AccountDetailScreen() {
       ? parseAmountToMinor(editCreditLimitStr, account.currency)
       : null
 
+    let nextOpeningMinor = account.openingBalanceMinor
+    if (!isCreditCard && editOpeningBalanceStr.trim() !== '') {
+      const parsed = parseAmountToMinor(editOpeningBalanceStr, account.currency)
+      nextOpeningMinor = LIABILITY_KINDS.includes(editKind) ? -Math.abs(parsed) : parsed
+    }
+
     await accountRepo.update(account.id, {
       name: editName.trim(),
+      kind: editKind,
+      openingBalanceMinor: nextOpeningMinor,
       creditLimitMinor,
       statementDay: editStatementDay ? parseInt(editStatementDay, 10) : null,
       dueDay: editDueDay ? parseInt(editDueDay, 10) : null,
@@ -181,12 +203,23 @@ export default function AccountDetailScreen() {
     e.preventDefault()
     if (!actualBalanceStr.trim()) return
 
-    const targetMinor = parseAmountToMinor(actualBalanceStr, account.currency)
-    const diffMinor = targetMinor - currentBalance
+    let sign: '+' | '-' = '+'
+    let amountMinor = 0
 
-    if (diffMinor !== 0) {
-      const sign = diffMinor > 0 ? '+' : '-'
-      const amountMinor = Math.abs(diffMinor)
+    if (adjustMode === 'add') {
+      amountMinor = Math.abs(parseAmountToMinor(actualBalanceStr, account.currency))
+      sign = '+'
+    } else if (adjustMode === 'deduct') {
+      amountMinor = Math.abs(parseAmountToMinor(actualBalanceStr, account.currency))
+      sign = '-'
+    } else {
+      const targetMinor = parseAmountToMinor(actualBalanceStr, account.currency)
+      const diffMinor = targetMinor - currentBalance
+      sign = diffMinor > 0 ? '+' : '-'
+      amountMinor = Math.abs(diffMinor)
+    }
+
+    if (amountMinor > 0) {
       const { baseAmountMinor, rateUsed } = await fxService.convert(
         amountMinor,
         account.currency,
@@ -206,7 +239,12 @@ export default function AccountDetailScreen() {
         occurredOn: todayStr,
         occurredTime: null,
         categoryId: null,
-        payee: t('transactions.reconciliationAdjustment', 'Balance Reconciliation'),
+        payee:
+          adjustMode === 'add'
+            ? t('accounts.addedMoney', 'Added Money')
+            : adjustMode === 'deduct'
+              ? t('accounts.deductedMoney', 'Deducted Money')
+              : t('transactions.reconciliationAdjustment', 'Balance Reconciliation'),
         note: reconcileNote.trim() || null,
         paymentMethod: null,
         adjustmentSign: sign,
@@ -265,6 +303,7 @@ export default function AccountDetailScreen() {
               size="sm"
               leftIcon={<SlidersHorizontal size={15} />}
               onClick={() => {
+                setAdjustMode('set')
                 setActualBalanceStr(minorToDecimalString(currentBalance, account.currency))
                 setIsReconcileOpen(true)
               }}
@@ -438,7 +477,9 @@ export default function AccountDetailScreen() {
                       key={tx.id}
                       transaction={tx}
                       category={tx.categoryId ? categoryMap.get(tx.categoryId) : undefined}
-                      account={account}
+                      account={accountMap.get(tx.accountId) ?? account}
+                      toAccount={tx.toAccountId ? accountMap.get(tx.toAccountId) : undefined}
+                      perspectiveAccountId={account.id}
                     />
                   ))}
                 </div>
@@ -448,24 +489,64 @@ export default function AccountDetailScreen() {
         )}
       </div>
 
-      {/* Reconcile Modal */}
+      {/* Reconcile / Adjust Balance Modal */}
       <Modal
         isOpen={isReconcileOpen}
         onClose={() => setIsReconcileOpen(false)}
-        title={t('accounts.reconcileTitle', 'Reconcile Account Balance')}
+        title={t('accounts.adjustBalanceTitle', 'Adjust / Reconcile Balance')}
       >
         <form onSubmit={handleReconcile} className="space-y-4 py-1">
+          <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-border bg-surface p-1">
+            {([
+              { id: 'set', label: t('accounts.modeSetActual', 'Set Balance') },
+              { id: 'add', label: t('accounts.modeAddMoney', '+ Add') },
+              { id: 'deduct', label: t('accounts.modeDeductMoney', '- Deduct') },
+            ] as const).map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => {
+                  setAdjustMode(m.id)
+                  setActualBalanceStr(
+                    m.id === 'set'
+                      ? minorToDecimalString(currentBalance, account.currency)
+                      : '',
+                  )
+                }}
+                className={cn(
+                  'rounded-lg py-1.5 text-xs font-semibold transition-colors',
+                  adjustMode === m.id
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-text-muted hover:text-text',
+                )}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+
           <p className="text-xs text-text-muted">
-            {t(
-              'accounts.reconcileDesc',
-              'Enter your actual current statement balance. Sanchay will record an automatic adjustment transaction for the difference.',
-            )}
+            {adjustMode === 'add'
+              ? t('accounts.addBalanceDesc', 'Add money directly to this account balance.')
+              : adjustMode === 'deduct'
+                ? t('accounts.deductBalanceDesc', 'Deduct money directly from this account balance.')
+                : t(
+                    'accounts.reconcileDesc',
+                    'Enter your actual current statement balance. Sanchay will record an automatic adjustment transaction for the difference.',
+                  )}
           </p>
 
           <Input
             type="text"
             inputMode="decimal"
-            label={t('accounts.actualBalance', 'Actual Statement Balance')}
+            label={
+              adjustMode === 'add'
+                ? t('accounts.amountToAdd', 'Amount to Add')
+                : adjustMode === 'deduct'
+                  ? t('accounts.amountToDeduct', 'Amount to Deduct')
+                  : t('accounts.actualBalance', 'Actual Statement Balance')
+            }
+            placeholder="0.00"
             value={actualBalanceStr}
             onChange={(e) => setActualBalanceStr(e.target.value)}
             required
@@ -473,7 +554,7 @@ export default function AccountDetailScreen() {
 
           <Input
             label={t('common.note', 'Note (Optional)')}
-            placeholder="e.g. October bank statement check"
+            placeholder="e.g. Wallet top-up or statement check"
             value={reconcileNote}
             onChange={(e) => setReconcileNote(e.target.value)}
           />
@@ -488,7 +569,11 @@ export default function AccountDetailScreen() {
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button type="submit" variant="primary" className="flex-1">
-              {t('accounts.reconcile', 'Reconcile')}
+              {adjustMode === 'add'
+                ? t('accounts.addAction', 'Add Money')
+                : adjustMode === 'deduct'
+                  ? t('accounts.deductAction', 'Deduct Money')
+                  : t('accounts.reconcile', 'Reconcile')}
             </Button>
           </div>
         </form>
@@ -507,6 +592,33 @@ export default function AccountDetailScreen() {
             onChange={(e) => setEditName(e.target.value)}
             required
           />
+
+          {!isCreditCard && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Select
+                label={t('accounts.accountKind', 'Account Type')}
+                value={editKind}
+                onChange={(e) => setEditKind(e.target.value as AccountKind)}
+                options={[
+                  { value: 'bank', label: t('account.kinds.bank', 'Bank Account') },
+                  { value: 'cash', label: t('account.kinds.cash', 'Cash in Hand') },
+                  { value: 'wallet', label: t('account.kinds.wallet', 'Digital Wallet') },
+                  { value: 'savings', label: t('account.kinds.savings', 'Savings') },
+                  { value: 'investment', label: t('account.kinds.investment', 'Investment') },
+                  { value: 'loan', label: t('account.kinds.loan', 'Loan / Debt') },
+                  { value: 'other_asset', label: t('account.kinds.other_asset', 'Other Asset') },
+                  { value: 'other_liability', label: t('account.kinds.other_liability', 'Other Liability') },
+                ]}
+              />
+              <Input
+                type="text"
+                inputMode="decimal"
+                label={t('account.openingBalance', 'Opening Balance')}
+                value={editOpeningBalanceStr}
+                onChange={(e) => setEditOpeningBalanceStr(e.target.value)}
+              />
+            </div>
+          )}
 
           {isCreditCard && (
             <div className="p-3 bg-surface-overlay/50 rounded-xl space-y-3 border border-border/40">

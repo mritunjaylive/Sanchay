@@ -9,6 +9,7 @@ import { CategoryFormModal } from '../../categories/components/CategoryFormModal
 import { useAuthStore } from '../../auth/stores/authStore'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import {
+  evaluateExpression,
   parseAmountToMinor,
   formatMoney,
   minorToDecimalString,
@@ -114,6 +115,7 @@ export default function TransactionEditorScreen() {
   })
   const [payee, setPayee] = useState('')
   const [note, setNote] = useState('')
+  const [adjustmentSign, setAdjustmentSign] = useState<'+' | '-'>('+')
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([])
   const [showKeypad, setShowKeypad] = useState(false)
   const [isNoteExpanded, setIsNoteExpanded] = useState(false)
@@ -178,6 +180,7 @@ export default function TransactionEditorScreen() {
       setOccurredTime(existingTx.occurredTime ?? '')
       setPayee(existingTx.payee ?? '')
       setNote(existingTx.note ?? '')
+      setAdjustmentSign(existingTx.adjustmentSign === '-' ? '-' : '+')
       if (existingTx.note) setIsNoteExpanded(true)
     }
   }, [existingTx, accounts, baseCurrency])
@@ -532,6 +535,7 @@ export default function TransactionEditorScreen() {
           occurredOn,
           occurredTime: occurredTime || null,
           categoryId: type === 'expense' || type === 'income' || type === 'transfer' ? categoryId || null : null,
+          adjustmentSign: type === 'adjustment' ? adjustmentSign : null,
           payee: payee.trim() || null,
           note: note.trim() || null,
         },
@@ -732,6 +736,40 @@ export default function TransactionEditorScreen() {
       : type === 'transfer'
         ? 'border-amber-500 text-amber-500'
         : 'border-rose-500 text-rose-500'
+
+  const hasMathInAmount = useMemo(
+    () => /[+\-*/()]/.test(amountExpr.trim().replace(/^-/, '')),
+    [amountExpr],
+  )
+
+  const liveEvaluatedMinor = useMemo(() => {
+    if (!hasMathInAmount) return null
+    const cleaned = amountExpr.trim().replace(/[+\-*/\s]+$/, '')
+    if (!cleaned) return null
+    try {
+      const m = evaluateExpression(cleaned, txCurrency)
+      return Number.isFinite(m) && m > 0 ? m : null
+    } catch {
+      return null
+    }
+  }, [hasMathInAmount, amountExpr, txCurrency])
+
+  const commitInlineAmountMath = () => {
+    if (!hasMathInAmount) return
+    const cleaned = amountExpr.trim().replace(/[+\-*/\s]+$/, '')
+    if (!cleaned) return
+    try {
+      const minor = evaluateExpression(cleaned, txCurrency)
+      if (Number.isFinite(minor) && minor >= 0) {
+        const dec = minorToDecimalString(minor, txCurrency)
+          .replace(/\.0+$/, '')
+          .replace(/(\.\d*?[1-9])0+$/, '$1')
+        setAmountExpr(dec)
+      }
+    } catch {
+      // Leave incomplete expression untouched
+    }
+  }
 
   return (
     <Page width="narrow" className="max-w-4xl space-y-4 pb-28">
@@ -997,6 +1035,10 @@ export default function TransactionEditorScreen() {
                 setType(nextType)
                 if (nextType === 'transfer') {
                   setIsSplitMode(false)
+                  if (accounts && (!toAccountId || toAccountId === accountId)) {
+                    const other = accounts.find((a) => a.id !== accountId)
+                    setToAccountId(other?.id ?? '')
+                  }
                 }
                 const currentCat = categories?.find((c) => c.id === categoryId)
                 if (currentCat && currentCat.kind !== nextType) {
@@ -1118,6 +1160,13 @@ export default function TransactionEditorScreen() {
                     aria-label={`Amount in ${txCurrency}`}
                     value={amountExpr}
                     onFocus={() => setActiveField('amount')}
+                    onBlur={commitInlineAmountMath}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && hasMathInAmount) {
+                        e.preventDefault()
+                        commitInlineAmountMath()
+                      }
+                    }}
                     onChange={(e) => setAmountExpr(e.target.value)}
                     className={cn(
                       'w-full bg-transparent text-2xl sm:text-3xl font-extrabold tabular-nums tracking-tight border-none outline-none',
@@ -1130,6 +1179,11 @@ export default function TransactionEditorScreen() {
                     placeholder="0"
                   />
                 </div>
+                {liveEvaluatedMinor !== null && (
+                  <span className="font-mono text-xs font-bold text-primary shrink-0">
+                    = {formatMoney(liveEvaluatedMinor, txCurrency, locale)}
+                  </span>
+                )}
                 <button
                   type="button"
                   onClick={() => setShowKeypad(!showKeypad)}
@@ -1272,6 +1326,36 @@ export default function TransactionEditorScreen() {
               </div>
             </div>
 
+            {/* Row 5: Adjustment Sign toggle (when editing balance adjustment) + Payee + Note & Tags */}
+            {type === 'adjustment' && (
+              <div className="py-2.5 flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-text-muted">
+                  {t('transactions.adjustmentDirection', 'Adjustment Type')}
+                </span>
+                <div className="inline-flex rounded-lg border border-border bg-surface p-0.5">
+                  {(['+', '-'] as const).map((signVal) => (
+                    <button
+                      key={signVal}
+                      type="button"
+                      onClick={() => setAdjustmentSign(signVal)}
+                      className={cn(
+                        'px-3 py-1 rounded-md text-xs font-semibold transition-colors',
+                        adjustmentSign === signVal
+                          ? signVal === '+'
+                            ? 'bg-blue-500/15 text-blue-500'
+                            : 'bg-rose-500/15 text-rose-500'
+                          : 'text-text-muted hover:text-text',
+                      )}
+                    >
+                      {signVal === '+'
+                        ? t('accounts.modeAddMoney', '+ Add')
+                        : t('accounts.modeDeductMoney', '- Deduct')}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* Row 5: Payee + Note & Tags */}
             <div className="pt-3 space-y-2.5">
               <div>
@@ -1386,6 +1470,7 @@ export default function TransactionEditorScreen() {
               </div>
               <Keypad
                 value={amountExpr}
+                currency={txCurrency}
                 onChange={setAmountExpr}
                 onConfirm={() => {
                   setShowKeypad(false)

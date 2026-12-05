@@ -14,6 +14,7 @@ export interface TransactionRowProps {
   category?: Category | undefined
   account?: Account | undefined
   toAccount?: Account | undefined
+  perspectiveAccountId?: string | undefined
   selected?: boolean | undefined
   isSelectMode?: boolean | undefined
   onSelect?: ((id: string, selected: boolean) => void) | undefined
@@ -32,6 +33,7 @@ export function TransactionRow({
   category,
   account,
   toAccount,
+  perspectiveAccountId,
   selected = false,
   isSelectMode = false,
   onSelect,
@@ -54,16 +56,31 @@ export function TransactionRow({
   const isExpense = transaction.type === 'expense'
   const isTransfer = transaction.type === 'transfer'
   const isAdjustment = transaction.type === 'adjustment'
+  const isIncomingTransfer = Boolean(
+    isTransfer && perspectiveAccountId && transaction.toAccountId === perspectiveAccountId,
+  )
+  const isOutgoingTransfer = Boolean(
+    isTransfer && perspectiveAccountId && transaction.accountId === perspectiveAccountId,
+  )
 
   const tone = isIncome
     ? 'income'
     : isExpense
     ? 'expense'
     : isTransfer
-    ? 'muted'
+    ? isIncomingTransfer
+      ? 'income'
+      : isOutgoingTransfer
+        ? 'expense'
+        : 'muted'
     : transaction.adjustmentSign === '+'
     ? 'income'
     : 'expense'
+
+  const displayAmountMinor = isIncomingTransfer
+    ? (transaction.toAmountMinor ?? transaction.amountMinor)
+    : transaction.amountMinor
+  const displayCurrency = isIncomingTransfer ? (toAccount?.currency ?? account?.currency) : account?.currency
 
   const title =
     transaction.payee?.trim() ||
@@ -350,8 +367,8 @@ export function TransactionRow({
       {/* Right Color-Coded Amount Column */}
       <div className="text-right shrink-0">
         <Amount
-          minor={transaction.amountMinor}
-          currency={account?.currency}
+          minor={displayAmountMinor}
+          currency={displayCurrency}
           tone={tone}
           showSign={true}
           className="text-xs sm:text-sm font-bold block"

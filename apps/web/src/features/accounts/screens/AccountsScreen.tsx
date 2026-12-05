@@ -43,7 +43,6 @@ import {
   Archive,
   Wifi,
   Wallet,
-  Pencil,
 } from 'lucide-react'
 import { ASSET_KINDS, LIABILITY_KINDS, type Account, type AccountKind } from '@sanchay/shared'
 import { cn } from '../../../lib/cn'
@@ -128,21 +127,6 @@ export default function AccountsScreen() {
       utilPercent,
     }
   }, [filteredAccounts, transactions, convertToSync, baseCurrency])
-
-  const openEditModal = (acc: Account) => {
-    setEditingAccount(acc)
-    setName(acc.name)
-    setKind(acc.kind as AccountKind)
-    setCurrency(acc.currency)
-    setOpeningBalanceStr(String(Math.abs(acc.openingBalanceMinor) / 100))
-    setCurrentDueStr('0')
-    setFormError(null)
-    setExcludeFromNetWorth(acc.excludeFromNetWorth)
-    setCreditLimitStr(acc.creditLimitMinor ? String(acc.creditLimitMinor / 100) : '')
-    setStatementDay(acc.statementDay ? String(acc.statementDay) : '')
-    setPaymentDueDay(acc.dueDay ? String(acc.dueDay) : '')
-    setIsModalOpen(true)
-  }
 
   const openCreateModal = () => {
     setEditingAccount(null)
@@ -357,7 +341,7 @@ export default function AccountsScreen() {
           }}
           className="cursor-pointer px-3.5 py-2.5 hover:bg-surface-overlay/70 transition-colors space-y-1.5"
         >
-          <div className="grid grid-cols-[minmax(0,1fr)_96px_96px] sm:grid-cols-[minmax(0,1fr)_116px_116px] items-center gap-2">
+          <div className="grid grid-cols-[minmax(0,1fr)_90px_90px] sm:grid-cols-[minmax(0,1fr)_116px_116px] items-center gap-2">
             <div className="min-w-0 flex items-center gap-2">
               <div className="w-7 h-7 rounded-md bg-surface-overlay border border-border/70 text-text flex items-center justify-center shrink-0">
                 <CreditCardIcon size={14} />
@@ -367,18 +351,6 @@ export default function AccountsScreen() {
                   <span className="font-semibold text-sm text-text truncate">{account.name}</span>
                   {account.excludeFromNetWorth && <EyeOff size={11} className="text-text-muted shrink-0" />}
                   {account.archivedAt && <Archive size={11} className="text-text-muted shrink-0" />}
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      openEditModal(account)
-                    }}
-                    className="p-1 text-text-muted hover:text-primary shrink-0"
-                    aria-label={t('accounts.editAccount', 'Edit Account')}
-                    title={t('accounts.editAccount', 'Edit Account')}
-                  >
-                    <Pencil size={12} />
-                  </button>
                 </div>
                 {summary?.paymentDueDate && (
                   <span className="text-[10px] text-text-muted block">
@@ -388,25 +360,27 @@ export default function AccountsScreen() {
               </div>
             </div>
 
-            <div className="text-right font-mono text-xs sm:text-sm tabular-nums text-text">
+            <div className="text-right tabular-nums">
               {billedDueMinor > 0 ? (
                 <Amount
                   minor={billedDueMinor}
                   currency={account.currency}
                   tone="neutral"
+                  size="sm"
                   showSign={false}
-                  className="font-semibold text-rose-500"
+                  className="font-bold text-rose-500"
                 />
               ) : (
-                <span className="text-text-muted">-</span>
+                <span className="text-sm text-text-muted">-</span>
               )}
             </div>
 
-            <div className="text-right font-mono text-xs sm:text-sm tabular-nums text-text">
+            <div className="text-right tabular-nums">
               <Amount
                 minor={owedMinor}
                 currency={account.currency}
                 tone="neutral"
+                size="sm"
                 showSign={false}
                 className="font-bold text-text"
               />
@@ -461,18 +435,6 @@ export default function AccountsScreen() {
               )}
               {account.excludeFromNetWorth && <EyeOff size={11} className="text-text-muted shrink-0" />}
               {account.archivedAt && <Archive size={11} className="text-text-muted shrink-0" />}
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  openEditModal(account)
-                }}
-                className="p-1 text-text-muted hover:text-primary shrink-0"
-                aria-label={t('accounts.editAccount', 'Edit Account')}
-                title={t('accounts.editAccount', 'Edit Account')}
-              >
-                <Pencil size={12} />
-              </button>
             </div>
           </div>
         </div>
@@ -481,8 +443,9 @@ export default function AccountsScreen() {
           minor={currentBalance}
           currency={account.currency}
           tone={currentBalance < 0 ? 'danger' : 'neutral'}
+          size="sm"
           showSign={false}
-          className="text-sm font-bold text-text shrink-0"
+          className="font-bold text-text shrink-0 tabular-nums"
         />
       </div>
     )
@@ -490,15 +453,15 @@ export default function AccountsScreen() {
 
   const renderIcon = (k: AccountKind) => {
     switch (k) {
-      case 'bank': return <Landmark size={20} />
-      case 'cash': return <Banknote size={20} />
-      case 'wallet': return <Smartphone size={20} />
-      case 'savings': return <PiggyBank size={20} />
+      case 'bank': return <Landmark size={14} />
+      case 'cash': return <Banknote size={14} />
+      case 'wallet': return <Smartphone size={14} />
+      case 'savings': return <PiggyBank size={14} />
       case 'credit_card':
       case 'pay_later':
-        return <CreditCardIcon size={20} />
-      case 'loan': return <Building size={20} />
-      default: return <Landmark size={20} />
+        return <CreditCardIcon size={14} />
+      case 'loan': return <Building size={14} />
+      default: return <Landmark size={14} />
     }
   }
 
@@ -897,7 +860,7 @@ export default function AccountsScreen() {
 
                 {/* Two-Column Header for Card & PayLater */}
                 {group.isCreditTwoCol && (
-                  <div className="grid grid-cols-[minmax(0,1fr)_96px_96px] sm:grid-cols-[minmax(0,1fr)_116px_116px] items-center gap-2 px-3.5 py-1.5 border-b border-border/40 bg-surface-overlay/40 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+                  <div className="grid grid-cols-[minmax(0,1fr)_90px_90px] sm:grid-cols-[minmax(0,1fr)_116px_116px] items-center gap-2 px-3.5 py-1.5 border-b border-border/40 bg-surface-overlay/40 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
                     <span>{group.title}</span>
                     <span className="text-right">{t('accounts.balancePayable', 'Balance Payable')}</span>
                     <span className="text-right">{t('accounts.outstBalance', 'Outst. Balance')}</span>
