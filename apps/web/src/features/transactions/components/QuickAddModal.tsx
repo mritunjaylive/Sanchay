@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
   ArrowLeftRight,
@@ -77,6 +77,7 @@ export function QuickAddModal({
 }: QuickAddModalProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const location = useLocation()
   const user = useAuthStore((s) => s.session?.user)
   const { baseCurrency, locale, autocompleteEnabled, timeInputMode } = useSettingsStore()
   const { convertToSync } = useFxRatesMap()
@@ -140,18 +141,27 @@ export function QuickAddModal({
   )
   const txCurrency = activeAccount?.currency || baseCurrency
 
-  // Smart default account using last-used account memory (only triggered on open or type change)
+  // Smart default account: current account route takes priority over last-used memory
   useEffect(() => {
     if (!isOpen || !accounts || accounts.length === 0) return
     const firstId = accounts[0]!.id
+    const accountMatch = location.pathname.match(/^\/accounts\/([^/]+)$/)
+    const routeAccountId = accountMatch?.[1]
+    const routeAccountValid = routeAccountId && accounts.some((a) => a.id === routeAccountId)
     const remembered = getLastUsedAccountId(type, user?.id)
-    const fallbackId = remembered && accounts.some((a) => a.id === remembered) ? remembered : firstId
-    setAccountId((prev) =>
-      remembered && accounts.some((a) => a.id === remembered)
+    const fallbackId = routeAccountValid
+      ? routeAccountId!
+      : remembered && accounts.some((a) => a.id === remembered)
         ? remembered
-        : prev && accounts.some((a) => a.id === prev)
-          ? prev
-          : firstId,
+        : firstId
+    setAccountId((prev) =>
+      routeAccountValid
+        ? routeAccountId!
+        : remembered && accounts.some((a) => a.id === remembered)
+          ? remembered
+          : prev && accounts.some((a) => a.id === prev)
+            ? prev
+            : firstId,
     )
     if (type === 'transfer') {
       const other = accounts.find((a) => a.id !== fallbackId)
@@ -161,7 +171,7 @@ export function QuickAddModal({
           : other?.id ?? '',
       )
     }
-  }, [isOpen, type, accounts, user?.id])
+  }, [isOpen, type, accounts, user?.id, location.pathname])
 
   const relevantCategories = useMemo(() => {
     if (!categories) return []
@@ -519,7 +529,13 @@ export function QuickAddModal({
               type="button"
               onClick={() => {
                 onClose()
-                navigate(`/transactions/new?type=${type}`)
+                const params = new URLSearchParams({ type })
+                if (accountId) params.set('accountId', accountId)
+                const currentPath = location.pathname + location.search
+                if (currentPath.startsWith('/accounts')) {
+                  params.set('returnTo', currentPath)
+                }
+                navigate(`/transactions/new?${params.toString()}`)
               }}
               className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2 py-1 text-xs text-text-muted hover:bg-surface-overlay hover:text-text"
               title={t('transactions.fullEditor', 'Open full editor (Split, OCR, SMS)')}

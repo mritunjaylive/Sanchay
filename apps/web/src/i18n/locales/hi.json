@@ -37,7 +37,9 @@
     "activity": "गतिविधि",
     "openMenu": "मेनू खोलें",
     "tools": "उपकरण",
-    "workspace": "कार्यक्षेत्र"
+    "workspace": "कार्यक्षेत्र",
+    "export": "निर्यात",
+    "importData": "डेटा आयात"
   },
   "home": {
     "goodMorning": "शुभ प्रभात",
@@ -408,7 +410,8 @@
     "quickSearch": "त्वरित खोज",
     "searchAccounts": "खाता खोजें…",
     "searchCategories": "श्रेणी खोजें…",
-    "toggle": "टॉगल करें"
+    "toggle": "टॉगल करें",
+    "export": "निर्यात करें"
   },
   "sync": {
     "synced": "समन्वयित",
@@ -535,7 +538,8 @@
     "deductedMoney": "घटाई गई राशि",
     "modeAddMoney": "+ जोड़ें",
     "modeDeductMoney": "- घटाएं",
-    "modeSetActual": "शेष सेट करें"
+    "modeSetActual": "शेष सेट करें",
+    "allAccounts": "सभी खाते"
   },
   "settings": {
     "title": "सेटिंग्स",
@@ -637,7 +641,13 @@
     "timeInputMode": "समय इनपुट प्रदर्शन",
     "timeOff": "समय छिपाएं",
     "timeOnlyDesc": "केवल विवरण के साथ दिखाएं",
-    "transferCategorySetting": "ट्रांसफर श्रेणी सेटिंग"
+    "transferCategorySetting": "ट्रांसफर श्रेणी सेटिंग",
+    "encPassphraseMin": "पासफ़्रेज़ कम से कम 8 अक्षरों का होना चाहिए।",
+    "encPassphraseMismatch": "पासफ़्रेज़ मेल नहीं खाते।",
+    "exportCenterDesc": "CSV, Excel (.xlsx), PDF, या TSV डाउनलोड करें",
+    "importDataDesc": "CSV, Money Manager (.mmbak), SQLite, या बैकअप",
+    "importDataTitle": "डेटा आयात करें",
+    "passphrase": "पासफ़्रेज़ (न्यूनतम 8 अक्षर)"
   },
   "errors": {
     "required": "यह फ़ील्ड आवश्यक है",
@@ -757,5 +767,26 @@
   },
   "calendar": {
     "title": "वित्तीय कैलेंडर"
+  },
+  "export": {
+    "backupTitle": "पूर्ण ऐप बैकअप (.json / .sanchay.enc)",
+    "csvTitle": "CSV स्प्रेडशीट (.csv)",
+    "dateRange": "तिथि अवधि",
+    "downloadCsv": "CSV निर्यात करें",
+    "downloadEncrypted": "एन्क्रिप्टेड (.sanchay.enc)",
+    "downloadPdf": "PDF निर्यात करें (.pdf)",
+    "downloadXlsx": "Excel निर्यात करें (.xlsx)",
+    "exportedCsv": "CSV फ़ाइल निर्यात हो गई",
+    "exportedEnc": "एन्क्रिप्टेड बैकअप निर्यात हो गया",
+    "exportedJson": "पूर्ण JSON बैकअप निर्यात हो गया",
+    "exportedPdf": "PDF विवरण निर्यात हो गया",
+    "exportedTsv": "TSV फ़ाइल निर्यात हो गई",
+    "exportedXlsx": "Excel कार्यपुस्तिका निर्यात हो गई",
+    "filterSection": "निर्यात फ़िल्टर चुनें",
+    "goToImport": "डेटा आयात करें",
+    "pdfTitle": "PDF विवरण (.pdf)",
+    "thisYear": "इस वर्ष",
+    "title": "डेटा निर्यात",
+    "xlsxTitle": "Excel कार्यपुस्तिका (.xlsx)"
   }
 }

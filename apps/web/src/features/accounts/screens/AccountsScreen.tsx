@@ -444,8 +444,11 @@ export default function AccountsScreen() {
           currency={account.currency}
           tone={currentBalance < 0 ? 'danger' : 'neutral'}
           size="sm"
-          showSign={false}
-          className="font-bold text-text shrink-0 tabular-nums"
+          showSign={currentBalance < 0}
+          className={cn(
+            'font-bold shrink-0 tabular-nums',
+            currentBalance < 0 ? 'text-danger' : 'text-text',
+          )}
         />
       </div>
     )
@@ -628,8 +631,11 @@ export default function AccountsScreen() {
             minor={currentBalance}
             currency={account.currency}
             tone={currentBalance < 0 ? 'danger' : 'neutral'}
-            showSign={false}
-            className="text-base font-bold text-text"
+            showSign={currentBalance < 0}
+            className={cn(
+              'text-base font-bold',
+              currentBalance < 0 ? 'text-danger' : 'text-text',
+            )}
           />
         </div>
       </Card>

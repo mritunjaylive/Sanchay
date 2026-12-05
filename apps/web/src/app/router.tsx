@@ -23,6 +23,7 @@ const ReportNetWorthPage = lazy(() => import('../features/reports/screens/NetWor
 const ReportBudgetPage = lazy(() => import('../features/reports/screens/BudgetReportScreen'))
 const CalendarPage = lazy(() => import('../features/reports/screens/CalendarScreen'))
 const ImportPage = lazy(() => import('../features/import/screens/ImportScreen'))
+const ExportPage = lazy(() => import('../features/export/screens/ExportScreen'))
 const ShareTargetPage = lazy(() => import('../features/import/screens/ShareTargetScreen'))
 const ManageCategoriesPage = lazy(() => import('../features/categories/screens/ManageCategoriesScreen'))
 const SettingsPage = lazy(() => import('../features/settings/screens/SettingsScreen'))
@@ -226,7 +227,8 @@ const router = createBrowserRouter([
       { path: 'reports/net-worth', element: <ReportNetWorthPage />, handle: { titleKey: 'nav.reportsNetWorth' } },
       { path: 'reports/budget', element: <ReportBudgetPage />, handle: { titleKey: 'nav.reportsBudget' } },
       { path: 'calendar', element: <CalendarPage />, handle: { titleKey: 'nav.calendar' } },
-      { path: 'import', element: <ImportPage />, handle: { titleKey: 'nav.import' } },
+      { path: 'import', element: <ImportPage />, handle: { titleKey: 'nav.importData' } },
+      { path: 'export', element: <ExportPage />, handle: { titleKey: 'nav.export' } },
       { path: 'share-target', element: <ShareTargetPage />, handle: { titleKey: 'nav.shareTarget', hideTabBar: true } },
       { path: 'categories', element: <ManageCategoriesPage />, handle: { titleKey: 'nav.categories' } },
       { path: 'settings/*', element: <SettingsPage />, handle: { titleKey: 'nav.settings' } },

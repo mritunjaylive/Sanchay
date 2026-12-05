@@ -80,6 +80,15 @@ export default function TransactionEditorScreen() {
   const location = useLocation()
   const [searchParams] = useSearchParams()
   const { t } = useTranslation()
+
+  const rawReturnTo =
+    searchParams.get('returnTo') ||
+    (typeof (location.state as { returnTo?: unknown } | null)?.returnTo === 'string'
+      ? (location.state as { returnTo: string }).returnTo
+      : null)
+  const safeReturnTo =
+    rawReturnTo && rawReturnTo.startsWith('/') && !rawReturnTo.startsWith('//') ? rawReturnTo : null
+  const exitDestination = safeReturnTo ?? '/transactions'
   const user = useAuthStore((s) => s.session?.user)
   const { baseCurrency, locale, inputOrder, autocompleteEnabled, timeInputMode } = useSettingsStore()
   const monthStartDay = useAuthStore((s) => s.profile?.monthStartDay) ?? 1
@@ -542,7 +551,7 @@ export default function TransactionEditorScreen() {
         selectedTagIds,
         isSplitMode ? parsedSplits : [],
       )
-      navigate('/transactions')
+      navigate(exitDestination)
     } else {
       await transactionRepo.create({
         userId: user.id,
@@ -584,7 +593,7 @@ export default function TransactionEditorScreen() {
         setReceiptSuggestions(null)
         setActiveField(inputOrder === 'category_first' ? 'category' : 'amount')
       } else {
-        navigate('/transactions')
+        navigate(exitDestination)
       }
     }
   }
@@ -592,14 +601,14 @@ export default function TransactionEditorScreen() {
   const handleDelete = async () => {
     if (id && window.confirm(t('transactions.deleteConfirm', 'Delete this transaction?'))) {
       await transactionRepo.delete(id)
-      navigate('/transactions')
+      navigate(exitDestination)
     }
   }
 
   const handleDuplicate = async () => {
     if (id) {
       await transactionRepo.duplicate(id)
-      navigate('/transactions')
+      navigate(exitDestination)
     }
   }
 
@@ -646,7 +655,12 @@ export default function TransactionEditorScreen() {
   }, [amountExpr, txCurrency, baseCurrency, convertToSync])
 
   const handleCancel = () => {
-    if (location.key === 'default' || (window.history.state && window.history.state.idx === 0)) {
+    if (safeReturnTo) {
+      navigate(safeReturnTo, { replace: true })
+    } else if (
+      location.key === 'default' ||
+      (window.history.state && window.history.state.idx === 0)
+    ) {
       navigate('/transactions', { replace: true })
     } else {
       navigate(-1)
@@ -776,7 +790,7 @@ export default function TransactionEditorScreen() {
       {/* Compact Money Manager Header */}
       <PageHeader
         title={headerTypeTitle}
-        backTo="/transactions"
+        backTo={exitDestination}
         actions={
           <div className="relative flex items-center gap-1.5">
             <button

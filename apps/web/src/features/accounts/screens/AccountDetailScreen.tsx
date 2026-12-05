@@ -344,9 +344,12 @@ export default function AccountDetailScreen() {
                 minor={isCreditCard && cardSummary ? cardSummary.owedMinor : currentBalance}
                 currency={account.currency}
                 tone={!isCreditCard && currentBalance < 0 ? 'danger' : 'neutral'}
-                showSign={false}
+                showSign={!isCreditCard && currentBalance < 0}
                 size="display"
-                className="font-extrabold text-text"
+                className={cn(
+                  'font-extrabold',
+                  !isCreditCard && currentBalance < 0 ? 'text-danger' : 'text-text',
+                )}
               />
             </div>
             {account.openingDate && (
@@ -450,7 +453,11 @@ export default function AccountDetailScreen() {
             variant="primary"
             size="sm"
             leftIcon={<Plus size={16} />}
-            onClick={() => navigate(`/transactions/new?type=expense&accountId=${account.id}`)}
+            onClick={() =>
+              navigate(
+                `/transactions/new?type=expense&accountId=${account.id}&returnTo=${encodeURIComponent(`/accounts/${account.id}`)}`,
+              )
+            }
           >
             {t('transactions.addTransaction', 'Add')}
           </Button>
@@ -462,7 +469,11 @@ export default function AccountDetailScreen() {
             title="No transactions recorded"
             description="Transactions linked to this account will show up here."
             actionLabel={t('transactions.addTransaction', 'Add Transaction')}
-            onAction={() => navigate(`/transactions/new?type=expense&accountId=${account.id}`)}
+            onAction={() =>
+              navigate(
+                `/transactions/new?type=expense&accountId=${account.id}&returnTo=${encodeURIComponent(`/accounts/${account.id}`)}`,
+              )
+            }
           />
         ) : (
           <div className="space-y-4">

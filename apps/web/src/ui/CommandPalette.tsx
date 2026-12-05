@@ -177,8 +177,18 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
         },
       },
       {
+        id: 'nav-export',
+        title: t('nav.export', 'Export'),
+        category: t('nav.navigation', 'Navigation'),
+        icon: <FileSpreadsheet size={16} />,
+        onSelect: () => {
+          navigate('/export')
+          onClose()
+        },
+      },
+      {
         id: 'nav-import',
-        title: t('nav.import', 'Import & Export'),
+        title: t('nav.importData', 'Import Data'),
         category: t('nav.navigation', 'Navigation'),
         icon: <FileSpreadsheet size={16} />,
         onSelect: () => {

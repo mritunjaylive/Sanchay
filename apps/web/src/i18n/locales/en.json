@@ -37,7 +37,9 @@
     "activity": "Activity",
     "openMenu": "Open navigation menu",
     "tools": "Tools",
-    "workspace": "Workspace"
+    "workspace": "Workspace",
+    "export": "Export",
+    "importData": "Import Data"
   },
   "home": {
     "goodMorning": "Good morning",
@@ -393,7 +395,8 @@
     "quickSearch": "Quick search",
     "searchAccounts": "Search account…",
     "searchCategories": "Search category…",
-    "toggle": "Toggle"
+    "toggle": "Toggle",
+    "export": "Export"
   },
   "profile": {
     "editTitle": "Edit Profile",
@@ -535,7 +538,8 @@
     "deductedMoney": "Deducted Money",
     "modeAddMoney": "+ Add",
     "modeDeductMoney": "- Deduct",
-    "modeSetActual": "Set Balance"
+    "modeSetActual": "Set Balance",
+    "allAccounts": "All Accounts"
   },
   "settings": {
     "title": "Settings",
@@ -637,7 +641,13 @@
     "timeInputMode": "Time Input Display",
     "timeOff": "Hide time",
     "timeOnlyDesc": "Show with description only",
-    "transferCategorySetting": "Transfer Category Setting"
+    "transferCategorySetting": "Transfer Category Setting",
+    "encPassphraseMin": "Passphrase must be at least 8 characters.",
+    "encPassphraseMismatch": "Passphrases do not match.",
+    "exportCenterDesc": "Download CSV, Excel (.xlsx), PDF, or TSV",
+    "importDataDesc": "CSV, Money Manager (.mmbak), SQLite, or Backup",
+    "importDataTitle": "Import Data",
+    "passphrase": "Passphrase (min 8 chars)"
   },
   "errors": {
     "required": "This field is required",
@@ -757,5 +767,26 @@
   },
   "calendar": {
     "title": "Financial Calendar"
+  },
+  "export": {
+    "backupTitle": "Full App Backups (.json / .sanchay.enc)",
+    "csvTitle": "CSV Spreadsheet (.csv)",
+    "dateRange": "Date Range",
+    "downloadCsv": "Export CSV",
+    "downloadEncrypted": "Encrypted (.sanchay.enc)",
+    "downloadPdf": "Export PDF (.pdf)",
+    "downloadXlsx": "Export Excel (.xlsx)",
+    "exportedCsv": "Exported CSV file",
+    "exportedEnc": "Exported encrypted backup (.sanchay.enc)",
+    "exportedJson": "Exported full JSON backup",
+    "exportedPdf": "Exported PDF statement",
+    "exportedTsv": "Exported TSV file",
+    "exportedXlsx": "Exported Excel workbook (.xlsx)",
+    "filterSection": "Filter Export Scope",
+    "goToImport": "Import Data",
+    "pdfTitle": "PDF Statement (.pdf)",
+    "thisYear": "This Year",
+    "title": "Export Data",
+    "xlsxTitle": "Excel Workbook (.xlsx)"
   }
 }

@@ -479,9 +479,9 @@ function SlideOverDrawer({
               {t('nav.tools', 'Tools')}
             </span>
             <DrawerLink
-              to="/import"
+              to="/export"
               icon={<ArrowDownToLine size={17} />}
-              label={t('nav.import', 'Import & Export')}
+              label={t('nav.export', 'Export')}
               onClick={onClose}
             />
             <DrawerLink

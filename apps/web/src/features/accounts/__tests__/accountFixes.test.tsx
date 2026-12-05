@@ -1,0 +1,224 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+
+vi.mock('../../../pwa/register', () => ({
+  registerPeriodicSync: async () => {},
+  initPWA: () => {},
+  applyServiceWorkerUpdate: async () => {},
+}))
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { db } from '../../../db/db'
+import { accountRepo } from '../../../db/repositories/accountRepo'
+import { transactionRepo } from '../../../db/repositories/transactionRepo'
+import { useAuthStore } from '../../auth/stores/authStore'
+import { useSettingsStore } from '../../settings/stores/settingsStore'
+import AccountsScreen from '../screens/AccountsScreen'
+import AccountDetailScreen from '../screens/AccountDetailScreen'
+import TransactionEditorScreen from '../../transactions/screens/TransactionEditorScreen'
+import { shouldIgnoreExitGuardPopstate, useBackClose } from '../../../ui/useBackClose'
+import { useState } from 'react'
+
+function LocationProbe() {
+  const loc = useLocation()
+  return <div data-testid="location-probe">{loc.pathname + loc.search}</div>
+}
+
+describe('Accounts negative balance display, reconcile, and return navigation', () => {
+  beforeEach(async () => {
+    await db.accounts.clear()
+    await db.transactions.clear()
+    await db.categories.clear()
+    await db.tags.clear()
+    await db.transactionTags.clear()
+    await db.outbox.clear()
+    await db.fxRates.clear()
+
+    useAuthStore.setState({
+      session: { user: { id: 'user-1', email: 'test@example.com' } } as never,
+      profile: {
+        id: 'user-1',
+        userId: 'user-1',
+        displayName: 'Test User',
+        baseCurrency: 'INR',
+        locale: 'en-IN',
+        monthStartDay: 1,
+        onboardedAt: '2026-01-01T00:00:00.000Z',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+        deletedAt: null,
+      } as never,
+    })
+    useSettingsStore.setState({
+      baseCurrency: 'INR',
+      locale: 'en-IN',
+      hideBalances: false,
+    })
+  })
+
+  it('shows minus sign and danger color for negative wallet balance in AccountsScreen', async () => {
+    const cred = await accountRepo.create({
+      userId: 'user-1',
+      name: 'CRED',
+      kind: 'wallet',
+      currency: 'INR',
+      openingBalanceMinor: 0,
+      openingDate: '2025-01-01',
+      creditLimitMinor: null,
+      statementDay: null,
+      dueDay: null,
+      note: null,
+      excludeFromNetWorth: false,
+      icon: null,
+      color: null,
+      sortOrder: 0,
+      archivedAt: null,
+    })
+
+    await transactionRepo.create({
+      userId: 'user-1',
+      type: 'expense',
+      accountId: cred.id,
+      toAccountId: null,
+      amountMinor: 200,
+      toAmountMinor: null,
+      baseAmountMinor: 200,
+      fxRate: '1',
+      occurredOn: '2026-12-01',
+      occurredTime: '10:00',
+      categoryId: null,
+      payee: 'Recharge',
+      note: null,
+      paymentMethod: null,
+      adjustmentSign: null,
+      recurringRuleId: null,
+      recurringOccurrenceDate: null,
+      source: 'manual',
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/accounts']}>
+        <AccountsScreen />
+      </MemoryRouter>,
+    )
+
+    const credRow = await screen.findByText('CRED')
+    expect(credRow).toBeInTheDocument()
+
+    // Should explicitly render negative sign so -₹2.00 is never mistaken for +₹2.00
+    const negAmt = await screen.findByText('-₹2.00')
+    expect(negAmt).toBeInTheDocument()
+    expect(negAmt.className).toContain('text-danger')
+    expect(negAmt.className).not.toContain('text-text')
+  })
+
+  it('reconciles negative wallet balance to 0 cleanly and stays on AccountDetailScreen', async () => {
+    const mobikwik = await accountRepo.create({
+      userId: 'user-1',
+      name: 'MobiKwik Wallet',
+      kind: 'wallet',
+      currency: 'INR',
+      openingBalanceMinor: 0,
+      openingDate: '2025-01-01',
+      creditLimitMinor: null,
+      statementDay: null,
+      dueDay: null,
+      note: null,
+      excludeFromNetWorth: false,
+      icon: null,
+      color: null,
+      sortOrder: 0,
+      archivedAt: null,
+    })
+
+    await transactionRepo.create({
+      userId: 'user-1',
+      type: 'expense',
+      accountId: mobikwik.id,
+      toAccountId: null,
+      amountMinor: 175,
+      toAmountMinor: null,
+      baseAmountMinor: 175,
+      fxRate: '1',
+      occurredOn: '2026-12-01',
+      occurredTime: null,
+      categoryId: null,
+      payee: 'Test',
+      note: null,
+      paymentMethod: null,
+      adjustmentSign: null,
+      recurringRuleId: null,
+      recurringOccurrenceDate: null,
+      source: 'manual',
+    })
+
+    render(
+      <MemoryRouter initialEntries={[`/accounts/${mobikwik.id}`]}>
+        <LocationProbe />
+        <Routes>
+          <Route path="/accounts/:id" element={<AccountDetailScreen />} />
+          <Route path="/accounts" element={<div>Accounts List</div>} />
+          <Route path="/transactions/new" element={<TransactionEditorScreen />} />
+          <Route path="/transactions/:id" element={<TransactionEditorScreen />} />
+          <Route path="/transactions" element={<div>Transactions List</div>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    // Hero displays -₹1.75 in danger red
+    const negBalances = await screen.findAllByText('-₹1.75')
+    expect(negBalances.length).toBeGreaterThanOrEqual(1)
+    expect(negBalances[0]!.className).toContain('text-danger')
+
+    // Reconcile to 0
+    fireEvent.click(screen.getByRole('button', { name: /reconcile/i }))
+    const input = await screen.findByLabelText(/actual statement balance/i)
+    fireEvent.change(input, { target: { value: '0' } })
+    const submitBtn = screen
+      .getAllByRole('button', { name: /^reconcile$/i })
+      .find((b) => b.getAttribute('type') === 'submit')!
+    fireEvent.click(submitBtn)
+
+    await waitFor(async () => {
+      expect(await screen.findByText('₹0.00')).toBeInTheDocument()
+    })
+    expect(screen.getByTestId('location-probe').textContent).toBe(`/accounts/${mobikwik.id}`)
+
+    // Adding a transaction from AccountDetailScreen passes returnTo and returns back to the account
+    fireEvent.click(screen.getByRole('button', { name: /add transaction/i }))
+    await waitFor(() => {
+      expect(screen.getByTestId('location-probe').textContent).toContain('returnTo=%2Faccounts%2F')
+    })
+
+    // Save transaction -> must return to /accounts/:id instead of /transactions
+    const amtInput = await screen.findByPlaceholderText('0')
+    fireEvent.change(amtInput, { target: { value: '10' } })
+    const saveBtn =
+      screen.queryByRole('button', { name: /^save$/i }) ??
+      screen.getByRole('button', { name: /save/i })
+    fireEvent.click(saveBtn)
+
+    await waitFor(() => {
+      expect(screen.getByTestId('location-probe').textContent).toBe(`/accounts/${mobikwik.id}`)
+    })
+  })
+
+  it('suppresses exit-guard redirect when closing a Modal via hardware back (popstate)', () => {
+    function Harness() {
+      const [open, setOpen] = useState(false)
+      useBackClose(open, () => setOpen(false))
+      return (
+        <button type="button" onClick={() => setOpen(true)}>
+          Open
+        </button>
+      )
+    }
+
+    render(<Harness />)
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }))
+    expect(shouldIgnoreExitGuardPopstate()).toBe(true)
+
+    fireEvent(window, new PopStateEvent('popstate'))
+    // Must stay ignored right during/after hardware back so useBackExitGuard won't jump to Home
+    expect(shouldIgnoreExitGuardPopstate()).toBe(true)
+  })
+})

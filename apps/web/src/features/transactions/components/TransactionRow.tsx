@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { Transaction, Category, Account } from '@sanchay/shared'
 import { CategoryIcon, Amount } from '../../../ui'
@@ -45,6 +45,10 @@ export function TransactionRow({
 }: TransactionRowProps) {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
+  const location = useLocation()
+  const detailNavOptions = perspectiveAccountId
+    ? { state: { returnTo: location.pathname + location.search } }
+    : undefined
   const { showDescriptionInList, timeInputMode } = useSettingsStore()
   const [swipeOffset, setSwipeOffset] = useState(0)
   const [isSwiping, setIsSwiping] = useState(false)
@@ -135,7 +139,7 @@ export function TransactionRow({
     if (onClick) {
       onClick()
     } else {
-      navigate(`/transactions/${transaction.id}`)
+      navigate(`/transactions/${transaction.id}`, detailNavOptions)
     }
   }
 

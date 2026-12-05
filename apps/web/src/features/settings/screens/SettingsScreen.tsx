@@ -49,7 +49,7 @@ import {
   Info,
   Fingerprint,
   KeyRound,
-  Tag,
+  Upload,
 } from 'lucide-react'
 import type { Theme } from '@sanchay/shared'
 import {
@@ -608,7 +608,7 @@ export default function SettingsScreen() {
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-border/60">
+            <div className="pt-4 border-t border-border/60">
               <Input
                 type="number"
                 min="1"
@@ -617,27 +617,8 @@ export default function SettingsScreen() {
                 value={monthStartDay}
                 onChange={(e) => handleMonthStartChange(e.target.value)}
                 helperText={t('settings.monthStartHelper', 'Aligns monthly reports with your salary date')}
+                className="sm:max-w-xs"
               />
-
-              <div className="flex items-center justify-between p-3.5 bg-surface rounded-lg border border-border">
-                <div>
-                  <span className="text-xs font-semibold text-text block">
-                    {t('categories.manageTitle', 'Manage Categories')}
-                  </span>
-                  <span className="text-[11px] text-text-muted">
-                    {t('categories.manageSubtitle', 'Organize Expense, Income, and Transfer categories')}
-                  </span>
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  leftIcon={<Tag size={13} />}
-                  onClick={() => navigate('/categories')}
-                  className="h-8 text-xs shrink-0"
-                >
-                  {t('common.open', 'Open')}
-                </Button>
-              </div>
             </div>
 
             {/* Money Manager Power-User Category & Tag Settings */}
@@ -957,6 +938,48 @@ export default function SettingsScreen() {
               >
                 {t('settings.exportAll', 'Export All Data as JSON Backup')}
               </Button>
+            </div>
+
+            <div className="pt-4 border-t border-border/60 grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="flex items-center justify-between gap-3 p-3.5 bg-surface rounded-lg border border-border">
+                <div>
+                  <span className="text-xs font-semibold text-text block">
+                    {t('settings.importDataTitle', 'Import Data')}
+                  </span>
+                  <span className="text-[11px] text-text-muted">
+                    {t('settings.importDataDesc', 'CSV, Money Manager (.mmbak), SQLite, or Backup')}
+                  </span>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  leftIcon={<Upload size={14} />}
+                  onClick={() => navigate('/import')}
+                  className="h-8 text-xs shrink-0"
+                >
+                  {t('common.open', 'Open')}
+                </Button>
+              </div>
+
+              <div className="flex items-center justify-between gap-3 p-3.5 bg-surface rounded-lg border border-border">
+                <div>
+                  <span className="text-xs font-semibold text-text block">
+                    {t('export.title', 'Export Data')}
+                  </span>
+                  <span className="text-[11px] text-text-muted">
+                    {t('settings.exportCenterDesc', 'Download CSV, Excel (.xlsx), PDF, or TSV')}
+                  </span>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  leftIcon={<Download size={14} />}
+                  onClick={() => navigate('/export')}
+                  className="h-8 text-xs shrink-0"
+                >
+                  {t('common.open', 'Open')}
+                </Button>
+              </div>
             </div>
           </Card>
         )}
