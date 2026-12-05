@@ -52,7 +52,13 @@ import {
   Tag,
 } from 'lucide-react'
 import type { Theme } from '@sanchay/shared'
-import { DEFAULT_CUSTOM_ACCENT, type Accent } from '../stores/settingsStore'
+import {
+  DEFAULT_CUSTOM_ACCENT,
+  type Accent,
+  type StartScreen,
+  type InputOrder,
+  type TimeInputMode,
+} from '../stores/settingsStore'
 
 const ACCENTS: Array<{ id: Exclude<Accent, 'custom'>; label: string; color: string }> = [
   { id: 'teal', label: 'Teal', color: '#0F766E' },
@@ -87,6 +93,18 @@ export default function SettingsScreen() {
     setBaseCurrency,
     hideBalances,
     setHideBalances,
+    startScreen,
+    setStartScreen,
+    inputOrder,
+    setInputOrder,
+    showDescriptionInList,
+    setShowDescriptionInList,
+    autocompleteEnabled,
+    setAutocompleteEnabled,
+    timeInputMode,
+    setTimeInputMode,
+    subcategoriesEnabled,
+    setSubcategoriesEnabled,
   } = useSettingsStore()
 
   const [activeTab, setActiveTab] = useState<SettingsTab>('profile')
@@ -619,6 +637,128 @@ export default function SettingsScreen() {
                 >
                   {t('common.open', 'Open')}
                 </Button>
+              </div>
+            </div>
+
+            {/* Money Manager Power-User Category & Tag Settings */}
+            <div className="space-y-3 pt-4 border-t border-border/60">
+              <span className="text-xs font-semibold text-text uppercase tracking-wider block">
+                {t('settings.categoryRepeatSection', 'Category & Tag Configuration')}
+              </span>
+              <div className="divide-y divide-border/60 border border-border rounded-xl overflow-hidden bg-surface">
+                <button
+                  type="button"
+                  onClick={() => navigate('/categories?kind=income')}
+                  className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-medium text-text hover:bg-surface-overlay transition-colors"
+                >
+                  <span>{t('settings.incomeCategorySetting', 'Income Category Setting')}</span>
+                  <span className="text-text-muted">→</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/categories?kind=expense')}
+                  className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-medium text-text hover:bg-surface-overlay transition-colors"
+                >
+                  <span>{t('settings.expenseCategorySetting', 'Expense Category Setting')}</span>
+                  <span className="text-text-muted">→</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/categories?kind=transfer')}
+                  className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-medium text-text hover:bg-surface-overlay transition-colors"
+                >
+                  <span>{t('settings.transferCategorySetting', 'Transfer Category Setting')}</span>
+                  <span className="text-text-muted">→</span>
+                </button>
+                <div className="px-3.5 py-2.5 flex items-center justify-between text-xs">
+                  <div>
+                    <span className="font-medium text-text block">
+                      {t('settings.subcategorySetting', 'Subcategory')}
+                    </span>
+                    <span className="text-[11px] text-text-muted">
+                      {t('settings.subcategorySettingDesc', 'Group subcategories inside parent categories')}
+                    </span>
+                  </div>
+                  <Button
+                    type="button"
+                    variant={subcategoriesEnabled ? 'primary' : 'outline'}
+                    size="sm"
+                    onClick={() => setSubcategoriesEnabled(!subcategoriesEnabled)}
+                    className="h-7 px-3 text-[11px]"
+                  >
+                    {subcategoriesEnabled ? 'ON' : 'OFF'}
+                  </Button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate('/categories?tab=tags')}
+                  className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-medium text-text hover:bg-surface-overlay transition-colors"
+                >
+                  <span>{t('settings.tagSettings', 'Tag Settings')}</span>
+                  <span className="text-text-muted">→</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Entry & Workflow Preferences */}
+            <div className="space-y-3 pt-4 border-t border-border/60">
+              <span className="text-xs font-semibold text-text uppercase tracking-wider block">
+                {t('settings.entryPreferences', 'Entry & Workflow Preferences')}
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <Select
+                  label={t('settings.startScreen', 'Start Screen')}
+                  value={startScreen}
+                  onChange={(e) => setStartScreen(e.target.value as StartScreen)}
+                  options={[
+                    { value: 'home', label: t('settings.startHome', 'Home Dashboard') },
+                    { value: 'daily', label: t('settings.startDaily', 'Daily Transactions') },
+                    { value: 'calendar', label: t('settings.startCalendar', 'Calendar') },
+                  ]}
+                />
+                <Select
+                  label={t('settings.inputOrder', 'Input Order (Mobile Sheet)')}
+                  value={inputOrder}
+                  onChange={(e) => setInputOrder(e.target.value as InputOrder)}
+                  options={[
+                    { value: 'amount_first', label: t('settings.inputAmountFirst', 'From Amount') },
+                    { value: 'category_first', label: t('settings.inputCategoryFirst', 'From Category') },
+                  ]}
+                />
+                <Select
+                  label={t('settings.timeInputMode', 'Time Input Mode')}
+                  value={timeInputMode}
+                  onChange={(e) => setTimeInputMode(e.target.value as TimeInputMode)}
+                  options={[
+                    { value: 'input_only_desc', label: t('settings.timeOnlyDesc', 'Show in Ledger Only') },
+                    { value: 'always_show', label: t('settings.timeAlwaysShow', 'Always Show Time Picker') },
+                    { value: 'off', label: t('settings.timeOff', 'Off') },
+                  ]}
+                />
+                <div className="flex flex-col justify-between gap-2 p-3 rounded-lg border border-border bg-surface text-xs">
+                  <label className="flex items-center justify-between gap-2 cursor-pointer">
+                    <span className="font-medium text-text">
+                      {t('settings.showDescriptionInList', 'Show Description in Ledger')}
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={showDescriptionInList}
+                      onChange={(e) => setShowDescriptionInList(e.target.checked)}
+                      className="w-4 h-4 rounded border-border text-primary focus:ring-primary"
+                    />
+                  </label>
+                  <label className="flex items-center justify-between gap-2 cursor-pointer pt-1.5 border-t border-border/50">
+                    <span className="font-medium text-text">
+                      {t('settings.autocompleteEnabled', 'Payee Autocomplete')}
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={autocompleteEnabled}
+                      onChange={(e) => setAutocompleteEnabled(e.target.checked)}
+                      className="w-4 h-4 rounded border-border text-primary focus:ring-primary"
+                    />
+                  </label>
+                </div>
               </div>
             </div>
           </Card>

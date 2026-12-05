@@ -43,6 +43,7 @@ import {
   Archive,
   Wifi,
   Wallet,
+  Pencil,
 } from 'lucide-react'
 import { ASSET_KINDS, LIABILITY_KINDS, type Account, type AccountKind } from '@sanchay/shared'
 import { cn } from '../../../lib/cn'
@@ -127,6 +128,21 @@ export default function AccountsScreen() {
       utilPercent,
     }
   }, [filteredAccounts, transactions, convertToSync, baseCurrency])
+
+  const openEditModal = (acc: Account) => {
+    setEditingAccount(acc)
+    setName(acc.name)
+    setKind(acc.kind as AccountKind)
+    setCurrency(acc.currency)
+    setOpeningBalanceStr(String(Math.abs(acc.openingBalanceMinor) / 100))
+    setCurrentDueStr('0')
+    setFormError(null)
+    setExcludeFromNetWorth(acc.excludeFromNetWorth)
+    setCreditLimitStr(acc.creditLimitMinor ? String(acc.creditLimitMinor / 100) : '')
+    setStatementDay(acc.statementDay ? String(acc.statementDay) : '')
+    setPaymentDueDay(acc.dueDay ? String(acc.dueDay) : '')
+    setIsModalOpen(true)
+  }
 
   const openCreateModal = () => {
     setEditingAccount(null)
@@ -263,6 +279,213 @@ export default function AccountsScreen() {
     }
 
     setIsModalOpen(false)
+  }
+
+  const groupedLedger = useMemo(() => {
+    const defs: Array<{
+      id: string
+      title: string
+      kinds: AccountKind[]
+      isLiability?: boolean
+      isCreditTwoCol?: boolean
+    }> = [
+      { id: 'cash', title: t('accounts.groupCash', 'Cash'), kinds: ['cash'] },
+      { id: 'bank', title: t('accounts.groupBank', 'Bank Accounts'), kinds: ['bank'] },
+      {
+        id: 'card',
+        title: t('accounts.groupCard', 'Card'),
+        kinds: ['credit_card'],
+        isLiability: true,
+        isCreditTwoCol: true,
+      },
+      {
+        id: 'pay_later',
+        title: t('accounts.groupPayLater', 'PayLater'),
+        kinds: ['pay_later'],
+        isLiability: true,
+        isCreditTwoCol: true,
+      },
+      {
+        id: 'investments',
+        title: t('accounts.groupInvestments', 'Investments & Savings'),
+        kinds: ['investment', 'savings'],
+      },
+      { id: 'wallet', title: t('accounts.groupWallets', 'Wallets / Prepaid'), kinds: ['wallet'] },
+      {
+        id: 'debt',
+        title: t('accounts.groupDebt', 'Loans & Other Debt'),
+        kinds: ['loan', 'other_liability'],
+        isLiability: true,
+      },
+    ]
+
+    return defs
+      .map((def) => {
+        const items = filteredAccounts.filter((a) => def.kinds.includes(a.kind as AccountKind))
+        let subtotalBase = 0
+        for (const acc of items) {
+          const bal = transactions ? accountBalance(acc, transactions) : acc.openingBalanceMinor
+          const conv = convertToSync(bal, acc.currency, baseCurrency)
+          subtotalBase += def.isLiability ? Math.abs(Math.min(0, conv)) : conv
+        }
+        return { ...def, items, subtotalBase }
+      })
+      .filter((g) => g.items.length > 0)
+  }, [filteredAccounts, transactions, convertToSync, baseCurrency, t])
+
+  const renderLedgerRow = (account: Account, isCreditTwoCol?: boolean) => {
+    const currentBalance = transactions ? accountBalance(account, transactions) : account.openingBalanceMinor
+
+    if (isCreditTwoCol) {
+      const summary = transactions ? getCreditCardSummary(account, transactions) : null
+      const creditLimit = account.creditLimitMinor ?? 0
+      const utilization = summary?.utilizationPercent ?? 0
+      const owedMinor = summary?.owedMinor ?? (currentBalance < 0 ? Math.abs(currentBalance) : 0)
+      const billedDueMinor = summary?.statementAmountDueMinor ?? owedMinor
+
+      return (
+        <div
+          key={account.id}
+          onClick={() => navigate(`/accounts/${account.id}`)}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              navigate(`/accounts/${account.id}`)
+            }
+          }}
+          className="cursor-pointer px-3.5 py-2.5 hover:bg-surface-overlay/70 transition-colors space-y-1.5"
+        >
+          <div className="grid grid-cols-[minmax(0,1fr)_96px_96px] sm:grid-cols-[minmax(0,1fr)_116px_116px] items-center gap-2">
+            <div className="min-w-0 flex items-center gap-2">
+              <div className="w-7 h-7 rounded-md bg-surface-overlay border border-border/70 text-text flex items-center justify-center shrink-0">
+                <CreditCardIcon size={14} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5">
+                  <span className="font-semibold text-sm text-text truncate">{account.name}</span>
+                  {account.excludeFromNetWorth && <EyeOff size={11} className="text-text-muted shrink-0" />}
+                  {account.archivedAt && <Archive size={11} className="text-text-muted shrink-0" />}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      openEditModal(account)
+                    }}
+                    className="p-1 text-text-muted hover:text-primary shrink-0"
+                    aria-label={t('accounts.editAccount', 'Edit Account')}
+                    title={t('accounts.editAccount', 'Edit Account')}
+                  >
+                    <Pencil size={12} />
+                  </button>
+                </div>
+                {summary?.paymentDueDate && (
+                  <span className="text-[10px] text-text-muted block">
+                    {t('accounts.dueLabel', 'Due')}: {summary.paymentDueDate}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="text-right font-mono text-xs sm:text-sm tabular-nums text-text">
+              {billedDueMinor > 0 ? (
+                <Amount
+                  minor={billedDueMinor}
+                  currency={account.currency}
+                  tone="neutral"
+                  showSign={false}
+                  className="font-semibold text-rose-500"
+                />
+              ) : (
+                <span className="text-text-muted">-</span>
+              )}
+            </div>
+
+            <div className="text-right font-mono text-xs sm:text-sm tabular-nums text-text">
+              <Amount
+                minor={owedMinor}
+                currency={account.currency}
+                tone="neutral"
+                showSign={false}
+                className="font-bold text-text"
+              />
+            </div>
+          </div>
+
+          {creditLimit > 0 && (
+            <div className="pl-9 flex items-center gap-2">
+              <div className="flex-1 h-1 bg-surface-overlay rounded-full overflow-hidden">
+                <div
+                  className={cn(
+                    'h-full rounded-full',
+                    utilization > 80 ? 'bg-danger' : utilization > 50 ? 'bg-amber-400' : 'bg-success',
+                  )}
+                  style={{ width: `${Math.min(100, utilization)}%` }}
+                />
+              </div>
+              <span className="text-[10px] text-text-muted tabular-nums shrink-0">
+                {t('accounts.limitLabel', 'Limit')}: {formatMoney(creditLimit, account.currency, locale)}
+              </span>
+            </div>
+          )}
+        </div>
+      )
+    }
+
+    return (
+      <div
+        key={account.id}
+        onClick={() => navigate(`/accounts/${account.id}`)}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            navigate(`/accounts/${account.id}`)
+          }
+        }}
+        className="cursor-pointer px-3.5 py-2.5 hover:bg-surface-overlay/70 transition-colors flex items-center justify-between gap-3"
+      >
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+          <div className="w-7 h-7 rounded-md bg-surface-overlay border border-border/70 text-text flex items-center justify-center shrink-0">
+            {renderIcon(account.kind as AccountKind)}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5">
+              <span className="font-semibold text-sm text-text truncate">{account.name}</span>
+              {account.currency !== baseCurrency && (
+                <span className="text-[10px] font-mono uppercase px-1 rounded bg-surface-overlay text-text-muted">
+                  {account.currency}
+                </span>
+              )}
+              {account.excludeFromNetWorth && <EyeOff size={11} className="text-text-muted shrink-0" />}
+              {account.archivedAt && <Archive size={11} className="text-text-muted shrink-0" />}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  openEditModal(account)
+                }}
+                className="p-1 text-text-muted hover:text-primary shrink-0"
+                aria-label={t('accounts.editAccount', 'Edit Account')}
+                title={t('accounts.editAccount', 'Edit Account')}
+              >
+                <Pencil size={12} />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <Amount
+          minor={currentBalance}
+          currency={account.currency}
+          tone={currentBalance < 0 ? 'danger' : 'neutral'}
+          showSign={false}
+          className="text-sm font-bold text-text shrink-0"
+        />
+      </div>
+    )
   }
 
   const renderIcon = (k: AccountKind) => {
@@ -488,7 +711,49 @@ export default function AccountsScreen() {
         }
       />
 
-      {/* Balanced Desktop Workbench (Main Lists + Sticky Summary Rail) */}
+      {/* Pinned 3-Column Assets | Liabilities | Total Strip */}
+      <Card className="p-0 overflow-hidden sticky top-0 z-20 shadow-xs">
+        <div className="grid grid-cols-3 divide-x divide-border/60 text-center">
+          <div className="px-2 py-2.5 sm:px-4">
+            <span className="text-[11px] font-medium text-text-muted block">
+              {t('accounts.assetsShort', 'Assets')}
+            </span>
+            <Amount
+              minor={totalAssetsMinor}
+              currency={baseCurrency}
+              tone="neutral"
+              showSign={false}
+              className="text-xs sm:text-base font-bold text-blue-500 block mt-0.5 tabular-nums"
+            />
+          </div>
+          <div className="px-2 py-2.5 sm:px-4">
+            <span className="text-[11px] font-medium text-text-muted block">
+              {t('accounts.liabilitiesShort', 'Liabilities')}
+            </span>
+            <Amount
+              minor={totalLiabilitiesMinor}
+              currency={baseCurrency}
+              tone="neutral"
+              showSign={false}
+              className="text-xs sm:text-base font-bold text-rose-500 block mt-0.5 tabular-nums"
+            />
+          </div>
+          <div className="px-2 py-2.5 sm:px-4">
+            <span className="text-[11px] font-medium text-text-muted block">
+              {t('accounts.totalShort', 'Total')}
+            </span>
+            <Amount
+              minor={netWorthMinor}
+              currency={baseCurrency}
+              tone="neutral"
+              showSign={false}
+              className="text-xs sm:text-base font-extrabold text-text block mt-0.5 tabular-nums"
+            />
+          </div>
+        </div>
+      </Card>
+
+      {/* Balanced Desktop Workbench (Compact Grouped Ledger + Sticky Credit Rail) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Summary & Credit Rail (Top on mobile, sticky right rail on desktop) */}
         <aside className="lg:col-span-4 lg:order-2 space-y-4 lg:sticky lg:top-4">
@@ -600,62 +865,51 @@ export default function AccountsScreen() {
           )}
         </aside>
 
-        {/* Main Account Lists (2-col on md+ so cards retain natural proportions) */}
-        <div className="lg:col-span-8 lg:order-1 space-y-6">
-          {/* Asset Accounts */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-text-muted px-1">
-              <span className="flex items-center gap-1.5">
-                <span>{t('accounts.assetsGroup', 'Assets & Cash')}</span>
-                <span className="text-[11px] px-1.5 py-0.2 rounded-md bg-surface-overlay text-text">
-                  {assetAccounts.length}
-                </span>
-              </span>
-            </div>
+        {/* Main Grouped Compact Ledger */}
+        <div className="lg:col-span-8 lg:order-1 space-y-3.5">
+          {filteredAccounts.length === 0 ? (
+            <EmptyState
+              icon={<Wallet size={28} />}
+              title={t('accounts.noAssets', 'No accounts yet')}
+              description="Add your checking accounts, cash wallets, credit cards, or loans to track balances."
+              actionLabel={t('accounts.newAccount', 'New Account')}
+              onAction={openCreateModal}
+            />
+          ) : (
+            groupedLedger.map((group) => (
+              <Card key={group.id} className="p-0 overflow-hidden">
+                {/* Group Header with Subtotal */}
+                <div className="flex items-center justify-between bg-surface-elevated px-3.5 py-2 border-b border-border/60">
+                  <span className="text-xs font-semibold text-text">
+                    {group.title}
+                  </span>
+                  <Amount
+                    minor={group.subtotalBase}
+                    currency={baseCurrency}
+                    tone="neutral"
+                    showSign={false}
+                    className={cn(
+                      'text-xs font-bold tabular-nums',
+                      group.isLiability ? 'text-rose-500' : 'text-blue-500',
+                    )}
+                  />
+                </div>
 
-            {assetAccounts.length === 0 ? (
-              <EmptyState
-                icon={<Wallet size={28} />}
-                title={t('accounts.noAssets', 'No asset accounts yet')}
-                description="Add your checking accounts, digital wallets, or cash to start tracking balances."
-                actionLabel={t('accounts.newAccount', 'New Account')}
-                onAction={openCreateModal}
-              />
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                {assetAccounts.map(renderAccountCard)}
-              </div>
-            )}
-          </div>
+                {/* Two-Column Header for Card & PayLater */}
+                {group.isCreditTwoCol && (
+                  <div className="grid grid-cols-[minmax(0,1fr)_96px_96px] sm:grid-cols-[minmax(0,1fr)_116px_116px] items-center gap-2 px-3.5 py-1.5 border-b border-border/40 bg-surface-overlay/40 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+                    <span>{group.title}</span>
+                    <span className="text-right">{t('accounts.balancePayable', 'Balance Payable')}</span>
+                    <span className="text-right">{t('accounts.outstBalance', 'Outst. Balance')}</span>
+                  </div>
+                )}
 
-          {/* Liability Accounts */}
-          <div className="space-y-3 pt-1">
-            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-text-muted px-1">
-              <span className="flex items-center gap-1.5">
-                <span>{t('accounts.liabilitiesGroup', 'Credit Cards & Debt')}</span>
-                <span className="text-[11px] px-1.5 py-0.2 rounded-md bg-surface-overlay text-text">
-                  {liabilityAccounts.length}
-                </span>
-              </span>
-            </div>
-
-            {liabilityAccounts.length === 0 ? (
-              <EmptyState
-                icon={<CreditCardIcon size={28} />}
-                title={t('accounts.noLiabilities', 'No credit cards or debt accounts')}
-                description="Add credit cards, personal loans, or mortgages to monitor debt and payoff schedules."
-                actionLabel={t('accounts.newAccount', 'New Account')}
-                onAction={() => {
-                  openCreateModal()
-                  setKind('credit_card')
-                }}
-              />
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                {liabilityAccounts.map(renderAccountCard)}
-              </div>
-            )}
-          </div>
+                <div className="divide-y divide-border/40">
+                  {group.items.map((acc) => renderLedgerRow(acc, group.isCreditTwoCol))}
+                </div>
+              </Card>
+            ))
+          )}
         </div>
       </div>
 

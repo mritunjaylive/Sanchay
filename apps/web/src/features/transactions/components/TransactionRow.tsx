@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { Transaction, Category, Account } from '@sanchay/shared'
 import { CategoryIcon, Amount } from '../../../ui'
 import { formatDayLabel } from '../../../lib/formatDayLabel'
+import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { ArrowRight, Check, Pencil, Copy, Trash2 } from 'lucide-react'
 import { cn } from '../../../lib/cn'
 import { lightTap, mediumTap } from '../../../lib/haptics'
@@ -42,6 +43,7 @@ export function TransactionRow({
 }: TransactionRowProps) {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
+  const { showDescriptionInList, timeInputMode } = useSettingsStore()
   const [swipeOffset, setSwipeOffset] = useState(0)
   const [isSwiping, setIsSwiping] = useState(false)
   const touchStartRef = useRef<{ x: number; y: number; startOffset: number } | null>(null)
@@ -85,11 +87,15 @@ export function TransactionRow({
     subtitleParts.push(category.name)
   }
 
-  if (transaction.occurredTime) {
+  if (
+    transaction.occurredTime &&
+    (timeInputMode === 'always_show' ||
+      (timeInputMode === 'input_only_desc' && Boolean(transaction.note?.trim())))
+  ) {
     subtitleParts.push(transaction.occurredTime)
   }
 
-  if (transaction.note?.trim()) {
+  if (showDescriptionInList && transaction.note?.trim()) {
     subtitleParts.push(transaction.note.trim())
   }
 
@@ -269,13 +275,13 @@ export function TransactionRow({
           transform: swipeOffset !== 0 ? `translateX(${swipeOffset}px)` : undefined,
         }}
         className={cn(
-          'relative group flex items-center justify-between gap-3 px-3 py-3 rounded-xl bg-surface-elevated',
+          'relative group flex items-center justify-between gap-2.5 px-3 py-2 bg-surface',
           !isSwiping && 'transition-transform duration-200 ease-out',
-          'hover:bg-surface-overlay/70 active:scale-[0.99] cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/40',
+          'hover:bg-surface-overlay/70 active:scale-[0.995] cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/40',
           selected && 'bg-primary/10 hover:bg-primary/15',
         )}
       >
-      <div className="flex items-center gap-3 min-w-0">
+      <div className="flex items-center gap-2.5 min-w-0 flex-1">
         {isSelectMode && (
           <button
             type="button"
@@ -285,53 +291,70 @@ export function TransactionRow({
               onSelect?.(transaction.id, !selected)
             }}
             className={cn(
-              'w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-colors focus:outline-none focus:ring-1 focus:ring-primary',
+              'w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors focus:outline-none focus:ring-1 focus:ring-primary',
               selected
                 ? 'bg-primary border-primary text-white'
                 : 'border-border bg-surface hover:border-primary',
             )}
           >
-            {selected && <Check size={14} className="stroke-[3]" />}
+            {selected && <Check size={12} className="stroke-[3]" />}
           </button>
         )}
 
-        <div className="shrink-0">
+        {/* Left Category Column: compact icon + short category label */}
+        <div className="w-24 sm:w-28 shrink-0 flex items-center gap-1.5 min-w-0">
           {isTransfer ? (
-            <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
-              <ArrowRight size={18} />
+            <div className="w-7 h-7 rounded-lg bg-amber-500/12 text-amber-500 flex items-center justify-center shrink-0">
+              <ArrowRight size={14} />
             </div>
           ) : (
             <CategoryIcon
               icon={category?.icon}
+              name={category?.name}
               color={category?.color}
-              size="md"
+              kind={category?.kind}
+              size="xs"
             />
           )}
+          <span className="text-[11px] font-medium text-text-secondary truncate">
+            {isTransfer
+              ? category?.name || t('transaction.transfer', 'Transfer')
+              : isAdjustment
+                ? t('transaction.adjustment', 'Adjustment')
+                : category?.name || t('common.unspecified', 'Other')}
+          </span>
         </div>
 
-        <div className="min-w-0">
-          <p className="text-sm font-semibold text-text truncate leading-snug">
+        {/* Middle Payee/Note + Account Metadata Column */}
+        <div className="min-w-0 flex-1">
+          <p className="text-xs sm:text-sm font-semibold text-text truncate leading-snug">
             {title}
+            {showDescriptionInList && transaction.note?.trim() && transaction.payee?.trim() && (
+              <span className="font-normal text-text-muted ml-1.5 text-[11px]">
+                · {transaction.note.trim()}
+              </span>
+            )}
           </p>
-          <div className="flex items-center gap-1.5 text-xs text-text-muted truncate mt-0.5">
+          <div className="flex items-center gap-1 text-[11px] text-text-muted truncate">
             {showDate && (
               <>
                 <span>{formatDayLabel(transaction.occurredOn, i18n.language)}</span>
-                {subtitleParts.length > 0 && <span>•</span>}
+                {subtitleParts.length > 0 && <span>·</span>}
               </>
             )}
-            <span className="truncate">{subtitleParts.join(' • ')}</span>
+            <span className="truncate">{subtitleParts.join(' · ')}</span>
           </div>
         </div>
       </div>
 
+      {/* Right Color-Coded Amount Column */}
       <div className="text-right shrink-0">
         <Amount
           minor={transaction.amountMinor}
           currency={account?.currency}
           tone={tone}
           showSign={true}
-          className="text-sm font-bold block"
+          className="text-xs sm:text-sm font-bold block"
         />
       </div>
     </div>

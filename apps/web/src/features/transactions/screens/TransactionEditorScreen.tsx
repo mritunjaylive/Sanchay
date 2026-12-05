@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react'
-import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
+import { useParams, useNavigate, useSearchParams, useLocation, Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import { db } from '../../../db/db'
@@ -56,7 +56,19 @@ import {
   Split,
   X,
   Plus,
+  Bookmark,
+  ArrowLeftRight,
+  Repeat,
+  Pencil,
 } from 'lucide-react'
+import {
+  loadBookmarks,
+  addBookmark,
+  removeBookmark,
+  getLastUsedAccountId,
+  setLastUsedAccountId,
+  type TransactionBookmark,
+} from '../lib/bookmarks'
 import type { TransactionType, Category, Account } from '@sanchay/shared'
 import { cn } from '../../../lib/cn'
 
@@ -68,8 +80,17 @@ export default function TransactionEditorScreen() {
   const [searchParams] = useSearchParams()
   const { t } = useTranslation()
   const user = useAuthStore((s) => s.session?.user)
-  const { baseCurrency, locale } = useSettingsStore()
+  const { baseCurrency, locale, inputOrder, autocompleteEnabled, timeInputMode } = useSettingsStore()
   const monthStartDay = useAuthStore((s) => s.profile?.monthStartDay) ?? 1
+
+  type EditorField = 'date' | 'amount' | 'category' | 'account' | 'toAccount' | 'payee' | 'note'
+  const [activeField, setActiveField] = useState<EditorField>('amount')
+  const [isBookmarksOpen, setIsBookmarksOpen] = useState(false)
+  const [bookmarks, setBookmarks] = useState<TransactionBookmark[]>(() => loadBookmarks(user?.id))
+  const [isCategoryGridOpen, setIsCategoryGridOpen] = useState(true)
+  const [isAccountGridOpen, setIsAccountGridOpen] = useState(true)
+  const userTouchedAccountRef = useRef(Boolean(searchParams.get('accountId')))
+  const amountInputRef = useRef<HTMLInputElement>(null)
 
   // Form fields
   const [type, setType] = useState<TransactionType>(() => {
@@ -191,15 +212,23 @@ export default function TransactionEditorScreen() {
     }
   }, [receiptPreviewUrl])
 
-  // Default account selection for new transaction (validate query param if supplied)
+  // Default account selection for new transaction (honoring query param + last-used account memory)
   useEffect(() => {
     if (!isEditing && accounts && accounts.length > 0) {
+      const memType = type === 'income' || type === 'transfer' ? type : 'expense'
+      const remembered = !userTouchedAccountRef.current ? getLastUsedAccountId(memType, user?.id) : null
       const exists = accountId && accounts.some((a) => a.id === accountId)
       if (!exists) {
-        setAccountId(accounts[0]!.id)
+        if (remembered && accounts.some((a) => a.id === remembered)) {
+          setAccountId(remembered)
+        } else {
+          setAccountId(accounts[0]!.id)
+        }
+      } else if (remembered && !userTouchedAccountRef.current && accounts.some((a) => a.id === remembered) && accountId !== remembered) {
+        setAccountId(remembered)
       }
     }
-  }, [isEditing, accounts, accountId])
+  }, [isEditing, accounts, accountId, type, user?.id])
 
   // Ensure default transfer categories (such as CC Bill) exist for existing users
   useEffect(() => {
@@ -224,14 +253,14 @@ export default function TransactionEditorScreen() {
 
   // Payee autocomplete suggestions
   const payeeSuggestions = useMemo(() => {
-    if (!allTxs || !payee.trim() || payee.length < 2) return []
+    if (!autocompleteEnabled || !allTxs || !payee.trim() || payee.length < 2) return []
     return suggestPayees(allTxs, payee, 4)
-  }, [allTxs, payee])
+  }, [autocompleteEnabled, allTxs, payee])
 
   // Smart category suggestion when typing payee
   const handlePayeeChange = (value: string) => {
     setPayee(value)
-    if (allTxs && value.trim().length >= 2 && !categoryId) {
+    if (autocompleteEnabled && allTxs && value.trim().length >= 2 && !categoryId) {
       const suggestions = suggestCategoryForPayee(allTxs, value)
       const matched = suggestions
         .map((s) => categories?.find((c) => c.id === s.categoryId))
@@ -521,7 +550,7 @@ export default function TransactionEditorScreen() {
         baseAmountMinor,
         fxRate: rateUsed,
         occurredOn,
-        occurredTime: occurredTime || null,
+        occurredTime: timeInputMode === 'off' ? null : occurredTime || null,
         categoryId: type === 'expense' || type === 'income' || type === 'transfer' ? categoryId || null : null,
         payee: payee.trim() || null,
         note: note.trim() || null,
@@ -534,6 +563,10 @@ export default function TransactionEditorScreen() {
         ...(isSplitMode && parsedSplits.length > 0 ? { splits: parsedSplits } : {}),
       })
 
+      if (type === 'income' || type === 'expense' || type === 'transfer') {
+        setLastUsedAccountId(type, accountId, user.id)
+      }
+
       if (andAddAnother) {
         const now = new Date()
         setAmountExpr('0')
@@ -545,6 +578,7 @@ export default function TransactionEditorScreen() {
         setIsSplitMode(false)
         setSplitRows([])
         setReceiptSuggestions(null)
+        setActiveField(inputOrder === 'category_first' ? 'category' : 'amount')
       } else {
         navigate('/transactions')
       }
@@ -615,33 +649,197 @@ export default function TransactionEditorScreen() {
     }
   }
 
+  const handleSaveBookmark = () => {
+    const bmType = type === 'income' || type === 'transfer' ? type : 'expense'
+    let minor = 0
+    try {
+      minor = parseAmountToMinor(amountExpr || '0', txCurrency)
+    } catch {
+      minor = 0
+    }
+    const catName = relevantCategories.find((c) => c.id === categoryId)?.name
+    const label = payee.trim() || catName || t('transactions.bookmarkDefault', 'Quick Template')
+    const next = addBookmark(
+      {
+        label,
+        type: bmType,
+        amountMinor: minor,
+        accountId,
+        toAccountId: bmType === 'transfer' ? toAccountId || null : null,
+        categoryId: categoryId || null,
+        payee: payee.trim() || null,
+        note: note.trim() || null,
+      },
+      user?.id,
+    )
+    setBookmarks(next)
+    toast.success(t('transactions.bookmarkSaved', 'Saved to bookmarks'))
+  }
+
+  const handleApplyBookmark = (bm: TransactionBookmark) => {
+    setType(bm.type)
+    if (bm.amountMinor > 0) {
+      setAmountExpr(minorToDecimalString(bm.amountMinor, txCurrency))
+    }
+    if (bm.accountId) {
+      userTouchedAccountRef.current = true
+      setAccountId(bm.accountId)
+    }
+    if (bm.toAccountId) setToAccountId(bm.toAccountId)
+    if (bm.categoryId) setCategoryId(bm.categoryId)
+    setPayee(bm.payee ?? '')
+    setNote(bm.note ?? '')
+    setIsBookmarksOpen(false)
+  }
+
+  const handleSwapAccounts = () => {
+    if (!accountId || !toAccountId) return
+    userTouchedAccountRef.current = true
+    const prevFrom = accountId
+    setAccountId(toAccountId)
+    setToAccountId(prevFrom)
+  }
+
+  const formattedDateChip = useMemo(() => {
+    if (!occurredOn) return ''
+    const parts = occurredOn.split('-')
+    if (parts.length !== 3) return occurredOn
+    const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]))
+    const dayName = d.toLocaleDateString(locale || 'en', { weekday: 'short' })
+    return `${parts[2]}/${parts[1]}/${parts[0]!.slice(2)} (${dayName})`
+  }, [occurredOn, locale])
+
+  const selectedCategoryObj = useMemo(
+    () => categories?.find((c) => c.id === categoryId) ?? null,
+    [categories, categoryId],
+  )
+  const toAccountObj = useMemo(
+    () => accounts?.find((a) => a.id === toAccountId) ?? null,
+    [accounts, toAccountId],
+  )
+
+  const headerTypeTitle = isEditing
+    ? t('nav.editTransaction', 'Edit Transaction')
+    : type === 'income'
+      ? t('transaction.income', 'Income')
+      : type === 'transfer'
+        ? t('transaction.transfer', 'Transfer')
+        : t('transaction.expense', 'Expense')
+
+  const typeAccentColor =
+    type === 'income'
+      ? 'border-blue-500 text-blue-500'
+      : type === 'transfer'
+        ? 'border-amber-500 text-amber-500'
+        : 'border-rose-500 text-rose-500'
+
   return (
-    <Page width="narrow" className="max-w-3xl space-y-6 pb-28">
-      {/* Header */}
+    <Page width="narrow" className="max-w-4xl space-y-4 pb-28">
+      {/* Compact Money Manager Header */}
       <PageHeader
-        title={isEditing ? t('nav.editTransaction', 'Edit Transaction') : t('nav.newTransaction', 'New Transaction')}
+        title={headerTypeTitle}
         backTo="/transactions"
         actions={
-          isEditing ? (
-            <div className="flex items-center gap-1.5">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleDuplicate}
-                title={t('transaction.duplicate', 'Duplicate')}
+          <div className="relative flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setIsBookmarksOpen((v) => !v)}
+              className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface-elevated px-2.5 py-1.5 text-xs font-semibold text-text-secondary hover:text-text hover:bg-surface-overlay"
+              aria-label={t('transactions.bookmarks', 'Bookmarks')}
+              title={t('transactions.bookmarks', 'Bookmarks')}
+            >
+              <Bookmark size={14} className={bookmarks.length > 0 ? 'text-amber-500 fill-amber-500/20' : ''} />
+              <span className="hidden sm:inline">{t('transactions.bookmarks', 'Bookmarks')}</span>
+              {bookmarks.length > 0 && (
+                <span className="rounded-full bg-surface-overlay px-1.5 text-[10px] tabular-nums">
+                  {bookmarks.length}
+                </span>
+              )}
+            </button>
+            {!isEditing && (
+              <button
+                type="button"
+                onClick={handleSaveBookmark}
+                className="rounded-lg border border-border bg-surface-elevated p-1.5 text-text-secondary hover:text-amber-500 hover:bg-surface-overlay"
+                title={t('transactions.saveBookmark', 'Save as template')}
+                aria-label={t('transactions.saveBookmark', 'Save as template')}
               >
-                <Copy size={16} />
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleDelete}
-                title={t('transaction.delete', 'Delete')}
-              >
-                <Trash2 size={16} className="text-danger" />
-              </Button>
-            </div>
-          ) : undefined
+                <Plus size={14} />
+              </button>
+            )}
+            {isEditing && (
+              <>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleDuplicate}
+                  title={t('transaction.duplicate', 'Duplicate')}
+                >
+                  <Copy size={16} />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleDelete}
+                  title={t('transaction.delete', 'Delete')}
+                >
+                  <Trash2 size={16} className="text-danger" />
+                </Button>
+              </>
+            )}
+
+            {isBookmarksOpen && (
+              <div className="absolute right-0 top-10 z-50 w-64 rounded-xl border border-border bg-surface p-2 shadow-xl">
+                <div className="flex items-center justify-between px-2 py-1">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                    {t('transactions.bookmarks', 'Bookmarks')}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleSaveBookmark}
+                    className="text-[11px] font-semibold text-primary hover:underline"
+                  >
+                    + {t('transactions.saveBookmark', 'Save')}
+                  </button>
+                </div>
+                {bookmarks.length === 0 ? (
+                  <p className="px-2 py-3 text-center text-xs text-text-muted">
+                    {t('transactions.noBookmarks', 'No saved templates yet')}
+                  </p>
+                ) : (
+                  <div className="mt-1 max-h-52 space-y-1 overflow-y-auto">
+                    {bookmarks.map((bm) => (
+                      <div
+                        key={bm.id}
+                        className="flex items-center justify-between gap-1 rounded-lg px-2 py-1.5 hover:bg-surface-overlay"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleApplyBookmark(bm)}
+                          className="min-w-0 flex-1 text-left"
+                        >
+                          <div className="truncate text-xs font-semibold text-text">
+                            {bm.label}
+                          </div>
+                          <div className="text-[10px] capitalize text-text-muted">
+                            {bm.type} · {bm.amountMinor > 0 ? formatMoney(bm.amountMinor, txCurrency, locale) : '--'}
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setBookmarks(removeBookmark(bm.id, user?.id))}
+                          className="p-1 text-text-muted hover:text-danger"
+                          aria-label={t('common.delete', 'Delete')}
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         }
       />
 
@@ -764,137 +962,485 @@ export default function TransactionEditorScreen() {
         </Card>
       )}
 
-      {/* Main Grid: Left = Amount & Type & Keypad; Right = Details */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Column (Amount, Type, Keypad) */}
-        <div className="lg:col-span-6 space-y-5">
-          {/* Transaction Type SegmentedControl */}
-          <SegmentedControl
-            options={[
-              { value: 'expense', label: t('transaction.expense', 'Expense') },
-              { value: 'income', label: t('transaction.income', 'Income') },
-              { value: 'transfer', label: t('transaction.transfer', 'Transfer') },
-            ]}
-            value={type}
-            onChange={(val) => {
-              const nextType = val as TransactionType
-              setType(nextType)
-              if (nextType === 'transfer') {
-                setIsSplitMode(false)
-              }
-              const currentCat = categories?.find((c) => c.id === categoryId)
-              if (currentCat && currentCat.kind !== nextType) {
-                setCategoryId('')
-              }
-            }}
-          />
+      {/* 3-Way Color-Coded Type Switcher (Income | Expense | Transfer) */}
+      <div
+        role="tablist"
+        aria-label={t('transaction.type', 'Transaction Type')}
+        className="grid grid-cols-3 gap-2"
+      >
+        {([
+          {
+            value: 'income',
+            label: t('transaction.income', 'Income'),
+            activeCls: 'border-blue-500 bg-blue-500/10 text-blue-500',
+          },
+          {
+            value: 'expense',
+            label: t('transaction.expense', 'Expense'),
+            activeCls: 'border-rose-500 bg-rose-500/10 text-rose-500',
+          },
+          {
+            value: 'transfer',
+            label: t('transaction.transfer', 'Transfer'),
+            activeCls: 'border-amber-500 bg-amber-500/10 text-amber-500',
+          },
+        ] as const).map((tab) => {
+          const isSelected = type === tab.value
+          return (
+            <button
+              key={tab.value}
+              type="button"
+              role="tab"
+              aria-selected={isSelected}
+              onClick={() => {
+                const nextType = tab.value as TransactionType
+                setType(nextType)
+                if (nextType === 'transfer') {
+                  setIsSplitMode(false)
+                }
+                const currentCat = categories?.find((c) => c.id === categoryId)
+                if (currentCat && currentCat.kind !== nextType) {
+                  setCategoryId('')
+                }
+              }}
+              className={cn(
+                'h-10 rounded-xl border text-xs sm:text-sm font-semibold transition-all',
+                isSelected
+                  ? tab.activeCls
+                  : 'border-border bg-surface text-text-secondary hover:bg-surface-overlay hover:text-text',
+              )}
+            >
+              {tab.label}
+            </button>
+          )
+        })}
+      </div>
 
-          {/* Hero Amount Display Card */}
-          <Card
-            variant="hero"
-            className="p-5 sm:p-6 text-center space-y-2 relative overflow-hidden"
-          >
-            <div className="flex items-center justify-between text-xs font-semibold text-text-muted">
-              <span>{t('transaction.amount', 'Amount')}</span>
-              <button
-                type="button"
-                onClick={() => setShowKeypad(!showKeypad)}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-border bg-surface hover:bg-surface-overlay text-xs font-medium text-primary transition-colors"
-              >
-                <Calculator size={13} />
-                <span>{showKeypad ? t('transactions.hideKeypad', 'Hide Keypad') : t('transactions.showKeypad', 'Show Keypad')}</span>
-                {showKeypad ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-              </button>
-            </div>
-
-            {/* Centered baseline row: symbol + auto-expanding input */}
-            <div className="flex items-baseline justify-center gap-2 py-3">
-              <span className="text-3xl font-semibold text-text-muted leading-none select-none">
-                {currencySymbol}
-              </span>
-              <input
-                type="text"
-                inputMode={showKeypad ? 'none' : 'decimal'}
-                data-testid="tx-amount-input"
-                aria-label={`Amount in ${txCurrency}`}
-                value={amountExpr}
-                onChange={(e) => setAmountExpr(e.target.value)}
-                style={{ width: `${Math.min(14, Math.max(2, (amountExpr || '0').length + 1))}ch` }}
-                className="text-5xl font-extrabold tabular-nums text-text bg-transparent border-none outline-none tracking-tight leading-none text-left"
-                placeholder="0"
-              />
-            </div>
-
-            {/* Approximate base currency line when tx currency != base currency */}
-            {txCurrency !== baseCurrency && (
-              <div className="flex items-center justify-center gap-2 text-xs text-text-muted pb-1">
-                <span className="px-1.5 py-0.5 rounded bg-surface-overlay text-[10px] font-mono font-semibold uppercase">
-                  {txCurrency}
-                </span>
-                {approxBaseAmountMinor !== null && (
-                  <span>
-                    ≈ {formatMoney(approxBaseAmountMinor, baseCurrency, locale)} at today&apos;s rate
+      {/* Main Layout: Left = Money Manager Stacked Underline Form + Keypad; Right = 3-Col Contextual Pickers */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Left Column: Money Manager 5-Row Form */}
+        <div className="lg:col-span-6 space-y-4">
+          <Card className="p-4 sm:p-5 divide-y divide-border/50 space-y-0">
+            {/* Row 1: Date & Time + Rep/Inst. */}
+            <div
+              onFocusCapture={() => setActiveField('date')}
+              className={cn(
+                'pb-3 transition-colors',
+                activeField === 'date' && 'border-b-2 ' + typeAccentColor.split(' ')[0],
+              )}
+            >
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <div className="flex items-center gap-2">
+                  <span className="w-16 text-xs font-medium text-text-muted shrink-0">
+                    {t('transaction.date', 'Date')}
                   </span>
+                  <span className="text-xs font-semibold text-text">{formattedDateChip}</span>
+                </div>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setOccurredOn(todayStr)}
+                    className={cn(
+                      'px-2 py-0.5 rounded text-[11px] font-medium border',
+                      occurredOn === todayStr
+                        ? 'border-primary bg-primary/10 text-primary'
+                        : 'border-border text-text-muted hover:text-text',
+                    )}
+                  >
+                    {t('common.today', 'Today')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setOccurredOn(yesterdayStr)}
+                    className={cn(
+                      'px-2 py-0.5 rounded text-[11px] font-medium border',
+                      occurredOn === yesterdayStr
+                        ? 'border-primary bg-primary/10 text-primary'
+                        : 'border-border text-text-muted hover:text-text',
+                    )}
+                  >
+                    {t('common.yesterday', 'Yesterday')}
+                  </button>
+                  <Link
+                    to="/recurring"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium border border-border text-text-secondary hover:border-primary hover:text-primary"
+                    title={t('transactions.repInstHint', 'Repeat or Installment rule')}
+                  >
+                    <Repeat size={11} />
+                    <span>{t('transactions.repInst', 'Rep/Inst.')}</span>
+                  </Link>
+                </div>
+              </div>
+              <div className={cn('grid gap-2 pl-18', timeInputMode === 'off' ? 'grid-cols-1' : 'grid-cols-2')}>
+                <Input
+                  type="date"
+                  aria-label={t('transaction.date', 'Date')}
+                  value={occurredOn}
+                  onFocus={() => setActiveField('date')}
+                  onChange={(e) => setOccurredOn(e.target.value)}
+                  className="h-9 text-xs"
+                  required
+                />
+                {timeInputMode !== 'off' && (
+                  <Input
+                    type="time"
+                    aria-label={t('transaction.time', 'Time')}
+                    value={occurredTime}
+                    onFocus={() => setActiveField('date')}
+                    onChange={(e) => setOccurredTime(e.target.value)}
+                    className="h-9 text-xs"
+                  />
                 )}
               </div>
-            )}
+            </div>
 
-            {/* Budget Warning Banner (Spec F-039) */}
-            {budgetWarning && (
-              <div className="mt-2 p-2.5 bg-danger/10 border border-danger/30 rounded-xl flex items-center gap-2 text-danger text-xs font-semibold animate-in fade-in">
-                <AlertTriangle size={16} className="shrink-0" />
-                <span>{budgetWarning}</span>
-              </div>
-            )}
-
-            {/* Interactive Keypad */}
-            {showKeypad && (
-              <div className="mt-3 pt-3 border-t border-border/40">
-                <Keypad
-                  value={amountExpr}
-                  onChange={setAmountExpr}
-                  onConfirm={() => setShowKeypad(false)}
-                />
-              </div>
-            )}
-          </Card>
-        </div>
-
-        {/* Right Column (Details: Category, Account, Date, Payee, Note, Tags) */}
-        <div className="lg:col-span-6 space-y-5">
-          {/* Category Icon Grid (for expense, income, & transfer) */}
-          {(type === 'expense' || type === 'income' || type === 'transfer') && (
-            <Card className="p-4 sm:p-5 space-y-3">
+            {/* Row 2: Amount (inline underline + Show Keypad toggle) */}
+            <div
+              onFocusCapture={() => setActiveField('amount')}
+              className={cn(
+                'py-3 transition-colors',
+                activeField === 'amount' && 'border-b-2 ' + typeAccentColor.split(' ')[0],
+              )}
+            >
               <div className="flex items-center justify-between gap-2">
-                <label className="text-xs font-semibold uppercase tracking-wider text-text-muted">
-                  {t('transaction.category', 'Category')}
-                </label>
-                <div className="flex items-center gap-2">
-                  {!isSplitMode && categoryId && (
-                    <span className="text-xs font-bold text-primary">
-                      {categories?.find((c) => c.id === categoryId)?.name}
+                <div className="flex items-baseline gap-2 min-w-0 flex-1">
+                  <span className="w-16 text-xs font-medium text-text-muted shrink-0">
+                    {t('transaction.amount', 'Amount')}
+                  </span>
+                  <span className="text-xl font-bold text-text-muted select-none">
+                    {currencySymbol}
+                  </span>
+                  <input
+                    ref={amountInputRef}
+                    type="text"
+                    inputMode={showKeypad ? 'none' : 'decimal'}
+                    data-testid="tx-amount-input"
+                    aria-label={`Amount in ${txCurrency}`}
+                    value={amountExpr}
+                    onFocus={() => setActiveField('amount')}
+                    onChange={(e) => setAmountExpr(e.target.value)}
+                    className={cn(
+                      'w-full bg-transparent text-2xl sm:text-3xl font-extrabold tabular-nums tracking-tight border-none outline-none',
+                      type === 'income'
+                        ? 'text-blue-500'
+                        : type === 'transfer'
+                          ? 'text-amber-500'
+                          : 'text-rose-500',
+                    )}
+                    placeholder="0"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowKeypad(!showKeypad)}
+                  className="inline-flex shrink-0 items-center gap-1 px-2.5 py-1 rounded-lg border border-border bg-surface-elevated hover:bg-surface-overlay text-xs font-medium text-primary transition-colors"
+                >
+                  <Calculator size={13} />
+                  <span>{showKeypad ? t('transactions.hideKeypad', 'Hide Keypad') : t('transactions.showKeypad', 'Show Keypad')}</span>
+                </button>
+              </div>
+
+              {txCurrency !== baseCurrency && (
+                <div className="mt-1 pl-18 flex items-center gap-2 text-xs text-text-muted">
+                  <span className="px-1.5 py-0.5 rounded bg-surface-overlay text-[10px] font-mono font-semibold uppercase">
+                    {txCurrency}
+                  </span>
+                  {approxBaseAmountMinor !== null && (
+                    <span>
+                      ≈ {formatMoney(approxBaseAmountMinor, baseCurrency, locale)} at today&apos;s rate
                     </span>
                   )}
-                  {(type === 'expense' || type === 'income') && (
+                </div>
+              )}
+
+              {budgetWarning && (
+                <div className="mt-2 p-2.5 bg-danger/10 border border-danger/30 rounded-xl flex items-center gap-2 text-danger text-xs font-semibold">
+                  <AlertTriangle size={15} className="shrink-0" />
+                  <span>{budgetWarning}</span>
+                </div>
+              )}
+            </div>
+
+            {/* Row 3: Category Summary + Split toggle */}
+            <div
+              className={cn(
+                'py-3 flex items-center justify-between gap-2 transition-colors',
+                activeField === 'category' && 'border-b-2 ' + typeAccentColor.split(' ')[0],
+              )}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveField('category')
+                  setIsCategoryGridOpen(true)
+                }}
+                className="flex items-center gap-2 min-w-0 flex-1 text-left focus:outline-none"
+              >
+                <span className="w-16 text-xs font-medium text-text-muted shrink-0">
+                  {t('transaction.category', 'Category')}
+                </span>
+                {selectedCategoryObj ? (
+                  <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-text truncate">
+                    <CategoryIcon
+                      icon={selectedCategoryObj.icon}
+                      name={selectedCategoryObj.name}
+                      color={selectedCategoryObj.color}
+                      kind={selectedCategoryObj.kind}
+                      size="xs"
+                    />
+                    <span className="truncate">{selectedCategoryObj.name}</span>
+                  </span>
+                ) : (
+                  <span className="text-sm text-text-muted">
+                    {t('transactions.tapCategoryBelow', 'Select category')}
+                  </span>
+                )}
+              </button>
+              {(type === 'expense' || type === 'income') && (
+                <button
+                  type="button"
+                  onClick={toggleSplitMode}
+                  className={cn(
+                    'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors shrink-0',
+                    isSplitMode
+                      ? 'border-primary bg-primary/10 text-primary'
+                      : 'border-border bg-surface-elevated text-text-muted hover:text-text',
+                  )}
+                >
+                  <Split size={13} />
+                  <span>{t('transactions.split', 'Split')}</span>
+                </button>
+              )}
+            </div>
+
+            {/* Row 4: Account (or From ⇄ To Swap for Transfers) */}
+            <div
+              className={cn(
+                'py-3 flex items-center justify-between gap-2 transition-colors',
+                (activeField === 'account' || activeField === 'toAccount') &&
+                  'border-b-2 ' + typeAccentColor.split(' ')[0],
+              )}
+            >
+              <div className="flex items-center gap-2 min-w-0 flex-1">
+                <span className="w-16 text-xs font-medium text-text-muted shrink-0">
+                  {type === 'transfer' ? t('transactions.accountsLabel', 'Accounts') : t('transaction.account', 'Account')}
+                </span>
+                {type === 'transfer' ? (
+                  <div className="flex items-center gap-1.5 min-w-0 flex-1 text-xs sm:text-sm font-semibold">
                     <button
                       type="button"
-                      onClick={toggleSplitMode}
-                      className={cn(
-                        'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors',
-                        isSplitMode
-                          ? 'border-primary bg-primary/10 text-primary'
-                          : 'border-border bg-surface-elevated text-text-muted hover:text-text',
-                      )}
+                      onClick={() => {
+                        setActiveField('account')
+                        setIsAccountGridOpen(true)
+                      }}
+                      className="truncate text-text hover:text-primary text-left"
                     >
-                      <Split size={13} />
-                      <span>{t('transactions.split', 'Split')}</span>
+                      {activeAccount?.name || '...'}
                     </button>
-                  )}
+                    <button
+                      type="button"
+                      onClick={handleSwapAccounts}
+                      className="shrink-0 rounded-full border border-border bg-surface-elevated p-1 text-text-secondary hover:border-primary hover:text-primary"
+                      aria-label={t('transactions.swapAccounts', 'Swap accounts')}
+                      title={t('transactions.swapAccounts', 'Swap accounts')}
+                    >
+                      <ArrowLeftRight size={12} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveField('toAccount')
+                        setIsAccountGridOpen(true)
+                      }}
+                      className="truncate text-text hover:text-primary text-left"
+                    >
+                      {toAccountObj?.name || t('transactions.to', 'To...')}
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveField('account')
+                      setIsAccountGridOpen(true)
+                    }}
+                    className="text-sm font-semibold text-text truncate text-left flex-1 hover:text-primary"
+                  >
+                    {activeAccount ? `${activeAccount.name} (${activeAccount.currency})` : t('transactions.selectAccount', 'Select account')}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Row 5: Payee + Note & Tags */}
+            <div className="pt-3 space-y-2.5">
+              <div>
+                <Input
+                  label={type === 'income' ? t('transactions.payer', 'Payer / Source') : t('transaction.payee', 'Payee / Merchant')}
+                  placeholder="e.g. Swiggy, Amazon, Salary"
+                  value={payee}
+                  onFocus={() => {
+                    setActiveField('payee')
+                    collapseKeypad()
+                  }}
+                  onChange={(e) => handlePayeeChange(e.target.value)}
+                  className="h-9 text-sm"
+                />
+                {payeeSuggestions.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1.5">
+                    <span className="text-[11px] text-text-muted flex items-center gap-1">
+                      <Sparkles size={12} /> {t('common.suggested', 'Suggested:')}
+                    </span>
+                    {payeeSuggestions.map((sug) => (
+                      <button
+                        key={sug}
+                        type="button"
+                        onClick={() => handlePayeeChange(sug)}
+                        className="text-xs px-2.5 py-0.5 rounded-full bg-surface-overlay text-text hover:bg-primary/20 hover:text-primary transition-colors font-medium"
+                      >
+                        {sug}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="pt-1 border-t border-border/40">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveField('note')
+                    setIsNoteExpanded(!isNoteExpanded)
+                  }}
+                  className="w-full flex items-center justify-between text-xs font-semibold text-text-muted hover:text-text transition-colors py-1"
+                >
+                  <span>{t('transaction.note', 'Note & Tags')}</span>
+                  {isNoteExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                </button>
+
+                {isNoteExpanded && (
+                  <div className="space-y-3 pt-2">
+                    <Input
+                      label={t('common.note', 'Note (Optional)')}
+                      placeholder={t('transactions.notePlaceholder', 'Add remarks or details…')}
+                      value={note}
+                      onFocus={collapseKeypad}
+                      onChange={(e) => setNote(e.target.value)}
+                      className="h-9 text-sm"
+                    />
+
+                    {tags && tags.length > 0 && (
+                      <div className="space-y-1.5">
+                        <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider block">
+                          {t('transaction.tags', 'Tags')}
+                        </label>
+                        <div className="flex flex-wrap gap-1.5">
+                          {tags.map((tg) => {
+                            const isSelected = selectedTagIds.includes(tg.id)
+                            return (
+                              <button
+                                key={tg.id}
+                                type="button"
+                                onClick={() => {
+                                  if (isSelected) {
+                                    setSelectedTagIds(selectedTagIds.filter((tid) => tid !== tg.id))
+                                  } else {
+                                    setSelectedTagIds([...selectedTagIds, tg.id])
+                                  }
+                                }}
+                                className={cn(
+                                  'text-xs px-2.5 py-0.5 rounded-full border transition-all',
+                                  isSelected
+                                    ? 'border-primary bg-primary/10 text-primary font-semibold'
+                                    : 'border-border bg-surface-elevated text-text-muted hover:text-text',
+                                )}
+                              >
+                                #{tg.name}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          </Card>
+
+          {/* Contextual Calculator Keypad Sheet */}
+          {showKeypad && (
+            <Card className="p-3 sm:p-4 space-y-2 border-primary/40">
+              <div className="flex items-center justify-between border-b border-border/50 pb-2">
+                <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+                  {t('transactions.amountKeypad', 'Amount')}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowKeypad(false)}
+                  className="p-1 text-text-muted hover:text-text"
+                  aria-label={t('common.close', 'Close')}
+                >
+                  <X size={15} />
+                </button>
+              </div>
+              <Keypad
+                value={amountExpr}
+                onChange={setAmountExpr}
+                onConfirm={() => {
+                  setShowKeypad(false)
+                  const nextStep = inputOrder === 'category_first' ? 'account' : 'category'
+                  setActiveField(nextStep)
+                  if (nextStep === 'category') setIsCategoryGridOpen(true)
+                  else setIsAccountGridOpen(true)
+                }}
+              />
+            </Card>
+          )}
+        </div>
+
+        {/* Right Column: Contextual Bordered 3-Column Category & Account Pickers (Zero Horizontal Account Strip) */}
+        <div className="lg:col-span-6 space-y-4">
+          {/* Category 3-Col Bordered Picker / Split Mode */}
+          {(type === 'expense' || type === 'income' || type === 'transfer') && (
+            <Card className="overflow-hidden p-0">
+              <div className="flex items-center justify-between bg-surface-elevated px-3.5 py-2.5 border-b border-border/60">
+                <span className="text-xs font-semibold uppercase tracking-wider text-text">
+                  {t('transaction.category', 'Category')}
+                </span>
+                <div className="flex items-center gap-2">
+                  <Link
+                    to={`/categories/manage?kind=${type}`}
+                    className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-text-secondary hover:text-primary"
+                    title={t('categories.manageCategories', 'Manage categories')}
+                  >
+                    <Pencil size={12} />
+                    <span>{t('common.edit', 'Edit')}</span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      lightTap()
+                      setIsNewCatModalOpen(true)
+                    }}
+                    className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium text-primary hover:bg-primary/10"
+                  >
+                    <Plus size={12} />
+                    <span>{t('categories.quickNew', 'New')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsCategoryGridOpen((v) => !v)}
+                    className="p-0.5 text-text-muted hover:text-text"
+                    aria-label={t('common.toggle', 'Toggle')}
+                  >
+                    {isCategoryGridOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                  </button>
                 </div>
               </div>
 
               {isSplitMode && (type === 'expense' || type === 'income') ? (
-                <div className="space-y-3 pt-1">
+                <div className="p-3.5 space-y-3">
                   <div
                     className={cn(
                       'flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold border',
@@ -998,100 +1544,121 @@ export default function TransactionEditorScreen() {
                     {t('transactions.addSplitLine', 'Add Split Category')}
                   </Button>
                 </div>
-              ) : (
-                <div className="grid grid-cols-4 gap-2.5 max-h-56 overflow-y-auto no-scrollbar pr-0.5">
-                {relevantCategories.map((cat) => {
-                  const isSelected = categoryId === cat.id
-                  return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => {
-                        lightTap()
-                        setCategoryId(cat.id)
-                      }}
-                      className={cn(
-                        'flex flex-col items-center justify-center p-2 rounded-xl transition-all duration-150',
-                        'hover:bg-surface-overlay active:scale-95 border focus:outline-none focus:ring-2 focus:ring-primary/40',
-                        isSelected
-                          ? 'border-primary bg-primary/10 shadow-xs'
-                          : 'border-transparent bg-surface-overlay/40',
-                      )}
-                    >
-                      <CategoryIcon
-                        icon={cat.icon}
-                        name={cat.name}
-                        color={cat.color}
-                        kind={cat.kind}
-                        size="md"
-                      />
-                      <span className="text-[11px] font-medium text-text truncate max-w-full mt-1.5 leading-tight">
-                        {cat.name}
-                      </span>
-                    </button>
-                  )
-                })}
-                <button
-                  type="button"
-                  onClick={() => {
-                    lightTap()
-                    setIsNewCatModalOpen(true)
-                  }}
-                  className="flex flex-col items-center justify-center p-2 rounded-xl border border-dashed border-border/80 bg-surface-overlay/20 hover:bg-surface-overlay hover:border-primary/50 text-text-muted hover:text-primary transition-all duration-150 active:scale-95 focus:outline-none focus:ring-2 focus:ring-primary/40"
-                >
-                  <div className="w-10 h-10 rounded-xl border border-dashed border-border flex items-center justify-center">
-                    <Plus size={18} />
-                  </div>
-                  <span className="text-[11px] font-medium truncate max-w-full mt-1.5 leading-tight">
-                    {t('categories.quickNew', 'New')}
-                  </span>
-                </button>
-              </div>
-              )}
+              ) : isCategoryGridOpen ? (
+                <div className="grid grid-cols-3 max-h-64 overflow-y-auto divide-x divide-y divide-border/40 border-border/40">
+                  {relevantCategories.map((cat) => {
+                    const isSelected = categoryId === cat.id
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => {
+                          lightTap()
+                          setCategoryId(cat.id)
+                          if (!isEditing) {
+                            setActiveField('account')
+                            setIsAccountGridOpen(true)
+                          }
+                        }}
+                        className={cn(
+                          'flex flex-col items-center justify-center gap-1 px-2 py-2.5 text-center transition-colors focus:outline-none',
+                          isSelected
+                            ? 'bg-primary/12 text-primary font-semibold'
+                            : 'bg-surface hover:bg-surface-overlay text-text',
+                        )}
+                      >
+                        <CategoryIcon
+                          icon={cat.icon}
+                          name={cat.name}
+                          color={cat.color}
+                          kind={cat.kind}
+                          size="sm"
+                        />
+                        <span className="text-[11px] font-medium truncate max-w-full leading-tight">
+                          {cat.name}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              ) : null}
             </Card>
           )}
 
-          {/* Accounts Selector (Cards / Chips) */}
-          <Card className="p-4 sm:p-5 space-y-3">
-            <label className="text-xs font-semibold uppercase tracking-wider text-text-muted block">
-              {type === 'transfer' ? t('transactions.fromAccount', 'From Account') : t('transaction.account', 'Account')}
-            </label>
-
-            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
-              {accounts?.map((acc) => {
-                const isSelected = accountId === acc.id
-                return (
-                  <button
-                    key={acc.id}
-                    type="button"
-                    data-testid={`from-account-${acc.id}`}
-                    onClick={() => {
-                      lightTap()
-                      setAccountId(acc.id)
-                    }}
-                    className={cn(
-                      'shrink-0 flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-semibold transition-all',
-                      isSelected
-                        ? 'border-primary bg-primary/10 text-primary shadow-xs'
-                        : 'border-border bg-surface-elevated text-text hover:bg-surface-overlay',
-                    )}
-                  >
-                    <span>{acc.name}</span>
-                    <span className="text-[10px] text-text-muted font-normal uppercase">
-                      {acc.currency}
-                    </span>
-                  </button>
-                )
-              })}
+          {/* Account 3-Col Bordered Picker (Zero Horizontal Account Strip) */}
+          <Card className="overflow-hidden p-0">
+            <div className="flex items-center justify-between bg-surface-elevated px-3.5 py-2.5 border-b border-border/60">
+              <span className="text-xs font-semibold uppercase tracking-wider text-text">
+                {type === 'transfer' ? t('transactions.fromAccount', 'From Account') : t('transaction.account', 'Account')}
+              </span>
+              <div className="flex items-center gap-2">
+                <Link
+                  to="/accounts"
+                  className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-text-secondary hover:text-primary"
+                >
+                  <Pencil size={12} />
+                  <span>{t('common.edit', 'Edit')}</span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setIsAccountGridOpen((v) => !v)}
+                  className="p-0.5 text-text-muted hover:text-text"
+                  aria-label={t('common.toggle', 'Toggle')}
+                >
+                  {isAccountGridOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                </button>
+              </div>
             </div>
 
-            {/* To Account (if Transfer) */}
+            {isAccountGridOpen && (
+              <div className="grid grid-cols-3 max-h-56 overflow-y-auto divide-x divide-y divide-border/40">
+                {accounts?.map((acc) => {
+                  const isSelected = accountId === acc.id
+                  return (
+                    <button
+                      key={acc.id}
+                      type="button"
+                      data-testid={`from-account-${acc.id}`}
+                      onClick={() => {
+                        lightTap()
+                        userTouchedAccountRef.current = true
+                        setAccountId(acc.id)
+                        if (type === 'transfer') {
+                          setActiveField('toAccount')
+                        }
+                      }}
+                      className={cn(
+                        'flex flex-col items-center justify-center px-2 py-2.5 text-center transition-colors',
+                        isSelected
+                          ? 'bg-primary/12 text-primary font-semibold'
+                          : 'bg-surface text-text hover:bg-surface-overlay',
+                      )}
+                    >
+                      <span className="text-xs truncate max-w-full">{acc.name}</span>
+                      <span className="text-[10px] text-text-muted uppercase">{acc.currency}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+
+            {/* To Account 3-Col Bordered Grid for Transfers */}
             {type === 'transfer' && (
-              <div className="pt-3 border-t border-border/40 space-y-2">
-                <label className="text-xs font-semibold uppercase tracking-wider text-text-muted block">
-                  {t('transactions.toAccount', 'To Account')}
-                </label>
-                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
+              <div className="border-t border-border/60">
+                <div className="flex items-center justify-between bg-surface-elevated px-3.5 py-2 border-b border-border/60">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-text">
+                    {t('transactions.toAccount', 'To Account')}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleSwapAccounts}
+                    className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-medium text-text-secondary hover:text-primary"
+                  >
+                    <ArrowLeftRight size={12} />
+                    <span>{t('transactions.swapAccounts', 'Swap')}</span>
+                  </button>
+                </div>
+                <div className="grid grid-cols-3 max-h-48 overflow-y-auto divide-x divide-y divide-border/40">
                   {accounts
                     ?.filter((a) => a.id !== accountId)
                     .map((acc) => {
@@ -1101,24 +1668,25 @@ export default function TransactionEditorScreen() {
                           key={acc.id}
                           type="button"
                           data-testid={`to-account-${acc.id}`}
-                          onClick={() => setToAccountId(acc.id)}
+                          onClick={() => {
+                            lightTap()
+                            setToAccountId(acc.id)
+                          }}
                           className={cn(
-                            'shrink-0 flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-semibold transition-all',
+                            'flex flex-col items-center justify-center px-2 py-2.5 text-center transition-colors',
                             isSelected
-                              ? 'border-primary bg-primary/10 text-primary shadow-xs'
-                              : 'border-border bg-surface-elevated text-text hover:bg-surface-overlay',
+                              ? 'bg-primary/12 text-primary font-semibold'
+                              : 'bg-surface text-text hover:bg-surface-overlay',
                           )}
                         >
-                          <span>{acc.name}</span>
-                          <span className="text-[10px] text-text-muted font-normal uppercase">
-                            {acc.currency}
-                          </span>
+                          <span className="text-xs truncate max-w-full">{acc.name}</span>
+                          <span className="text-[10px] text-text-muted uppercase">{acc.currency}</span>
                         </button>
                       )
                     })}
                 </div>
                 {toAccount && activeAccount && toAccount.currency !== activeAccount.currency && (
-                  <div className="pt-2">
+                  <div className="p-3 border-t border-border/40">
                     <Input
                       type="text"
                       inputMode="decimal"
@@ -1130,148 +1698,8 @@ export default function TransactionEditorScreen() {
                       value={toAmountExpr}
                       onFocus={collapseKeypad}
                       onChange={(e) => setToAmountExpr(e.target.value)}
-                      className="h-10 text-sm"
+                      className="h-9 text-sm"
                     />
-                  </div>
-                )}
-              </div>
-            )}
-          </Card>
-
-          {/* Date & Time with Quick Chips */}
-          <Card className="p-4 sm:p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold uppercase tracking-wider text-text-muted">
-                {t('transaction.dateTime', 'Date & Time')}
-              </label>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setOccurredOn(todayStr)}
-                  className={cn(
-                    'px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors',
-                    occurredOn === todayStr
-                      ? 'border-primary bg-primary/10 text-primary font-semibold'
-                      : 'border-border bg-surface-elevated text-text hover:bg-surface-overlay',
-                  )}
-                >
-                  {t('common.today', 'Today')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setOccurredOn(yesterdayStr)}
-                  className={cn(
-                    'px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors',
-                    occurredOn === yesterdayStr
-                      ? 'border-primary bg-primary/10 text-primary font-semibold'
-                      : 'border-border bg-surface-elevated text-text hover:bg-surface-overlay',
-                  )}
-                >
-                  {t('common.yesterday', 'Yesterday')}
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <Input
-                type="date"
-                aria-label={t('transaction.date', 'Date')}
-                value={occurredOn}
-                onChange={(e) => setOccurredOn(e.target.value)}
-                className="h-10 text-sm"
-                required
-              />
-              <Input
-                type="time"
-                aria-label={t('transaction.time', 'Time')}
-                value={occurredTime}
-                onChange={(e) => setOccurredTime(e.target.value)}
-                className="h-10 text-sm"
-              />
-            </div>
-          </Card>
-
-          {/* Payee with Autocomplete Suggestions */}
-          <Card className="p-4 sm:p-5 space-y-2.5">
-            <Input
-              label={type === 'income' ? t('transactions.payer', 'Payer / Source') : t('transaction.payee', 'Payee / Merchant')}
-              placeholder="e.g. Swiggy, Amazon, Salary"
-              value={payee}
-              onFocus={collapseKeypad}
-              onChange={(e) => handlePayeeChange(e.target.value)}
-              className="h-10 text-sm"
-            />
-            {payeeSuggestions.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                <span className="text-[11px] text-text-muted flex items-center gap-1">
-                  <Sparkles size={12} /> {t('common.suggested', 'Suggested:')}
-                </span>
-                {payeeSuggestions.map((sug) => (
-                  <button
-                    key={sug}
-                    type="button"
-                    onClick={() => handlePayeeChange(sug)}
-                    className="text-xs px-2.5 py-0.5 rounded-full bg-surface-overlay text-text hover:bg-primary/20 hover:text-primary transition-colors font-medium"
-                  >
-                    {sug}
-                  </button>
-                ))}
-              </div>
-            )}
-          </Card>
-
-          {/* Note & Tags Collapsible Card */}
-          <Card className="p-4 sm:p-5 space-y-3">
-            <button
-              type="button"
-              onClick={() => setIsNoteExpanded(!isNoteExpanded)}
-              className="w-full flex items-center justify-between text-xs font-semibold text-text-muted hover:text-text transition-colors"
-            >
-              <span>{t('transaction.note', 'Note & Tags')}</span>
-              {isNoteExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-            </button>
-
-            {isNoteExpanded && (
-              <div className="space-y-4 pt-2 border-t border-border/40 animate-in fade-in duration-150">
-                <Input
-                  label={t('common.note', 'Note (Optional)')}
-                  placeholder={t('transactions.notePlaceholder', 'Add remarks or details…')}
-                  value={note}
-                  onFocus={collapseKeypad}
-                  onChange={(e) => setNote(e.target.value)}
-                />
-
-                {tags && tags.length > 0 && (
-                  <div className="space-y-2">
-                    <label className="text-xs font-medium text-text-muted uppercase tracking-wider block">
-                      {t('transaction.tags', 'Tags')}
-                    </label>
-                    <div className="flex flex-wrap gap-1.5">
-                      {tags.map((tg) => {
-                        const isSelected = selectedTagIds.includes(tg.id)
-                        return (
-                          <button
-                            key={tg.id}
-                            type="button"
-                            onClick={() => {
-                              if (isSelected) {
-                                setSelectedTagIds(selectedTagIds.filter((tid) => tid !== tg.id))
-                              } else {
-                                setSelectedTagIds([...selectedTagIds, tg.id])
-                              }
-                            }}
-                            className={cn(
-                              'text-xs px-2.5 py-1 rounded-full border transition-all',
-                              isSelected
-                                ? 'border-primary bg-primary/10 text-primary font-semibold'
-                                : 'border-border bg-surface-elevated text-text-muted hover:text-text',
-                            )}
-                          >
-                            #{tg.name}
-                          </button>
-                        )
-                      })}
-                    </div>
                   </div>
                 )}
               </div>
@@ -1281,12 +1709,12 @@ export default function TransactionEditorScreen() {
       </div>
 
       {/* Sticky Bottom Save Bar */}
-      <div className="fixed bottom-0 inset-x-0 md:sticky md:bottom-0 md:-mx-6 md:px-6 bg-surface/95 backdrop-blur-md border-t border-border/60 p-4 sticky-safe-footer z-30 shadow-lg">
-        <div className="max-w-3xl mx-auto flex items-center gap-3">
+      <div className="fixed bottom-0 inset-x-0 md:sticky md:bottom-0 md:-mx-6 md:px-6 bg-surface/95 backdrop-blur-md border-t border-border/60 p-3.5 sticky-safe-footer z-30 shadow-lg">
+        <div className="max-w-4xl mx-auto flex items-center gap-2.5">
           <Button
             type="button"
             variant="outline"
-            className="flex-1 sm:flex-none sm:w-32"
+            className="flex-1 sm:flex-none sm:w-28"
             onClick={handleCancel}
           >
             {t('common.cancel', 'Cancel')}
@@ -1296,10 +1724,10 @@ export default function TransactionEditorScreen() {
             <Button
               type="button"
               variant="secondary"
-              className="hidden sm:inline-flex flex-1"
+              className="flex-1 text-xs sm:text-sm"
               onClick={() => handleSave(true)}
             >
-              {t('transaction.saveAndAddAnother', 'Save & Add Another')}
+              {t('transaction.saveAndAddAnother', 'Save & Continue')}
             </Button>
           )}
 
@@ -1307,7 +1735,7 @@ export default function TransactionEditorScreen() {
             type="button"
             variant="primary"
             data-testid="tx-save"
-            className="flex-[2] sm:flex-1"
+            className="flex-[1.5] sm:flex-1"
             onClick={() => handleSave(false)}
           >
             {isEditing ? t('common.saveChanges', 'Save Changes') : t('common.save', 'Save')}

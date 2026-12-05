@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react'
+import React, { useEffect, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
@@ -43,7 +43,15 @@ import type { RecurringRule, Account, Category } from '@sanchay/shared'
 export default function HomeScreen() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { hideBalances, baseCurrency, locale } = useSettingsStore()
+  const { hideBalances, baseCurrency, locale, startScreen } = useSettingsStore()
+
+  useEffect(() => {
+    if (startScreen === 'home') return
+    if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('sanchay_start_applied')) return
+    if (typeof sessionStorage !== 'undefined') sessionStorage.setItem('sanchay_start_applied', '1')
+    if (startScreen === 'daily') navigate('/transactions', { replace: true })
+    else if (startScreen === 'calendar') navigate('/calendar', { replace: true })
+  }, [startScreen, navigate])
   const profile = useAuthStore((s) => s.profile)
   const monthStartDay = profile?.monthStartDay ?? 1
 

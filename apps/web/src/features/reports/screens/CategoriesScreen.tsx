@@ -13,9 +13,7 @@ import {
   PageHeader,
   Card,
   Amount,
-  SegmentedControl,
   Button,
-  Badge,
   CategoryIcon,
   EmptyState,
   SkeletonCard,
@@ -23,6 +21,7 @@ import {
 } from '../../../ui'
 import { ReportHeader } from '../components/ReportHeader'
 import { PieChart, Table as TableIcon, ChevronLeft, ChevronRight, FolderMinus } from 'lucide-react'
+import { cn } from '../../../lib/cn'
 
 const DEFAULT_COLORS = [
   '#0F766E', // teal
@@ -44,12 +43,57 @@ export default function CategoriesScreen() {
 
   const todayStr = todayLocal()
   const [currentMonth, setCurrentMonth] = useState(todayStr.substring(0, 7))
+  const [periodMode, setPeriodMode] = useState<'weekly' | 'monthly' | 'annually'>('monthly')
+  const [anchorDate, setAnchorDate] = useState(todayStr)
   const [kind, setKind] = useState<'expense' | 'income'>('expense')
   const [viewMode, setViewMode] = useState<'visual' | 'table'>('visual')
 
-  const { start, end } = useMemo(() => {
-    return periodForLabel(currentMonth, monthStartDay)
-  }, [currentMonth, monthStartDay])
+  const { start, end, periodLabel } = useMemo(() => {
+    if (periodMode === 'annually') {
+      const year = currentMonth.slice(0, 4)
+      return { start: `${year}-01-01`, end: `${year}-12-31`, periodLabel: year }
+    }
+    if (periodMode === 'weekly') {
+      const parts = anchorDate.split('-').map(Number)
+      const d = new Date(parts[0]!, parts[1]! - 1, parts[2]!)
+      const day = d.getDay()
+      const diffToMon = (day + 6) % 7
+      const startDate = new Date(d)
+      startDate.setDate(d.getDate() - diffToMon)
+      const endDate = new Date(startDate)
+      endDate.setDate(startDate.getDate() + 6)
+      const fmt = (dt: Date) =>
+        `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`
+      const s = fmt(startDate)
+      const e = fmt(endDate)
+      return {
+        start: s,
+        end: e,
+        periodLabel: `${startDate.toLocaleDateString(locale || 'en', { month: 'short', day: 'numeric' })} - ${endDate.toLocaleDateString(locale || 'en', { month: 'short', day: 'numeric' })}`,
+      }
+    }
+    const { start: mStart, end: mEnd } = periodForLabel(currentMonth, monthStartDay)
+    const parts = currentMonth.split('-').map(Number)
+    const labelDate = new Date(parts[0]!, parts[1]! - 1, 1)
+    const label = labelDate.toLocaleDateString(locale || 'en', { month: 'short', year: 'numeric' })
+    return { start: mStart, end: mEnd, periodLabel: label }
+  }, [periodMode, currentMonth, anchorDate, monthStartDay, locale])
+
+  const stepPeriod = (dir: -1 | 1) => {
+    if (periodMode === 'annually') {
+      const nextYr = Number(currentMonth.slice(0, 4)) + dir
+      setCurrentMonth(`${nextYr}-${currentMonth.slice(5, 7)}`)
+    } else if (periodMode === 'weekly') {
+      const parts = anchorDate.split('-').map(Number)
+      const d = new Date(parts[0]!, parts[1]! - 1, parts[2]!)
+      d.setDate(d.getDate() + dir * 7)
+      setAnchorDate(
+        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
+      )
+    } else {
+      setCurrentMonth(dir < 0 ? subtractOneMonth(currentMonth) : addOneMonth(currentMonth))
+    }
+  }
 
   const transactions = useLiveQuery(() => db.transactions.filter((tx) => !tx.deletedAt).toArray(), [])
   const categories = useLiveQuery(() => db.categories.filter((c) => !c.deletedAt).toArray(), [])
@@ -61,14 +105,27 @@ export default function CategoriesScreen() {
     return map
   }, [categories])
 
-  const breakdown = useMemo(() => {
+  const incomeBreakdown = useMemo(() => {
     if (!transactions || !categories) return []
-    return calculateCategoryBreakdown(transactions, categories, start, end, kind, transactionSplits)
-  }, [transactions, categories, start, end, kind, transactionSplits])
+    return calculateCategoryBreakdown(transactions, categories, start, end, 'income', transactionSplits)
+  }, [transactions, categories, start, end, transactionSplits])
 
-  const totalAmount = useMemo(() => {
-    return breakdown.reduce((sum, item) => sum + item.amountMinor, 0)
-  }, [breakdown])
+  const expenseBreakdown = useMemo(() => {
+    if (!transactions || !categories) return []
+    return calculateCategoryBreakdown(transactions, categories, start, end, 'expense', transactionSplits)
+  }, [transactions, categories, start, end, transactionSplits])
+
+  const totalIncomeMinor = useMemo(
+    () => incomeBreakdown.reduce((sum, item) => sum + item.amountMinor, 0),
+    [incomeBreakdown],
+  )
+  const totalExpenseMinor = useMemo(
+    () => expenseBreakdown.reduce((sum, item) => sum + item.amountMinor, 0),
+    [expenseBreakdown],
+  )
+
+  const breakdown = kind === 'income' ? incomeBreakdown : expenseBreakdown
+  const totalAmount = kind === 'income' ? totalIncomeMinor : totalExpenseMinor
 
   const chartData = useMemo(() => {
     return breakdown.map((item, idx) => ({
@@ -97,25 +154,44 @@ export default function CategoriesScreen() {
         title={t('reports.categoryBreakdown', 'Category Breakdown')}
         subtitle={`${kind === 'expense' ? 'Spending distribution' : 'Income distribution'} (${start} → ${end})`}
         action={
-          <div className="flex items-center gap-2">
-            {/* Month Switcher */}
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Period Granularity Selector: Weekly | Monthly | Annually */}
+            <div className="inline-flex rounded-xl border border-border/60 bg-surface-elevated p-0.5 text-xs">
+              {(['weekly', 'monthly', 'annually'] as const).map((pm) => (
+                <button
+                  key={pm}
+                  type="button"
+                  onClick={() => setPeriodMode(pm)}
+                  className={cn(
+                    'rounded-lg px-2.5 py-1 font-semibold capitalize transition-colors',
+                    periodMode === pm
+                      ? 'bg-primary text-primary-foreground'
+                      : 'text-text-muted hover:text-text',
+                  )}
+                >
+                  {t(`reports.period_${pm}`, pm)}
+                </button>
+              ))}
+            </div>
+
+            {/* Period Switcher */}
             <div className="flex items-center gap-1 bg-surface-elevated border border-border/60 rounded-xl p-1 shadow-xs">
               <button
                 type="button"
-                onClick={() => setCurrentMonth(subtractOneMonth(currentMonth))}
-                className="p-1 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay focus:outline-none focus:ring-1 focus:ring-primary min-w-[32px] min-h-[32px] flex items-center justify-center transition-colors"
-                aria-label="Previous month"
+                onClick={() => stepPeriod(-1)}
+                className="p-1 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay focus:outline-none focus:ring-1 focus:ring-primary min-w-[30px] min-h-[30px] flex items-center justify-center transition-colors"
+                aria-label="Previous period"
               >
                 <ChevronLeft size={16} />
               </button>
-              <span className="px-2 text-xs font-bold text-text min-w-[64px] text-center">
-                {currentMonth}
+              <span className="px-2 text-xs font-bold text-text min-w-[78px] text-center">
+                {periodLabel}
               </span>
               <button
                 type="button"
-                onClick={() => setCurrentMonth(addOneMonth(currentMonth))}
-                className="p-1 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay focus:outline-none focus:ring-1 focus:ring-primary min-w-[32px] min-h-[32px] flex items-center justify-center transition-colors"
-                aria-label="Next month"
+                onClick={() => stepPeriod(1)}
+                className="p-1 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay focus:outline-none focus:ring-1 focus:ring-primary min-w-[30px] min-h-[30px] flex items-center justify-center transition-colors"
+                aria-label="Next period"
               >
                 <ChevronRight size={16} />
               </button>
@@ -135,18 +211,47 @@ export default function CategoriesScreen() {
         }
       />
 
-      {/* Kind selector (Expenses vs Income) */}
-      <div className="flex justify-center sm:justify-start">
-        <SegmentedControl
-          value={kind}
-          onChange={(v) => setKind(v as 'expense' | 'income')}
-          options={[
-            { value: 'expense', label: t('reports.expenses', 'Expenses') },
-            { value: 'income', label: t('reports.income', 'Income') },
-          ]}
-          size="sm"
-          className="w-full sm:w-64"
-        />
+      {/* Money Manager 2-Tab Header Showing Live Totals (Income ₹... | Expenses ₹...) */}
+      <div
+        role="tablist"
+        aria-label={t('reports.categoryKindTabs', 'Category breakdown kind')}
+        className="grid grid-cols-2 rounded-xl border border-border bg-surface-elevated overflow-hidden"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={kind === 'income'}
+          onClick={() => setKind('income')}
+          className={cn(
+            'flex items-center justify-between gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 transition-colors',
+            kind === 'income'
+              ? 'border-blue-500 bg-blue-500/8 text-blue-500'
+              : 'border-transparent text-text-muted hover:text-text',
+          )}
+        >
+          <span>{t('reports.income', 'Income')}</span>
+          <span className="font-mono tabular-nums font-bold">
+            {formatMoney(totalIncomeMinor, baseCurrency, locale)}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={kind === 'expense'}
+          onClick={() => setKind('expense')}
+          className={cn(
+            'flex items-center justify-between gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 transition-colors border-l border-border/60',
+            kind === 'expense'
+              ? 'border-b-rose-500 bg-rose-500/8 text-rose-500'
+              : 'border-b-transparent text-text-muted hover:text-text',
+          )}
+        >
+          <span>{t('reports.expenses', 'Expenses')}</span>
+          <span className="font-mono tabular-nums font-bold">
+            {formatMoney(totalExpenseMinor, baseCurrency, locale)}
+          </span>
+        </button>
       </div>
 
       {breakdown.length === 0 ? (
@@ -234,24 +339,28 @@ export default function CategoriesScreen() {
 
                   return (
                     <div key={item.categoryId} className="pt-3 first:pt-0 space-y-1.5">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className="inline-flex min-w-[40px] items-center justify-center rounded-md px-1.5 py-0.5 text-[11px] font-bold text-white tabular-nums shrink-0"
+                            style={{ backgroundColor: color }}
+                          >
+                            {item.percentage}%
+                          </span>
                           <CategoryIcon
                             icon={cat?.icon ?? 'folder'}
+                            name={item.name}
                             color={color}
-                            size="sm"
+                            size="xs"
                           />
-                          <span className="font-bold text-sm text-text">{item.name}</span>
-                          <Badge variant="neutral" size="sm">
-                            {item.percentage}%
-                          </Badge>
+                          <span className="font-bold text-sm text-text truncate">{item.name}</span>
                         </div>
                         <Amount
                           minor={item.amountMinor}
                           currency={baseCurrency}
                           tone="neutral"
                           showSign={false}
-                          className="font-bold text-sm text-text"
+                          className="font-bold text-sm text-text shrink-0"
                         />
                       </div>
 

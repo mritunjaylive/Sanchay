@@ -3,6 +3,9 @@ import { persist } from 'zustand/middleware'
 import type { Theme } from '@sanchay/shared'
 
 export type Accent = 'teal' | 'blue' | 'violet' | 'rose' | 'amber' | 'emerald' | 'custom'
+export type StartScreen = 'home' | 'daily' | 'calendar'
+export type InputOrder = 'amount_first' | 'category_first'
+export type TimeInputMode = 'input_only_desc' | 'always_show' | 'off'
 
 export const DEFAULT_CUSTOM_ACCENT = '#0F766E'
 
@@ -15,6 +18,14 @@ interface SettingsState {
   hideBalances: boolean
   sidebarCollapsed: boolean
 
+  // Money Manager-style entry & display preferences
+  startScreen: StartScreen
+  inputOrder: InputOrder
+  showDescriptionInList: boolean
+  autocompleteEnabled: boolean
+  timeInputMode: TimeInputMode
+  subcategoriesEnabled: boolean
+
   setTheme: (theme: Theme) => void
   setAccent: (accent: Accent) => void
   setCustomAccentColor: (hex: string) => void
@@ -22,6 +33,12 @@ interface SettingsState {
   setLocale: (locale: string) => void
   setBaseCurrency: (currency: string) => void
   setSidebarCollapsed: (collapsed: boolean) => void
+  setStartScreen: (screen: StartScreen) => void
+  setInputOrder: (order: InputOrder) => void
+  setShowDescriptionInList: (show: boolean) => void
+  setAutocompleteEnabled: (enabled: boolean) => void
+  setTimeInputMode: (mode: TimeInputMode) => void
+  setSubcategoriesEnabled: (enabled: boolean) => void
 }
 
 function normalizeHex(hex: string): string {
@@ -42,6 +59,12 @@ export const useSettingsStore = create<SettingsState>()(
       baseCurrency: 'INR',
       hideBalances: false,
       sidebarCollapsed: false,
+      startScreen: 'home',
+      inputOrder: 'amount_first',
+      showDescriptionInList: true,
+      autocompleteEnabled: true,
+      timeInputMode: 'input_only_desc',
+      subcategoriesEnabled: true,
 
       setTheme: (theme) => set({ theme }),
       setAccent: (accent) => set({ accent }),
@@ -54,6 +77,12 @@ export const useSettingsStore = create<SettingsState>()(
       setLocale: (locale) => set({ locale }),
       setBaseCurrency: (baseCurrency) => set({ baseCurrency }),
       setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
+      setStartScreen: (startScreen) => set({ startScreen }),
+      setInputOrder: (inputOrder) => set({ inputOrder }),
+      setShowDescriptionInList: (showDescriptionInList) => set({ showDescriptionInList }),
+      setAutocompleteEnabled: (autocompleteEnabled) => set({ autocompleteEnabled }),
+      setTimeInputMode: (timeInputMode) => set({ timeInputMode }),
+      setSubcategoriesEnabled: (subcategoriesEnabled) => set({ subcategoriesEnabled }),
     }),
     {
       name: 'sanchay-settings',
@@ -66,6 +95,12 @@ export const useSettingsStore = create<SettingsState>()(
         baseCurrency: state.baseCurrency,
         hideBalances: state.hideBalances,
         sidebarCollapsed: state.sidebarCollapsed,
+        startScreen: state.startScreen,
+        inputOrder: state.inputOrder,
+        showDescriptionInList: state.showDescriptionInList,
+        autocompleteEnabled: state.autocompleteEnabled,
+        timeInputMode: state.timeInputMode,
+        subcategoriesEnabled: state.subcategoriesEnabled,
       }),
     },
   ),

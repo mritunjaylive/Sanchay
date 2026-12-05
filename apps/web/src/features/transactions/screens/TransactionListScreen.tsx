@@ -9,8 +9,9 @@ import { transactionRepo } from '../../../db/repositories/transactionRepo'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { useToastStore } from '../../../ui/Toast'
-import { todayLocal } from '../../../domain/dates'
+import { todayLocal, addOneMonth, subtractOneMonth } from '../../../domain/dates'
 import { formatMoney, minorToDecimalString } from '../../../lib/money'
+import { loadBookmarks, removeBookmark, type TransactionBookmark } from '../lib/bookmarks'
 import { formatDayLabel } from '../../../lib/formatDayLabel'
 import {
   Page,
@@ -39,6 +40,9 @@ import {
   Square,
   Receipt,
   X,
+  ChevronLeft,
+  ChevronRight,
+  Bookmark,
 } from 'lucide-react'
 import type { Transaction, Account, Category } from '@sanchay/shared'
 
@@ -92,11 +96,16 @@ export default function TransactionListScreen() {
     if (catParam !== null) setCategoryFilter(catParam)
   }, [searchParams])
 
+  const todayStr = useMemo(() => todayLocal(), [])
+  const activeView = (searchParams.get('view') as 'daily' | 'monthly' | 'total' | null) || 'daily'
+  const [monthCursor, setMonthCursor] = useState(() => todayStr.substring(0, 7))
+  const [isBookmarksOpen, setIsBookmarksOpen] = useState(false)
+  const [bookmarks, setBookmarks] = useState<TransactionBookmark[]>(() => loadBookmarks(user?.id))
+  const [isSearchVisible, setIsSearchVisible] = useState(() => Boolean(searchParams.get('q')))
+
   // Multi-select bulk state
   const [isSelectMode, setIsSelectMode] = useState(false)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
-
-  const todayStr = useMemo(() => todayLocal(), [])
 
   // Reactive DB queries
   const transactions = useLiveQuery(async () => {
@@ -272,6 +281,63 @@ export default function TransactionListScreen() {
     })
     return items
   }, [groupedByDay])
+
+  const formatMoneyManagerDayParts = (isoDate: string) => {
+    const parts = isoDate.split('-')
+    if (parts.length !== 3) return { dayNum: isoDate, dayName: '', monthYear: '' }
+    const y = Number(parts[0])
+    const m = Number(parts[1])
+    const d = Number(parts[2])
+    const dt = new Date(y, m - 1, d)
+    const dayName = dt.toLocaleDateString(locale || 'en', { weekday: 'short' })
+    return {
+      dayNum: parts[2]!,
+      dayName,
+      monthYear: `${parts[1]}.${parts[0]}`,
+    }
+  }
+
+  const monthCursorLabel = useMemo(() => {
+    const [y, m] = monthCursor.split('-').map(Number)
+    if (!y || !m) return monthCursor
+    const dt = new Date(y, m - 1, 1)
+    return dt.toLocaleDateString(locale || 'en', { month: 'short', year: 'numeric' })
+  }, [monthCursor, locale])
+
+  const applyMonthFilter = (ym: string) => {
+    const [y, m] = ym.split('-').map(Number)
+    if (!y || !m) return
+    const lastDay = new Date(y, m, 0).getDate()
+    setMonthCursor(ym)
+    setDateFrom(`${ym}-01`)
+    setDateTo(`${ym}-${String(lastDay).padStart(2, '0')}`)
+  }
+
+  const stepMonthFilter = (dir: -1 | 1) => {
+    const nextYm = dir < 0 ? subtractOneMonth(monthCursor) : addOneMonth(monthCursor)
+    applyMonthFilter(nextYm)
+  }
+
+  // Monthly rollup for 'Monthly' sub-view
+  const monthlyRollups = useMemo(() => {
+    const map = new Map<
+      string,
+      { ym: string; incomeMinor: number; expenseMinor: number; count: number }
+    >()
+    for (const tx of filtered) {
+      const ym = tx.occurredOn.substring(0, 7)
+      let row = map.get(ym)
+      if (!row) {
+        row = { ym, incomeMinor: 0, expenseMinor: 0, count: 0 }
+        map.set(ym, row)
+      }
+      row.count += 1
+      const amt = tx.baseAmountMinor ?? tx.amountMinor
+      if (tx.type === 'income') row.incomeMinor += amt
+      else if (tx.type === 'expense') row.expenseMinor += amt
+    }
+    return Array.from(map.values()).sort((a, b) => b.ym.localeCompare(a.ym))
+  }, [filtered])
 
   // Active filters check
   const hasActiveFilters =
@@ -515,7 +581,102 @@ export default function TransactionListScreen() {
         subtitle={`${filtered.length} ${t('transactions.records', 'records')}`}
         actions={
           <div className="flex items-center gap-2 flex-wrap">
-            <ActivityViewTabs />
+            {/* < Dec 2026 > Month Switcher */}
+            <div className="flex items-center gap-0.5 bg-surface-elevated border border-border rounded-lg p-0.5">
+              <button
+                type="button"
+                onClick={() => stepMonthFilter(-1)}
+                className="p-1 rounded text-text-muted hover:text-text hover:bg-surface-overlay"
+                aria-label={t('common.previousMonth', 'Previous month')}
+              >
+                <ChevronLeft size={15} />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (dateFrom === `${monthCursor}-01`) {
+                    setDateFrom('')
+                    setDateTo('')
+                  } else {
+                    applyMonthFilter(monthCursor)
+                  }
+                }}
+                className="px-2 py-0.5 text-xs font-bold text-text hover:text-primary"
+                title={t('transactions.toggleMonthFilter', 'Toggle this month filter')}
+              >
+                {monthCursorLabel}
+              </button>
+              <button
+                type="button"
+                onClick={() => stepMonthFilter(1)}
+                className="p-1 rounded text-text-muted hover:text-text hover:bg-surface-overlay"
+                aria-label={t('common.nextMonth', 'Next month')}
+              >
+                <ChevronRight size={15} />
+              </button>
+            </div>
+
+            {/* Bookmarks ★ quick drawer */}
+            <div className="relative">
+              <Button
+                variant={isBookmarksOpen ? 'secondary' : 'outline'}
+                size="sm"
+                onClick={() => {
+                  setBookmarks(loadBookmarks(user?.id))
+                  setIsBookmarksOpen((v) => !v)
+                }}
+                title={t('transactions.bookmarks', 'Bookmarks')}
+                aria-label={t('transactions.bookmarks', 'Bookmarks')}
+              >
+                <Bookmark size={14} className={bookmarks.length > 0 ? 'text-amber-500 fill-amber-500/20' : ''} />
+              </Button>
+              {isBookmarksOpen && (
+                <div className="absolute right-0 top-10 z-50 w-64 rounded-xl border border-border bg-surface p-2 shadow-xl">
+                  <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                    {t('transactions.bookmarks', 'Bookmarks')}
+                  </div>
+                  {bookmarks.length === 0 ? (
+                    <p className="px-2 py-3 text-center text-xs text-text-muted">
+                      {t('transactions.noBookmarks', 'No saved templates yet')}
+                    </p>
+                  ) : (
+                    <div className="mt-1 max-h-52 space-y-1 overflow-y-auto">
+                      {bookmarks.map((bm) => (
+                        <div
+                          key={bm.id}
+                          className="flex items-center justify-between gap-1 rounded-lg px-2 py-1.5 hover:bg-surface-overlay"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsBookmarksOpen(false)
+                              navigate(`/transactions/new?type=${bm.type}`)
+                            }}
+                            className="min-w-0 flex-1 text-left"
+                          >
+                            <div className="truncate text-xs font-semibold text-text">
+                              {bm.label}
+                            </div>
+                            <div className="text-[10px] capitalize text-text-muted">
+                              {bm.type} · {bm.amountMinor > 0 ? formatMoney(bm.amountMinor, baseCurrency, locale) : '--'}
+                            </div>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setBookmarks(removeBookmark(bm.id, user?.id))}
+                            className="p-1 text-text-muted hover:text-danger"
+                            aria-label={t('common.delete', 'Delete')}
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
             {filtered.length > 0 && (
               <>
                 <Button
@@ -550,28 +711,90 @@ export default function TransactionListScreen() {
         }
       />
 
+      {/* Sub-Views Bar (Daily | Calendar | Monthly | Total) + Pinned Totals Strip */}
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <ActivityViewTabs />
+          <div className="flex items-center gap-1.5">
+            <Button
+              variant={isSearchVisible || searchQuery ? 'secondary' : 'outline'}
+              size="sm"
+              onClick={() => setIsSearchVisible((v) => !v)}
+              aria-label={t('common.search', 'Search')}
+              className="h-8 px-2.5"
+            >
+              <Search size={14} />
+            </Button>
+            <Button
+              variant={hasActiveFilters ? 'primary' : 'outline'}
+              size="sm"
+              onClick={() => setIsFilterModalOpen(true)}
+              leftIcon={<SlidersHorizontal size={14} />}
+              className="h-8 px-2.5"
+            >
+              <span className="hidden sm:inline">{t('transactions.filter', 'Filters')}</span>
+            </Button>
+          </div>
+        </div>
+
+        {/* Pinned Monthly Totals Strip (Income | Expenses | Total) */}
+        <Card className="p-0 overflow-hidden">
+          <div className="grid grid-cols-3 divide-x divide-border/60 text-center">
+            <div className="px-2 py-2 sm:px-4">
+              <span className="text-[11px] font-medium text-text-muted block">
+                {t('reports.income', 'Income')}
+              </span>
+              <Amount
+                minor={filteredSummary.incomeMinor}
+                currency={baseCurrency}
+                tone="neutral"
+                showSign={false}
+                className="text-xs sm:text-sm font-bold text-blue-500 block mt-0.5 tabular-nums"
+              />
+            </div>
+            <div className="px-2 py-2 sm:px-4">
+              <span className="text-[11px] font-medium text-text-muted block">
+                {t('reports.expenses', 'Expenses')}
+              </span>
+              <Amount
+                minor={filteredSummary.expenseMinor}
+                currency={baseCurrency}
+                tone="neutral"
+                showSign={false}
+                className="text-xs sm:text-sm font-bold text-rose-500 block mt-0.5 tabular-nums"
+              />
+            </div>
+            <div className="px-2 py-2 sm:px-4">
+              <span className="text-[11px] font-medium text-text-muted block">
+                {t('accounts.totalShort', 'Total')}
+              </span>
+              <Amount
+                minor={filteredSummary.netMinor}
+                currency={baseCurrency}
+                tone={filteredSummary.netMinor < 0 ? 'expense' : 'neutral'}
+                showSign={true}
+                className="text-xs sm:text-sm font-extrabold text-text block mt-0.5 tabular-nums"
+              />
+            </div>
+          </div>
+        </Card>
+      </div>
+
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
         <div className="xl:col-span-9 space-y-4">
-          {/* Sticky Search & Filter Bar */}
-          <div className="sticky top-0 z-10 bg-surface/95 backdrop-blur-md pt-1 pb-2 space-y-2">
-            <div className="flex items-center gap-2">
-              <Input
-                placeholder={t('transactions.searchPlaceholder', 'Search payee, note, category…')}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                leftIcon={<Search size={15} />}
-                className="h-9 text-sm"
-              />
-              <Button
-                variant={hasActiveFilters ? 'primary' : 'outline'}
-                size="sm"
-                onClick={() => setIsFilterModalOpen(true)}
-                leftIcon={<SlidersHorizontal size={14} />}
-                className="shrink-0 h-9 px-3"
-              >
-                <span className="hidden sm:inline">{t('transactions.filter', 'Filters')}</span>
-              </Button>
-            </div>
+          {/* Collapsible Search & Preset Bar */}
+          <div className="bg-surface pt-0.5 pb-1 space-y-2">
+            {(isSearchVisible || searchQuery) && (
+              <div className="flex items-center gap-2">
+                <Input
+                  placeholder={t('transactions.searchPlaceholder', 'Search payee, note, category…')}
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  leftIcon={<Search size={15} />}
+                  className="h-9 text-sm"
+                />
+              </div>
+            )}
 
             {/* Quick Date Preset Bar */}
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
@@ -716,8 +939,70 @@ export default function TransactionListScreen() {
             </div>
           )}
 
-          {/* Grouped Transaction List */}
-          {groupedByDay.length === 0 ? (
+          {/* Sub-Views: Daily | Monthly | Total */}
+          {activeView === 'monthly' ? (
+            monthlyRollups.length === 0 ? (
+              <EmptyState
+                icon={<Receipt size={28} />}
+                title={t('transactions.noTransactions', 'No transactions yet')}
+                description={t('transactions.noTransactionsDesc', 'Start tracking your spending and income by recording your first transaction.')}
+              />
+            ) : (
+              <Card className="p-0 overflow-hidden divide-y divide-border/50">
+                {monthlyRollups.map((m) => (
+                  <button
+                    key={m.ym}
+                    type="button"
+                    onClick={() => {
+                      applyMonthFilter(m.ym)
+                      navigate('/transactions?view=daily')
+                    }}
+                    className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-surface-overlay/70 transition-colors text-left"
+                  >
+                    <div>
+                      <span className="text-sm font-bold text-text block">{m.ym}</span>
+                      <span className="text-[11px] text-text-muted">{m.count} {t('transactions.records', 'records')}</span>
+                    </div>
+                    <div className="flex items-center gap-4 text-xs font-mono tabular-nums">
+                      <span className="text-blue-500 font-semibold">
+                        +{formatMoney(m.incomeMinor, baseCurrency, locale)}
+                      </span>
+                      <span className="text-rose-500 font-semibold">
+                        -{formatMoney(m.expenseMinor, baseCurrency, locale)}
+                      </span>
+                    </div>
+                  </button>
+                ))}
+              </Card>
+            )
+          ) : activeView === 'total' ? (
+            <Card className="p-5 space-y-4">
+              <div className="flex items-center justify-between border-b border-border/50 pb-3">
+                <h3 className="text-sm font-bold text-text">{t('transactions.totalOverview', 'Period Totals')}</h3>
+                <span className="text-xs text-text-muted">{filtered.length} {t('transactions.records', 'records')}</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="p-3 rounded-xl bg-surface-elevated border border-border/50">
+                  <span className="text-xs text-text-muted block">{t('reports.income', 'Income')}</span>
+                  <span className="text-lg font-extrabold text-blue-500 tabular-nums">
+                    {formatMoney(filteredSummary.incomeMinor, baseCurrency, locale)}
+                  </span>
+                </div>
+                <div className="p-3 rounded-xl bg-surface-elevated border border-border/50">
+                  <span className="text-xs text-text-muted block">{t('reports.expenses', 'Expenses')}</span>
+                  <span className="text-lg font-extrabold text-rose-500 tabular-nums">
+                    {formatMoney(filteredSummary.expenseMinor, baseCurrency, locale)}
+                  </span>
+                </div>
+                <div className="p-3 rounded-xl bg-surface-elevated border border-border/50">
+                  <span className="text-xs text-text-muted block">{t('accounts.totalShort', 'Net Total')}</span>
+                  <span className="text-lg font-extrabold text-text tabular-nums">
+                    {formatMoney(filteredSummary.netMinor, baseCurrency, locale)}
+                  </span>
+                </div>
+              </div>
+            </Card>
+          ) : groupedByDay.length === 0 ? (
             <EmptyState
               icon={<Receipt size={28} />}
               title={
@@ -739,34 +1024,45 @@ export default function TransactionListScreen() {
             />
           ) : (
             <div ref={listContainerRef} className="relative">
-              {/* Sticky current-day summary header when scrolled inside #main-content */}
-              {activeStickyGroup && (
-                <div className="sticky top-[3.75rem] z-10 px-4 py-1.5 mb-1 rounded-lg bg-surface-elevated/95 backdrop-blur-md border border-border flex items-center justify-between text-xs pointer-events-none">
-                  <span className="font-bold text-text">
-                    {formatDayLabel(activeStickyGroup.date, locale)}
-                  </span>
-                  <div className="flex items-center gap-3 font-semibold">
-                    {activeStickyGroup.dayIncomeMinor > 0 && (
-                      <Amount
-                        minor={activeStickyGroup.dayIncomeMinor}
-                        currency={baseCurrency}
-                        tone="income"
-                        showSign={true}
-                        className="text-xs font-bold"
-                      />
-                    )}
-                    {activeStickyGroup.dayExpenseMinor > 0 && (
-                      <Amount
-                        minor={activeStickyGroup.dayExpenseMinor}
-                        currency={baseCurrency}
-                        tone="expense"
-                        showSign={true}
-                        className="text-xs font-bold"
-                      />
-                    )}
+              {/* Sticky current-day summary header pinned cleanly at top-0 */}
+              {activeStickyGroup && (() => {
+                const parts = formatMoneyManagerDayParts(activeStickyGroup.date)
+                return (
+                  <div className="sticky top-0 z-10 px-3.5 py-2 mb-1 bg-surface-elevated/95 backdrop-blur-md border-b border-border flex items-center justify-between text-xs pointer-events-none">
+                    <div className="flex items-center gap-2">
+                      <span className="text-base font-extrabold text-text tabular-nums">{parts.dayNum}</span>
+                      {parts.dayName && (
+                        <span className="px-1.5 py-0.5 rounded bg-surface-overlay text-[10px] font-semibold text-text-secondary">
+                          {parts.dayName}
+                        </span>
+                      )}
+                      <span className="text-[11px] font-medium text-text-muted tabular-nums">
+                        {parts.monthYear}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-3 font-semibold">
+                      {activeStickyGroup.dayIncomeMinor > 0 && (
+                        <Amount
+                          minor={activeStickyGroup.dayIncomeMinor}
+                          currency={baseCurrency}
+                          tone="income"
+                          showSign={false}
+                          className="text-xs font-bold"
+                        />
+                      )}
+                      {activeStickyGroup.dayExpenseMinor > 0 && (
+                        <Amount
+                          minor={activeStickyGroup.dayExpenseMinor}
+                          currency={baseCurrency}
+                          tone="expense"
+                          showSign={false}
+                          className="text-xs font-bold"
+                        />
+                      )}
+                    </div>
                   </div>
-                </div>
-              )}
+                )
+              })()}
 
               <div
                 style={{
@@ -792,44 +1088,57 @@ export default function TransactionListScreen() {
                         transform: `translateY(${virtualRow.start - rowVirtualizer.options.scrollMargin}px)`,
                       }}
                     >
-                      {item.kind === 'header' ? (
-                        <div
-                          className={
-                            item.isFirstGroup
-                              ? 'flex items-center justify-between px-4 py-2 bg-surface-elevated border border-border rounded-t-xl text-xs'
-                              : 'mt-3 flex items-center justify-between px-4 py-2 bg-surface-elevated border border-border rounded-t-xl text-xs'
-                          }
-                        >
-                          <span className="font-semibold text-text">
-                            {formatDayLabel(item.date, locale)}
-                          </span>
-                          <div className="flex items-center gap-3 font-semibold">
-                            {item.dayIncomeMinor > 0 && (
-                              <Amount
-                                minor={item.dayIncomeMinor}
-                                currency={baseCurrency}
-                                tone="income"
-                                showSign={true}
-                                className="text-xs font-bold"
-                              />
-                            )}
-                            {item.dayExpenseMinor > 0 && (
-                              <Amount
-                                minor={item.dayExpenseMinor}
-                                currency={baseCurrency}
-                                tone="expense"
-                                showSign={true}
-                                className="text-xs font-bold"
-                              />
-                            )}
+                      {item.kind === 'header' ? (() => {
+                        const parts = formatMoneyManagerDayParts(item.date)
+                        return (
+                          <div
+                            className={
+                              item.isFirstGroup
+                                ? 'flex items-center justify-between px-3.5 py-2 bg-surface-elevated border border-border rounded-t-xl text-xs'
+                                : 'mt-2.5 flex items-center justify-between px-3.5 py-2 bg-surface-elevated border border-border rounded-t-xl text-xs'
+                            }
+                          >
+                            <div className="flex items-center gap-2">
+                              <span className="text-base font-extrabold text-text tabular-nums">
+                                {parts.dayNum}
+                              </span>
+                              {parts.dayName && (
+                                <span className="px-1.5 py-0.5 rounded bg-surface-overlay text-[10px] font-semibold text-text-secondary">
+                                  {parts.dayName}
+                                </span>
+                              )}
+                              <span className="text-[11px] font-medium text-text-muted tabular-nums">
+                                {parts.monthYear}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-3 font-semibold">
+                              {item.dayIncomeMinor > 0 && (
+                                <Amount
+                                  minor={item.dayIncomeMinor}
+                                  currency={baseCurrency}
+                                  tone="income"
+                                  showSign={false}
+                                  className="text-xs font-bold"
+                                />
+                              )}
+                              {item.dayExpenseMinor > 0 && (
+                                <Amount
+                                  minor={item.dayExpenseMinor}
+                                  currency={baseCurrency}
+                                  tone="expense"
+                                  showSign={false}
+                                  className="text-xs font-bold"
+                                />
+                              )}
+                            </div>
                           </div>
-                        </div>
-                      ) : (
+                        )
+                      })() : (
                         <div
                           className={
                             item.isLastInGroup
-                              ? 'bg-surface-elevated border-x border-b border-border rounded-b-xl px-1 pb-1'
-                              : 'bg-surface-elevated border-x border-b border-border/50 px-1'
+                              ? 'bg-surface border-x border-b border-border rounded-b-xl overflow-hidden'
+                              : 'bg-surface border-x border-b border-border/50 overflow-hidden'
                           }
                         >
                           <TransactionRow

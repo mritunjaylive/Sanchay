@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import type { Category, CategoryKind } from '@sanchay/shared'
 import { db } from '../../../db/db'
-import { categoryRepo } from '../../../db/repositories/categoryRepo'
+import { categoryRepo, tagRepo } from '../../../db/repositories/categoryRepo'
 import { useAuthStore } from '../../auth/stores/authStore'
 import {
   Page,
@@ -22,12 +23,30 @@ import {
 import { CategoryFormModal } from '../components/CategoryFormModal'
 import { Plus, Pencil, Trash2, Tag as TagIcon, AlertTriangle } from 'lucide-react'
 
+type CategoryTab = CategoryKind | 'tags'
+
 export default function ManageCategoriesScreen() {
   const { t } = useTranslation()
+  const [searchParams] = useSearchParams()
   const user = useAuthStore((s) => s.session?.user)
 
-  const [activeKind, setActiveKind] = useState<CategoryKind>('expense')
+  const [activeTab, setActiveTab] = useState<CategoryTab>(() => {
+    const qTab = searchParams.get('tab')
+    if (qTab === 'tags') return 'tags'
+    const qKind = searchParams.get('kind')
+    if (qKind === 'income' || qKind === 'transfer' || qKind === 'expense') return qKind
+    return 'expense'
+  })
+  const activeKind: CategoryKind = activeTab === 'tags' ? 'expense' : activeTab
+  const [newTagName, setNewTagName] = useState('')
   const [isFormOpen, setIsFormOpen] = useState(false)
+
+  useEffect(() => {
+    const qTab = searchParams.get('tab')
+    const qKind = searchParams.get('kind')
+    if (qTab === 'tags') setActiveTab('tags')
+    else if (qKind === 'income' || qKind === 'transfer' || qKind === 'expense') setActiveTab(qKind)
+  }, [searchParams])
   const [editingCategory, setEditingCategory] = useState<Category | null>(null)
   const [deletingCategory, setDeletingCategory] = useState<Category | null>(null)
   const [reassignTargetId, setReassignTargetId] = useState<string>('')
@@ -39,6 +58,10 @@ export default function ManageCategoriesScreen() {
   )
   const transactions = useLiveQuery(
     () => db.transactions.filter((tx) => !tx.deletedAt).toArray(),
+    [],
+  )
+  const tags = useLiveQuery(
+    () => db.tags.filter((tg) => !tg.deletedAt).toArray(),
     [],
   )
 
@@ -215,19 +238,68 @@ export default function ManageCategoriesScreen() {
         }
       />
 
-      <div className="max-w-md">
+      <div className="max-w-lg">
         <SegmentedControl
-          value={activeKind}
-          onChange={(val) => setActiveKind(val as CategoryKind)}
+          value={activeTab}
+          onChange={(val) => setActiveTab(val as CategoryTab)}
           options={[
             { value: 'expense', label: t('transaction.expense', 'Expense') },
             { value: 'income', label: t('transaction.income', 'Income') },
             { value: 'transfer', label: t('transaction.transfer', 'Transfer') },
+            { value: 'tags', label: t('transaction.tags', 'Tags') },
           ]}
         />
       </div>
 
-      {filteredCategories.length === 0 ? (
+      {activeTab === 'tags' ? (
+        <Card className="p-4 sm:p-5 space-y-4">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault()
+              if (!user || !newTagName.trim()) return
+              await tagRepo.findOrCreate(user.id, newTagName.trim())
+              setNewTagName('')
+              toast.success(t('categories.tagSaved', 'Tag saved'))
+            }}
+            className="flex items-center gap-2"
+          >
+            <input
+              type="text"
+              value={newTagName}
+              onChange={(e) => setNewTagName(e.target.value)}
+              placeholder={t('categories.newTagPlaceholder', 'Add a tag name…')}
+              className="flex-1 h-9 px-3 rounded-lg border border-border bg-surface text-sm text-text focus:outline-none focus:ring-2 focus:ring-primary/40"
+            />
+            <Button type="submit" variant="primary" size="sm" leftIcon={<Plus size={14} />}>
+              {t('common.add', 'Add')}
+            </Button>
+          </form>
+
+          {!tags || tags.length === 0 ? (
+            <EmptyState
+              icon={<TagIcon size={24} />}
+              title={t('categories.noTags', 'No tags created yet')}
+              description={t('categories.noTagsDesc', 'Tags help group cross-category trips, events, or reimbursements.')}
+            />
+          ) : (
+            <div className="divide-y divide-border/40 border border-border rounded-xl overflow-hidden bg-surface">
+              {tags.map((tg) => (
+                <div key={tg.id} className="px-3.5 py-2.5 flex items-center justify-between text-sm">
+                  <span className="font-medium text-text">#{tg.name}</span>
+                  <button
+                    type="button"
+                    aria-label={t('common.delete', 'Delete')}
+                    onClick={() => void tagRepo.delete(tg.id)}
+                    className="p-1.5 text-text-muted hover:text-danger rounded-md"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      ) : filteredCategories.length === 0 ? (
         <EmptyState
           icon={<TagIcon size={28} />}
           title={t('categories.empty', 'No categories yet')}

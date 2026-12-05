@@ -25,6 +25,7 @@ import { SyncStatusBadge } from '../features/sync/components/SyncStatusBadge'
 import { NotificationCenter } from '../features/notifications/components/NotificationCenter'
 import { UserProfileMenu } from '../features/auth'
 import { CommandPalette } from '../ui/CommandPalette'
+import { QuickAddModal } from '../features/transactions/components/QuickAddModal'
 import { Logo, BrandName } from '../ui'
 import { CardSkeleton } from '../ui/Skeleton'
 import { useSettingsStore } from '../features/settings/stores/settingsStore'
@@ -59,6 +60,7 @@ export function AppShell() {
 
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
   const [isCmdOpen, setIsCmdOpen] = useState(false)
+  const [isQuickAddOpen, setIsQuickAddOpen] = useState(false)
   const tabSwipeStartRef = useRef<{ x: number; y: number } | null>(null)
   const mainRef = useRef<HTMLElement>(null)
 
@@ -73,7 +75,7 @@ export function AppShell() {
     }
   }, [location.pathname])
 
-  // Global ⌘K / Ctrl+K & Escape listeners
+  // Global ⌘K / Ctrl+K, N (Quick Add on desktop), & Escape listeners
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
@@ -81,11 +83,35 @@ export function AppShell() {
         setIsCmdOpen((prev) => !prev)
       } else if (e.key === 'Escape' && isDrawerOpen) {
         setIsDrawerOpen(false)
+      } else if (
+        (e.key === 'n' || e.key === 'N') &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        !isCmdOpen &&
+        !isDrawerOpen
+      ) {
+        const target = e.target as HTMLElement | null
+        const tag = target?.tagName
+        if (
+          tag === 'INPUT' ||
+          tag === 'TEXTAREA' ||
+          tag === 'SELECT' ||
+          target?.isContentEditable
+        ) {
+          return
+        }
+        e.preventDefault()
+        if (window.innerWidth >= 768) {
+          setIsQuickAddOpen(true)
+        } else {
+          navigate('/transactions/new')
+        }
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isDrawerOpen])
+  }, [isDrawerOpen, isCmdOpen, navigate])
 
   const currentMatch = matches[matches.length - 1]
   const titleKey = (currentMatch?.handle as { titleKey?: string } | undefined)?.titleKey
@@ -217,7 +243,13 @@ export function AppShell() {
 
           <button
             type="button"
-            onClick={() => navigate('/transactions/new')}
+            onClick={() => {
+              if (window.innerWidth >= 768) {
+                setIsQuickAddOpen(true)
+              } else {
+                navigate('/transactions/new')
+              }
+            }}
             className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground hover:brightness-105 text-xs font-semibold transition-all active:scale-[0.98]"
           >
             <Plus size={15} strokeWidth={2.5} />
@@ -322,6 +354,9 @@ export function AppShell() {
 
       {/* Global Command Palette */}
       <CommandPalette isOpen={isCmdOpen} onClose={() => setIsCmdOpen(false)} />
+
+      {/* Desktop Quick Add Modal */}
+      <QuickAddModal isOpen={isQuickAddOpen} onClose={() => setIsQuickAddOpen(false)} />
     </div>
   )
 }
