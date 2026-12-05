@@ -448,10 +448,10 @@ export function QuickAddModal({
 
   const typeAccent =
     type === 'income'
-      ? 'text-[var(--color-info)]'
+      ? 'text-blue-500'
       : type === 'transfer'
-        ? 'text-[var(--color-warning)]'
-        : 'text-[var(--color-danger)]'
+        ? 'text-amber-500'
+        : 'text-rose-500'
 
   return (
     <Modal
@@ -461,21 +461,21 @@ export function QuickAddModal({
       size="md"
       className="max-w-lg"
     >
-      <div className="space-y-3.5">
+      <div className="space-y-3">
         {/* Top bar: Type tabs + Bookmark & Full Editor actions */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div
             role="tablist"
-            className="inline-flex rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-0.5"
+            className="inline-flex rounded-xl border border-border bg-surface p-0.5"
           >
             {(['expense', 'income', 'transfer'] as const).map((tabType) => {
               const active = type === tabType
               const activeClass =
                 tabType === 'expense'
-                  ? 'bg-[var(--color-danger-subtle)] text-[var(--color-danger)] border-[var(--color-danger)]/40'
+                  ? 'bg-rose-500/15 text-rose-500 border-rose-500/40'
                   : tabType === 'income'
-                    ? 'bg-[var(--color-info-subtle)] text-[var(--color-info)] border-[var(--color-info)]/40'
-                    : 'bg-[var(--color-warning-subtle)] text-[var(--color-warning)] border-[var(--color-warning)]/40'
+                    ? 'bg-blue-500/15 text-blue-500 border-blue-500/40'
+                    : 'bg-amber-500/15 text-amber-500 border-amber-500/40'
               return (
                 <button
                   key={tabType}
@@ -484,10 +484,10 @@ export function QuickAddModal({
                   aria-selected={active}
                   onClick={() => setType(tabType)}
                   className={cn(
-                    'rounded-[6px] border border-transparent px-3 py-1 text-xs font-semibold capitalize transition-colors',
+                    'rounded-lg border border-transparent px-3 py-1 text-xs font-semibold capitalize transition-colors',
                     active
                       ? activeClass
-                      : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text)]',
+                      : 'text-text-muted hover:text-text',
                   )}
                 >
                   {t(`transactions.${tabType}`, tabType)}
@@ -500,16 +500,16 @@ export function QuickAddModal({
             <button
               type="button"
               onClick={() => setIsBookmarksOpen((v) => !v)}
-              className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--color-border)] px-2 py-1 text-xs text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-elevated)] hover:text-[var(--color-text)]"
+              className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2 py-1 text-xs text-text-muted hover:bg-surface-overlay hover:text-text"
               title={t('transactions.bookmarks', 'Bookmarks')}
             >
-              <Bookmark size={13} />
+              <Bookmark size={13} className={bookmarks.length > 0 ? 'text-amber-500 fill-amber-500/20' : ''} />
               <span>{bookmarks.length}</span>
             </button>
             <button
               type="button"
               onClick={handleSaveBookmark}
-              className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--color-border)] px-2 py-1 text-xs text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-elevated)] hover:text-[var(--color-primary)]"
+              className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2 py-1 text-xs text-text-muted hover:bg-surface-overlay hover:text-primary"
               title={t('transactions.saveBookmark', 'Bookmark current')}
             >
               <Plus size={13} />
@@ -521,19 +521,19 @@ export function QuickAddModal({
                 onClose()
                 navigate(`/transactions/new?type=${type}`)
               }}
-              className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] px-2 py-1 text-xs text-[var(--color-text-muted)] hover:bg-[var(--color-surface-elevated)] hover:text-[var(--color-text)]"
+              className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2 py-1 text-xs text-text-muted hover:bg-surface-overlay hover:text-text"
               title={t('transactions.fullEditor', 'Open full editor (Split, OCR, SMS)')}
             >
               <Maximize2 size={13} />
             </button>
 
             {isBookmarksOpen && (
-              <div className="absolute right-0 top-9 z-40 w-64 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1.5 shadow-xl">
-                <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">
+              <div className="absolute right-0 top-9 z-40 w-64 rounded-xl border border-border bg-surface-elevated p-2 shadow-2xl">
+                <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
                   {t('transactions.bookmarks', 'Bookmarks')}
                 </div>
                 {bookmarks.length === 0 ? (
-                  <p className="px-2 py-3 text-center text-xs text-[var(--color-text-muted)]">
+                  <p className="px-2 py-3 text-center text-xs text-text-muted">
                     {t('transactions.noBookmarks', 'No saved templates yet')}
                   </p>
                 ) : (
@@ -541,24 +541,24 @@ export function QuickAddModal({
                     {bookmarks.map((bm) => (
                       <div
                         key={bm.id}
-                        className="flex items-center justify-between gap-1 rounded px-2 py-1.5 hover:bg-[var(--color-surface-elevated)]"
+                        className="flex items-center justify-between gap-1 rounded-lg px-2 py-1.5 hover:bg-surface-overlay"
                       >
                         <button
                           type="button"
                           onClick={() => applyBookmark(bm)}
                           className="min-w-0 flex-1 text-left"
                         >
-                          <div className="truncate text-xs font-medium text-[var(--color-text)]">
+                          <div className="truncate text-xs font-medium text-text">
                             {bm.label}
                           </div>
-                          <div className="text-[10px] text-[var(--color-text-muted)]">
+                          <div className="text-[10px] text-text-muted">
                             {bm.type} · {bm.amountMinor > 0 ? formatMoney(bm.amountMinor, txCurrency, locale) : '--'}
                           </div>
                         </button>
                         <button
                           type="button"
                           onClick={() => setBookmarks(removeBookmark(bm.id, user?.id))}
-                          className="p-1 text-[var(--color-text-muted)] hover:text-[var(--color-danger)]"
+                          className="p-1 text-text-muted hover:text-danger"
                           aria-label={t('common.delete', 'Delete')}
                         >
                           <Trash2 size={12} />
@@ -573,14 +573,14 @@ export function QuickAddModal({
         </div>
 
         {/* Auto-focused Amount input with inline math + Calculator popover */}
-        <div className="relative rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-2.5">
+        <div className="relative rounded-xl border border-border bg-surface px-3.5 py-2.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[var(--color-text-muted)]">
+            <span className="text-xs font-medium text-text-muted">
               {t('transactions.amount', 'Amount')} ({txCurrency})
             </span>
             <div className="flex items-center gap-2">
               {hasMathOperator && evaluatedMinor > 0 && (
-                <span className="font-mono text-xs font-semibold text-[var(--color-primary)]">
+                <span className="font-mono text-xs font-semibold text-primary">
                   = {formatMoney(evaluatedMinor, txCurrency, locale)}
                 </span>
               )}
@@ -588,10 +588,10 @@ export function QuickAddModal({
                 type="button"
                 onClick={() => setIsCalcOpen((v) => !v)}
                 className={cn(
-                  'rounded p-1 transition-colors',
+                  'rounded-lg p-1.5 transition-colors',
                   isCalcOpen
-                    ? 'bg-[var(--color-primary-subtle)] text-[var(--color-primary)]'
-                    : 'text-[var(--color-text-muted)] hover:bg-[var(--color-surface)] hover:text-[var(--color-text)]',
+                    ? 'bg-primary/15 text-primary'
+                    : 'text-text-muted hover:bg-surface-overlay hover:text-text',
                 )}
                 title={t('transactions.calculator', 'Calculator')}
                 aria-label={t('transactions.calculator', 'Calculator')}
@@ -614,7 +614,7 @@ export function QuickAddModal({
             )}
           />
           {isCalcOpen && (
-            <div className="mt-2 border-t border-[var(--color-border-subtle)] pt-2">
+            <div className="mt-2 border-t border-border/60 pt-2">
               <Keypad
                 value={amountExpr || '0'}
                 onChange={setAmountExpr}
@@ -629,7 +629,7 @@ export function QuickAddModal({
 
         {/* Account & Category selectors */}
         {type === 'transfer' ? (
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
               <SearchableSelect
                 label={t('transactions.fromAccount', 'From Account')}
@@ -641,7 +641,7 @@ export function QuickAddModal({
               <button
                 type="button"
                 onClick={handleSwapTransferAccounts}
-                className="mb-1 flex h-8 w-8 items-center justify-center rounded-full border border-[var(--color-border)] bg-[var(--color-surface-elevated)] text-[var(--color-text-secondary)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]"
+                className="mb-1 flex h-8 w-8 items-center justify-center rounded-full border border-border bg-surface text-text-muted hover:border-primary hover:text-primary"
                 title={t('transactions.swapAccounts', 'Swap accounts')}
                 aria-label={t('transactions.swapAccounts', 'Swap accounts')}
               >
@@ -657,9 +657,9 @@ export function QuickAddModal({
             </div>
 
             {creditTransferDest && creditTransferDest.summary.owedMinor > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--color-info)]/30 bg-[var(--color-info-subtle)] px-2.5 py-1.5 text-xs">
-                <span className="inline-flex items-center gap-1.5 text-[var(--color-text)]">
-                  <Sparkles size={13} className="text-[var(--color-info)]" />
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-500/30 bg-blue-500/10 px-3 py-2 text-xs">
+                <span className="inline-flex items-center gap-1.5 text-text">
+                  <Sparkles size={13} className="text-blue-500" />
                   {t('accounts.billedPayableLabel', 'Billed')}:{' '}
                   <strong>
                     {formatMoney(
@@ -681,7 +681,7 @@ export function QuickAddModal({
                           ),
                         )
                       }
-                      className="rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-0.5 text-[11px] font-medium hover:border-[var(--color-primary)]"
+                      className="rounded-lg border border-border bg-surface px-2 py-0.5 text-[11px] font-medium hover:border-primary"
                     >
                       {t('transactions.payBilled', 'Pay Billed')}
                     </button>
@@ -696,7 +696,7 @@ export function QuickAddModal({
                         ),
                       )
                     }
-                    className="rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-0.5 text-[11px] font-medium hover:border-[var(--color-primary)]"
+                    className="rounded-lg border border-border bg-surface px-2 py-0.5 text-[11px] font-medium hover:border-primary"
                   >
                     {t('transactions.payFull', 'Pay Full')}
                   </button>
@@ -735,33 +735,33 @@ export function QuickAddModal({
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           <div className="flex gap-2">
             <div className="flex-1">
-              <label className="mb-1 block text-xs font-medium text-[var(--color-text-secondary)]">
+              <label className="mb-1 block text-xs font-medium text-text-muted">
                 {t('transactions.date', 'Date')}
               </label>
               <input
                 type="date"
                 value={occurredOn}
                 onChange={(e) => setOccurredOn(e.target.value)}
-                className="h-9 w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 text-xs text-[var(--color-text)]"
+                className="h-9 w-full rounded-xl border border-border bg-surface px-2.5 text-xs text-text focus:border-primary focus:outline-none"
               />
             </div>
             {timeInputMode !== 'off' && (
               <div className="w-24">
-                <label className="mb-1 block text-xs font-medium text-[var(--color-text-secondary)]">
+                <label className="mb-1 block text-xs font-medium text-text-muted">
                   {t('transactions.time', 'Time')}
                 </label>
                 <input
                   type="time"
                   value={occurredTime}
                   onChange={(e) => setOccurredTime(e.target.value)}
-                  className="h-9 w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2 text-xs text-[var(--color-text)]"
+                  className="h-9 w-full rounded-xl border border-border bg-surface px-2 text-xs text-text focus:border-primary focus:outline-none"
                 />
               </div>
             )}
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-[var(--color-text-secondary)]">
+            <label className="mb-1 block text-xs font-medium text-text-muted">
               {t('transactions.payee', 'Payee / Merchant')}
             </label>
             <input
@@ -770,7 +770,7 @@ export function QuickAddModal({
               value={payee}
               onChange={(e) => setPayee(e.target.value)}
               placeholder={t('transactions.payeePlaceholder', 'Merchant or person')}
-              className="h-9 w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 text-xs text-[var(--color-text)]"
+              className="h-9 w-full rounded-xl border border-border bg-surface px-2.5 text-xs text-text placeholder:text-text-muted focus:border-primary focus:outline-none"
             />
             {payeeSuggestions.length > 0 && (
               <datalist id="quick-add-payees">
@@ -784,7 +784,7 @@ export function QuickAddModal({
 
         {/* Inline Note */}
         <div>
-          <label className="mb-1 block text-xs font-medium text-[var(--color-text-secondary)]">
+          <label className="mb-1 block text-xs font-medium text-text-muted">
             {t('transactions.note', 'Note / Description')}
           </label>
           <input
@@ -792,13 +792,13 @@ export function QuickAddModal({
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder={t('transactions.notePlaceholder', 'Optional note')}
-            className="h-9 w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 text-xs text-[var(--color-text)]"
+            className="h-9 w-full rounded-xl border border-border bg-surface px-2.5 text-xs text-text placeholder:text-text-muted focus:border-primary focus:outline-none"
           />
         </div>
 
         {/* Footer actions */}
-        <div className="flex items-center justify-between gap-2 border-t border-[var(--color-border-subtle)] pt-3">
-          <span className="hidden text-[11px] text-[var(--color-text-muted)] sm:inline">
+        <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-3">
+          <span className="hidden text-[11px] text-text-muted sm:inline">
             Ctrl+Enter {t('common.save', 'Save')} · Ctrl+Shift+Enter {t('transactions.continueShort', 'Next')}
           </span>
           <div className="ml-auto flex items-center gap-2">
