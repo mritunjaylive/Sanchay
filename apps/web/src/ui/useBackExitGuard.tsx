@@ -15,11 +15,13 @@ import { toast } from './Toast'
 import { shouldIgnoreExitGuardPopstate } from './useBackClose'
 
 const TOP_LEVEL_NON_HOME_TABS = new Set([
+  '/home',
   '/transactions',
   '/calendar',
   '/reports/summary',
   '/budgets',
   '/accounts',
+  '/export',
   '/settings',
 ])
 

@@ -62,8 +62,8 @@ test.describe('Offline and Core UI Flows', () => {
     await drawer.getByRole('link', { name: /settings/i }).click()
     await page.waitForURL('**/settings')
 
-    // Switch to Preferences and set a custom hex accent color
-    await page.getByRole('button', { name: /preferences/i }).first().click()
+    // Basic tab is open by default and exposes Custom Accent Hex
+    await page.getByRole('button', { name: /basic/i }).first().click()
     const hexInput = page.getByLabel(/custom accent hex/i)
     await hexInput.fill('#2563EB')
 

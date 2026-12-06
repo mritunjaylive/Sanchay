@@ -15,6 +15,7 @@ export function ReportHeader({ rightElement }: ReportHeaderProps) {
   const tabs = [
     { path: '/reports/summary', label: t('reports.summaryTab', 'Summary') },
     { path: '/reports/categories', label: t('reports.categoriesTab', 'Categories') },
+    { path: '/reports/description', label: t('reports.descriptionTab', 'Description') },
     { path: '/reports/trends', label: t('reports.trendsTab', 'Trends') },
     { path: '/reports/net-worth', label: t('reports.netWorthTab', 'Net Worth') },
     { path: '/reports/budget', label: t('reports.budgetVsActualTab', 'Budget vs Actual') },

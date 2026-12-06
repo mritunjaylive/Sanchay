@@ -823,7 +823,7 @@ export function QuickAddModal({
               disabled={isSaving}
               onClick={() => void handleSave(true)}
             >
-              {t('transactions.saveAndContinue', 'Save & Continue')}
+              {t('transactions.saveAndContinue', 'Save & Add Another')}
             </Button>
             <Button
               type="button"

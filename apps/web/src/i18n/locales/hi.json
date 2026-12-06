@@ -29,8 +29,11 @@
     "help": "सहायता और संपर्क",
     "overview": "अवलोकन",
     "money": "धन",
-    "plan": "योजना",
-    "insights": "विश्लेषण",
+    "plan": "बजट",
+    "budgetLabel": "बजट",
+    "insights": "आंकड़े",
+    "stats": "आंकड़े",
+    "daily": "दैनिक",
     "moreFeatures": "अन्य सुविधाएं",
     "navigation": "नेविगेशन",
     "shareTarget": "Sanchay में साझा करें",
@@ -39,7 +42,8 @@
     "tools": "उपकरण",
     "workspace": "कार्यक्षेत्र",
     "export": "निर्यात",
-    "importData": "डेटा आयात"
+    "importData": "डेटा आयात",
+    "reportsDescription": "विवरण और नोट्स"
   },
   "home": {
     "goodMorning": "शुभ प्रभात",
@@ -272,7 +276,10 @@
     "quickType": "प्रकार फ़िल्टर",
     "repInst": "दोहराव/किस्त",
     "repInstHint": "दोहराव या किस्त नियम",
-    "saveAndContinue": "सहेजें और जारी रखें",
+    "firstExpenseTitle": "अपना पहला खर्च जोड़ें",
+    "firstExpenseDesc": "अपना पहला खर्च या आय दर्ज करने के लिए नीचे टैप करें (जैसे ₹120 कॉफी UPI से)।",
+    "addFirstExpense": "अपना पहला खर्च जोड़ें",
+    "saveAndContinue": "सहेजें और एक और जोड़ें",
     "saveBookmark": "वर्तमान को बुकमार्क करें",
     "savedSuccess": "लेन-देन सहेजा गया",
     "selectAccount": "खाता चुनें",
@@ -286,7 +293,17 @@
     "viewDaily": "दैनिक",
     "viewMonthly": "मासिक",
     "viewTotal": "कुल",
-    "adjustmentDirection": "समायोजन प्रकार"
+    "adjustmentDirection": "समायोजन प्रकार",
+    "attachReceipt": "रसीद संलग्न करें",
+    "customFxRate": "कस्टम विनिमय दर ({{from}} → {{to}})",
+    "fxRateHelper": "स्वचालित ऐतिहासिक दरों का उपयोग करने के लिए 1 रहने दें",
+    "jumpMonthYear": "महीना / वर्ष पर जाएं",
+    "moreOptions": "अधिक विकल्प",
+    "moreOptionsHint": "टैग · विभाजन · विदेशी मुद्रा · रसीद · दोहराएं",
+    "receiptLocalOnly": "रसीद केवल इस डिवाइस पर सहेजी गई (सिंक नहीं)",
+    "searchAccount": "खाते फ़िल्टर करें…",
+    "searchCategory": "श्रेणियाँ फ़िल्टर करें…",
+    "viewReceipt": "रसीद फ़ोटो देखें"
   },
   "account": {
     "kinds": {
@@ -352,7 +369,8 @@
     "carriedOver": "पिछले महीने से आगे लाया गया",
     "rollover": "रोलओवर",
     "deleteConfirm": "क्या आप इस बजट को समाप्त करना चाहते हैं?",
-    "remainingDays": "इस अवधि में {{days}} दिन शेष"
+    "remainingDays": "इस अवधि में {{days}} दिन शेष",
+    "deleteTitle": "बजट समाप्त करें"
   },
   "common": {
     "save": "सहेजें",
@@ -411,7 +429,13 @@
     "searchAccounts": "खाता खोजें…",
     "searchCategories": "श्रेणी खोजें…",
     "toggle": "टॉगल करें",
-    "export": "निर्यात करें"
+    "export": "निर्यात करें",
+    "confirm": "पुष्टि करें",
+    "confirmDeleteTitle": "कार्रवाई की पुष्टि करें",
+    "confirmTitle": "कृपया पुष्टि करें",
+    "dismiss": "रिमाइंडर हटाएं",
+    "enable": "सक्षम करें",
+    "enabled": "सक्षम"
   },
   "sync": {
     "synced": "समन्वयित",
@@ -457,6 +481,10 @@
     "startUsing": "Sanchay उपयोग करना शुरू करें",
     "defaultAccountName": "मुख्य बैंक",
     "cashAccountName": "नकद",
+    "bankAccountName": "बैंक",
+    "getStarted": "शुरू करें",
+    "singleScreenDesc": "अपनी मुख्य मुद्रा चुनें और तुरंत खर्च दर्ज करना शुरू करें।",
+    "starterAccountsTitle": "शुरुआती खाते तैयार हैं (कभी भी बदलें):",
     "walletAccountName": "UPI वॉलेट",
     "ukFlagLabel": "UK ध्वज",
     "indiaFlagLabel": "भारत ध्वज"
@@ -539,7 +567,11 @@
     "modeAddMoney": "+ जोड़ें",
     "modeDeductMoney": "- घटाएं",
     "modeSetActual": "शेष सेट करें",
-    "allAccounts": "सभी खाते"
+    "allAccounts": "सभी खाते",
+    "deleteTitle": "खाता हटाएं",
+    "groupCashBanks": "नकद और बैंक",
+    "groupCardsPayLater": "कार्ड और क्रेडिट",
+    "groupOther": "अन्य"
   },
   "settings": {
     "title": "सेटिंग्स",
@@ -647,7 +679,48 @@
     "exportCenterDesc": "CSV, Excel (.xlsx), PDF, या TSV डाउनलोड करें",
     "importDataDesc": "CSV, Money Manager (.mmbak), SQLite, या बैकअप",
     "importDataTitle": "डेटा आयात करें",
-    "passphrase": "पासफ़्रेज़ (न्यूनतम 8 अक्षर)"
+    "passphrase": "पासफ़्रेज़ (न्यूनतम 8 अक्षर)",
+    "advancedDesc": "लेखांकन चक्र, श्रेणियाँ, इनपुट सुविधा और सिंक निदान",
+    "advancedSection": "उन्नत कॉन्फ़िगरेशन",
+    "advancedTab": "उन्नत",
+    "autocompleteHelper": "अक्सर आने वाले प्राप्तकर्ताओं और मेल खाने वाली श्रेणियों का स्थानीय सुझाव दें",
+    "backupDownloaded": "बैकअप डाउनलोड हो गया",
+    "backupReminderDesc": "ऑफ़लाइन JSON या एन्क्रिप्टेड बैकअप डाउनलोड करने की याद दिलाएं।",
+    "backupReminderTitle": "नियमित बैकअप रिमाइंडर",
+    "basicDesc": "दैनिक रूप-रंग, मुद्रा, प्रारंभिक स्क्रीन और त्वरित लॉक नियंत्रण",
+    "basicSection": "बुनियादी प्राथमिकताएं",
+    "basicTab": "बुनियादी",
+    "currentPinLabel": "वर्तमान पिन",
+    "dailyReminderTitle": "दैनिक खर्च रिमाइंडर",
+    "dailyReminderPushDesc": "यदि आज कोई लेन-देन दर्ज नहीं हुआ है तो पुश सूचना (या ऐप में रिमाइंडर बैनर) भेजें।",
+    "dailyReminderFallbackDesc": "जब आज कोई लेन-देन दर्ज न हो तो ऐप में एक हल्का रिमाइंडर बैनर दिखाएं।",
+    "enterPinToAutoLock": "ऑटो-लॉक समय बदलने के लिए अपना वर्तमान पिन दर्ज करें।",
+    "enterPinToRemove": "पिन लॉक हटाने के लिए अपना वर्तमान पिन दर्ज करें।",
+    "every30Days": "हर 30 दिन में",
+    "every7Days": "हर 7 दिन में",
+    "inputOrderHelper": "तय करता है कि लेन-देन दर्ज करते समय पहले किस फ़ील्ड पर फ़ोकस हो",
+    "lastBackup": "अंतिम बैकअप",
+    "noBackupYet": "अभी तक कोई स्थानीय बैकअप डाउनलोड नहीं हुआ",
+    "openDiagnostics": "निदान खोलें",
+    "pinRemoved": "पिन लॉक हटा दिया गया",
+    "pushFallbackNotice": "ब्राउज़र पुश अवरुद्ध या असमर्थित है; इसके बजाय शाम को ऐप में रिमाइंडर बैनर दिखेगा।",
+    "pushPermission": "ब्राउज़र पुश स्थिति",
+    "reminderOff": "बंद",
+    "reminderTimeLabel": "पसंदीदा रिमाइंडर समय (स्थानीय)",
+    "removePinAction": "लॉक हटाएं",
+    "removePinConfirm": "क्या आप वाकई पिन लॉक हटाना चाहते हैं?",
+    "removePinTitle": "पिन लॉक हटाएं",
+    "searchPlaceholder": "सेटिंग्स खोजें (जैसे मुद्रा, पिन, सिंक, बैकअप)...",
+    "showDescHelper": "प्राप्तकर्ता के नाम के ठीक नीचे लेन-देन के नोट्स दिखाएं",
+    "signOutAllConfirm": "क्या आप सभी सक्रिय डिवाइस और सत्रों से साइन आउट करना चाहते हैं?",
+    "signOutAnyway": "फिर भी साइन आउट करें",
+    "startScreenHelper": "संचय खोलते ही सबसे पहले दिखने वाली स्क्रीन",
+    "syncDiagnosticsDesc": "कतारबद्ध स्थानीय परिवर्तन, विफल प्रयास और सिंक स्थिति देखें",
+    "syncDiagnosticsTitle": "सिंक निदान",
+    "timeInputHelper": "तय करें कि लेन-देन का समय दर्ज और प्रदर्शित किया जाए या नहीं",
+    "typeDeleteLabel": "DELETE टाइप करें",
+    "unsyncedChangesTitle": "असिंक किए गए परिवर्तन",
+    "verifyCurrentPin": "वर्तमान पिन सत्यापित करें"
   },
   "errors": {
     "required": "यह फ़ील्ड आवश्यक है",
@@ -691,7 +764,13 @@
     "last30Days": "पिछले 30 दिन",
     "net": "शुद्ध",
     "saved": "बचत",
-    "weekdaySpend": "सप्ताह के दिन के अनुसार खर्च"
+    "weekdaySpend": "सप्ताह के दिन के अनुसार खर्च",
+    "descriptionReportTitle": "विवरण और नोट्स",
+    "descriptionTab": "विवरण",
+    "noDescriptionData": "कोई मेल खाता लेन-देन नहीं",
+    "noDescriptionDataDesc": "यहाँ विश्लेषण करने के लिए इस अवधि में नोट्स या प्राप्तकर्ता के साथ लेन-देन दर्ज करें।",
+    "totalExpenses": "कुल खर्च",
+    "uniqueDescriptions": "विशिष्ट विवरण / व्यापारी"
   },
   "help": {
     "title": "सहायता और मार्गदर्शिका"
@@ -706,7 +785,8 @@
     "targetDate": "लक्ष्य तिथि (वैकल्पिक)",
     "sinkingFundMonthly": "सिंकिंग फ़ंड",
     "targetOverdue": "लक्ष्य तिथि बीत चुकी है",
-    "monthsLeft": "{{count}} महीने शेष"
+    "monthsLeft": "{{count}} महीने शेष",
+    "deleteTitle": "लक्ष्य हटाएं"
   },
   "loans": {
     "payoffSimulator": "ऋण भुगतान सिम्युलेटर (स्नोबॉल बनाम एवलांच)",
@@ -730,7 +810,8 @@
     "decryptFailed": "गलत पासफ़्रेज़ या दूषित एन्क्रिप्टेड बैकअप फ़ाइल।",
     "encryptedRestored": "एन्क्रिप्टेड बैकअप से {{count}} रिकॉर्ड पुनर्स्थापित किए गए",
     "encryptedRestoreComplete": "एन्क्रिप्टेड बैकअप पुनर्स्थापित",
-    "fallbackBlankAccount": "फ़ॉलबैक खाता"
+    "fallbackBlankAccount": "फ़ॉलबैक खाता",
+    "purgeTitle": "आयातित लेन-देन हटाएं"
   },
   "categories": {
     "manageTitle": "श्रेणियाँ प्रबंधित करें",
@@ -788,5 +869,16 @@
     "thisYear": "इस वर्ष",
     "title": "डेटा निर्यात",
     "xlsxTitle": "Excel कार्यपुस्तिका (.xlsx)"
+  },
+  "bills": {
+    "deleteTitle": "आवर्ती नियम हटाएं",
+    "deleteConfirm": "क्या आप इस आवर्ती नियम को हटाना चाहते हैं?"
+  },
+  "reminders": {
+    "backupOverdueTitle": "नियमित बैकअप का समय हो गया",
+    "backupOverdueDesc": "अतिरिक्त सुरक्षा के लिए स्थानीय JSON या एन्क्रिप्टेड (.sanchay.enc) बैकअप सहेजें।",
+    "backUpNow": "अभी बैकअप लें",
+    "logTodayTitle": "आज के खर्च दर्ज करें",
+    "logTodayDesc": "आज अभी तक कोई लेन-देन दर्ज नहीं हुआ है।"
   }
 }

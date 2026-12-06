@@ -10,7 +10,7 @@ import {
 } from 'lucide-react'
 import { useAuthStore } from '../stores/authStore'
 import { EditProfileModal } from './EditProfileModal'
-import { Avatar, Badge } from '../../../ui'
+import { Avatar, Badge, confirmDialog } from '../../../ui'
 import { cn } from '../../../lib/cn'
 
 export function UserProfileMenu() {
@@ -68,9 +68,12 @@ export function UserProfileMenu() {
     setIsOpen(false)
     const result = await signOut()
     if (!result.ok) {
-      const proceed = window.confirm(
-        `${result.pending} change(s) have not synced yet. Signing out now will permanently discard them. Sign out anyway?`,
-      )
+      const proceed = await confirmDialog({
+        title: t('settings.unsyncedChangesTitle', 'Unsynced changes'),
+        message: `${result.pending} change(s) have not synced yet. Signing out now will permanently discard them. Sign out anyway?`,
+        confirmLabel: t('settings.signOutAnyway', 'Sign out anyway'),
+        variant: 'danger',
+      })
       if (!proceed) return
       await signOut({ discardUnsynced: true })
     }

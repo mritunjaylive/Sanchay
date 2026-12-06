@@ -70,9 +70,11 @@ test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
     await page.getByRole('button', { name: 'Select', exact: true }).click()
     await page.getByRole('button', { name: /selected/i }).click()
 
-    // Bulk delete asks for window.confirm(); Playwright dismisses dialogs by default
-    page.once('dialog', (dialog) => void dialog.accept())
+    // Bulk delete opens custom ConfirmDialog modal
     await page.getByRole('button', { name: 'Delete', exact: true }).click()
+    const confirmDialog = page.getByRole('dialog')
+    await expect(confirmDialog).toBeVisible()
+    await confirmDialog.getByRole('button', { name: /^delete$/i }).click()
 
     // Undo snackbar appears, and the row is gone
     const undoBtn = page.getByRole('button', { name: /undo/i })

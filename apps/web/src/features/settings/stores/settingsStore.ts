@@ -6,6 +6,7 @@ export type Accent = 'teal' | 'blue' | 'violet' | 'rose' | 'amber' | 'emerald' |
 export type StartScreen = 'home' | 'daily' | 'calendar'
 export type InputOrder = 'amount_first' | 'category_first'
 export type TimeInputMode = 'input_only_desc' | 'always_show' | 'off'
+export type BackupReminderDays = 0 | 7 | 30
 
 export const DEFAULT_CUSTOM_ACCENT = '#0F766E'
 
@@ -26,6 +27,11 @@ interface SettingsState {
   timeInputMode: TimeInputMode
   subcategoriesEnabled: boolean
 
+  // Reminders
+  backupReminderDays: BackupReminderDays
+  dailyReminderEnabled: boolean
+  dailyReminderTime: string
+
   setTheme: (theme: Theme) => void
   setAccent: (accent: Accent) => void
   setCustomAccentColor: (hex: string) => void
@@ -39,6 +45,9 @@ interface SettingsState {
   setAutocompleteEnabled: (enabled: boolean) => void
   setTimeInputMode: (mode: TimeInputMode) => void
   setSubcategoriesEnabled: (enabled: boolean) => void
+  setBackupReminderDays: (days: BackupReminderDays) => void
+  setDailyReminderEnabled: (enabled: boolean) => void
+  setDailyReminderTime: (time: string) => void
 }
 
 function normalizeHex(hex: string): string {
@@ -59,12 +68,15 @@ export const useSettingsStore = create<SettingsState>()(
       baseCurrency: 'INR',
       hideBalances: false,
       sidebarCollapsed: false,
-      startScreen: 'home',
+      startScreen: 'daily',
       inputOrder: 'amount_first',
       showDescriptionInList: true,
       autocompleteEnabled: true,
       timeInputMode: 'input_only_desc',
       subcategoriesEnabled: true,
+      backupReminderDays: 7,
+      dailyReminderEnabled: false,
+      dailyReminderTime: '21:00',
 
       setTheme: (theme) => set({ theme }),
       setAccent: (accent) => set({ accent }),
@@ -83,6 +95,9 @@ export const useSettingsStore = create<SettingsState>()(
       setAutocompleteEnabled: (autocompleteEnabled) => set({ autocompleteEnabled }),
       setTimeInputMode: (timeInputMode) => set({ timeInputMode }),
       setSubcategoriesEnabled: (subcategoriesEnabled) => set({ subcategoriesEnabled }),
+      setBackupReminderDays: (backupReminderDays) => set({ backupReminderDays }),
+      setDailyReminderEnabled: (dailyReminderEnabled) => set({ dailyReminderEnabled }),
+      setDailyReminderTime: (dailyReminderTime) => set({ dailyReminderTime }),
     }),
     {
       name: 'sanchay-settings',
@@ -101,6 +116,9 @@ export const useSettingsStore = create<SettingsState>()(
         autocompleteEnabled: state.autocompleteEnabled,
         timeInputMode: state.timeInputMode,
         subcategoriesEnabled: state.subcategoriesEnabled,
+        backupReminderDays: state.backupReminderDays,
+        dailyReminderEnabled: state.dailyReminderEnabled,
+        dailyReminderTime: state.dailyReminderTime,
       }),
     },
   ),

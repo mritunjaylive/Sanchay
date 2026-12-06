@@ -1,12 +1,19 @@
-import { useEffect } from 'react'
+import React, { Suspense, useEffect } from 'react'
 import { AppRouter } from './router'
 import { ThemeProvider } from './ThemeProvider'
 import { useAuthStore } from '../features/auth/stores/authStore'
 import { useAppLock } from '../features/auth/hooks/useAppLock'
-import { AppLockModal } from '../features/auth/components/AppLockModal'
 import { useRecurringScheduler } from '../features/bills'
 import { PWAUpdateToast } from '../ui/PWAUpdateToast'
 import { ToastContainer } from '../ui/Toast'
+import { useConfirmStore } from '../ui/confirmStore'
+
+const ConfirmHost = React.lazy(() =>
+  import('../ui/ConfirmDialog').then((m) => ({ default: m.ConfirmHost })),
+)
+const AppLockModal = React.lazy(() =>
+  import('../features/auth/components/AppLockModal').then((m) => ({ default: m.AppLockModal })),
+)
 
 export default function App() {
   const initialize = useAuthStore((s) => s.initialize)
@@ -19,6 +26,8 @@ export default function App() {
     verifyBiometricAndUnlock,
   } = useAppLock()
   useRecurringScheduler()
+
+  const hasPendingConfirm = useConfirmStore((s) => s.queue.length > 0)
 
   useEffect(() => {
     void initialize()
@@ -40,16 +49,21 @@ export default function App() {
       )}
       <PWAUpdateToast />
       <ToastContainer />
+      {hasPendingConfirm && (
+        <Suspense fallback={null}>
+          <ConfirmHost />
+        </Suspense>
+      )}
       {hasPin && (
-        <AppLockModal
-          isOpen={isLocked}
-          onUnlock={verifyAndUnlock}
-          hasBiometric={hasBiometric}
-          onBiometricUnlock={verifyBiometricAndUnlock}
-        />
+        <Suspense fallback={null}>
+          <AppLockModal
+            isOpen={isLocked}
+            onUnlock={verifyAndUnlock}
+            hasBiometric={hasBiometric}
+            onBiometricUnlock={verifyBiometricAndUnlock}
+          />
+        </Suspense>
       )}
     </ThemeProvider>
   )
 }
-
-

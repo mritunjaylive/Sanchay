@@ -1,0 +1,243 @@
+import React from 'react'
+import { useTranslation } from 'react-i18next'
+import {
+  Landmark,
+  Banknote,
+  Smartphone,
+  CreditCard as CreditCardIcon,
+  Building,
+  PiggyBank,
+  EyeOff,
+  Archive,
+} from 'lucide-react'
+import { Card, Amount } from '../../../ui'
+import { accountBalance } from '../../../domain/balance'
+import { getCreditCardSummary } from '../../../domain/creditCards'
+import { formatMoney } from '../../../lib/money'
+import { cn } from '../../../lib/cn'
+import type { Account, AccountKind, Transaction } from '@sanchay/shared'
+
+export interface AccountLedgerGroup {
+  id: string
+  title: string
+  isLiability?: boolean | undefined
+  isCreditTwoCol?: boolean | undefined
+  items: Account[]
+  subtotalBase: number
+}
+
+interface AccountGroupSectionProps {
+  group: AccountLedgerGroup
+  transactions: Transaction[] | undefined
+  baseCurrency: string
+  locale: string
+  onSelectAccount: (accountId: string) => void
+}
+
+function renderKindIcon(kind: AccountKind) {
+  switch (kind) {
+    case 'bank':
+      return <Landmark size={14} />
+    case 'cash':
+      return <Banknote size={14} />
+    case 'wallet':
+      return <Smartphone size={14} />
+    case 'savings':
+      return <PiggyBank size={14} />
+    case 'credit_card':
+    case 'pay_later':
+      return <CreditCardIcon size={14} />
+    case 'loan':
+      return <Building size={14} />
+    default:
+      return <Landmark size={14} />
+  }
+}
+
+export const AccountGroupSection: React.FC<AccountGroupSectionProps> = ({
+  group,
+  transactions,
+  baseCurrency,
+  locale,
+  onSelectAccount,
+}) => {
+  const { t } = useTranslation()
+
+  const handleKeyDown = (e: React.KeyboardEvent, accountId: string) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      onSelectAccount(accountId)
+    }
+  }
+
+  return (
+    <Card className="p-0 overflow-hidden">
+      <div className="flex items-center justify-between bg-surface-elevated px-3.5 py-2 border-b border-border/60">
+        <span className="text-xs font-semibold text-text">{group.title}</span>
+        <Amount
+          minor={group.subtotalBase}
+          currency={baseCurrency}
+          tone="neutral"
+          showSign={false}
+          className={cn(
+            'text-xs font-bold tabular-nums',
+            group.isLiability ? 'text-rose-500' : 'text-blue-500',
+          )}
+        />
+      </div>
+
+      {group.isCreditTwoCol && (
+        <div className="grid grid-cols-[minmax(0,1fr)_90px_90px] sm:grid-cols-[minmax(0,1fr)_116px_116px] items-center gap-2 px-3.5 py-1.5 border-b border-border/40 bg-surface-overlay/40 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+          <span>{group.title}</span>
+          <span className="text-right">{t('accounts.balancePayable', 'Balance Payable')}</span>
+          <span className="text-right">{t('accounts.outstBalance', 'Outst. Balance')}</span>
+        </div>
+      )}
+
+      <div className="divide-y divide-border/40">
+        {group.items.map((account) => {
+          const currentBalance = transactions
+            ? accountBalance(account, transactions)
+            : account.openingBalanceMinor
+
+          if (group.isCreditTwoCol) {
+            const summary = transactions ? getCreditCardSummary(account, transactions) : null
+            const creditLimit = account.creditLimitMinor ?? 0
+            const utilization = summary?.utilizationPercent ?? 0
+            const owedMinor =
+              summary?.owedMinor ?? (currentBalance < 0 ? Math.abs(currentBalance) : 0)
+            const billedDueMinor = summary?.statementAmountDueMinor ?? owedMinor
+
+            return (
+              <div
+                key={account.id}
+                onClick={() => onSelectAccount(account.id)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => handleKeyDown(e, account.id)}
+                className="cursor-pointer px-3.5 py-2.5 hover:bg-surface-overlay/70 transition-colors space-y-1.5"
+              >
+                <div className="grid grid-cols-[minmax(0,1fr)_90px_90px] sm:grid-cols-[minmax(0,1fr)_116px_116px] items-center gap-2">
+                  <div className="min-w-0 flex items-center gap-2">
+                    <div className="w-7 h-7 rounded-md bg-surface-overlay border border-border/70 text-text flex items-center justify-center shrink-0">
+                      <CreditCardIcon size={14} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-semibold text-sm text-text truncate">{account.name}</span>
+                        {account.excludeFromNetWorth && (
+                          <EyeOff size={11} className="text-text-muted shrink-0" />
+                        )}
+                        {account.archivedAt && (
+                          <Archive size={11} className="text-text-muted shrink-0" />
+                        )}
+                      </div>
+                      {summary?.paymentDueDate && (
+                        <span className="text-[10px] text-text-muted block">
+                          {t('accounts.dueLabel', 'Due')}: {summary.paymentDueDate}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="text-right tabular-nums">
+                    {billedDueMinor > 0 ? (
+                      <Amount
+                        minor={billedDueMinor}
+                        currency={account.currency}
+                        tone="neutral"
+                        size="sm"
+                        showSign={false}
+                        className="font-bold text-rose-500"
+                      />
+                    ) : (
+                      <span className="text-sm text-text-muted">-</span>
+                    )}
+                  </div>
+
+                  <div className="text-right tabular-nums">
+                    <Amount
+                      minor={owedMinor}
+                      currency={account.currency}
+                      tone="neutral"
+                      size="sm"
+                      showSign={false}
+                      className="font-bold text-text"
+                    />
+                  </div>
+                </div>
+
+                {creditLimit > 0 && (
+                  <div className="pl-9 flex items-center gap-2">
+                    <div className="flex-1 h-1 bg-surface-overlay rounded-full overflow-hidden">
+                      <div
+                        className={cn(
+                          'h-full rounded-full',
+                          utilization > 80
+                            ? 'bg-danger'
+                            : utilization > 50
+                              ? 'bg-amber-400'
+                              : 'bg-success',
+                        )}
+                        style={{ width: `${Math.min(100, utilization)}%` }}
+                      />
+                    </div>
+                    <span className="text-[10px] text-text-muted tabular-nums shrink-0">
+                      {t('accounts.limitLabel', 'Limit')}:{' '}
+                      {formatMoney(creditLimit, account.currency, locale)}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )
+          }
+
+          return (
+            <div
+              key={account.id}
+              onClick={() => onSelectAccount(account.id)}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => handleKeyDown(e, account.id)}
+              className="cursor-pointer px-3.5 py-2.5 hover:bg-surface-overlay/70 transition-colors flex items-center justify-between gap-3"
+            >
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                <div className="w-7 h-7 rounded-md bg-surface-overlay border border-border/70 text-text flex items-center justify-center shrink-0">
+                  {renderKindIcon(account.kind as AccountKind)}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-semibold text-sm text-text truncate">{account.name}</span>
+                    {account.currency !== baseCurrency && (
+                      <span className="text-[10px] font-mono uppercase px-1 rounded bg-surface-overlay text-text-muted">
+                        {account.currency}
+                      </span>
+                    )}
+                    {account.excludeFromNetWorth && (
+                      <EyeOff size={11} className="text-text-muted shrink-0" />
+                    )}
+                    {account.archivedAt && (
+                      <Archive size={11} className="text-text-muted shrink-0" />
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <Amount
+                minor={currentBalance}
+                currency={account.currency}
+                tone={currentBalance < 0 ? 'danger' : 'neutral'}
+                size="sm"
+                showSign={currentBalance < 0}
+                className={cn(
+                  'font-bold shrink-0 tabular-nums',
+                  currentBalance < 0 ? 'text-danger' : 'text-text',
+                )}
+              />
+            </div>
+          )
+        })}
+      </div>
+    </Card>
+  )
+}

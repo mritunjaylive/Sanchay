@@ -15,6 +15,7 @@ export interface TransactionBookmark {
 
 const BOOKMARKS_KEY = 'sanchay_tx_bookmarks_v1'
 const LAST_ACCOUNT_KEY_PREFIX = 'sanchay_last_account_v1_'
+const LAST_CATEGORY_KEY_PREFIX = 'sanchay_last_category_v1_'
 
 export function loadBookmarks(userId?: string): TransactionBookmark[] {
   try {
@@ -79,6 +80,32 @@ export function setLastUsedAccountId(
   try {
     const key = `${LAST_ACCOUNT_KEY_PREFIX}${userId ?? 'anon'}_${type}`
     localStorage.setItem(key, accountId)
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function getLastUsedCategoryId(
+  type: 'income' | 'expense' | 'transfer',
+  userId?: string,
+): string | null {
+  try {
+    const key = `${LAST_CATEGORY_KEY_PREFIX}${userId ?? 'anon'}_${type}`
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+export function setLastUsedCategoryId(
+  type: 'income' | 'expense' | 'transfer',
+  categoryId: string,
+  userId?: string,
+): void {
+  if (!categoryId) return
+  try {
+    const key = `${LAST_CATEGORY_KEY_PREFIX}${userId ?? 'anon'}_${type}`
+    localStorage.setItem(key, categoryId)
   } catch {
     // Ignore storage quota errors
   }

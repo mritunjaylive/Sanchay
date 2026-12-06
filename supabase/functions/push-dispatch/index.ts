@@ -9,7 +9,7 @@ const corsHeaders = {
 
 interface Reminder {
   userId: string
-  kind: 'bill_reminder' | 'loan_reminder'
+  kind: 'bill_reminder' | 'loan_reminder' | 'daily_reminder'
   title: string
   body: string
   url: string
@@ -124,7 +124,8 @@ serve(async (req) => {
   const supabase = createClient(supabaseUrl, supabaseServiceKey)
 
   try {
-    const today = new Date().toISOString().split('T')[0]!
+    const now = new Date()
+    const today = now.toISOString().split('T')[0]!
     const reminders: Reminder[] = []
 
     // 1. Upcoming recurring bills (active rules only)
@@ -191,7 +192,41 @@ serve(async (req) => {
       })
     }
 
-    // 3. Insert in-app notifications (once per dedupe key, never again after the user dismissed it)
+    // 3. Daily expense logging reminders for subscribed users whose configured local time has passed with 0 entries today
+    const { data: pushSubs } = await supabase.from('push_subscriptions').select('user_id')
+    const subscribedUserIds = [...new Set((pushSubs ?? []).map((s) => s.user_id as string))]
+    for (const subUserId of subscribedUserIds) {
+      const { data: userRes } = await supabase.auth.admin.getUserById(subUserId)
+      const meta = (userRes?.user?.user_metadata ?? {}) as Record<string, unknown>
+      if (meta.daily_reminder_enabled !== true) continue
+
+      const tzOffsetMin = typeof meta.daily_reminder_tz_offset_min === 'number' ? meta.daily_reminder_tz_offset_min : 0
+      const targetTime = typeof meta.daily_reminder_time === 'string' ? meta.daily_reminder_time : '21:00'
+      const localDate = new Date(now.getTime() + tzOffsetMin * 60_000)
+      const localToday = localDate.toISOString().slice(0, 10)
+      const localHHmm = `${pad(localDate.getUTCHours())}:${pad(localDate.getUTCMinutes())}`
+      if (localHHmm < targetTime) continue
+
+      const { count } = await supabase
+        .from('transactions')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', subUserId)
+        .eq('occurred_on', localToday)
+        .is('deleted_at', null)
+
+      if ((count ?? 0) === 0) {
+        reminders.push({
+          userId: subUserId,
+          kind: 'daily_reminder',
+          title: "Log today's expenses",
+          body: "You haven't recorded any expenses today. Tap to add one.",
+          url: '/transactions/new?type=expense',
+          dedupeKey: `daily-${subUserId}-${localToday}`,
+        })
+      }
+    }
+
+    // 4. Insert in-app notifications (once per dedupe key, never again after the user dismissed it)
     let createdCount = 0
     const nowIso = new Date().toISOString()
     for (const item of reminders) {

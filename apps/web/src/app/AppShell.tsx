@@ -38,9 +38,11 @@ import { useSettingsStore } from '../features/settings/stores/settingsStore'
 import { cn } from '../lib/cn'
 import { useBackExitGuard } from '../ui/useBackExitGuard'
 import { useBackClose } from '../ui/useBackClose'
+import { shouldTriggerQuickAddShortcut } from '../ui/keyboardShortcuts'
 import { lightTap } from '../lib/haptics'
 
-const PRIMARY_TABS = ['/', '/reports/summary', '/budgets', '/accounts'] as const
+const PRIMARY_TABS_DAILY = ['/', '/reports/summary', '/budgets', '/accounts'] as const
+const PRIMARY_TABS_HOME = ['/transactions', '/reports/summary', '/budgets', '/accounts'] as const
 
 function hasHorizontalScrollableAncestor(target: HTMLElement | null, boundary: HTMLElement | null): boolean {
   let el: HTMLElement | null = target
@@ -62,7 +64,8 @@ export function AppShell() {
   const location = useLocation()
   const matches = useMatches()
   const navigate = useNavigate()
-  const { hideBalances, setHideBalances, theme, setTheme } = useSettingsStore()
+  const { hideBalances, setHideBalances, theme, setTheme, startScreen } = useSettingsStore()
+  const primaryTabs = startScreen === 'daily' ? PRIMARY_TABS_DAILY : PRIMARY_TABS_HOME
 
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
   const [isCmdOpen, setIsCmdOpen] = useState(false)
@@ -90,23 +93,10 @@ export function AppShell() {
       } else if (e.key === 'Escape' && isDrawerOpen) {
         setIsDrawerOpen(false)
       } else if (
-        (e.key === 'n' || e.key === 'N') &&
-        !e.metaKey &&
-        !e.ctrlKey &&
-        !e.altKey &&
         !isCmdOpen &&
-        !isDrawerOpen
+        !isDrawerOpen &&
+        shouldTriggerQuickAddShortcut(e)
       ) {
-        const target = e.target as HTMLElement | null
-        const tag = target?.tagName
-        if (
-          tag === 'INPUT' ||
-          tag === 'TEXTAREA' ||
-          tag === 'SELECT' ||
-          target?.isContentEditable
-        ) {
-          return
-        }
         e.preventDefault()
         if (window.innerWidth >= 768) {
           setIsQuickAddOpen(true)
@@ -127,9 +117,7 @@ export function AppShell() {
     (m) => (m.handle as { hideTabBar?: boolean } | undefined)?.hideTabBar === true,
   )
 
-  const currentTabIndex = PRIMARY_TABS.indexOf(
-    location.pathname as (typeof PRIMARY_TABS)[number],
-  )
+  const currentTabIndex = (primaryTabs as readonly string[]).indexOf(location.pathname)
 
   const handleMainTouchStart = (e: React.TouchEvent<HTMLElement>) => {
     if (currentTabIndex === -1 || hideTabBar || isDrawerOpen || isCmdOpen || e.touches.length !== 1) {
@@ -163,7 +151,7 @@ export function AppShell() {
     if (Math.abs(dx) < 64 || Math.abs(dx) <= Math.abs(dy) * 1.6) return
 
     const nextIndex = dx < 0 ? currentTabIndex + 1 : currentTabIndex - 1
-    const nextPath = PRIMARY_TABS[nextIndex]
+    const nextPath = primaryTabs[nextIndex]
     if (nextPath) {
       lightTap()
       navigate(nextPath, { replace: true })
@@ -171,7 +159,11 @@ export function AppShell() {
   }
 
   const pathname = location.pathname
-  const isActivityActive = pathname.startsWith('/transactions') || pathname === '/calendar'
+  const isHomeRoute = pathname === '/home' || (pathname === '/' && startScreen === 'home')
+  const isActivityActive =
+    (pathname === '/' && startScreen !== 'home') ||
+    pathname.startsWith('/transactions') ||
+    pathname === '/calendar'
   const isPlanActive =
     pathname.startsWith('/budgets') ||
     pathname.startsWith('/bills') ||
@@ -302,11 +294,16 @@ export function AppShell() {
           className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-border bg-surface-elevated/95 backdrop-blur-md pb-safe-inset"
         >
           <div className="flex items-center justify-around h-[60px] px-1">
-            <TabBarItem to="/" icon={<Home size={19} />} label={t('nav.home', 'Home')} end />
+            <TabBarItem
+              to={startScreen === 'daily' ? '/' : '/transactions'}
+              icon={<ArrowLeftRight size={19} />}
+              label={t('nav.daily', 'Daily')}
+              forceActive={isActivityActive}
+            />
             <TabBarItem
               to="/reports/summary"
               icon={<BarChart2 size={19} />}
-              label={t('nav.insights', 'Insight')}
+              label={t('nav.stats', 'Stats')}
               forceActive={isInsightsActive}
             />
 
@@ -326,7 +323,7 @@ export function AppShell() {
             <TabBarItem
               to="/budgets"
               icon={<Target size={19} />}
-              label={t('nav.plan', 'Plan')}
+              label={t('nav.budgetLabel', 'Budget')}
               forceActive={isPlanActive}
             />
             <TabBarItem
@@ -346,6 +343,7 @@ export function AppShell() {
         theme={theme}
         onThemeChange={setTheme}
         activeFlags={{
+          home: isHomeRoute,
           activity: isActivityActive,
           plan: isPlanActive,
           insights: isInsightsActive,
@@ -381,6 +379,7 @@ interface SlideOverDrawerProps {
   theme: Theme
   onThemeChange: (theme: Theme) => void
   activeFlags: {
+    home: boolean
     activity: boolean
     plan: boolean
     insights: boolean
@@ -442,12 +441,18 @@ function SlideOverDrawer({
             <span className="px-2.5 text-[10px] font-semibold uppercase tracking-wider text-text-subtle block mb-1.5">
               {t('nav.workspace', 'Workspace')}
             </span>
-            <DrawerLink to="/" icon={<Home size={17} />} label={t('nav.home', 'Home')} onClick={onClose} end />
             <DrawerLink
               to="/transactions"
               icon={<ArrowLeftRight size={17} />}
-              label={t('nav.activity', 'Activity')}
+              label={t('nav.daily', 'Daily')}
               forceActive={activeFlags.activity}
+              onClick={onClose}
+            />
+            <DrawerLink
+              to="/home"
+              icon={<Home size={17} />}
+              label={t('nav.home', 'Home')}
+              forceActive={activeFlags.home}
               onClick={onClose}
             />
             <DrawerLink
@@ -460,7 +465,7 @@ function SlideOverDrawer({
             <DrawerLink
               to="/budgets"
               icon={<Target size={17} />}
-              label={t('nav.plan', 'Plan')}
+              label={t('nav.budgetLabel', 'Budget')}
               hint="Budgets, Bills, Goals, Loans"
               forceActive={activeFlags.plan}
               onClick={onClose}
@@ -468,7 +473,7 @@ function SlideOverDrawer({
             <DrawerLink
               to="/reports/summary"
               icon={<BarChart2 size={17} />}
-              label={t('nav.insights', 'Insights')}
+              label={t('nav.stats', 'Stats')}
               forceActive={activeFlags.insights}
               onClick={onClose}
             />

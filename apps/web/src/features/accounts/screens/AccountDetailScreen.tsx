@@ -29,6 +29,7 @@ import {
   SkeletonRow,
 } from '../../../ui'
 import { TransactionRow } from '../../transactions'
+import { confirmDialog } from '../../../ui/ConfirmDialog'
 import { cn } from '../../../lib/cn'
 import {
   CheckCircle2,
@@ -264,7 +265,13 @@ export default function AccountDetailScreen() {
   }
 
   const handleDelete = async () => {
-    if (window.confirm(t('accounts.deleteConfirm', 'Are you sure you want to delete this account?'))) {
+    const confirmed = await confirmDialog({
+      title: t('accounts.deleteTitle', 'Delete Account'),
+      message: t('accounts.deleteConfirm', 'Are you sure you want to delete this account?'),
+      confirmLabel: t('common.delete', 'Delete'),
+      variant: 'danger',
+    })
+    if (confirmed) {
       await accountRepo.delete(account.id)
       navigate('/accounts')
     }

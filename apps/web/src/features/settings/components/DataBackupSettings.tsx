@@ -1,0 +1,260 @@
+import React from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import { Bell, Clock, Database, Download, KeyRound, RefreshCw, Upload } from 'lucide-react'
+import { Badge, Button, Card, Input, Select } from '../../../ui'
+import type { BackupReminderDays } from '../stores/settingsStore'
+
+export interface DataBackupSettingsProps {
+  syncStatus: string
+  lastSyncAt: string | null
+  pendingCount: number
+  onManualSync: () => void
+  onOpenEncModal: () => void
+  isExporting: boolean
+  onFullExport: () => void
+  lastBackupAt: string | null
+  backupReminderDays: BackupReminderDays
+  setBackupReminderDays: (days: BackupReminderDays) => void
+  dailyReminderEnabled: boolean
+  dailyReminderTime: string
+  onToggleDailyReminder: (enabled: boolean) => void
+  onDailyReminderTimeChange: (time: string) => void
+  pushSupported: boolean
+  pushPermission: NotificationPermission
+  query?: string
+}
+
+function matchesQuery(q: string, keywords: string): boolean {
+  if (!q) return true
+  return keywords.toLowerCase().includes(q)
+}
+
+export function DataBackupSettings({
+  syncStatus,
+  lastSyncAt,
+  pendingCount,
+  onManualSync,
+  onOpenEncModal,
+  isExporting,
+  onFullExport,
+  lastBackupAt,
+  backupReminderDays,
+  setBackupReminderDays,
+  dailyReminderEnabled,
+  dailyReminderTime,
+  onToggleDailyReminder,
+  onDailyReminderTimeChange,
+  pushSupported,
+  pushPermission,
+  query = '',
+}: DataBackupSettingsProps) {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const q = query.trim().toLowerCase()
+
+  const showSyncBackup = matchesQuery(
+    q,
+    'sync backup json encrypted sanchay.enc export import csv xlsx pdf money manager mmbak',
+  )
+  const showBackupReminder = matchesQuery(q, 'backup reminder schedule overdue days last backup')
+  const showDailyReminder = matchesQuery(q, 'daily reminder notification push evening expense nudge time')
+
+  if (!showSyncBackup && !showBackupReminder && !showDailyReminder) return null
+
+  return (
+    <Card className="p-5 sm:p-6 space-y-5">
+      <div className="flex items-center gap-2 pb-3 border-b border-border/60">
+        <Database size={17} className="text-primary" />
+        <h2 className="text-sm sm:text-base font-bold text-text">
+          {t('settings.syncAndData', 'Cloud Sync & Data Backup')}
+        </h2>
+      </div>
+
+      {showSyncBackup && (
+        <>
+          <div className="flex items-center justify-between p-3.5 bg-surface rounded-lg border border-border text-xs">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-semibold text-text">
+                  {t('settings.syncStatus', 'Sync Status')}:
+                </span>
+                <Badge
+                  variant={
+                    syncStatus === 'synced' ? 'success' : syncStatus === 'error' ? 'danger' : 'neutral'
+                  }
+                >
+                  {syncStatus}
+                </Badge>
+              </div>
+              <p className="text-text-muted mt-1">
+                {t('settings.lastSynced', 'Last synced')}:{' '}
+                {lastSyncAt ? new Date(lastSyncAt).toLocaleTimeString() : t('settings.never', 'Never')}
+                {pendingCount > 0
+                  ? ` • ${t('settings.pendingChanges', { count: pendingCount, defaultValue: `${pendingCount} pending local changes` })}`
+                  : ''}
+              </p>
+            </div>
+
+            <Button
+              variant="outline"
+              size="sm"
+              leftIcon={<RefreshCw size={14} />}
+              onClick={onManualSync}
+              className="h-8 text-xs"
+            >
+              {t('settings.syncNow', 'Sync Now')}
+            </Button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Button
+              variant="primary"
+              className="w-full"
+              leftIcon={<KeyRound size={15} />}
+              onClick={onOpenEncModal}
+            >
+              {t('settings.exportEncrypted', 'Export Encrypted Backup (.sanchay.enc)')}
+            </Button>
+
+            <Button
+              variant="secondary"
+              className="w-full"
+              leftIcon={<Download size={15} />}
+              isLoading={isExporting}
+              onClick={onFullExport}
+            >
+              {t('settings.exportAll', 'Export All Data as JSON Backup')}
+            </Button>
+          </div>
+
+          <div className="pt-4 border-t border-border/60 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="flex items-center justify-between gap-3 p-3.5 bg-surface rounded-lg border border-border">
+              <div>
+                <span className="text-xs font-semibold text-text block">
+                  {t('settings.importDataTitle', 'Import Data')}
+                </span>
+                <span className="text-[11px] text-text-muted">
+                  {t('settings.importDataDesc', 'CSV, Money Manager (.mmbak), SQLite, or Backup')}
+                </span>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                leftIcon={<Upload size={14} />}
+                onClick={() => navigate('/import')}
+                className="h-8 text-xs shrink-0"
+              >
+                {t('common.open', 'Open')}
+              </Button>
+            </div>
+
+            <div className="flex items-center justify-between gap-3 p-3.5 bg-surface rounded-lg border border-border">
+              <div>
+                <span className="text-xs font-semibold text-text block">
+                  {t('export.title', 'Export Data')}
+                </span>
+                <span className="text-[11px] text-text-muted">
+                  {t('settings.exportCenterDesc', 'Download CSV, Excel (.xlsx), PDF, or TSV')}
+                </span>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                leftIcon={<Download size={14} />}
+                onClick={() => navigate('/export')}
+                className="h-8 text-xs shrink-0"
+              >
+                {t('common.open', 'Open')}
+              </Button>
+            </div>
+          </div>
+        </>
+      )}
+
+      {showBackupReminder && (
+        <div className="pt-4 border-t border-border/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <span className="text-xs font-semibold text-text flex items-center gap-1.5">
+              <Clock size={14} className="text-primary" />
+              {t('settings.backupReminderTitle', 'Scheduled Backup Reminder')}
+            </span>
+            <span className="text-[11px] text-text-muted block mt-0.5">
+              {t('settings.backupReminderDesc', 'Remind you to download an offline JSON or encrypted backup.')}
+              {lastBackupAt
+                ? ` • ${t('settings.lastBackup', 'Last backup')}: ${new Date(lastBackupAt).toLocaleDateString()}`
+                : ` • ${t('settings.noBackupYet', 'No local backup downloaded yet')}`}
+            </span>
+          </div>
+          <Select
+            aria-label={t('settings.backupReminderTitle', 'Scheduled Backup Reminder')}
+            value={String(backupReminderDays)}
+            onChange={(e) => setBackupReminderDays(Number(e.target.value) as BackupReminderDays)}
+            options={[
+              { value: '0', label: t('settings.reminderOff', 'Off') },
+              { value: '7', label: t('settings.every7Days', 'Every 7 days') },
+              { value: '30', label: t('settings.every30Days', 'Every 30 days') },
+            ]}
+            className="sm:w-44"
+          />
+        </div>
+      )}
+
+      {showDailyReminder && (
+        <div className="pt-4 border-t border-border/60 space-y-3">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <div>
+              <span className="text-xs font-semibold text-text flex items-center gap-1.5">
+                <Bell size={14} className="text-primary" />
+                {t('settings.dailyReminderTitle', 'Daily Expense Reminder')}
+              </span>
+              <span className="text-[11px] text-text-muted block mt-0.5">
+                {pushSupported
+                  ? t(
+                      'settings.dailyReminderPushDesc',
+                      'Send a push alert (with an in-app nudge fallback if zero transactions are logged today).',
+                    )
+                  : t(
+                      'settings.dailyReminderFallbackDesc',
+                      'Show a gentle in-app banner when no transactions have been logged today.',
+                    )}
+              </span>
+            </div>
+            <Button
+              type="button"
+              variant={dailyReminderEnabled ? 'primary' : 'outline'}
+              size="sm"
+              onClick={() => onToggleDailyReminder(!dailyReminderEnabled)}
+              className="h-8 px-3 text-xs"
+            >
+              {dailyReminderEnabled
+                ? t('common.enabled', 'Enabled')
+                : t('common.enable', 'Enable')}
+            </Button>
+          </div>
+
+          {dailyReminderEnabled && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-lg bg-surface border border-border">
+              <div className="text-xs text-text-muted">
+                <span>{t('settings.reminderTimeLabel', 'Preferred reminder time (local)')}</span>
+                {pushSupported && (
+                  <span className="block text-[11px] mt-0.5">
+                    {t('settings.pushPermission', 'Browser push status')}:{' '}
+                    <strong className="text-text capitalize">{pushPermission}</strong>
+                  </span>
+                )}
+              </div>
+              <Input
+                type="time"
+                aria-label={t('settings.reminderTimeLabel', 'Preferred reminder time (local)')}
+                value={dailyReminderTime}
+                onChange={(e) => onDailyReminderTimeChange(e.target.value)}
+                className="w-36 h-9 text-xs"
+              />
+            </div>
+          )}
+        </div>
+      )}
+    </Card>
+  )
+}

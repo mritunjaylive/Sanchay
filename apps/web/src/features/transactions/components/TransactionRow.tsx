@@ -1,13 +1,17 @@
-import React, { useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import type { Transaction, Category, Account } from '@sanchay/shared'
 import { CategoryIcon, Amount } from '../../../ui'
+import { db } from '../../../db/db'
 import { formatDayLabel } from '../../../lib/formatDayLabel'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
-import { ArrowRight, Check, Pencil, Copy, Trash2 } from 'lucide-react'
+import { ArrowRight, Check, Pencil, Copy, Trash2, Paperclip } from 'lucide-react'
 import { cn } from '../../../lib/cn'
 import { lightTap, mediumTap } from '../../../lib/haptics'
+import { getReceiptForTransaction } from '../lib/receiptAttachments'
+import { ReceiptLightboxModal } from './ReceiptLightboxModal'
 
 export interface TransactionRowProps {
   transaction: Transaction
@@ -52,9 +56,42 @@ export function TransactionRow({
   const { showDescriptionInList, timeInputMode } = useSettingsStore()
   const [swipeOffset, setSwipeOffset] = useState(0)
   const [isSwiping, setIsSwiping] = useState(false)
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null)
   const touchStartRef = useRef<{ x: number; y: number; startOffset: number } | null>(null)
   const swipeAxisRef = useRef<'horizontal' | 'vertical' | null>(null)
+  const swipeOffsetRef = useRef(0)
   const didSwipeRef = useRef(false)
+
+  const hasReceipt = useLiveQuery(
+    async () => {
+      const att = await db.attachments
+        .where('transactionId')
+        .equals(transaction.id)
+        .filter((a) => !a.deletedAt)
+        .first()
+      return Boolean(att)
+    },
+    [transaction.id],
+    false,
+  )
+
+  useEffect(() => {
+    return () => {
+      if (lightboxUrl) URL.revokeObjectURL(lightboxUrl)
+    }
+  }, [lightboxUrl])
+
+  const openReceiptLightbox = async (e: React.MouseEvent) => {
+    e.stopPropagation()
+    lightTap()
+    const res = await getReceiptForTransaction(transaction.id)
+    if (res?.blob) {
+      setLightboxUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev)
+        return URL.createObjectURL(res.blob)
+      })
+    }
+  }
 
   const isIncome = transaction.type === 'income'
   const isExpense = transaction.type === 'expense'
@@ -181,26 +218,32 @@ export function TransactionRow({
       const nextRaw = start.startOffset + dx
       const minBound = onDelete ? -RIGHT_ACTION_WIDTH - 24 : 0
       const maxBound = LEFT_ACTIONS_WIDTH + 16
-      setSwipeOffset(Math.max(minBound, Math.min(maxBound, nextRaw)))
+      const clamped = Math.max(minBound, Math.min(maxBound, nextRaw))
+      swipeOffsetRef.current = clamped
+      setSwipeOffset(clamped)
     }
   }
 
   const handleTouchEnd = () => {
     if (!touchStartRef.current) return
     const axis = swipeAxisRef.current
+    const latestOffset = swipeOffsetRef.current
     touchStartRef.current = null
     swipeAxisRef.current = null
     setIsSwiping(false)
 
     if (axis !== 'horizontal') return
 
-    if (onDelete && swipeOffset <= -(RIGHT_ACTION_WIDTH * 0.55)) {
+    if (onDelete && latestOffset <= -(RIGHT_ACTION_WIDTH * 0.55)) {
       lightTap()
+      swipeOffsetRef.current = -RIGHT_ACTION_WIDTH
       setSwipeOffset(-RIGHT_ACTION_WIDTH)
-    } else if (swipeOffset >= LEFT_ACTIONS_WIDTH * 0.45) {
+    } else if (latestOffset >= LEFT_ACTIONS_WIDTH * 0.45) {
       lightTap()
+      swipeOffsetRef.current = LEFT_ACTIONS_WIDTH
       setSwipeOffset(LEFT_ACTIONS_WIDTH)
     } else {
+      swipeOffsetRef.current = 0
       setSwipeOffset(0)
     }
   }
@@ -368,17 +411,37 @@ export function TransactionRow({
         </div>
       </div>
 
-      {/* Right Color-Coded Amount Column */}
-      <div className="text-right shrink-0">
-        <Amount
-          minor={displayAmountMinor}
-          currency={displayCurrency}
-          tone={tone}
-          showSign={true}
-          className="text-xs sm:text-sm font-bold block"
-        />
+      {/* Right Color-Coded Amount & Receipt Indicator Column */}
+      <div className="flex items-center gap-2 shrink-0">
+        {hasReceipt && (
+          <button
+            type="button"
+            onClick={(e) => void openReceiptLightbox(e)}
+            aria-label={t('transactions.viewReceipt', 'View receipt photo')}
+            title={t('transactions.viewReceipt', 'View receipt photo')}
+            className="p-1.5 rounded-lg border border-border/70 bg-surface-overlay/70 text-primary hover:bg-primary/15 transition-colors"
+          >
+            <Paperclip size={13} />
+          </button>
+        )}
+        <div className="text-right">
+          <Amount
+            minor={displayAmountMinor}
+            currency={displayCurrency}
+            tone={tone}
+            showSign={true}
+            className="text-xs sm:text-sm font-bold block"
+          />
+        </div>
       </div>
     </div>
+
+    <ReceiptLightboxModal
+      isOpen={Boolean(lightboxUrl)}
+      imageUrl={lightboxUrl}
+      title={title}
+      onClose={() => setLightboxUrl(null)}
+    />
     </div>
   )
 }

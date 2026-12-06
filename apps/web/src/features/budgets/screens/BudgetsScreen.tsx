@@ -23,6 +23,7 @@ import {
   CategoryIcon,
   EmptyState,
   SkeletonCard,
+  confirmDialog,
 } from '../../../ui'
 import {
   Plus,
@@ -197,7 +198,13 @@ export default function BudgetsScreen() {
   }
 
   const handleDelete = async (budgetId: string) => {
-    if (window.confirm(t('budgets.deleteConfirm', 'End this budget?'))) {
+    const confirmed = await confirmDialog({
+      title: t('budgets.deleteTitle', 'End Budget'),
+      message: t('budgets.deleteConfirm', 'End this budget?'),
+      confirmLabel: t('common.delete', 'Delete'),
+      variant: 'danger',
+    })
+    if (confirmed) {
       await budgetRepo.delete(budgetId)
     }
   }

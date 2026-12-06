@@ -120,4 +120,24 @@ export const pushService = {
       return false
     }
   },
+
+  async syncDailyReminderPreference(enabled: boolean, reminderTimeLocal: string): Promise<void> {
+    try {
+      const { supabase } = await import('../../../lib/supabase')
+      const {
+        data: { session },
+      } = await supabase.auth.getSession()
+      if (!session?.user?.id) return
+      const tzOffsetMinutes = -new Date().getTimezoneOffset()
+      await supabase.auth.updateUser({
+        data: {
+          daily_reminder_enabled: enabled,
+          daily_reminder_time: reminderTimeLocal,
+          daily_reminder_tz_offset_min: tzOffsetMinutes,
+        },
+      })
+    } catch {
+      // Best-effort metadata sync for scheduled push dispatch
+    }
+  },
 }

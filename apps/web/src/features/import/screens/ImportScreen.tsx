@@ -5,7 +5,7 @@ import { db } from '../../../db/db'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { formatMoney } from '../../../lib/money'
-import { Page, PageHeader, Card, CardTitle, Button, Select, Badge, Modal, Input, toast } from '../../../ui'
+import { Page, PageHeader, Card, CardTitle, Button, Select, Badge, Modal, Input, toast, confirmDialog } from '../../../ui'
 import { Upload, CheckCircle2, RotateCcw, FileText, Database as DbIcon, AlertTriangle, KeyRound } from 'lucide-react'
 import { parseMmbak, importMmbakBatch, undoImportBatch, type MmbakParseResult } from '../services/mmbakParser'
 import {
@@ -239,13 +239,13 @@ export default function ImportScreen() {
   const handlePurgeAllImported = async () => {
     const count = importedTxs?.length ?? 0
     if (count === 0) return
-    if (
-      !window.confirm(
-        `Remove all ${count} imported transactions so you can re-import cleanly? Your manually entered transactions and accounts will be kept.`,
-      )
-    ) {
-      return
-    }
+    const confirmed = await confirmDialog({
+      title: t('import.purgeTitle', 'Remove Imported Transactions'),
+      message: `Remove all ${count} imported transactions so you can re-import cleanly? Your manually entered transactions and accounts will be kept.`,
+      confirmLabel: t('common.delete', 'Remove All'),
+      variant: 'danger',
+    })
+    if (!confirmed) return
     setIsCleaningDuplicates(true)
     try {
       const removed = await purgeAllImportedTransactions()

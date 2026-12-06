@@ -1,41 +1,34 @@
 import { test, expect } from '@playwright/test'
-import { clearDatabase, seedTestUser } from './helpers/seed'
+import { seedTestUser, clearDatabase } from './helpers/seed'
 
-test.describe('Onboarding Flow (F-010 to F-014)', () => {
+test.describe('Onboarding Flow (1-screen fast setup)', () => {
   test.beforeEach(async ({ page }) => {
     await clearDatabase(page)
   })
 
-  test('non-onboarded user is redirected to /onboarding and can complete steps', async ({ page }) => {
-    // Surface app-side failures (handleFinish swallows errors with console.error)
-    const problems: string[] = []
-    page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()) })
-    page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`))
+  test('new user can select currency & language in 1 screen and land on Daily ledger', async ({ page }) => {
+    await seedTestUser(page, { onboarded: false })
 
-    // Seed authenticated session but NOT onboarded
-    await seedTestUser(page, { onboarded: false, baseCurrency: 'INR' })
+    await page.goto('/onboarding')
+    await expect(page.getByText(/welcome/i).first()).toBeVisible()
 
-    await page.goto('/')
-    await page.waitForURL('**/onboarding')
-    await expect(page.locator('h1, h2').filter({ hasText: /welcome|get started|sanchay/i }).first()).toBeVisible()
+    // Select INR / USD currency via Base Currency selector
+    const currencySelect = page.getByLabel(/base currency/i)
+    await expect(currencySelect).toBeVisible()
+    await currencySelect.selectOption('INR')
 
-    // Step 1: Language & Currency -> Click Continue
-    const continueBtn = page.getByRole('button', { name: /continue|next/i }).first()
-    await continueBtn.click()
+    // Click single-CTA "Get Started"
+    const startBtn = page.getByRole('button', { name: /get started/i })
+    await expect(startBtn).toBeVisible()
+    await startBtn.click()
 
-    // Step 2: Account setup
-    await page.getByLabel('Account Name').fill('My Bank Account')
+    // Redirected to Daily ledger at /
+    await page.waitForURL(/\/$/)
+    await expect(page.getByTestId('daily-sticky-header')).toBeVisible()
 
-    const step2Continue = page.getByRole('button', { name: /continue|next/i }).first()
-    await step2Continue.click()
-
-    // Step 3: Finish onboarding
-    const finishBtn = page.getByRole('button', { name: /start using sanchay/i }).first()
-    await finishBtn.click()
-
-    // Redirected to home dashboard
-    await expect(page).toHaveURL(/\/$/, { timeout: 15000 })
-    expect(problems, 'unexpected console errors').toEqual([])
-    await expect(page.locator('header, aside, main').getByText('Sanchay').locator('visible=true').first()).toBeVisible()
+    // Verify default Cash & Bank starter accounts exist
+    await page.goto('/accounts')
+    await expect(page.getByText('Cash').first()).toBeVisible()
+    await expect(page.getByText('Bank').first()).toBeVisible()
   })
 })

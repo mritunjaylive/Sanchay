@@ -22,6 +22,7 @@ import {
   ProgressRing,
   EmptyState,
   SkeletonCard,
+  confirmDialog,
 } from '../../../ui'
 import {
   Plus,
@@ -117,7 +118,13 @@ export default function GoalsScreen() {
   }
 
   const handleDeleteGoal = async (goalId: string) => {
-    if (window.confirm(t('goals.deleteConfirm', 'Delete this goal?'))) {
+    const confirmed = await confirmDialog({
+      title: t('goals.deleteTitle', 'Delete Goal'),
+      message: t('goals.deleteConfirm', 'Delete this goal?'),
+      confirmLabel: t('common.delete', 'Delete'),
+      variant: 'danger',
+    })
+    if (confirmed) {
       await goalRepo.delete(goalId)
     }
   }

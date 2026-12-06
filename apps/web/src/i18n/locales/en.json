@@ -29,8 +29,11 @@
     "help": "Help & Support",
     "overview": "Overview",
     "money": "Money",
-    "plan": "Plan",
-    "insights": "Insights",
+    "plan": "Budget",
+    "budgetLabel": "Budget",
+    "insights": "Stats",
+    "stats": "Stats",
+    "daily": "Daily",
     "moreFeatures": "More Features",
     "navigation": "Navigation",
     "shareTarget": "Share to Sanchay",
@@ -39,7 +42,8 @@
     "tools": "Tools",
     "workspace": "Workspace",
     "export": "Export",
-    "importData": "Import Data"
+    "importData": "Import Data",
+    "reportsDescription": "Description & Notes"
   },
   "home": {
     "goodMorning": "Good morning",
@@ -147,7 +151,7 @@
     "attachments": "Attachments",
     "repeat": "Repeat",
     "save": "Save",
-    "saveAndAddAnother": "Save & add another",
+    "saveAndAddAnother": "Save & Add Another",
     "edit": "Edit transaction",
     "delete": "Delete transaction",
     "deleteConfirm": "Delete this transaction?",
@@ -209,7 +213,7 @@
     "attachments": "Attachments",
     "repeat": "Repeat",
     "save": "Save",
-    "saveAndAddAnother": "Save & add another",
+    "saveAndAddAnother": "Save & Add Another",
     "edit": "Edit transaction",
     "delete": "Delete transaction",
     "deleted": "Transaction deleted",
@@ -257,7 +261,10 @@
     "quickType": "Quick Type Filter",
     "repInst": "Rep/Inst.",
     "repInstHint": "Repeat or Installment rule",
-    "saveAndContinue": "Save & Continue",
+    "firstExpenseTitle": "Add your first expense",
+    "firstExpenseDesc": "Tap below to log your first expense or income (e.g. ₹120 Coffee via UPI).",
+    "addFirstExpense": "Add your first expense",
+    "saveAndContinue": "Save & Add Another",
     "saveBookmark": "Bookmark current",
     "savedSuccess": "Transaction saved",
     "selectAccount": "Select an account",
@@ -271,7 +278,17 @@
     "viewDaily": "Daily",
     "viewMonthly": "Monthly",
     "viewTotal": "Total",
-    "adjustmentDirection": "Adjustment Type"
+    "adjustmentDirection": "Adjustment Type",
+    "attachReceipt": "Attach Receipt",
+    "customFxRate": "Custom FX Rate ({{from}} → {{to}})",
+    "fxRateHelper": "Leave as 1 to use automatic historical rates",
+    "jumpMonthYear": "Jump to month / year",
+    "moreOptions": "More options",
+    "moreOptionsHint": "Tags · Split · FX · Receipt · Repeat",
+    "receiptLocalOnly": "Receipt saved locally (not synced)",
+    "searchAccount": "Filter accounts…",
+    "searchCategory": "Filter categories…",
+    "viewReceipt": "View receipt photo"
   },
   "account": {
     "kinds": {
@@ -337,7 +354,8 @@
     "carriedOver": "carried from last month",
     "rollover": "Rollover",
     "deleteConfirm": "End this budget?",
-    "remainingDays": "{{days}} days left in period"
+    "remainingDays": "{{days}} days left in period",
+    "deleteTitle": "End Budget"
   },
   "common": {
     "save": "Save",
@@ -396,7 +414,13 @@
     "searchAccounts": "Search account…",
     "searchCategories": "Search category…",
     "toggle": "Toggle",
-    "export": "Export"
+    "export": "Export",
+    "confirm": "Confirm",
+    "confirmDeleteTitle": "Confirm action",
+    "confirmTitle": "Please confirm",
+    "dismiss": "Dismiss reminder",
+    "enable": "Enable",
+    "enabled": "Enabled"
   },
   "profile": {
     "editTitle": "Edit Profile",
@@ -457,6 +481,10 @@
     "startUsing": "Start Using Sanchay",
     "defaultAccountName": "Main Bank",
     "cashAccountName": "Cash",
+    "bankAccountName": "Bank",
+    "getStarted": "Get Started",
+    "singleScreenDesc": "Pick your base currency and start recording expenses immediately.",
+    "starterAccountsTitle": "Ready out of the box (customize anytime):",
     "walletAccountName": "UPI Wallet",
     "ukFlagLabel": "UK flag",
     "indiaFlagLabel": "India flag"
@@ -539,7 +567,11 @@
     "modeAddMoney": "+ Add",
     "modeDeductMoney": "- Deduct",
     "modeSetActual": "Set Balance",
-    "allAccounts": "All Accounts"
+    "allAccounts": "All Accounts",
+    "deleteTitle": "Delete Account",
+    "groupCashBanks": "Cash & Banks",
+    "groupCardsPayLater": "Cards & Credit",
+    "groupOther": "Other"
   },
   "settings": {
     "title": "Settings",
@@ -647,7 +679,48 @@
     "exportCenterDesc": "Download CSV, Excel (.xlsx), PDF, or TSV",
     "importDataDesc": "CSV, Money Manager (.mmbak), SQLite, or Backup",
     "importDataTitle": "Import Data",
-    "passphrase": "Passphrase (min 8 chars)"
+    "passphrase": "Passphrase (min 8 chars)",
+    "advancedDesc": "Accounting cycle, categories, input ergonomics, and sync diagnostics",
+    "advancedSection": "Advanced Configuration",
+    "advancedTab": "Advanced",
+    "autocompleteHelper": "Suggest frequent payees and matching categories locally",
+    "backupDownloaded": "Backup downloaded",
+    "backupReminderDesc": "Remind you to download an offline JSON or encrypted backup.",
+    "backupReminderTitle": "Scheduled Backup Reminder",
+    "basicDesc": "Everyday appearance, currency, launch screen, and quick lock controls",
+    "basicSection": "Basic Preferences",
+    "basicTab": "Basic",
+    "currentPinLabel": "Current PIN",
+    "dailyReminderTitle": "Daily Expense Reminder",
+    "dailyReminderPushDesc": "Send a push alert (with an in-app nudge fallback if zero transactions are logged today).",
+    "dailyReminderFallbackDesc": "Show a gentle in-app banner when no transactions have been logged today.",
+    "enterPinToAutoLock": "Enter your current PIN to update auto-lock timeout.",
+    "enterPinToRemove": "Enter your current PIN to remove the lock.",
+    "every30Days": "Every 30 days",
+    "every7Days": "Every 7 days",
+    "inputOrderHelper": "Controls which field focuses first when logging a transaction",
+    "lastBackup": "Last backup",
+    "noBackupYet": "No local backup downloaded yet",
+    "openDiagnostics": "Open Diagnostics",
+    "pinRemoved": "PIN lock removed",
+    "pushFallbackNotice": "Browser push blocked or unsupported; an evening in-app reminder banner will appear instead.",
+    "pushPermission": "Browser push status",
+    "reminderOff": "Off",
+    "reminderTimeLabel": "Preferred reminder time (local)",
+    "removePinAction": "Remove Lock",
+    "removePinConfirm": "Are you sure you want to remove the PIN lock?",
+    "removePinTitle": "Remove PIN Lock",
+    "searchPlaceholder": "Search settings (e.g. currency, PIN, sync, backup)...",
+    "showDescHelper": "Display transaction notes directly below payee lines",
+    "signOutAllConfirm": "Sign out from all active devices and sessions?",
+    "signOutAnyway": "Sign out anyway",
+    "startScreenHelper": "Screen shown first when you open Sanchay",
+    "syncDiagnosticsDesc": "Inspect queued local mutations, failed retries, and sync state",
+    "syncDiagnosticsTitle": "Sync Diagnostics",
+    "timeInputHelper": "Decide whether timestamps are recorded and shown",
+    "typeDeleteLabel": "Type DELETE",
+    "unsyncedChangesTitle": "Unsynced changes",
+    "verifyCurrentPin": "Verify Current PIN"
   },
   "errors": {
     "required": "This field is required",
@@ -691,7 +764,13 @@
     "last30Days": "Last 30d",
     "net": "Net",
     "saved": "Saved",
-    "weekdaySpend": "Spending by Day of Week"
+    "weekdaySpend": "Spending by Day of Week",
+    "descriptionReportTitle": "Description & Notes",
+    "descriptionTab": "Description",
+    "noDescriptionData": "No matching transactions",
+    "noDescriptionDataDesc": "Record transactions with notes or payees in this period to analyze them here.",
+    "totalExpenses": "Total Expenses",
+    "uniqueDescriptions": "unique descriptions / merchants"
   },
   "help": {
     "title": "Help & Guide"
@@ -706,7 +785,8 @@
     "targetDate": "Target Date (Optional)",
     "sinkingFundMonthly": "Sinking fund",
     "targetOverdue": "Target date passed",
-    "monthsLeft": "{{count}} months left"
+    "monthsLeft": "{{count}} months left",
+    "deleteTitle": "Delete Goal"
   },
   "loans": {
     "payoffSimulator": "Debt Payoff Simulator (Snowball vs Avalanche)",
@@ -730,7 +810,8 @@
     "decryptFailed": "Incorrect passphrase or corrupted encrypted backup file.",
     "encryptedRestored": "Restored {{count}} records from encrypted backup",
     "encryptedRestoreComplete": "Encrypted Backup Restored",
-    "fallbackBlankAccount": "Fallback Account"
+    "fallbackBlankAccount": "Fallback Account",
+    "purgeTitle": "Remove Imported Transactions"
   },
   "categories": {
     "manageTitle": "Manage Categories",
@@ -788,5 +869,16 @@
     "thisYear": "This Year",
     "title": "Export Data",
     "xlsxTitle": "Excel Workbook (.xlsx)"
+  },
+  "bills": {
+    "deleteTitle": "Delete Recurring Rule",
+    "deleteConfirm": "Delete this recurring rule?"
+  },
+  "reminders": {
+    "backupOverdueTitle": "Scheduled backup due",
+    "backupOverdueDesc": "Save a local JSON or encrypted (.sanchay.enc) snapshot for extra peace of mind.",
+    "backUpNow": "Back up now",
+    "logTodayTitle": "Log today's expenses",
+    "logTodayDesc": "No transactions recorded yet today."
   }
 }

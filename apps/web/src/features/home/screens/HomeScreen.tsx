@@ -29,6 +29,7 @@ import {
   SkeletonCard,
   PullToRefresh,
 } from '../../../ui'
+import { ReminderBanners } from '../../notifications/components/ReminderBanners'
 import { TransactionRow } from '../../transactions'
 import {
   ArrowRight,
@@ -326,6 +327,8 @@ export default function HomeScreen() {
             {monthStart} – {monthEnd}
           </span>
         </div>
+
+        <ReminderBanners />
 
         {/* Band 1: Asymmetric Financial Pulse (avoids stretching sparse KPI cards on desktop) */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4">

@@ -17,6 +17,7 @@ import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { todayLocal } from '../../../domain/dates'
 import { formatMoney } from '../../../lib/money'
 import { collectFullBackupPayload, createEncryptedBackup } from '../../../lib/backup'
+import { recordLocalBackupTimestamp } from '../../settings/lib/backupReminder'
 import {
   Page,
   PageHeader,
@@ -141,6 +142,7 @@ export default function ExportScreen() {
           `sanchay-backup-${todayStr}.json`,
           'application/json',
         )
+        await recordLocalBackupTimestamp()
         toast.success(t('export.exportedJson', 'Exported full JSON backup'))
       }
     } finally {
@@ -168,6 +170,7 @@ export default function ExportScreen() {
         `sanchay-backup-${todayStr}.sanchay.enc`,
         'application/octet-stream',
       )
+      await recordLocalBackupTimestamp()
       setIsEncModalOpen(false)
       setEncPassphrase('')
       setEncConfirmPassphrase('')

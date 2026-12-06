@@ -70,6 +70,15 @@ export interface CumulativeCashflowPoint {
   cumulativeNetMinor: number
 }
 
+export interface DescriptionBreakdownItem {
+  key: string
+  label: string
+  amountMinor: number
+  count: number
+  percentage: number
+  transactionIds: string[]
+}
+
 /**
  * Calculates high-level income, expense, net savings, and savings rate for a date range.
  */
@@ -442,4 +451,59 @@ export function calculateCumulativeCashflowSeries(
   if (fullSeries.length <= 90) return fullSeries
   const step = Math.ceil(fullSeries.length / 90)
   return fullSeries.filter((_, idx) => idx % step === 0 || idx === fullSeries.length - 1)
+}
+
+/**
+ * Groups transactions within [startDate, endDate] by normalized note / payee description text
+ * (trimmed & case-insensitive), returning total amount, count, percentage share, and matching IDs.
+ */
+export function calculateDescriptionBreakdown(
+  transactions: Transaction[],
+  startDate: string,
+  endDate: string,
+  kind: 'expense' | 'income' = 'expense',
+): DescriptionBreakdownItem[] {
+  const groups = new Map<
+    string,
+    { label: string; amountMinor: number; count: number; transactionIds: string[] }
+  >()
+  let totalMinor = 0
+
+  for (const tx of transactions) {
+    if (tx.deletedAt) continue
+    if (tx.type !== kind) continue
+    if (tx.occurredOn < startDate || tx.occurredOn > endDate) continue
+
+    const rawText = (tx.note ?? '').trim() || (tx.payee ?? '').trim()
+    const normKey = rawText.toLowerCase() || '__unspecified__'
+    const displayLabel = rawText || 'No description'
+    const amt = tx.baseAmountMinor ?? tx.amountMinor
+
+    totalMinor += amt
+
+    const existing = groups.get(normKey)
+    if (existing) {
+      existing.amountMinor += amt
+      existing.count += 1
+      existing.transactionIds.push(tx.id)
+    } else {
+      groups.set(normKey, {
+        label: displayLabel,
+        amountMinor: amt,
+        count: 1,
+        transactionIds: [tx.id],
+      })
+    }
+  }
+
+  return Array.from(groups.entries())
+    .map(([key, g]) => ({
+      key,
+      label: g.label,
+      amountMinor: g.amountMinor,
+      count: g.count,
+      percentage: totalMinor > 0 ? Math.round((g.amountMinor / totalMinor) * 1000) / 10 : 0,
+      transactionIds: g.transactionIds,
+    }))
+    .sort((a, b) => b.amountMinor - a.amountMinor)
 }

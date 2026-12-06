@@ -27,6 +27,7 @@ import {
   EmptyState,
   SkeletonCard,
   SkeletonRow,
+  confirmDialog,
 } from '../../../ui'
 import {
   Plus,
@@ -264,7 +265,13 @@ export default function BillsScreen() {
   }
 
   const handleDeleteRule = async (ruleId: string) => {
-    if (window.confirm('Delete this recurring rule?')) {
+    const confirmed = await confirmDialog({
+      title: t('bills.deleteTitle', 'Delete Recurring Rule'),
+      message: t('bills.deleteConfirm', 'Delete this recurring rule?'),
+      confirmLabel: t('common.delete', 'Delete'),
+      variant: 'danger',
+    })
+    if (confirmed) {
       await recurringRepo.deleteRule(ruleId)
     }
   }

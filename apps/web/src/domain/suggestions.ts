@@ -86,3 +86,56 @@ export function suggestCategoryForPayee(
     .slice(0, limit)
     .map(([categoryId, frequency]) => ({ categoryId, frequency }))
 }
+
+export type TimeOfDayBucket = 'morning' | 'afternoon' | 'evening' | 'night'
+
+export function getTimeOfDayBucket(occurredTime?: string | null): TimeOfDayBucket | null {
+  if (!occurredTime) return null
+  const match = occurredTime.trim().match(/^(\d{1,2}):(\d{2})/)
+  if (!match) return null
+  const hour = Number(match[1])
+  if (!Number.isFinite(hour) || hour < 0 || hour > 23) return null
+  if (hour >= 5 && hour < 12) return 'morning'
+  if (hour >= 12 && hour < 17) return 'afternoon'
+  if (hour >= 17 && hour < 22) return 'evening'
+  return 'night'
+}
+
+/**
+ * Suggests the most frequently used category for the current time-of-day window
+ * (e.g. breakfast/coffee in the morning, lunch in afternoon, dinner/groceries in evening).
+ */
+export function suggestCategoryForTimeOfDay(
+  transactions: Transaction[],
+  occurredTime: string | null | undefined,
+  validCategoryIds?: Set<string>,
+  kind: 'expense' | 'income' | 'transfer' = 'expense',
+): string | null {
+  const targetBucket = getTimeOfDayBucket(occurredTime)
+  if (!targetBucket) return null
+
+  const counts = new Map<string, { freq: number; latest: string }>()
+  for (const tx of transactions) {
+    if (tx.deletedAt || tx.type !== kind || !tx.categoryId) continue
+    if (validCategoryIds && !validCategoryIds.has(tx.categoryId)) continue
+    const bucket = getTimeOfDayBucket(tx.occurredTime)
+    if (bucket !== targetBucket) continue
+
+    const prev = counts.get(tx.categoryId)
+    const freq = (prev?.freq ?? 0) + 1
+    const latest = !prev || tx.occurredOn > prev.latest ? tx.occurredOn : prev.latest
+    counts.set(tx.categoryId, { freq, latest })
+  }
+
+  let bestId: string | null = null
+  let bestFreq = 0
+  let bestLatest = ''
+  for (const [catId, stats] of counts.entries()) {
+    if (stats.freq > bestFreq || (stats.freq === bestFreq && stats.latest > bestLatest)) {
+      bestId = catId
+      bestFreq = stats.freq
+      bestLatest = stats.latest
+    }
+  }
+  return bestId
+}

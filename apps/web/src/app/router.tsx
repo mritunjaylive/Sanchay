@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { createBrowserRouter, RouterProvider, Navigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../features/auth/stores/authStore'
+import { useSettingsStore } from '../features/settings/stores/settingsStore'
 import { AppShell } from './AppShell'
 import { AuthShell } from './AuthShell'
 import { CardSkeleton, TransactionRowSkeleton } from '../ui/Skeleton'
@@ -18,6 +19,7 @@ const LoansPage = lazy(() => import('../features/loans/screens/LoansScreen'))
 const GoalsPage = lazy(() => import('../features/goals/screens/GoalsScreen'))
 const ReportSummaryPage = lazy(() => import('../features/reports/screens/SummaryScreen'))
 const ReportCategoriesPage = lazy(() => import('../features/reports/screens/CategoriesScreen'))
+const ReportDescriptionPage = lazy(() => import('../features/reports/screens/DescriptionReportScreen'))
 const ReportTrendsPage = lazy(() => import('../features/reports/screens/TrendsScreen'))
 const ReportNetWorthPage = lazy(() => import('../features/reports/screens/NetWorthScreen'))
 const ReportBudgetPage = lazy(() => import('../features/reports/screens/BudgetReportScreen'))
@@ -130,6 +132,14 @@ function RequireNotOnboarded({ children }: { children: React.ReactNode }) {
   return <>{children}</>
 }
 
+/** Dynamic start-screen switcher at `/` (Daily Ledger default, or Home/Calendar). */
+function StartScreenIndex() {
+  const startScreen = useSettingsStore((s) => s.startScreen)
+  if (startScreen === 'home') return <HomePage />
+  if (startScreen === 'calendar') return <CalendarPage />
+  return <TransactionsPage />
+}
+
 const router = createBrowserRouter([
   // Auth routes (no shell)
   {
@@ -202,7 +212,8 @@ const router = createBrowserRouter([
       </RequireAuth>
     ),
     children: [
-      { index: true, element: <HomePage />, handle: { titleKey: 'nav.home' } },
+      { index: true, element: <StartScreenIndex />, handle: { titleKey: 'nav.daily' } },
+      { path: 'home', element: <HomePage />, handle: { titleKey: 'nav.home' } },
       { path: 'transactions', element: <TransactionsPage />, handle: { titleKey: 'nav.transactions' } },
       // P1-J: Editor routes get hideTabBar so AppShell hides the mobile tab bar
       {
@@ -223,6 +234,7 @@ const router = createBrowserRouter([
       { path: 'goals', element: <GoalsPage />, handle: { titleKey: 'nav.goals' } },
       { path: 'reports/summary', element: <ReportSummaryPage />, handle: { titleKey: 'nav.reportsSummary' } },
       { path: 'reports/categories', element: <ReportCategoriesPage />, handle: { titleKey: 'nav.reportsCategories' } },
+      { path: 'reports/description', element: <ReportDescriptionPage />, handle: { titleKey: 'nav.reportsDescription' } },
       { path: 'reports/trends', element: <ReportTrendsPage />, handle: { titleKey: 'nav.reportsTrends' } },
       { path: 'reports/net-worth', element: <ReportNetWorthPage />, handle: { titleKey: 'nav.reportsNetWorth' } },
       { path: 'reports/budget', element: <ReportBudgetPage />, handle: { titleKey: 'nav.reportsBudget' } },
