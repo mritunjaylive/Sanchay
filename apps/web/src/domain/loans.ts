@@ -321,7 +321,11 @@ export function calculateLoanPayoff(
   remainingMinor: number
   percentPaid: number
 } {
-  const baseRemainingMinor = Math.abs(accountBalance(loanAccount, transactions))
+  const rawBalanceMinor = accountBalance(loanAccount, transactions)
+  const baseRemainingMinor =
+    terms.direction === 'borrowed'
+      ? Math.max(0, -rawBalanceMinor)
+      : Math.max(0, rawBalanceMinor)
   // `accountBalance` already counts `loan_schedule` transfers before openingDate; only add non-schedule pre-opening transfers here.
   const preOpeningPrincipalPaid = transactions
     .filter(

@@ -1,6 +1,7 @@
 import { zipSync, strToU8 } from 'fflate'
 import type { Account, Category, Transaction } from '@sanchay/shared'
 import { accountBalance } from '../../../domain/balance'
+import { todayLocal } from '../../../domain/dates'
 import { formatMoney, getCurrencyExponent, minorToDecimalString } from '../../../lib/money'
 
 export interface ExportFilterOptions {
@@ -465,7 +466,7 @@ export function generatePdfBytes(
   const totalPages = pageSlices.length
   const titleText = meta.title || 'Sanchay Financial Statement'
   const rangeText = meta.rangeLabel || 'All Recorded Dates'
-  const generatedText = `Generated ${new Date().toISOString().slice(0, 10)}`
+  const generatedText = `Generated ${todayLocal()}`
 
   for (let pIdx = 0; pIdx < totalPages; pIdx++) {
     const slice = pageSlices[pIdx]!

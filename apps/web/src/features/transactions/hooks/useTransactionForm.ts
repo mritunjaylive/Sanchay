@@ -823,9 +823,12 @@ export function useTransactionForm(id: string | undefined) {
   }
 
   const handleApplyBookmark = (bm: TransactionBookmark) => {
+    const bmCurr =
+      (bm.accountId ? accounts?.find((a) => a.id === bm.accountId)?.currency : undefined) ??
+      txCurrency
     setType(bm.type)
     if (bm.amountMinor > 0) {
-      setAmountExpr(minorToDecimalString(bm.amountMinor, txCurrency))
+      setAmountExpr(minorToDecimalString(bm.amountMinor, bmCurr))
     }
     if (bm.accountId) {
       userTouchedAccountRef.current = true

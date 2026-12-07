@@ -64,12 +64,18 @@ export function TransactionRow({
 
   const hasReceipt = useLiveQuery(
     async () => {
-      const att = await db.attachments
+      const atts = await db.attachments
         .where('transactionId')
         .equals(transaction.id)
         .filter((a) => !a.deletedAt)
-        .first()
-      return Boolean(att)
+        .toArray()
+      for (const att of atts) {
+        const hasBlob =
+          (await db.pendingUploads.where('attachmentId').equals(att.id).count()) > 0
+        if (hasBlob) return true
+        if (att.storagePath && !att.storagePath.startsWith('local-only/')) return true
+      }
+      return false
     },
     [transaction.id],
     false,

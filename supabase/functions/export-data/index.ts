@@ -54,6 +54,7 @@ serve(async (req) => {
       'categories',
       'tags',
       'transactions',
+      'transaction_splits',
       'transaction_tags',
       'attachments',
       'budgets',

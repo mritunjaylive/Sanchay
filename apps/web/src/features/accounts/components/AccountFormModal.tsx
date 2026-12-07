@@ -42,8 +42,12 @@ export const AccountFormModal: React.FC<AccountFormModalProps> = ({
       setName(editingAccount.name)
       setKind(editingAccount.kind as AccountKind)
       setCurrency(editingAccount.currency)
+      const isLiability = LIABILITY_KINDS.includes(editingAccount.kind as AccountKind)
       setOpeningBalanceStr(
-        minorToDecimalString(Math.abs(editingAccount.openingBalanceMinor), editingAccount.currency),
+        minorToDecimalString(
+          isLiability ? Math.abs(editingAccount.openingBalanceMinor) : editingAccount.openingBalanceMinor,
+          editingAccount.currency,
+        ),
       )
       const billed = Math.max(0, editingAccount.openingBilledMinor ?? 0)
       const totalOpen =
@@ -54,7 +58,7 @@ export const AccountFormModal: React.FC<AccountFormModalProps> = ({
       setExcludeFromNetWorth(Boolean(editingAccount.excludeFromNetWorth))
       setCreditLimitStr(
         editingAccount.creditLimitMinor != null
-          ? String(editingAccount.creditLimitMinor / 100)
+          ? minorToDecimalString(editingAccount.creditLimitMinor, editingAccount.currency)
           : '',
       )
       setStatementDay(editingAccount.statementDay != null ? String(editingAccount.statementDay) : '')

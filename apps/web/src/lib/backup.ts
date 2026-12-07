@@ -13,6 +13,7 @@ import {
   encryptWithPassphrase,
 } from './crypto'
 import type { Table } from 'dexie'
+import type { Attachment } from '@sanchay/shared'
 import type { TableName } from '@sanchay/shared/tables'
 
 export interface SanchayBackupPayload {
@@ -46,6 +47,10 @@ export interface BackupRestoreSummary {
   totalRows: number
 }
 
+function isLocalOnlyAttachmentPath(path: unknown): boolean {
+  return String(path ?? '').startsWith('local-only/')
+}
+
 export async function collectFullBackupPayload(): Promise<SanchayBackupPayload> {
   return {
     format: 'sanchay-backup',
@@ -59,7 +64,9 @@ export async function collectFullBackupPayload(): Promise<SanchayBackupPayload> 
     transactions: (await db.transactions.toArray()) as unknown as Array<Record<string, unknown>>,
     transactionTags: (await db.transactionTags.toArray()) as unknown as Array<Record<string, unknown>>,
     transactionSplits: (await db.transactionSplits.toArray()) as unknown as Array<Record<string, unknown>>,
-    attachments: (await db.attachments.toArray()) as unknown as Array<Record<string, unknown>>,
+    attachments: (await db.attachments.toArray()).filter(
+      (a) => !isLocalOnlyAttachmentPath(a.storagePath),
+    ) as unknown as Array<Record<string, unknown>>,
     budgets: (await db.budgets.toArray()) as unknown as Array<Record<string, unknown>>,
     recurringRules: (await db.recurringRules.toArray()) as unknown as Array<Record<string, unknown>>,
     recurringOverrides: (await db.recurringOverrides.toArray()) as unknown as Array<Record<string, unknown>>,
@@ -179,7 +186,15 @@ export async function restoreBackupPayload(
         serverSeq: typeof rawRow['serverSeq'] === 'number' ? rawRow['serverSeq'] : null,
         version: typeof rawRow['version'] === 'number' ? (rawRow['version'] as number) + 1 : 1,
       }
-      await upsertWithOutbox(m.table, m.tableName, row)
+      if (m.tableName === 'attachments' && isLocalOnlyAttachmentPath(row['storagePath'])) {
+        // Local-only receipt blobs reside in db.pendingUploads; skip orphaned metadata without a local blob.
+        const hasLocalBlob =
+          (await db.pendingUploads.where('attachmentId').equals(row.id).count()) > 0
+        if (!hasLocalBlob) continue
+        await db.attachments.put(row as unknown as Attachment)
+      } else {
+        await upsertWithOutbox(m.table, m.tableName, row)
+      }
       totalRows++
     }
   }

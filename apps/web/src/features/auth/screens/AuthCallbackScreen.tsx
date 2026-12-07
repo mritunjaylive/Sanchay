@@ -62,9 +62,15 @@ export default function AuthCallbackScreen() {
           return
         }
 
+        const type = urlParams.get('type') ?? hashParams.get('type')
+
         // Clean up the URL and redirect
         history.replaceState(null, '', window.location.pathname)
-        navigate('/', { replace: true })
+        if (type === 'recovery') {
+          navigate('/auth/update-password', { replace: true })
+        } else {
+          navigate('/', { replace: true })
+        }
       } catch (e: unknown) {
         if (!cancelled) {
           setStatus('error')

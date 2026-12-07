@@ -286,5 +286,71 @@ describe('domain/loans — Loan Amortization & EMI Calculations with Bps', () =>
       expect(payoff.remainingMinor).toBe(7500000)
       expect(payoff.percentPaid).toBe(25)
     })
+
+    it('returns remainingMinor = 0 when a borrowed loan is overpaid (positive balance)', () => {
+      const overpaidLoan: Account = {
+        id: 'loan-acc-overpaid',
+        userId: 'user-1',
+        name: 'Overpaid Personal Loan',
+        kind: 'loan',
+        currency: 'INR',
+        openingBalanceMinor: -10000000,
+        openingBilledMinor: 0,
+        openingDate: '2026-01-01',
+        icon: null,
+        color: null,
+        sortOrder: 0,
+        archivedAt: null,
+        excludeFromNetWorth: false,
+        creditLimitMinor: null,
+        statementDay: null,
+        dueDay: 5,
+        note: null,
+        createdAt: '2026-01-01T00:00:00Z',
+        updatedAt: '2026-01-01T00:00:00Z',
+        deletedAt: null,
+        serverSeq: null,
+        version: 1,
+      }
+
+      const overpaymentTx: Transaction = {
+        id: 'tx-overpay',
+        userId: 'user-1',
+        type: 'transfer',
+        accountId: 'bank-1',
+        toAccountId: 'loan-acc-overpaid',
+        amountMinor: 10500000,
+        toAmountMinor: 10500000,
+        baseAmountMinor: 10500000,
+        fxRate: '1',
+        occurredOn: '2026-02-05',
+        occurredTime: null,
+        categoryId: null,
+        payee: 'Full Settlement + Refund Pending',
+        note: null,
+        paymentMethod: null,
+        recurringRuleId: null,
+        recurringOccurrenceDate: null,
+        adjustmentSign: null,
+        source: 'loan_schedule',
+        createdAt: '2026-02-05T00:00:00Z',
+        updatedAt: '2026-02-05T00:00:00Z',
+        deletedAt: null,
+        serverSeq: null,
+        version: 1,
+      }
+
+      // Raw account balance is positive (+5000.00 credit)
+      expect(accountBalance(overpaidLoan, [overpaymentTx])).toBe(500000)
+
+      const payoff = calculateLoanPayoff(
+        overpaidLoan,
+        { ...sampleTerms, accountId: 'loan-acc-overpaid' },
+        [overpaymentTx],
+      )
+      expect(payoff.remainingMinor).toBe(0)
+      expect(payoff.paidPrincipal).toBe(sampleTerms.principalMinor)
+      expect(payoff.percentPaid).toBe(100)
+    })
   })
 })

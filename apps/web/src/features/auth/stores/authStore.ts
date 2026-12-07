@@ -138,6 +138,7 @@ interface AuthState {
   signOutAll: (opts?: SignOutOptions) => Promise<SignOutResult>
   deleteAccount: () => Promise<{ error: string | null }>
   resetPassword: (email: string) => Promise<{ error: string | null }>
+  updatePassword: (newPassword: string) => Promise<{ error: string | null }>
   setProfile: (profile: Profile) => void
   updateUserProfile: (displayName: string, avatarUrl?: string | null) => Promise<{ error: string | null }>
   clearError: () => void
@@ -203,7 +204,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         }
 
         if (event === 'PASSWORD_RECOVERY') {
-          set({ session })
+          set({ session, isLoading: false, hydrationStatus: 'ready' })
           return
         }
 
@@ -640,6 +641,30 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     })
     if (error) return { error: error.message }
     return { error: null }
+  },
+
+  updatePassword: async (newPassword) => {
+    set({ isLoading: true, error: null })
+    try {
+      const supabase = await getSupabase()
+      const { data, error } = await supabase.auth.updateUser({ password: newPassword })
+      if (error) {
+        set({ isLoading: false, error: error.message })
+        return { error: error.message }
+      }
+      set((state) => ({
+        isLoading: false,
+        error: null,
+        ...(state.session && data.user
+          ? { session: { ...state.session, user: data.user } }
+          : {}),
+      }))
+      return { error: null }
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to update password'
+      set({ isLoading: false, error: message })
+      return { error: message }
+    }
   },
 
   setProfile: (profile) => {

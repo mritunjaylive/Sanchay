@@ -6,6 +6,7 @@ import { formatMoney } from '../../../lib/money'
 import { removeBookmark } from '../lib/bookmarks'
 import { Page, PageHeader, Button, Input, Card, Modal } from '../../../ui'
 import { AmountSection } from '../components/AmountSection'
+import { BookmarkPillsBar } from '../components/BookmarkPillsBar'
 import { CategoryGridPicker } from '../components/CategoryGridPicker'
 import { AccountGridPicker } from '../components/AccountGridPicker'
 import { MoreOptionsPanel } from '../components/MoreOptionsPanel'
@@ -225,6 +226,17 @@ export default function TransactionEditorScreen() {
           )
         })}
       </div>
+
+      {/* 1-tap top bookmark pills (new transactions only) */}
+      {!form.isEditing && form.bookmarks.length > 0 && (
+        <BookmarkPillsBar
+          bookmarks={form.bookmarks}
+          accounts={form.accounts}
+          fallbackCurrency={form.txCurrency}
+          locale={form.locale}
+          onSelect={form.handleApplyBookmark}
+        />
+      )}
 
       {/* Main Editor Grid: Fast Core Fields in Exact Ergonomic Order */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">

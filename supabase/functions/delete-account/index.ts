@@ -76,6 +76,7 @@ serve(async (req) => {
       'goal_contributions',
       'recurring_overrides',
       'budgets',
+      'transaction_splits',
       'transactions',
       'loan_terms',
       'goals',

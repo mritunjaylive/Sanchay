@@ -33,6 +33,7 @@ const OnboardingPage = lazy(() => import('../features/onboarding/screens/Onboard
 const SignInPage = lazy(() => import('../features/auth/screens/SignInScreen'))
 const SignUpPage = lazy(() => import('../features/auth/screens/SignUpScreen'))
 const ResetPasswordPage = lazy(() => import('../features/auth/screens/ResetPasswordScreen'))
+const UpdatePasswordPage = lazy(() => import('../features/auth/screens/UpdatePasswordScreen'))
 const MagicLinkPage = lazy(() => import('../features/auth/screens/MagicLinkScreen'))
 const VerifyEmailPage = lazy(() => import('../features/auth/screens/VerifyEmailScreen'))
 const AuthCallbackPage = lazy(() => import('../features/auth/screens/AuthCallbackScreen'))
@@ -166,6 +167,10 @@ const router = createBrowserRouter([
       {
         path: 'reset-password',
         element: <Suspense fallback={fallback}><ResetPasswordPage /></Suspense>,
+      },
+      {
+        path: 'update-password',
+        element: <Suspense fallback={fallback}><UpdatePasswordPage /></Suspense>,
       },
       {
         path: 'magic-link',

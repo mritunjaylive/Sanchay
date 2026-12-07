@@ -14,6 +14,7 @@ import { useAuthStore } from '../../auth/stores/authStore'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import AccountsScreen from '../screens/AccountsScreen'
 import AccountDetailScreen from '../screens/AccountDetailScreen'
+import { AccountFormModal } from '../components/AccountFormModal'
 import TransactionEditorScreen from '../../transactions/screens/TransactionEditorScreen'
 import { shouldIgnoreExitGuardPopstate, useBackClose } from '../../../ui/useBackClose'
 import { useState } from 'react'
@@ -220,5 +221,139 @@ describe('Accounts negative balance display, reconcile, and return navigation', 
     fireEvent(window, new PopStateEvent('popstate'))
     // Must stay ignored right during/after hardware back so useBackExitGuard won't jump to Home
     expect(shouldIgnoreExitGuardPopstate()).toBe(true)
+  })
+})
+
+describe('AccountFormModal editing invariants', () => {
+  beforeEach(async () => {
+    await db.accounts.clear()
+    await db.outbox.clear()
+  })
+
+  it('preserves negative openingBalanceMinor on asset accounts when editing', async () => {
+    const bank = await accountRepo.create({
+      userId: 'user-1',
+      name: 'Overdraft Checking',
+      kind: 'bank',
+      currency: 'INR',
+      openingBalanceMinor: -50000,
+      openingDate: '2026-01-01',
+      creditLimitMinor: null,
+      statementDay: null,
+      dueDay: null,
+      note: null,
+      excludeFromNetWorth: false,
+      icon: null,
+      color: null,
+      sortOrder: 0,
+      archivedAt: null,
+    })
+
+    const onClose = vi.fn()
+    render(
+      <AccountFormModal
+        isOpen={true}
+        onClose={onClose}
+        editingAccount={bank}
+        userId="user-1"
+        baseCurrency="INR"
+        nextSortOrder={1}
+      />,
+    )
+
+    const nameInput = await screen.findByLabelText(/account name/i)
+    fireEvent.change(nameInput, { target: { value: 'Overdraft Checking Updated' } })
+    fireEvent.click(screen.getByRole('button', { name: /save/i }))
+
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalledTimes(1)
+    })
+
+    const updated = await db.accounts.get(bank.id)
+    expect(updated?.name).toBe('Overdraft Checking Updated')
+    expect(updated?.openingBalanceMinor).toBe(-50000)
+  })
+
+  it('formats and preserves credit limit accurately for 0-decimal (JPY) and 3-decimal (KWD) currencies', async () => {
+    const jpyCard = await accountRepo.create({
+      userId: 'user-1',
+      name: 'Tokyo Card',
+      kind: 'credit_card',
+      currency: 'JPY',
+      openingBalanceMinor: 0,
+      openingBilledMinor: 0,
+      openingDate: '2026-01-01',
+      creditLimitMinor: 500000,
+      statementDay: 15,
+      dueDay: 5,
+      note: null,
+      excludeFromNetWorth: false,
+      icon: null,
+      color: null,
+      sortOrder: 0,
+      archivedAt: null,
+    })
+
+    const onCloseJpy = vi.fn()
+    const { unmount } = render(
+      <AccountFormModal
+        isOpen={true}
+        onClose={onCloseJpy}
+        editingAccount={jpyCard}
+        userId="user-1"
+        baseCurrency="JPY"
+        nextSortOrder={1}
+      />,
+    )
+
+    const jpyLimitInput = (await screen.findByLabelText(/credit limit/i)) as HTMLInputElement
+    expect(jpyLimitInput.value).toBe('500000')
+    fireEvent.click(screen.getByRole('button', { name: /save/i }))
+
+    await waitFor(() => {
+      expect(onCloseJpy).toHaveBeenCalledTimes(1)
+    })
+    expect((await db.accounts.get(jpyCard.id))?.creditLimitMinor).toBe(500000)
+    unmount()
+
+    const kwdCard = await accountRepo.create({
+      userId: 'user-1',
+      name: 'Kuwait Card',
+      kind: 'credit_card',
+      currency: 'KWD',
+      openingBalanceMinor: 0,
+      openingBilledMinor: 0,
+      openingDate: '2026-01-01',
+      creditLimitMinor: 5000000,
+      statementDay: 20,
+      dueDay: 10,
+      note: null,
+      excludeFromNetWorth: false,
+      icon: null,
+      color: null,
+      sortOrder: 1,
+      archivedAt: null,
+    })
+
+    const onCloseKwd = vi.fn()
+    render(
+      <AccountFormModal
+        isOpen={true}
+        onClose={onCloseKwd}
+        editingAccount={kwdCard}
+        userId="user-1"
+        baseCurrency="KWD"
+        nextSortOrder={2}
+      />,
+    )
+
+    const kwdLimitInput = (await screen.findByLabelText(/credit limit/i)) as HTMLInputElement
+    expect(kwdLimitInput.value).toBe('5000.000')
+    fireEvent.click(screen.getByRole('button', { name: /save/i }))
+
+    await waitFor(() => {
+      expect(onCloseKwd).toHaveBeenCalledTimes(1)
+    })
+    expect((await db.accounts.get(kwdCard.id))?.creditLimitMinor).toBe(5000000)
   })
 })

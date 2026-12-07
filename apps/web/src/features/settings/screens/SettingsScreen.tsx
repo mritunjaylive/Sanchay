@@ -22,6 +22,7 @@ import {
   toast,
 } from '../../../ui'
 import { EditProfileModal } from '../../auth/components/EditProfileModal'
+import { ChangePasswordModal } from '../../auth/components/ChangePasswordModal'
 import { SyncDiagnosticsModal } from '../../sync/components/SyncDiagnosticsModal'
 import { fxService } from '../../fx/services/fxService'
 import { todayLocal } from '../../../domain/dates'
@@ -94,8 +95,14 @@ export default function SettingsScreen() {
   const [activeTab, setActiveTab] = useState<SettingsTab>('basic')
   const [searchQuery, setSearchQuery] = useState('')
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false)
+  const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false)
   const [isDiagnosticsOpen, setIsDiagnosticsOpen] = useState(false)
   const backupRestore = useBackupRestore(user?.id)
+
+  const hasEmailPassword = Boolean(
+    user?.app_metadata?.providers?.includes('email') ||
+      user?.identities?.some((i) => i.provider === 'email'),
+  )
 
   const lastBackupKv = useLiveQuery(() => db.kv.get(LAST_BACKUP_AT_KEY), [])
   const lastBackupAt = typeof lastBackupKv?.value === 'string' ? lastBackupKv.value : null
@@ -569,6 +576,8 @@ export default function SettingsScreen() {
             biometricBusy={biometricBusy}
             onToggleBiometric={() => void handleToggleBiometric()}
             isDeleting={isDeleting}
+            hasEmailPassword={hasEmailPassword}
+            onOpenPasswordModal={() => setIsPasswordModalOpen(true)}
             onSignOut={() => void handleSignOutClick()}
             onSignOutAll={() => void handleSignOutAllClick()}
             onDeleteAccount={() => {
@@ -638,6 +647,10 @@ export default function SettingsScreen() {
 
       {/* Modals */}
       <EditProfileModal isOpen={isEditProfileOpen} onClose={() => setIsEditProfileOpen(false)} />
+      <ChangePasswordModal
+        isOpen={isPasswordModalOpen}
+        onClose={() => setIsPasswordModalOpen(false)}
+      />
       <SyncDiagnosticsModal isOpen={isDiagnosticsOpen} onClose={() => setIsDiagnosticsOpen(false)} />
 
       {/* Base Currency Change Modal */}

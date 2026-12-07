@@ -130,7 +130,24 @@
     "emailVerifiedBody": "आपका ईमेल पता सफलतापूर्वक सत्यापित हो गया है। अब आप अपने खाते में साइन इन कर सकते हैं।",
     "continueToSignIn": "साइन इन करने के लिए जारी रखें",
     "biometricFallback": "बायोमेट्रिक सत्यापन उपलब्ध नहीं है या रद्द किया गया। पिन दर्ज करें।",
-    "unlockWithBiometrics": "बायोमेट्रिक्स से अनलॉक करें"
+    "unlockWithBiometrics": "बायोमेट्रिक्स से अनलॉक करें",
+    "updatePasswordTitle": "नया पासवर्ड सेट करें",
+    "updatePasswordSubtitle": "अपने खाते के लिए एक मजबूत नया पासवर्ड (कम से कम 8 अक्षर) चुनें।",
+    "recoverySessionMissing": "आपका पासवर्ड रीसेट लिंक अमान्य है या समाप्त हो गया है। कृपया नया रीसेट लिंक अनुरोध करें।",
+    "requestNewResetLink": "नया रीसेट लिंक अनुरोध करें",
+    "newPassword": "नया पासवर्ड",
+    "confirmNewPassword": "नया पासवर्ड पुष्टि करें",
+    "currentPassword": "वर्तमान पासवर्ड",
+    "newPasswordMinLength": "पासवर्ड कम से कम 8 अक्षरों का होना चाहिए",
+    "currentPasswordRequired": "कृपया अपना वर्तमान पासवर्ड दर्ज करें",
+    "incorrectCurrentPassword": "वर्तमान पासवर्ड गलत है",
+    "offlinePasswordNotice": "पासवर्ड अपडेट करने के लिए इंटरनेट कनेक्शन आवश्यक है।",
+    "passwordUpdated": "पासवर्ड सफलतापूर्वक अपडेट हो गया",
+    "updatePasswordAction": "पासवर्ड अपडेट करें",
+    "changePassword": "पासवर्ड बदलें",
+    "setPassword": "पासवर्ड सेट करें",
+    "showPassword": "पासवर्ड दिखाएं",
+    "hidePassword": "पासवर्ड छुपाएं"
   },
   "profile": {
     "editTitle": "प्रोफ़ाइल संपादित करें",
@@ -743,6 +760,8 @@
     "typeDeleteLabel": "DELETE टाइप करें",
     "unsyncedChangesTitle": "असिंक किए गए परिवर्तन",
     "verifyCurrentPin": "वर्तमान पिन सत्यापित करें",
+    "changePasswordDesc": "अपने खाते में साइन इन करने के लिए प्रयुक्त पासवर्ड अपडेट करें।",
+    "setPasswordDesc": "एक ईमेल पासवर्ड सेट करें ताकि आप OAuth या मैजिक लिंक के बिना भी साइन इन कर सकें।",
     "restoreBackup": "बैकअप पुनर्स्थापित करें (.json या .sanchay.enc)"
   },
   "errors": {

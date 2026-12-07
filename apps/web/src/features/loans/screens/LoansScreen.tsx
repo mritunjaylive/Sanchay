@@ -16,7 +16,6 @@ import {
   toBps,
   type DebtAccountInput,
 } from '../../../domain/loans'
-import { accountBalance } from '../../../domain/balance'
 import { addMonths, daysInMonth, todayLocal } from '../../../domain/dates'
 import { formatMoney, parseAmountToMinor, minorToDecimalString } from '../../../lib/money'
 import {
@@ -132,7 +131,7 @@ export default function LoansScreen() {
     for (const acc of loanAccounts) {
       const terms = loanTerms.find((l) => l.accountId === acc.id && l.direction === 'borrowed')
       if (!terms) continue
-      const remaining = Math.abs(accountBalance(acc, transactions))
+      const remaining = calculateLoanPayoff(acc, terms, transactions).remainingMinor
       if (remaining <= 0) continue
       const minPay =
         terms.emiMinor ??

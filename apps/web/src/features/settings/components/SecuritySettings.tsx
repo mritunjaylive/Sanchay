@@ -1,6 +1,6 @@
 import React from 'react'
 import { useTranslation } from 'react-i18next'
-import { Eye, EyeOff, Fingerprint, Lock, LogOut, Shield } from 'lucide-react'
+import { Eye, EyeOff, Fingerprint, KeyRound, Lock, LogOut, Shield } from 'lucide-react'
 import { Button, Card, Select } from '../../../ui'
 import { AUTO_LOCK_OPTIONS } from '../../auth/stores/appLockStore'
 
@@ -17,6 +17,8 @@ export interface SecuritySettingsProps {
   biometricBusy: boolean
   onToggleBiometric: () => void
   isDeleting: boolean
+  hasEmailPassword: boolean
+  onOpenPasswordModal: () => void
   onSignOut: () => void
   onSignOutAll: () => void
   onDeleteAccount: () => void
@@ -41,6 +43,8 @@ export function SecuritySettings({
   biometricBusy,
   onToggleBiometric,
   isDeleting,
+  hasEmailPassword,
+  onOpenPasswordModal,
   onSignOut,
   onSignOutAll,
   onDeleteAccount,
@@ -51,7 +55,7 @@ export function SecuritySettings({
 
   const showSecurityCard = matchesQuery(
     q,
-    'security privacy hide balances pin lock auto lock timeout biometric fingerprint face',
+    'security privacy hide balances pin lock auto lock timeout biometric fingerprint face password change reset',
   )
   const showAccountCard = matchesQuery(q, 'account session sign out everywhere delete account')
 
@@ -120,6 +124,36 @@ export function SecuritySettings({
                 </Button>
               )}
             </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 p-3.5 bg-surface rounded-lg border border-border">
+            <div>
+              <span className="text-sm font-semibold text-text block">
+                {t('auth.password', 'Password')}
+              </span>
+              <span className="text-xs text-text-muted">
+                {hasEmailPassword
+                  ? t(
+                      'settings.changePasswordDesc',
+                      'Update the password used to sign in to your account.',
+                    )
+                  : t(
+                      'settings.setPasswordDesc',
+                      'Set an email password so you can also sign in without OAuth or Magic Link.',
+                    )}
+              </span>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              leftIcon={<KeyRound size={14} />}
+              onClick={onOpenPasswordModal}
+              className="h-8 text-xs shrink-0"
+            >
+              {hasEmailPassword
+                ? t('auth.changePassword', 'Change Password')
+                : t('auth.setPassword', 'Set Password')}
+            </Button>
           </div>
 
           {hasPin && (

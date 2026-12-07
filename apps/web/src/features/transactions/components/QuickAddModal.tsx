@@ -48,6 +48,7 @@ import {
   type BookmarkTransactionType,
   type TransactionBookmark,
 } from '../lib/bookmarks'
+import { BookmarkPillsBar } from './BookmarkPillsBar'
 
 const ACCOUNT_KIND_GROUPS: Record<AccountKind, string> = {
   cash: 'Cash',
@@ -83,6 +84,8 @@ export function QuickAddModal({
   const { convertToSync } = useFxRatesMap()
 
   const amountInputRef = useRef<HTMLInputElement>(null)
+  const skipAutoAccountRef = useRef(false)
+  const userTouchedCategoryRef = useRef(false)
 
   const [type, setType] = useState<BookmarkTransactionType>(initialType)
   const [amountExpr, setAmountExpr] = useState('')
@@ -128,6 +131,8 @@ export function QuickAddModal({
     )
     setIsCalcOpen(false)
     setIsBookmarksOpen(false)
+    skipAutoAccountRef.current = false
+    userTouchedCategoryRef.current = false
     const timer = window.setTimeout(() => {
       amountInputRef.current?.focus()
       amountInputRef.current?.select()
@@ -155,20 +160,24 @@ export function QuickAddModal({
         ? remembered
         : firstId
     setAccountId((prev) =>
-      routeAccountValid
-        ? routeAccountId!
-        : remembered && accounts.some((a) => a.id === remembered)
-          ? remembered
-          : prev && accounts.some((a) => a.id === prev)
-            ? prev
-            : firstId,
+      skipAutoAccountRef.current && prev && accounts.some((a) => a.id === prev)
+        ? prev
+        : routeAccountValid
+          ? routeAccountId!
+          : remembered && accounts.some((a) => a.id === remembered)
+            ? remembered
+            : prev && accounts.some((a) => a.id === prev)
+              ? prev
+              : firstId,
     )
     if (type === 'transfer') {
       const other = accounts.find((a) => a.id !== fallbackId)
       setToAccountId((prev) =>
-        prev && prev !== fallbackId && accounts.some((a) => a.id === prev)
+        skipAutoAccountRef.current && prev && accounts.some((a) => a.id === prev)
           ? prev
-          : other?.id ?? '',
+          : prev && prev !== fallbackId && accounts.some((a) => a.id === prev)
+            ? prev
+            : other?.id ?? '',
       )
     }
   }, [isOpen, type, accounts, user?.id, location.pathname])
@@ -192,6 +201,9 @@ export function QuickAddModal({
   // Ensure a valid category for current type or auto-select CC Bill for transfer to credit line
   useEffect(() => {
     if (!isOpen || relevantCategories.length === 0) return
+    if (userTouchedCategoryRef.current && relevantCategories.some((c) => c.id === categoryId)) {
+      return
+    }
     if (type === 'transfer' && toAccountId && accounts) {
       const dest = accounts.find((a) => a.id === toAccountId)
       if (dest && (dest.kind === 'credit_card' || dest.kind === 'pay_later')) {
@@ -428,9 +440,14 @@ export function QuickAddModal({
   }
 
   const applyBookmark = (bm: TransactionBookmark) => {
+    skipAutoAccountRef.current = Boolean(bm.accountId)
+    userTouchedCategoryRef.current = Boolean(bm.categoryId)
+    const bmCurr =
+      (bm.accountId ? accounts?.find((a) => a.id === bm.accountId)?.currency : undefined) ??
+      txCurrency
     setType(bm.type)
     if (bm.amountMinor > 0) {
-      setAmountExpr(minorToDecimalString(bm.amountMinor, txCurrency))
+      setAmountExpr(minorToDecimalString(bm.amountMinor, bmCurr))
     }
     if (bm.accountId) setAccountId(bm.accountId)
     if (bm.toAccountId) setToAccountId(bm.toAccountId)
@@ -492,7 +509,11 @@ export function QuickAddModal({
                   type="button"
                   role="tab"
                   aria-selected={active}
-                  onClick={() => setType(tabType)}
+                  onClick={() => {
+                    skipAutoAccountRef.current = false
+                    userTouchedCategoryRef.current = false
+                    setType(tabType)
+                  }}
                   className={cn(
                     'rounded-lg border border-transparent px-3 py-1 text-xs font-semibold capitalize transition-colors',
                     active
@@ -588,6 +609,17 @@ export function QuickAddModal({
           </div>
         </div>
 
+        {/* 1-tap top bookmark pills */}
+        {bookmarks.length > 0 && (
+          <BookmarkPillsBar
+            bookmarks={bookmarks}
+            accounts={accounts}
+            fallbackCurrency={txCurrency}
+            locale={locale}
+            onSelect={applyBookmark}
+          />
+        )}
+
         {/* Auto-focused Amount input with inline math + Calculator popover */}
         <div className="relative rounded-xl border border-border bg-surface px-3.5 py-2.5">
           <div className="flex items-center justify-between gap-2">
@@ -648,7 +680,10 @@ export function QuickAddModal({
               <SearchableSelect
                 label={t('transactions.fromAccount', 'From Account')}
                 value={accountId}
-                onChange={setAccountId}
+                onChange={(val) => {
+                  skipAutoAccountRef.current = true
+                  setAccountId(val)
+                }}
                 options={accountOptions}
                 searchPlaceholder={t('common.searchAccounts', 'Search account...')}
               />
@@ -664,7 +699,10 @@ export function QuickAddModal({
               <SearchableSelect
                 label={t('transactions.toAccount', 'To Account')}
                 value={toAccountId}
-                onChange={setToAccountId}
+                onChange={(val) => {
+                  skipAutoAccountRef.current = true
+                  setToAccountId(val)
+                }}
                 options={accountOptions.filter((o) => o.value !== accountId)}
                 searchPlaceholder={t('common.searchAccounts', 'Search account...')}
               />
@@ -721,7 +759,10 @@ export function QuickAddModal({
             <SearchableSelect
               label={t('transactions.category', 'Category')}
               value={categoryId}
-              onChange={setCategoryId}
+              onChange={(val) => {
+                userTouchedCategoryRef.current = true
+                setCategoryId(val)
+              }}
               options={categoryOptions}
               searchPlaceholder={t('common.searchCategories', 'Search category...')}
             />
@@ -731,14 +772,20 @@ export function QuickAddModal({
             <SearchableSelect
               label={t('transactions.category', 'Category')}
               value={categoryId}
-              onChange={setCategoryId}
+              onChange={(val) => {
+                userTouchedCategoryRef.current = true
+                setCategoryId(val)
+              }}
               options={categoryOptions}
               searchPlaceholder={t('common.searchCategories', 'Search category...')}
             />
             <SearchableSelect
               label={t('transactions.account', 'Account')}
               value={accountId}
-              onChange={setAccountId}
+              onChange={(val) => {
+                skipAutoAccountRef.current = true
+                setAccountId(val)
+              }}
               options={accountOptions}
               searchPlaceholder={t('common.searchAccounts', 'Search account...')}
             />

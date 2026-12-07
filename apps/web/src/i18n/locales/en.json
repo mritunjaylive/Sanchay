@@ -130,7 +130,24 @@
     "emailVerifiedBody": "Your email address has been verified successfully. You can now sign in to your account.",
     "continueToSignIn": "Continue to Sign In",
     "biometricFallback": "Biometric verification unavailable or cancelled. Enter PIN instead.",
-    "unlockWithBiometrics": "Unlock with Biometrics"
+    "unlockWithBiometrics": "Unlock with Biometrics",
+    "updatePasswordTitle": "Set New Password",
+    "updatePasswordSubtitle": "Choose a strong new password (at least 8 characters) for your account.",
+    "recoverySessionMissing": "Your password reset link is invalid or has expired. Please request a new reset link.",
+    "requestNewResetLink": "Request a New Reset Link",
+    "newPassword": "New Password",
+    "confirmNewPassword": "Confirm New Password",
+    "currentPassword": "Current Password",
+    "newPasswordMinLength": "Password must be at least 8 characters",
+    "currentPasswordRequired": "Please enter your current password",
+    "incorrectCurrentPassword": "Current password is incorrect",
+    "offlinePasswordNotice": "You need an internet connection to update your password.",
+    "passwordUpdated": "Password updated successfully",
+    "updatePasswordAction": "Update Password",
+    "changePassword": "Change Password",
+    "setPassword": "Set Password",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password"
   },
   "transaction": {
     "income": "Income",
@@ -743,6 +760,8 @@
     "typeDeleteLabel": "Type DELETE",
     "unsyncedChangesTitle": "Unsynced changes",
     "verifyCurrentPin": "Verify Current PIN",
+    "changePasswordDesc": "Update the password used to sign in to your account.",
+    "setPasswordDesc": "Set an email password so you can also sign in without OAuth or Magic Link.",
     "restoreBackup": "Restore Backup (.json or .sanchay.enc)"
   },
   "errors": {
