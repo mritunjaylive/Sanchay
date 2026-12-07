@@ -4,7 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import { db } from '../../../db/db'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
-import { calculateDailyTotals } from '../../../domain/reports'
+import { calculateDailyTotals, calculatePeriodSummary } from '../../../domain/reports'
 import { addOneMonth, subtractOneMonth, todayLocal } from '../../../domain/dates'
 import { occurrences } from '../../../domain/recurrence'
 import { formatMoney } from '../../../lib/money'
@@ -79,6 +79,16 @@ export default function CalendarScreen() {
   const dailyTotals = useMemo(() => {
     if (!transactions) return new Map<string, { incomeMinor: number; expenseMinor: number; count: number }>()
     return calculateDailyTotals(transactions, rangeStartStr, rangeEndStr)
+  }, [transactions, rangeStartStr, rangeEndStr])
+
+  const periodSummary = useMemo(() => {
+    if (!transactions) return { incomeMinor: 0, expenseMinor: 0, netMinor: 0 }
+    const s = calculatePeriodSummary(transactions, rangeStartStr, rangeEndStr)
+    return {
+      incomeMinor: s.incomeMinor,
+      expenseMinor: s.expenseMinor,
+      netMinor: s.incomeMinor - s.expenseMinor,
+    }
   }, [transactions, rangeStartStr, rangeEndStr])
 
   const availableYears = useMemo(() => {
@@ -243,6 +253,53 @@ export default function CalendarScreen() {
           </div>
         }
       />
+
+      {/* Active Month / Year 3-Column Summary Strip */}
+      <Card className="p-0 overflow-hidden">
+        <div className="px-3.5 py-1 bg-surface-elevated/60 border-b border-border/50 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+          {viewMode === 'heatmap'
+            ? `${heatmapYear} (${t('transactions.viewYearly', 'Yearly')})`
+            : `${currentMonth} (${t('transactions.viewMonthly', 'Monthly')})`}
+        </div>
+        <div className="grid grid-cols-3 divide-x divide-border/60 text-center">
+          <div className="px-2 py-2 sm:px-4">
+            <span className="text-[10px] font-medium text-text-muted block">
+              {t('reports.income', 'Income')}
+            </span>
+            <Amount
+              minor={periodSummary.incomeMinor}
+              currency={baseCurrency}
+              tone="neutral"
+              showSign={false}
+              className="text-xs sm:text-sm font-bold text-blue-500 block mt-0.5 tabular-nums"
+            />
+          </div>
+          <div className="px-2 py-2 sm:px-4">
+            <span className="text-[10px] font-medium text-text-muted block">
+              {t('reports.expenses', 'Expenses')}
+            </span>
+            <Amount
+              minor={periodSummary.expenseMinor}
+              currency={baseCurrency}
+              tone="neutral"
+              showSign={false}
+              className="text-xs sm:text-sm font-bold text-rose-500 block mt-0.5 tabular-nums"
+            />
+          </div>
+          <div className="px-2 py-2 sm:px-4">
+            <span className="text-[10px] font-medium text-text-muted block">
+              {t('accounts.totalShort', 'Total')}
+            </span>
+            <Amount
+              minor={periodSummary.netMinor}
+              currency={baseCurrency}
+              tone={periodSummary.netMinor < 0 ? 'expense' : 'neutral'}
+              showSign={true}
+              className="text-xs sm:text-sm font-extrabold text-text block mt-0.5 tabular-nums"
+            />
+          </div>
+        </div>
+      </Card>
 
       {/* Two-column layout: Calendar Grid / Heatmap Left (8 cols), Selected-Day Panel Right (4 cols) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">

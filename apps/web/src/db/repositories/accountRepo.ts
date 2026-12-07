@@ -25,6 +25,7 @@ export const accountRepo = {
     const id = uuidv7()
     const account: Account = {
       ...data,
+      openingBilledMinor: data.openingBilledMinor ?? 0,
       id,
       createdAt: now,
       updatedAt: now,
@@ -90,6 +91,7 @@ export const accountRepo = {
 
     const loanTerms: LoanTerms = {
       ...data,
+      firstEmiDate: data.firstEmiDate ?? null,
       id: existing ? existing.id : uuidv7(),
       createdAt: existing ? existing.createdAt : now,
       updatedAt: now,

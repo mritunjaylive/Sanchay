@@ -1,5 +1,6 @@
 /**
- * domain/creditCards.ts — Credit card statement, due date, utilization, and amount due logic.
+ * domain/creditCards.ts — Credit card & PayLater statement, due date, utilization,
+ * and Balance Payable (billed) vs Outstanding (unbilled) logic.
  *
  * Pure functions, no side effects.
  *
@@ -7,7 +8,7 @@
  */
 
 import type { Account, Transaction } from '@sanchay/shared'
-import { accountBalance } from './balance'
+import { accountBalance, balanceOn } from './balance'
 import { todayLocal } from './dates'
 
 export const UNBILLED_OPENING_NOTE = 'Unbilled balance prior to setup'
@@ -16,16 +17,19 @@ export interface CreditCardSummary {
   account: Account
   creditLimitMinor: number | null
   currentBalanceMinor: number // negative if owed
-  owedMinor: number // absolute value of debt
+  totalDebtMinor: number // absolute total debt (payable + unbilled)
+  owedMinor: number // alias for totalDebtMinor
+  payableMinor: number // billed dues awaiting payment
+  unbilledMinor: number // current-cycle unbilled spends
   availableCreditMinor: number | null
   utilizationPercent: number | null
   lastStatementDate: string | null
   paymentDueDate: string | null
-  statementAmountDueMinor: number
+  statementAmountDueMinor: number // alias for payableMinor
 }
 
 /**
- * Computes statement date and payment due date for a credit card.
+ * Computes statement date and payment due date for a credit card / pay_later account.
  * Given a reference date (defaults to today), determines the most recent statement date
  * and the corresponding due date.
  */
@@ -78,8 +82,21 @@ export function getCardStatementDates(
   return { lastStatementDate, paymentDueDate }
 }
 
+function isRepaymentTx(tx: Transaction, accountId: string): number {
+  if (tx.type === 'transfer' && tx.toAccountId === accountId) {
+    return tx.toAmountMinor ?? tx.amountMinor
+  }
+  if (tx.accountId === accountId && tx.type === 'adjustment' && tx.adjustmentSign === '+') {
+    return tx.amountMinor
+  }
+  return 0
+}
+
 /**
- * Calculates complete credit card summary: balance, debt owed, utilization %, and amount due.
+ * Calculates complete credit card / PayLater summary:
+ * - `payableMinor`: only billed statement dues awaiting payment
+ * - `unbilledMinor`: only current-cycle unbilled spends (totalDebtMinor - payableMinor)
+ * - `totalDebtMinor` (`owedMinor`): full debt used for Net Worth and Credit Limit utilization
  */
 export function getCreditCardSummary(
   account: Account,
@@ -87,16 +104,15 @@ export function getCreditCardSummary(
   todayStr = todayLocal(),
 ): CreditCardSummary {
   const currentBalanceMinor = accountBalance(account, transactions)
-  // In our balance convention, liability accounts have negative balance when money is owed
-  const owedMinor = currentBalanceMinor < 0 ? Math.abs(currentBalanceMinor) : 0
+  const totalDebtMinor = currentBalanceMinor < 0 ? Math.abs(currentBalanceMinor) : 0
 
   const creditLimitMinor = account.creditLimitMinor ?? null
   let availableCreditMinor: number | null = null
   let utilizationPercent: number | null = null
 
   if (creditLimitMinor && creditLimitMinor > 0) {
-    availableCreditMinor = Math.max(0, creditLimitMinor - owedMinor)
-    utilizationPercent = Math.min(100, Math.round((owedMinor / creditLimitMinor) * 1000) / 10)
+    availableCreditMinor = Math.max(0, creditLimitMinor - totalDebtMinor)
+    utilizationPercent = Math.min(100, Math.round((totalDebtMinor / creditLimitMinor) * 1000) / 10)
   }
 
   const isOpeningUnbilledTx = (tx: Transaction) =>
@@ -105,56 +121,63 @@ export function getCreditCardSummary(
     tx.note === UNBILLED_OPENING_NOTE
 
   const dates = getCardStatementDates(account, todayStr)
-  let statementAmountDueMinor = owedMinor
+  const hasExplicitOpeningBilled = typeof account.openingBilledMinor === 'number'
+  const hasLegacyOpeningUnbilledTx = transactions.some(
+    (tx) => !tx.deletedAt && isOpeningUnbilledTx(tx),
+  )
 
-  if (dates) {
-    // Statement amount due = balance owed at statement date minus payments made after statement date
-    const txUpToStatement = transactions.filter(
-      (tx) => !tx.deletedAt && tx.occurredOn <= dates.lastStatementDate && !isOpeningUnbilledTx(tx),
-    )
-    const balanceAtStatement = accountBalance(account, txUpToStatement)
+  // Case B runs once a statement cycle has closed on/after openingDate (unless user just set up explicit billed/unbilled split on the statement day itself).
+  const hasRolledStatementCycle = Boolean(
+    dates &&
+      (hasExplicitOpeningBilled
+        ? dates.lastStatementDate > account.openingDate
+        : dates.lastStatementDate >= account.openingDate),
+  )
+
+  let payableMinor = 0
+
+  if (dates && hasRolledStatementCycle) {
+    // Case B: Compute balance as of the most recent statement date, excluding legacy opening-unbilled markers if any
+    const eligibleUpToStatement = hasLegacyOpeningUnbilledTx
+      ? transactions.filter((tx) => !tx.deletedAt && !isOpeningUnbilledTx(tx))
+      : transactions
+    const balanceAtStatement = balanceOn(account, eligibleUpToStatement, dates.lastStatementDate)
     const statementOwed = balanceAtStatement < 0 ? Math.abs(balanceAtStatement) : 0
 
-    // Payments after statement date (incoming transfers or adjustment(+))
     const paymentsAfterStatement = transactions
       .filter((tx) => !tx.deletedAt && tx.occurredOn > dates.lastStatementDate)
-      .reduce((sum, tx) => {
-        if (tx.type === 'transfer' && tx.toAccountId === account.id) {
-          return sum + (tx.toAmountMinor ?? tx.amountMinor)
-        }
-        if (tx.accountId === account.id && tx.type === 'adjustment' && tx.adjustmentSign === '+') {
-          return sum + tx.amountMinor
-        }
-        return sum
-      }, 0)
+      .reduce((sum, tx) => sum + isRepaymentTx(tx, account.id), 0)
 
-    statementAmountDueMinor = Math.max(0, statementOwed - paymentsAfterStatement)
-  } else if (transactions.some((tx) => !tx.deletedAt && isOpeningUnbilledTx(tx))) {
-    // Explicit opening billed (openingBalanceMinor) vs unbilled adjustment without cycle dates
-    const initialBilledOwed = account.openingBalanceMinor < 0 ? Math.abs(account.openingBalanceMinor) : 0
+    payableMinor = Math.min(totalDebtMinor, Math.max(0, statementOwed - paymentsAfterStatement))
+  } else {
+    // Case A: No billing date has passed since setup
+    const initialBilledOwed = hasExplicitOpeningBilled
+      ? Math.max(0, account.openingBilledMinor ?? 0)
+      : account.openingBalanceMinor < 0
+        ? Math.abs(account.openingBalanceMinor)
+        : 0
+
     const paymentsSinceOpening = transactions
       .filter((tx) => !tx.deletedAt && tx.occurredOn >= account.openingDate)
-      .reduce((sum, tx) => {
-        if (tx.type === 'transfer' && tx.toAccountId === account.id) {
-          return sum + (tx.toAmountMinor ?? tx.amountMinor)
-        }
-        if (tx.accountId === account.id && tx.type === 'adjustment' && tx.adjustmentSign === '+') {
-          return sum + tx.amountMinor
-        }
-        return sum
-      }, 0)
-    statementAmountDueMinor = Math.min(owedMinor, Math.max(0, initialBilledOwed - paymentsSinceOpening))
+      .reduce((sum, tx) => sum + isRepaymentTx(tx, account.id), 0)
+
+    payableMinor = Math.min(totalDebtMinor, Math.max(0, initialBilledOwed - paymentsSinceOpening))
   }
+
+  const unbilledMinor = Math.max(0, totalDebtMinor - payableMinor)
 
   return {
     account,
     creditLimitMinor,
     currentBalanceMinor,
-    owedMinor,
+    totalDebtMinor,
+    owedMinor: totalDebtMinor,
+    payableMinor,
+    unbilledMinor,
     availableCreditMinor,
     utilizationPercent,
     lastStatementDate: dates?.lastStatementDate ?? null,
     paymentDueDate: dates?.paymentDueDate ?? null,
-    statementAmountDueMinor,
+    statementAmountDueMinor: payableMinor,
   }
 }

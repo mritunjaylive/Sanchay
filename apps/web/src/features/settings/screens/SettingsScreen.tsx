@@ -34,6 +34,8 @@ import { BasicSettings } from '../components/BasicSettings'
 import { AdvancedSettings } from '../components/AdvancedSettings'
 import { SecuritySettings } from '../components/SecuritySettings'
 import { DataBackupSettings } from '../components/DataBackupSettings'
+import { DecryptBackupModal } from '../components/DecryptBackupModal'
+import { useBackupRestore } from '../hooks/useBackupRestore'
 import {
   Palette,
   Sliders,
@@ -93,6 +95,7 @@ export default function SettingsScreen() {
   const [searchQuery, setSearchQuery] = useState('')
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false)
   const [isDiagnosticsOpen, setIsDiagnosticsOpen] = useState(false)
+  const backupRestore = useBackupRestore(user?.id)
 
   const lastBackupKv = useLiveQuery(() => db.kv.get(LAST_BACKUP_AT_KEY), [])
   const lastBackupAt = typeof lastBackupKv?.value === 'string' ? lastBackupKv.value : null
@@ -524,20 +527,6 @@ export default function SettingsScreen() {
             onRequestCurrencyChange={setPendingCurrency}
             startScreen={startScreen}
             setStartScreen={setStartScreen}
-            hideBalances={hideBalances}
-            setHideBalances={setHideBalances}
-            hasPin={hasPin}
-            onOpenPinModal={() => {
-              setPinError(null)
-              setNewPin('')
-              setConfirmPin('')
-              setIsPinModalOpen(true)
-            }}
-            onRemovePin={() => void handleRemovePin()}
-            isBiometricSupported={isBiometricSupported}
-            hasBiometric={hasBiometric}
-            biometricBusy={biometricBusy}
-            onToggleBiometric={() => void handleToggleBiometric()}
             query={searchQuery}
           />
         )}
@@ -604,6 +593,7 @@ export default function SettingsScreen() {
             }}
             isExporting={isExporting}
             onFullExport={() => void handleFullExport()}
+            onRestoreBackupFile={(file) => void backupRestore.handleBackupFile(file)}
             lastBackupAt={lastBackupAt}
             backupReminderDays={backupReminderDays}
             setBackupReminderDays={setBackupReminderDays}
@@ -902,6 +892,16 @@ export default function SettingsScreen() {
           </div>
         </form>
       </Modal>
+
+      <DecryptBackupModal
+        isOpen={backupRestore.isDecryptModalOpen}
+        onClose={backupRestore.closeDecryptModal}
+        onSubmit={(e) => void backupRestore.submitDecryptAndRestore(e)}
+        passphrase={backupRestore.encPassphrase}
+        setPassphrase={backupRestore.setEncPassphrase}
+        error={backupRestore.encError}
+        isDecrypting={backupRestore.isDecrypting}
+      />
     </Page>
   )
 }

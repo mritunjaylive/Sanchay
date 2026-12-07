@@ -59,6 +59,8 @@ export default function AccountDetailScreen() {
   const [editName, setEditName] = useState('')
   const [editKind, setEditKind] = useState<AccountKind>('bank')
   const [editOpeningBalanceStr, setEditOpeningBalanceStr] = useState('0')
+  const [editBilledStr, setEditBilledStr] = useState('0')
+  const [editUnbilledStr, setEditUnbilledStr] = useState('0')
   const [editCreditLimitStr, setEditCreditLimitStr] = useState('')
   const [editStatementDay, setEditStatementDay] = useState('')
   const [editDueDay, setEditDueDay] = useState('')
@@ -164,6 +166,11 @@ export default function AccountDetailScreen() {
     setEditName(account.name)
     setEditKind(account.kind as AccountKind)
     setEditOpeningBalanceStr(minorToDecimalString(account.openingBalanceMinor, account.currency))
+    const billed = Math.max(0, account.openingBilledMinor ?? 0)
+    const totalOpen = account.openingBalanceMinor < 0 ? Math.abs(account.openingBalanceMinor) : 0
+    const unbilled = Math.max(0, totalOpen - billed)
+    setEditBilledStr(minorToDecimalString(billed, account.currency))
+    setEditUnbilledStr(minorToDecimalString(unbilled, account.currency))
     setEditCreditLimitStr(
       account.creditLimitMinor ? minorToDecimalString(account.creditLimitMinor, account.currency) : '',
     )
@@ -182,7 +189,12 @@ export default function AccountDetailScreen() {
       : null
 
     let nextOpeningMinor = account.openingBalanceMinor
-    if (!isCreditCard && editOpeningBalanceStr.trim() !== '') {
+    let nextOpeningBilledMinor = account.openingBilledMinor ?? 0
+    if (isCreditCard) {
+      nextOpeningBilledMinor = Math.max(0, Math.abs(parseAmountToMinor(editBilledStr || '0', account.currency)))
+      const unbilled = Math.max(0, Math.abs(parseAmountToMinor(editUnbilledStr || '0', account.currency)))
+      nextOpeningMinor = -(nextOpeningBilledMinor + unbilled)
+    } else if (editOpeningBalanceStr.trim() !== '') {
       const parsed = parseAmountToMinor(editOpeningBalanceStr, account.currency)
       nextOpeningMinor = LIABILITY_KINDS.includes(editKind) ? -Math.abs(parsed) : parsed
     }
@@ -191,6 +203,7 @@ export default function AccountDetailScreen() {
       name: editName.trim(),
       kind: editKind,
       openingBalanceMinor: nextOpeningMinor,
+      openingBilledMinor: nextOpeningBilledMinor,
       creditLimitMinor,
       statementDay: editStatementDay ? parseInt(editStatementDay, 10) : null,
       dueDay: editDueDay ? parseInt(editDueDay, 10) : null,
@@ -382,12 +395,12 @@ export default function AccountDetailScreen() {
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <span className="text-xs text-text-muted block">
-                  {t('accounts.duesBilled', 'Dues (Billed)')}
+                  {t('accounts.balancePayable', 'Balance Payable')}
                 </span>
                 <Amount
-                  minor={cardSummary.statementAmountDueMinor}
+                  minor={cardSummary.payableMinor}
                   currency={account.currency}
-                  tone={cardSummary.statementAmountDueMinor > 0 ? 'danger' : 'neutral'}
+                  tone={cardSummary.payableMinor > 0 ? 'danger' : 'neutral'}
                   showSign={false}
                   size="lg"
                   className="font-bold block mt-0.5"
@@ -400,10 +413,10 @@ export default function AccountDetailScreen() {
               </div>
               <div>
                 <span className="text-xs text-text-muted block">
-                  {t('accounts.outstandingUsed', 'Outstanding Balance (Used)')}
+                  {t('accounts.outstBalance', 'Outst. Balance')}
                 </span>
                 <Amount
-                  minor={cardSummary.owedMinor}
+                  minor={cardSummary.unbilledMinor}
                   currency={account.currency}
                   tone="neutral"
                   showSign={false}
@@ -640,6 +653,32 @@ export default function AccountDetailScreen() {
 
           {isCreditCard && (
             <div className="p-3 bg-surface-overlay/50 rounded-xl space-y-3 border border-border/40">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <Input
+                    type="text"
+                    inputMode="decimal"
+                    label={t('accounts.billedAmountLabel', 'Billed Amount (Payable / Dues)')}
+                    value={editBilledStr}
+                    onChange={(e) => setEditBilledStr(e.target.value)}
+                  />
+                  <p className="text-[11px] text-text-muted mt-1 leading-snug">
+                    {t('accounts.billedAmountHint', 'Already billed statement due, not yet paid')}
+                  </p>
+                </div>
+                <div>
+                  <Input
+                    type="text"
+                    inputMode="decimal"
+                    label={t('accounts.unbilledAmountLabel', 'Unbilled Amount (Outstanding)')}
+                    value={editUnbilledStr}
+                    onChange={(e) => setEditUnbilledStr(e.target.value)}
+                  />
+                  <p className="text-[11px] text-text-muted mt-1 leading-snug">
+                    {t('accounts.unbilledAmountHint', 'Current-cycle spends not yet billed')}
+                  </p>
+                </div>
+              </div>
               <Input
                 type="text"
                 inputMode="decimal"

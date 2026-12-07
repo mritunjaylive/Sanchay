@@ -7,6 +7,7 @@ export const accountSchema = syncRowSchema.extend({
   kind: z.enum(ACCOUNT_KINDS as [string, ...string[]]),
   currency: z.string().length(3),
   openingBalanceMinor: z.number().int(),
+  openingBilledMinor: z.number().int().min(0).optional(),
   openingDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   icon: z.string().max(40).nullable(),
   color: z.string().max(20).nullable(),
@@ -29,6 +30,7 @@ export const loanTermsSchema = syncRowSchema.extend({
   annualRateBps: z.number().int().min(0), // basis points; 0 = interest-free
   tenureMonths: z.number().int().positive(),
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  firstEmiDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   emiMinor: z.number().int().positive().nullable(),
   paymentDay: z.number().int().min(1).max(31).nullable(),
   interestCategoryId: z.string().uuid().nullable(),

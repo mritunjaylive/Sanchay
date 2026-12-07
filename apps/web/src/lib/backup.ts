@@ -77,6 +77,53 @@ export async function createEncryptedBackup(passphrase: string): Promise<string>
   return encryptWithPassphrase(JSON.stringify(payload), passphrase, BACKUP_PBKDF2_ITERATIONS)
 }
 
+export function summarizeBackupPayload(payload: SanchayBackupPayload): BackupRestoreSummary {
+  const tables = [
+    payload.accounts,
+    payload.loanTerms,
+    payload.categories,
+    payload.tags,
+    payload.recurringRules,
+    payload.recurringOverrides,
+    payload.goals,
+    payload.transactions,
+    payload.transactionTags,
+    payload.transactionSplits,
+    payload.attachments,
+    payload.budgets,
+    payload.goalContributions,
+    payload.savedFilters,
+  ]
+  const totalRows = tables.reduce(
+    (sum, list) => sum + (Array.isArray(list) ? list.filter((r) => r && typeof r['id'] === 'string').length : 0),
+    0,
+  )
+  return {
+    exportedAt: payload.exportedAt || '',
+    accounts: Array.isArray(payload.accounts) ? payload.accounts.length : 0,
+    categories: Array.isArray(payload.categories) ? payload.categories.length : 0,
+    transactions: Array.isArray(payload.transactions) ? payload.transactions.length : 0,
+    budgets: Array.isArray(payload.budgets) ? payload.budgets.length : 0,
+    goals: Array.isArray(payload.goals) ? payload.goals.length : 0,
+    totalRows,
+  }
+}
+
+export function parseJsonBackup(jsonText: string): SanchayBackupPayload {
+  const parsed = JSON.parse(jsonText) as SanchayBackupPayload
+  if (
+    !parsed ||
+    typeof parsed !== 'object' ||
+    typeof parsed.version !== 'number' ||
+    (!Array.isArray(parsed.accounts) &&
+      !Array.isArray(parsed.transactions) &&
+      !Array.isArray(parsed.categories))
+  ) {
+    throw new Error('File is not a valid Sanchay JSON backup')
+  }
+  return parsed
+}
+
 export async function parseEncryptedBackup(
   encryptedText: string,
   passphrase: string,

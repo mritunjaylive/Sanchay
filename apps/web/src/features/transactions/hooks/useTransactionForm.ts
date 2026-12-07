@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import { db } from '../../../db/db'
+import { accountRepo } from '../../../db/repositories/accountRepo'
 import { transactionRepo } from '../../../db/repositories/transactionRepo'
 import { categoryRepo } from '../../../db/repositories/categoryRepo'
 import { useAuthStore } from '../../auth/stores/authStore'
@@ -78,6 +79,7 @@ export function useTransactionForm(id: string | undefined) {
   const [bookmarks, setBookmarks] = useState<TransactionBookmark[]>(() => loadBookmarks(user?.id))
   const [isCategoryGridOpen, setIsCategoryGridOpen] = useState(true)
   const [isAccountGridOpen, setIsAccountGridOpen] = useState(true)
+  const [activeTransferSlot, setActiveTransferSlot] = useState<'from' | 'to' | null>('from')
   const [isMoreOptionsOpen, setIsMoreOptionsOpen] = useState(false)
   const userTouchedAccountRef = useRef(Boolean(searchParams.get('accountId')))
   const userTouchedCategoryRef = useRef(false)
@@ -327,6 +329,10 @@ export function useTransactionForm(id: string | undefined) {
 
   const activeAccount = accounts?.find((a) => a.id === accountId)
   const toAccount = accounts?.find((a) => a.id === toAccountId)
+  const swapTransferAccounts = () => {
+    setAccountId(toAccountId)
+    setToAccountId(accountId)
+  }
   const txCurrency = activeAccount?.currency ?? baseCurrency
   const { convertToSync } = useFxRatesMap()
   const collapseKeypad = () => setShowKeypad(false)
@@ -583,6 +589,17 @@ export function useTransactionForm(id: string | undefined) {
         selectedTagIds,
         isSplitMode ? parsedSplits : [],
       )
+      if (existingTx?.source === 'loan_schedule') {
+        const linkedLoanIds = [accountId, type === 'transfer' ? toAccountId : null].filter(
+          (aid): aid is string => Boolean(aid),
+        )
+        for (const lid of linkedLoanIds) {
+          const acc = accounts?.find((a) => a.id === lid)
+          if (acc && acc.kind === 'loan' && occurredOn < acc.openingDate) {
+            await accountRepo.update(acc.id, { openingDate: occurredOn })
+          }
+        }
+      }
     } else {
       const created = await transactionRepo.create({
         userId: user.id,
@@ -850,6 +867,9 @@ export function useTransactionForm(id: string | undefined) {
     setIsCategoryGridOpen,
     isAccountGridOpen,
     setIsAccountGridOpen,
+    activeTransferSlot,
+    setActiveTransferSlot,
+    swapTransferAccounts,
     isMoreOptionsOpen,
     setIsMoreOptionsOpen,
     userTouchedAccountRef,

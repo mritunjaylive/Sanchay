@@ -299,9 +299,9 @@ export default function BudgetsScreen() {
                 / day for {aggregate.daysLeft}d left
               </p>
 
-              <div className="flex items-center gap-3 text-xs pt-1 flex-wrap">
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs pt-1">
                 <span>
-                  Budget:{' '}
+                  {t('budgets.budgetLabel', 'Budget')}:{' '}
                   <Amount
                     minor={aggregate.totalBudgetMinor}
                     currency={baseCurrency}
@@ -309,9 +309,8 @@ export default function BudgetsScreen() {
                     className="font-bold inline text-xs text-text"
                   />
                 </span>
-                <span>•</span>
                 <span>
-                  Spent:{' '}
+                  {t('budgets.spentLabel', 'Spent')}:{' '}
                   <Amount
                     minor={aggregate.totalSpentMinor}
                     currency={baseCurrency}
@@ -380,8 +379,8 @@ export default function BudgetsScreen() {
 
             return (
               <Card key={item.budget.id} className="p-5 space-y-4 rounded-2xl border-border/60">
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center gap-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start gap-3 min-w-0 flex-1">
                     <div className="shrink-0">
                       {isOverall ? (
                         <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
@@ -396,9 +395,9 @@ export default function BudgetsScreen() {
                       )}
                     </div>
 
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <h3 className="text-sm font-bold text-text">{title}</h3>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-sm font-bold text-text truncate">{title}</h3>
+                      <div className="flex flex-wrap gap-1.5 mt-1">
                         {item.budget.rollover && (
                           <Badge variant="neutral" size="sm" title="Rollover enabled">
                             <RotateCcw size={10} className="mr-1" />
@@ -411,7 +410,7 @@ export default function BudgetsScreen() {
                       </div>
 
                       {item.rolloverAmountMinor > 0 && (
-                        <p className="text-xs text-text-muted mt-0.5">
+                        <p className="text-xs text-text-muted mt-1">
                           +{formatMoney(item.rolloverAmountMinor, baseCurrency, locale)}{' '}
                           {t('budgets.carriedOver', 'carried from last month')}
                         </p>
@@ -419,12 +418,12 @@ export default function BudgetsScreen() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1 shrink-0">
                     <Button
                       variant="ghost"
                       size="sm"
                       onClick={() => handleEdit(item.budget)}
-                      className="text-xs text-primary font-semibold"
+                      className="text-xs text-primary font-semibold px-2 h-7"
                     >
                       {t('common.edit', 'Edit')}
                     </Button>
@@ -432,7 +431,7 @@ export default function BudgetsScreen() {
                       variant="ghost"
                       size="sm"
                       onClick={() => handleDelete(item.budget.id)}
-                      className="text-xs text-danger font-semibold"
+                      className="text-xs text-danger font-semibold px-2 h-7"
                     >
                       {t('common.delete', 'Delete')}
                     </Button>
@@ -447,7 +446,7 @@ export default function BudgetsScreen() {
                 />
 
                 {/* Spent / Limit & Remaining Info */}
-                <div className="flex items-center justify-between text-xs pt-1 border-t border-border/30">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs pt-1 border-t border-border/30">
                   <span className="text-text-muted">
                     {isOver ? (
                       <span className="text-danger font-semibold">

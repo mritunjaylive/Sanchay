@@ -2,7 +2,6 @@ import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
 import LanguageDetector from 'i18next-browser-languagedetector'
 import en from './locales/en.json'
-import hi from './locales/hi.json'
 
 const updateHtmlLang = (lng: string) => {
   if (typeof document !== 'undefined') {
@@ -10,16 +9,34 @@ const updateHtmlLang = (lng: string) => {
   }
 }
 
+const lazyLocaleBackend = {
+  type: 'backend' as const,
+  read(
+    language: string,
+    _namespace: string,
+    callback: (err: unknown, res: Record<string, unknown> | null) => void,
+  ) {
+    if (language.startsWith('hi')) {
+      import('./locales/hi.json')
+        .then((m) => callback(null, (m.default ?? m) as Record<string, unknown>))
+        .catch((err) => callback(err, null))
+    } else {
+      callback(null, en as unknown as Record<string, unknown>)
+    }
+  },
+}
+
 void i18n
   .use(LanguageDetector)
+  .use(lazyLocaleBackend)
   .use(initReactI18next)
   .init({
     fallbackLng: 'en',
     supportedLngs: ['en', 'hi'],
     defaultNS: 'translation',
+    partialBundledLanguages: true,
     resources: {
       en: { translation: en },
-      hi: { translation: hi },
     },
     interpolation: {
       escapeValue: false, // React handles XSS

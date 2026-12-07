@@ -2,8 +2,9 @@ import React, { useState, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
-import { Plus, Wallet } from 'lucide-react'
+import { ArrowUpDown, Plus, Wallet } from 'lucide-react'
 import { db } from '../../../db/db'
+import { accountRepo } from '../../../db/repositories/accountRepo'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { accountBalance, netWorth } from '../../../domain/balance'
@@ -25,15 +26,21 @@ import {
   type AccountLedgerGroup,
 } from '../components/AccountGroupSection'
 import { AccountFormModal } from '../components/AccountFormModal'
-import type { Account, AccountKind } from '@sanchay/shared'
+import {
+  groupAccountsByOrder,
+  resolveAccountGroupOrder,
+  type AccountGroupKey,
+} from '../lib/accountGroups'
+import type { Account } from '@sanchay/shared'
 
 export default function AccountsScreen() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const user = useAuthStore((s) => s.session?.user)
-  const { baseCurrency, locale } = useSettingsStore()
+  const { baseCurrency, locale, accountGroupOrder, setAccountGroupOrder } = useSettingsStore()
 
   const [showArchived, setShowArchived] = useState(false)
+  const [isReorderMode, setIsReorderMode] = useState(false)
   const [isModalOpen, setIsModalOpen] = useState(false)
 
   const accounts = useLiveQuery(() => db.accounts.orderBy('sortOrder').toArray(), [])
@@ -73,11 +80,13 @@ export default function AccountsScreen() {
     if (creditAccounts.length === 0 || !transactions) return null
     let totalLimitBase = 0
     let totalUsedBase = 0
-    let totalBilledBase = 0
+    let totalPayableBase = 0
+    let totalUnbilledBase = 0
     for (const acc of creditAccounts) {
       const summary = getCreditCardSummary(acc, transactions)
-      totalUsedBase += convertToSync(summary.owedMinor, acc.currency, baseCurrency)
-      totalBilledBase += convertToSync(summary.statementAmountDueMinor, acc.currency, baseCurrency)
+      totalUsedBase += convertToSync(summary.totalDebtMinor, acc.currency, baseCurrency)
+      totalPayableBase += convertToSync(summary.payableMinor, acc.currency, baseCurrency)
+      totalUnbilledBase += convertToSync(summary.unbilledMinor, acc.currency, baseCurrency)
       if (summary.creditLimitMinor) {
         totalLimitBase += convertToSync(summary.creditLimitMinor, acc.currency, baseCurrency)
       }
@@ -88,70 +97,93 @@ export default function AccountsScreen() {
       count: creditAccounts.length,
       totalLimitBase,
       totalUsedBase,
-      totalBilledBase,
-      totalUnbilledBase: Math.max(0, totalUsedBase - totalBilledBase),
+      totalBilledBase: totalPayableBase,
+      totalUnbilledBase,
       utilPercent,
     }
   }, [filteredAccounts, transactions, convertToSync, baseCurrency])
 
   const groupedLedger = useMemo<AccountLedgerGroup[]>(() => {
-    const defs: Array<{
-      id: string
-      title: string
-      kinds: AccountKind[]
-      isLiability?: boolean
-      isCreditTwoCol?: boolean
-    }> = [
-      { id: 'cash', title: t('accounts.groupCash', 'Cash'), kinds: ['cash'] },
-      { id: 'bank', title: t('accounts.groupBank', 'Bank Accounts'), kinds: ['bank'] },
-      {
-        id: 'card',
-        title: t('accounts.groupCard', 'Card'),
-        kinds: ['credit_card'],
-        isLiability: true,
-        isCreditTwoCol: true,
-      },
-      {
-        id: 'pay_later',
-        title: t('accounts.groupPayLater', 'PayLater'),
-        kinds: ['pay_later'],
-        isLiability: true,
-        isCreditTwoCol: true,
-      },
-      {
-        id: 'investments',
-        title: t('accounts.groupInvestments', 'Investments & Savings'),
-        kinds: ['investment', 'savings'],
-      },
-      { id: 'wallet', title: t('accounts.groupWallets', 'Wallets / Prepaid'), kinds: ['wallet'] },
-      {
-        id: 'debt',
-        title: t('accounts.groupDebt', 'Loans & Other Debt'),
-        kinds: ['loan', 'other_liability'],
-        isLiability: true,
-      },
-    ]
+    const groups = groupAccountsByOrder(filteredAccounts, accountGroupOrder)
+    return groups.map(({ def, items }) => {
+      let subtotalBase = 0
+      let subtotalPayableBase = 0
+      let subtotalUnbilledBase = 0
 
-    return defs
-      .map((def) => {
-        const items = filteredAccounts.filter((a) => def.kinds.includes(a.kind as AccountKind))
-        let subtotalBase = 0
-        for (const acc of items) {
+      for (const acc of items) {
+        if (def.isCreditTwoCol && transactions) {
+          const summary = getCreditCardSummary(acc, transactions)
+          subtotalPayableBase += convertToSync(summary.payableMinor, acc.currency, baseCurrency)
+          subtotalUnbilledBase += convertToSync(summary.unbilledMinor, acc.currency, baseCurrency)
+          subtotalBase += convertToSync(summary.totalDebtMinor, acc.currency, baseCurrency)
+        } else {
           const bal = transactions ? accountBalance(acc, transactions) : acc.openingBalanceMinor
           const conv = convertToSync(bal, acc.currency, baseCurrency)
           subtotalBase += def.isLiability ? Math.abs(Math.min(0, conv)) : conv
         }
-        return {
-          id: def.id,
-          title: def.title,
-          isLiability: def.isLiability,
-          isCreditTwoCol: def.isCreditTwoCol,
-          items,
-          subtotalBase,
-        }
-      })
-      .filter((g) => g.items.length > 0)
-  }, [filteredAccounts, transactions, convertToSync, baseCurrency, t])
+      }
+
+      return {
+        id: def.id,
+        title: t(def.titleKey, def.fallbackTitle),
+        isLiability: def.isLiability,
+        isCreditTwoCol: def.isCreditTwoCol,
+        borderClass: def.borderClass,
+        dotClass: def.dotClass,
+        items,
+        subtotalBase,
+        subtotalPayableBase: def.isCreditTwoCol ? subtotalPayableBase : undefined,
+        subtotalUnbilledBase: def.isCreditTwoCol ? subtotalUnbilledBase : undefined,
+      }
+    })
+  }, [filteredAccounts, accountGroupOrder, transactions, convertToSync, baseCurrency, t])
+
+  const handleMoveGroup = (groupId: AccountGroupKey, direction: 'up' | 'down') => {
+    const visibleOrder = groupedLedger.map((g) => g.id)
+    const idx = visibleOrder.indexOf(groupId)
+    const targetIdx = direction === 'up' ? idx - 1 : idx + 1
+    if (idx < 0 || targetIdx < 0 || targetIdx >= visibleOrder.length) return
+
+    const swapPartner = visibleOrder[targetIdx]!
+    const fullOrder = resolveAccountGroupOrder(accountGroupOrder)
+    const fullIdx = fullOrder.indexOf(groupId)
+    const fullTargetIdx = fullOrder.indexOf(swapPartner)
+    if (fullIdx < 0 || fullTargetIdx < 0) return
+
+    const next = [...fullOrder]
+    next[fullIdx] = swapPartner
+    next[fullTargetIdx] = groupId
+    setAccountGroupOrder(next)
+  }
+
+  const handleMoveAccount = async (
+    groupItems: Account[],
+    accountId: string,
+    direction: 'up' | 'down',
+  ) => {
+    const idx = groupItems.findIndex((a) => a.id === accountId)
+    const targetIdx = direction === 'up' ? idx - 1 : idx + 1
+    if (idx < 0 || targetIdx < 0 || targetIdx >= groupItems.length) return
+
+    const reordered = [...groupItems]
+    const [moved] = reordered.splice(idx, 1)
+    if (!moved) return
+    reordered.splice(targetIdx, 0, moved)
+
+    // Reassign sequential sortOrders within the group's contiguous range or global index
+    const existingOrders = groupItems
+      .map((a) => a.sortOrder ?? 0)
+      .sort((a, b) => a - b)
+
+    const hasDistinctOrders = new Set(existingOrders).size === reordered.length
+    for (let i = 0; i < reordered.length; i++) {
+      const nextSortOrder = hasDistinctOrders ? existingOrders[i]! : i
+      const item = reordered[i]!
+      if ((item.sortOrder ?? 0) !== nextSortOrder) {
+        await accountRepo.update(item.id, { sortOrder: nextSortOrder })
+      }
+    }
+  }
 
   if (isLoading) {
     return (
@@ -178,7 +210,19 @@ export default function AccountsScreen() {
           'Manage all your bank accounts, cash wallets, cards, and debt',
         )}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            {filteredAccounts.length > 0 && (
+              <Button
+                variant={isReorderMode ? 'secondary' : 'outline'}
+                size="sm"
+                leftIcon={<ArrowUpDown size={14} />}
+                onClick={() => setIsReorderMode((v) => !v)}
+              >
+                {isReorderMode
+                  ? t('common.done', 'Done')
+                  : t('accounts.reorder', 'Reorder')}
+              </Button>
+            )}
             <Button
               variant="outline"
               size="sm"
@@ -297,7 +341,7 @@ export default function AccountsScreen() {
 
               <div className="space-y-1.5 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="text-text-muted">{t('accounts.duesBilled', 'Dues (Billed)')}</span>
+                  <span className="text-text-muted">{t('accounts.balancePayable', 'Balance Payable')}</span>
                   <Amount
                     minor={creditOverview.totalBilledBase}
                     currency={baseCurrency}
@@ -308,7 +352,7 @@ export default function AccountsScreen() {
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-text-muted">
-                    {t('accounts.unbilledLabel', 'Unbilled Spend')}
+                    {t('accounts.outstBalance', 'Outst. Balance')}
                   </span>
                   <Amount
                     minor={creditOverview.totalUnbilledBase}
@@ -320,7 +364,7 @@ export default function AccountsScreen() {
                 </div>
                 <div className="flex items-center justify-between pt-1.5 border-t border-border/50">
                   <span className="font-semibold text-text">
-                    {t('accounts.outstandingUsed', 'Outstanding Balance')}
+                    {t('accounts.totalDebtUsed', 'Total Limit Used')}
                   </span>
                   <Amount
                     minor={creditOverview.totalUsedBase}
@@ -369,7 +413,7 @@ export default function AccountsScreen() {
               onAction={() => setIsModalOpen(true)}
             />
           ) : (
-            groupedLedger.map((group) => (
+            groupedLedger.map((group, groupIdx) => (
               <AccountGroupSection
                 key={group.id}
                 group={group}
@@ -377,6 +421,11 @@ export default function AccountsScreen() {
                 baseCurrency={baseCurrency}
                 locale={locale}
                 onSelectAccount={(accountId) => navigate(`/accounts/${accountId}`)}
+                isReorderMode={isReorderMode}
+                canMoveGroupUp={groupIdx > 0}
+                canMoveGroupDown={groupIdx < groupedLedger.length - 1}
+                onMoveGroup={(dir) => handleMoveGroup(group.id, dir)}
+                onMoveAccount={(accId, dir) => void handleMoveAccount(group.items, accId, dir)}
               />
             ))
           )}

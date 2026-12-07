@@ -91,8 +91,16 @@ export default function TransactionListScreen() {
   }, [searchParams])
 
   const todayStr = useMemo(() => todayLocal(), [])
-  const activeView = (searchParams.get('view') as 'daily' | 'monthly' | 'total' | null) || 'daily'
+  const rawView = searchParams.get('view')
+  const activeView: 'daily' | 'monthly' | 'yearly' =
+    rawView === 'monthly'
+      ? 'monthly'
+      : rawView === 'yearly' || rawView === 'total'
+        ? 'yearly'
+        : 'daily'
+  const isYearlyView = activeView === 'yearly'
   const [monthCursor, setMonthCursor] = useState(() => todayStr.substring(0, 7))
+  const [summaryScope, setSummaryScope] = useState<'month' | 'day'>('month')
   const [bookmarks, setBookmarks] = useState<TransactionBookmark[]>(() => loadBookmarks(user?.id))
   const [isSearchVisible, setIsSearchVisible] = useState(() => Boolean(searchParams.get('q')))
 
@@ -150,11 +158,9 @@ export default function TransactionListScreen() {
     return Array.from(years).sort((a, b) => b.localeCompare(a))
   }, [transactions])
 
-  const filtered = useMemo(() => {
+  const filteredNonDate = useMemo(() => {
     if (!transactions) return []
     return transactions.filter((tx) => {
-      if (dateFrom && tx.occurredOn < dateFrom) return false
-      if (dateTo && tx.occurredOn > dateTo) return false
       if (typeFilter !== 'all' && tx.type !== typeFilter) return false
       if (
         accountFilter !== 'all' &&
@@ -173,7 +179,15 @@ export default function TransactionListScreen() {
       }
       return true
     })
-  }, [transactions, dateFrom, dateTo, typeFilter, accountFilter, categoryFilter, searchQuery, categoryMap])
+  }, [transactions, typeFilter, accountFilter, categoryFilter, searchQuery, categoryMap])
+
+  const filtered = useMemo(() => {
+    return filteredNonDate.filter((tx) => {
+      if (dateFrom && tx.occurredOn < dateFrom) return false
+      if (dateTo && tx.occurredOn > dateTo) return false
+      return true
+    })
+  }, [filteredNonDate, dateFrom, dateTo])
 
   const groupedByDay = useMemo(() => {
     const map = new Map<
@@ -206,19 +220,62 @@ export default function TransactionListScreen() {
     return Array.from(map.values())
   }, [filtered])
 
-  const filteredSummary = useMemo(() => {
+  const activeYear = useMemo(() => {
+    if (dateFrom && dateFrom.length >= 4) return dateFrom.substring(0, 4)
+    return monthCursor.substring(0, 4)
+  }, [dateFrom, monthCursor])
+
+  const headerSummary = useMemo(() => {
+    let scoped: Transaction[]
+    let label: string
+
+    if (isYearlyView) {
+      scoped = filteredNonDate.filter((tx) => tx.occurredOn.startsWith(activeYear))
+      label = `${activeYear} (${t('transactions.viewYearly', 'Yearly')})`
+    } else if (activeView === 'daily' && summaryScope === 'day') {
+      scoped = filteredNonDate.filter((tx) => tx.occurredOn === todayStr)
+      label = `${t('common.today', 'Today')} (${todayStr})`
+    } else if (dateFrom || dateTo) {
+      scoped = filtered
+      label = dateFrom === dateTo && dateFrom ? dateFrom : `${dateFrom || '…'} – ${dateTo || '…'}`
+    } else {
+      scoped = filteredNonDate.filter((tx) => tx.occurredOn.startsWith(monthCursor))
+      const [y, m] = monthCursor.split('-').map(Number)
+      const dt = y && m ? new Date(y, m - 1, 1) : null
+      label = dt
+        ? dt.toLocaleDateString(locale || 'en', { month: 'short', year: 'numeric' })
+        : monthCursor
+    }
+
     let incomeMinor = 0
     let expenseMinor = 0
-    for (const group of groupedByDay) {
-      incomeMinor += group.dayIncomeMinor
-      expenseMinor += group.dayExpenseMinor
+    for (const tx of scoped) {
+      const amount = tx.baseAmountMinor ?? tx.amountMinor
+      if (tx.type === 'income') incomeMinor += amount
+      else if (tx.type === 'expense') expenseMinor += amount
     }
+
     return {
       incomeMinor,
       expenseMinor,
       netMinor: incomeMinor - expenseMinor,
+      label,
+      count: scoped.length,
     }
-  }, [groupedByDay])
+  }, [
+    isYearlyView,
+    activeView,
+    summaryScope,
+    filteredNonDate,
+    filtered,
+    activeYear,
+    todayStr,
+    dateFrom,
+    dateTo,
+    monthCursor,
+    locale,
+    t,
+  ])
 
   const railChartData = useMemo(() => {
     return groupedByDay
@@ -255,7 +312,7 @@ export default function TransactionListScreen() {
     return items
   }, [groupedByDay])
 
-  const formatMoneyManagerDayParts = (isoDate: string) => {
+  const formatDayParts = (isoDate: string) => {
     const parts = isoDate.split('-')
     if (parts.length !== 3) return { dayNum: isoDate, dayName: '', monthYear: '' }
     const y = Number(parts[0])
@@ -287,6 +344,14 @@ export default function TransactionListScreen() {
   }
 
   const stepMonthFilter = (dir: -1 | 1) => {
+    if (isYearlyView) {
+      const nextYear = String((parseInt(activeYear, 10) || 2026) + dir)
+      const mm = monthCursor.split('-')[1] ?? '01'
+      setMonthCursor(`${nextYear}-${mm}`)
+      setDateFrom(`${nextYear}-01-01`)
+      setDateTo(`${nextYear}-12-31`)
+      return
+    }
     const nextYm = dir < 0 ? subtractOneMonth(monthCursor) : addOneMonth(monthCursor)
     applyMonthFilter(nextYm)
   }
@@ -296,7 +361,8 @@ export default function TransactionListScreen() {
       string,
       { ym: string; incomeMinor: number; expenseMinor: number; count: number }
     >()
-    for (const tx of filtered) {
+    const sourceList = dateFrom || dateTo ? filtered : filteredNonDate.filter((tx) => tx.occurredOn.startsWith(activeYear))
+    for (const tx of sourceList) {
       const ym = tx.occurredOn.substring(0, 7)
       let row = map.get(ym)
       if (!row) {
@@ -309,7 +375,7 @@ export default function TransactionListScreen() {
       else if (tx.type === 'expense') row.expenseMinor += amt
     }
     return Array.from(map.values()).sort((a, b) => b.ym.localeCompare(a.ym))
-  }, [filtered])
+  }, [filtered, filteredNonDate, dateFrom, dateTo, activeYear])
 
   const hasActiveFilters =
     typeFilter !== 'all' ||
@@ -545,7 +611,7 @@ export default function TransactionListScreen() {
   return (
     <PullToRefresh onRefresh={handleRefresh}>
       <Page width="wide" className="space-y-3 pt-0 sm:pt-0">
-        {/* Compact Sticky Money-Manager Top Bar */}
+        {/* Sticky Daily Header */}
         <DailyHeader
           monthCursor={monthCursor}
           monthCursorLabel={monthCursorLabel}
@@ -572,9 +638,17 @@ export default function TransactionListScreen() {
           }}
           hasTransactions={filtered.length > 0}
           onExportCSV={handleExportCSV}
-          incomeMinor={filteredSummary.incomeMinor}
-          expenseMinor={filteredSummary.expenseMinor}
-          netMinor={filteredSummary.netMinor}
+          incomeMinor={headerSummary.incomeMinor}
+          expenseMinor={headerSummary.expenseMinor}
+          netMinor={headerSummary.netMinor}
+          summaryLabel={headerSummary.label}
+          summaryScope={summaryScope}
+          onToggleSummaryScope={
+            activeView === 'daily'
+              ? () => setSummaryScope((prev) => (prev === 'month' ? 'day' : 'month'))
+              : undefined
+          }
+          isYearlyView={isYearlyView}
           baseCurrency={baseCurrency}
           locale={locale}
         />
@@ -658,14 +732,14 @@ export default function TransactionListScreen() {
                   ))}
                 </Card>
               )
-            ) : activeView === 'total' ? (
+            ) : isYearlyView ? (
               <Card className="p-5 space-y-4">
                 <div className="flex items-center justify-between border-b border-border/50 pb-3">
                   <h3 className="text-sm font-bold text-text">
-                    {t('transactions.totalOverview', 'Period Totals')}
+                    {activeYear} · {t('transactions.yearlyOverview', 'Year Summary')}
                   </h3>
                   <span className="text-xs text-text-muted">
-                    {filtered.length} {t('transactions.records', 'records')}
+                    {headerSummary.count} {t('transactions.records', 'records')}
                   </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -674,7 +748,7 @@ export default function TransactionListScreen() {
                       {t('reports.income', 'Income')}
                     </span>
                     <span className="text-lg font-extrabold text-blue-500 tabular-nums">
-                      {formatMoney(filteredSummary.incomeMinor, baseCurrency, locale)}
+                      {formatMoney(headerSummary.incomeMinor, baseCurrency, locale)}
                     </span>
                   </div>
                   <div className="p-3 rounded-xl bg-surface-elevated border border-border/50">
@@ -682,7 +756,7 @@ export default function TransactionListScreen() {
                       {t('reports.expenses', 'Expenses')}
                     </span>
                     <span className="text-lg font-extrabold text-rose-500 tabular-nums">
-                      {formatMoney(filteredSummary.expenseMinor, baseCurrency, locale)}
+                      {formatMoney(headerSummary.expenseMinor, baseCurrency, locale)}
                     </span>
                   </div>
                   <div className="p-3 rounded-xl bg-surface-elevated border border-border/50">
@@ -690,10 +764,35 @@ export default function TransactionListScreen() {
                       {t('accounts.totalShort', 'Net Total')}
                     </span>
                     <span className="text-lg font-extrabold text-text tabular-nums">
-                      {formatMoney(filteredSummary.netMinor, baseCurrency, locale)}
+                      {formatMoney(headerSummary.netMinor, baseCurrency, locale)}
                     </span>
                   </div>
                 </div>
+                {monthlyRollups.length > 0 && (
+                  <div className="divide-y divide-border/50 pt-2">
+                    {monthlyRollups.map((m) => (
+                      <button
+                        key={m.ym}
+                        type="button"
+                        onClick={() => {
+                          applyMonthFilter(m.ym)
+                          navigate('/transactions?view=daily')
+                        }}
+                        className="w-full py-2.5 flex items-center justify-between gap-3 hover:bg-surface-overlay/50 px-2 rounded-lg transition-colors text-left"
+                      >
+                        <span className="text-xs font-bold text-text">{m.ym}</span>
+                        <div className="flex items-center gap-4 text-xs font-mono tabular-nums">
+                          <span className="text-blue-500 font-semibold">
+                            +{formatMoney(m.incomeMinor, baseCurrency, locale)}
+                          </span>
+                          <span className="text-rose-500 font-semibold">
+                            -{formatMoney(m.expenseMinor, baseCurrency, locale)}
+                          </span>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </Card>
             ) : groupedByDay.length === 0 ? (
               <EmptyState
@@ -724,7 +823,7 @@ export default function TransactionListScreen() {
             ) : (
               <div ref={listContainerRef} className="relative">
                 {activeStickyGroup && (() => {
-                  const parts = formatMoneyManagerDayParts(activeStickyGroup.date)
+                  const parts = formatDayParts(activeStickyGroup.date)
                   return (
                     <div className="sticky top-[8.25rem] z-10 px-3.5 py-2 mb-1 bg-surface-elevated/95 backdrop-blur-md border-b border-border flex items-center justify-between text-xs pointer-events-none">
                       <div className="flex items-center gap-2">
@@ -789,7 +888,7 @@ export default function TransactionListScreen() {
                         }}
                       >
                         {item.kind === 'header' ? (() => {
-                          const parts = formatMoneyManagerDayParts(item.date)
+                          const parts = formatDayParts(item.date)
                           return (
                             <div
                               className={
@@ -866,17 +965,19 @@ export default function TransactionListScreen() {
           <aside className="hidden xl:block xl:col-span-3 space-y-4 sticky top-[9.25rem]">
             <Card className="p-4 space-y-3">
               <div className="flex items-center justify-between pb-2 border-b border-border/60">
-                <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
-                  {t('transactions.summary', 'Filtered Summary')}
+                <span className="text-xs font-semibold uppercase tracking-wider text-text-muted truncate">
+                  {headerSummary.label}
                 </span>
-                <span className="text-[11px] font-mono text-text-muted">{filtered.length} tx</span>
+                <span className="text-[11px] font-mono text-text-muted shrink-0">
+                  {headerSummary.count} tx
+                </span>
               </div>
 
               <div className="space-y-2 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="text-text-muted">{t('reports.income', 'Inflow')}</span>
                   <Amount
-                    minor={filteredSummary.incomeMinor}
+                    minor={headerSummary.incomeMinor}
                     currency={baseCurrency}
                     tone="income"
                     showSign={true}
@@ -886,19 +987,19 @@ export default function TransactionListScreen() {
                 <div className="flex items-center justify-between">
                   <span className="text-text-muted">{t('reports.expenses', 'Outflow')}</span>
                   <Amount
-                    minor={filteredSummary.expenseMinor}
+                    minor={headerSummary.expenseMinor}
                     currency={baseCurrency}
                     tone="expense"
-                    showSign={filteredSummary.expenseMinor > 0}
+                    showSign={headerSummary.expenseMinor > 0}
                     className="font-bold"
                   />
                 </div>
                 <div className="pt-2 border-t border-border/60 flex items-center justify-between">
                   <span className="font-semibold text-text">{t('reports.net', 'Net')}</span>
                   <Amount
-                    minor={filteredSummary.netMinor}
+                    minor={headerSummary.netMinor}
                     currency={baseCurrency}
-                    tone={filteredSummary.netMinor >= 0 ? 'income' : 'danger'}
+                    tone={headerSummary.netMinor >= 0 ? 'income' : 'danger'}
                     showSign={true}
                     className="font-bold text-sm"
                   />

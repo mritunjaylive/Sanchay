@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, Eye, EyeOff, Fingerprint, Lock, Palette, Pencil, User } from 'lucide-react'
+import { Check, Palette, Pencil, User } from 'lucide-react'
 import type { Theme } from '@sanchay/shared'
 import { Avatar, Badge, Button, Card, Input, SegmentedControl, Select } from '../../../ui'
 import {
@@ -36,15 +36,6 @@ export interface BasicSettingsProps {
   onRequestCurrencyChange: (nextCurrency: string) => void
   startScreen: StartScreen
   setStartScreen: (screen: StartScreen) => void
-  hideBalances: boolean
-  setHideBalances: (hide: boolean) => void
-  hasPin: boolean
-  onOpenPinModal: () => void
-  onRemovePin: () => void
-  isBiometricSupported: boolean
-  hasBiometric: boolean
-  biometricBusy: boolean
-  onToggleBiometric: () => void
   query?: string
 }
 
@@ -71,15 +62,6 @@ export function BasicSettings({
   onRequestCurrencyChange,
   startScreen,
   setStartScreen,
-  hideBalances,
-  setHideBalances,
-  hasPin,
-  onOpenPinModal,
-  onRemovePin,
-  isBiometricSupported,
-  hasBiometric,
-  biometricBusy,
-  onToggleBiometric,
   query = '',
 }: BasicSettingsProps) {
   const { t } = useTranslation()
@@ -100,9 +82,8 @@ export function BasicSettings({
   const showProfile = matchesQuery(q, 'profile name avatar account email edit')
   const showTheme = matchesQuery(q, 'theme appearance dark light system mode color accent brand')
   const showLocale = matchesQuery(q, 'language hindi english currency inr usd eur gbp start screen daily home calendar')
-  const showPrivacyLock = matchesQuery(q, 'hide balances mask privacy pin lock biometric fingerprint face')
 
-  if (!showProfile && !showTheme && !showLocale && !showPrivacyLock) {
+  if (!showProfile && !showTheme && !showLocale) {
     return null
   }
 
@@ -147,18 +128,13 @@ export function BasicSettings({
                 <Badge variant="neutral" size="sm" className="text-[10px]">
                   {currentLang === 'hi' ? 'हिन्दी (Hindi)' : 'English'}
                 </Badge>
-                {hasPin && (
-                  <Badge variant="primary" size="sm" className="text-[10px]">
-                    PIN Locked
-                  </Badge>
-                )}
               </div>
             </div>
           </div>
         </Card>
       )}
 
-      {(showTheme || showLocale || showPrivacyLock) && (
+      {(showTheme || showLocale) && (
         <Card className="p-5 sm:p-6 space-y-5">
           <div className="flex items-center gap-2 pb-3 border-b border-border/60">
             <Palette size={17} className="text-primary" />
@@ -330,101 +306,6 @@ export function BasicSettings({
                   {t('settings.startScreenHelper', 'Screen shown first when you open Sanchay')}
                 </p>
               </div>
-            </div>
-          )}
-
-          {showPrivacyLock && (
-            <div className="space-y-3 pt-4 border-t border-border/60">
-              <div className="flex items-center justify-between p-3.5 bg-surface rounded-lg border border-border">
-                <div>
-                  <span className="text-sm font-semibold text-text block">
-                    {t('settings.hideBalances', 'Hide Account Balances')}
-                  </span>
-                  <span className="text-xs text-text-muted">
-                    {t('settings.hideBalancesDesc', 'Mask amounts across all screens for privacy in public')}
-                  </span>
-                </div>
-                <Button
-                  variant={hideBalances ? 'primary' : 'outline'}
-                  size="sm"
-                  onClick={() => setHideBalances(!hideBalances)}
-                  className="h-9 px-3"
-                >
-                  {hideBalances ? <EyeOff size={15} /> : <Eye size={15} />}
-                </Button>
-              </div>
-
-              <div className="flex items-center justify-between gap-2 flex-wrap p-3.5 bg-surface rounded-lg border border-border">
-                <div>
-                  <span className="text-sm font-semibold text-text block">
-                    {t('settings.pinLock', 'PIN App Lock')}
-                  </span>
-                  <span className="text-xs text-text-muted">
-                    {hasPin
-                      ? t('settings.pinLockActive', 'PIN protection active • Locks when app is minimized or hidden.')
-                      : t('settings.pinLockInactive', 'Require a 4 to 6-digit PIN to open the app.')}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  {hasPin ? (
-                    <>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={onOpenPinModal}
-                        className="h-8 text-xs"
-                      >
-                        {t('settings.changePin', 'Change')}
-                      </Button>
-                      <Button
-                        variant="danger"
-                        size="sm"
-                        onClick={onRemovePin}
-                        className="h-8 text-xs"
-                      >
-                        {t('settings.removePin', 'Remove')}
-                      </Button>
-                    </>
-                  ) : (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      leftIcon={<Lock size={14} />}
-                      onClick={onOpenPinModal}
-                      className="h-8 text-xs"
-                    >
-                      {t('settings.setPin', 'Set PIN')}
-                    </Button>
-                  )}
-                </div>
-              </div>
-
-              {hasPin && isBiometricSupported && (
-                <div className="flex items-center justify-between gap-2 p-3.5 bg-surface rounded-lg border border-border">
-                  <div>
-                    <span className="text-sm font-semibold text-text block">
-                      {t('settings.biometricLock', 'Biometric Unlock')}
-                    </span>
-                    <span className="text-xs text-text-muted">
-                      {hasBiometric
-                        ? t('settings.biometricActive', 'Face ID / Fingerprint enabled alongside PIN fallback.')
-                        : t('settings.biometricInactive', 'Use device biometrics to unlock Sanchay faster.')}
-                    </span>
-                  </div>
-                  <Button
-                    variant={hasBiometric ? 'danger' : 'outline'}
-                    size="sm"
-                    isLoading={biometricBusy}
-                    leftIcon={<Fingerprint size={14} />}
-                    onClick={onToggleBiometric}
-                    className="h-8 text-xs"
-                  >
-                    {hasBiometric
-                      ? t('settings.disableBiometric', 'Disable')
-                      : t('settings.enableBiometric', 'Enable')}
-                  </Button>
-                </div>
-              )}
             </div>
           )}
         </Card>

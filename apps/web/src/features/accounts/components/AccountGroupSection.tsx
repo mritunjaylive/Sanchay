@@ -9,6 +9,8 @@ import {
   PiggyBank,
   EyeOff,
   Archive,
+  ChevronUp,
+  ChevronDown,
 } from 'lucide-react'
 import { Card, Amount } from '../../../ui'
 import { accountBalance } from '../../../domain/balance'
@@ -16,14 +18,19 @@ import { getCreditCardSummary } from '../../../domain/creditCards'
 import { formatMoney } from '../../../lib/money'
 import { cn } from '../../../lib/cn'
 import type { Account, AccountKind, Transaction } from '@sanchay/shared'
+import type { AccountGroupKey } from '../lib/accountGroups'
 
 export interface AccountLedgerGroup {
-  id: string
+  id: AccountGroupKey
   title: string
   isLiability?: boolean | undefined
   isCreditTwoCol?: boolean | undefined
+  borderClass: string
+  dotClass: string
   items: Account[]
   subtotalBase: number
+  subtotalPayableBase?: number | undefined
+  subtotalUnbilledBase?: number | undefined
 }
 
 interface AccountGroupSectionProps {
@@ -32,6 +39,11 @@ interface AccountGroupSectionProps {
   baseCurrency: string
   locale: string
   onSelectAccount: (accountId: string) => void
+  isReorderMode?: boolean | undefined
+  canMoveGroupUp?: boolean | undefined
+  canMoveGroupDown?: boolean | undefined
+  onMoveGroup?: ((direction: 'up' | 'down') => void) | undefined
+  onMoveAccount?: ((accountId: string, direction: 'up' | 'down') => void) | undefined
 }
 
 function renderKindIcon(kind: AccountKind) {
@@ -60,6 +72,11 @@ export const AccountGroupSection: React.FC<AccountGroupSectionProps> = ({
   baseCurrency,
   locale,
   onSelectAccount,
+  isReorderMode = false,
+  canMoveGroupUp = false,
+  canMoveGroupDown = false,
+  onMoveGroup,
+  onMoveAccount,
 }) => {
   const { t } = useTranslation()
 
@@ -71,19 +88,68 @@ export const AccountGroupSection: React.FC<AccountGroupSectionProps> = ({
   }
 
   return (
-    <Card className="p-0 overflow-hidden">
-      <div className="flex items-center justify-between bg-surface-elevated px-3.5 py-2 border-b border-border/60">
-        <span className="text-xs font-semibold text-text">{group.title}</span>
-        <Amount
-          minor={group.subtotalBase}
-          currency={baseCurrency}
-          tone="neutral"
-          showSign={false}
-          className={cn(
-            'text-xs font-bold tabular-nums',
-            group.isLiability ? 'text-rose-500' : 'text-blue-500',
+    <Card className={cn('p-0 overflow-hidden', group.borderClass)}>
+      <div
+        className={cn(
+          'flex items-center justify-between bg-surface-elevated px-3.5 py-2 border-b border-border/60 gap-2',
+        )}
+      >
+        <div className="flex items-center gap-2 min-w-0">
+          <span className={cn('w-2 h-2 rounded-full shrink-0', group.dotClass)} />
+          <span className="text-xs font-semibold text-text truncate">{group.title}</span>
+          {isReorderMode && onMoveGroup && (
+            <div className="flex items-center gap-0.5 ml-1">
+              <button
+                type="button"
+                disabled={!canMoveGroupUp}
+                onClick={() => onMoveGroup('up')}
+                aria-label={t('accounts.moveGroupUp', 'Move group up')}
+                className="p-0.5 rounded border border-border bg-surface text-text-muted hover:text-text disabled:opacity-30"
+              >
+                <ChevronUp size={12} />
+              </button>
+              <button
+                type="button"
+                disabled={!canMoveGroupDown}
+                onClick={() => onMoveGroup('down')}
+                aria-label={t('accounts.moveGroupDown', 'Move group down')}
+                className="p-0.5 rounded border border-border bg-surface text-text-muted hover:text-text disabled:opacity-30"
+              >
+                <ChevronDown size={12} />
+              </button>
+            </div>
           )}
-        />
+        </div>
+
+        {group.isCreditTwoCol ? (
+          <div className="grid grid-cols-[90px_90px] sm:grid-cols-[116px_116px] gap-2 text-right tabular-nums shrink-0">
+            <Amount
+              minor={group.subtotalPayableBase ?? 0}
+              currency={baseCurrency}
+              tone="neutral"
+              showSign={false}
+              className="text-xs font-bold text-rose-500"
+            />
+            <Amount
+              minor={group.subtotalUnbilledBase ?? 0}
+              currency={baseCurrency}
+              tone="neutral"
+              showSign={false}
+              className="text-xs font-bold text-text"
+            />
+          </div>
+        ) : (
+          <Amount
+            minor={group.subtotalBase}
+            currency={baseCurrency}
+            tone="neutral"
+            showSign={false}
+            className={cn(
+              'text-xs font-bold tabular-nums shrink-0',
+              group.isLiability ? 'text-rose-500' : 'text-blue-500',
+            )}
+          />
+        )}
       </div>
 
       {group.isCreditTwoCol && (
@@ -95,30 +161,60 @@ export const AccountGroupSection: React.FC<AccountGroupSectionProps> = ({
       )}
 
       <div className="divide-y divide-border/40">
-        {group.items.map((account) => {
+        {group.items.map((account, idx) => {
           const currentBalance = transactions
             ? accountBalance(account, transactions)
             : account.openingBalanceMinor
+          const canMoveUp = idx > 0
+          const canMoveDown = idx < group.items.length - 1
+
+          const reorderControls = isReorderMode && onMoveAccount && (
+            <div
+              className="flex items-center gap-0.5 shrink-0"
+              onClick={(e) => e.stopPropagation()}
+              role="presentation"
+            >
+              <button
+                type="button"
+                disabled={!canMoveUp}
+                onClick={() => onMoveAccount(account.id, 'up')}
+                aria-label={t('accounts.moveUp', 'Move account up')}
+                className="p-1 rounded border border-border bg-surface text-text-muted hover:text-text disabled:opacity-30"
+              >
+                <ChevronUp size={12} />
+              </button>
+              <button
+                type="button"
+                disabled={!canMoveDown}
+                onClick={() => onMoveAccount(account.id, 'down')}
+                aria-label={t('accounts.moveDown', 'Move account down')}
+                className="p-1 rounded border border-border bg-surface text-text-muted hover:text-text disabled:opacity-30"
+              >
+                <ChevronDown size={12} />
+              </button>
+            </div>
+          )
 
           if (group.isCreditTwoCol) {
             const summary = transactions ? getCreditCardSummary(account, transactions) : null
             const creditLimit = account.creditLimitMinor ?? 0
             const utilization = summary?.utilizationPercent ?? 0
-            const owedMinor =
-              summary?.owedMinor ?? (currentBalance < 0 ? Math.abs(currentBalance) : 0)
-            const billedDueMinor = summary?.statementAmountDueMinor ?? owedMinor
+            const payableMinor = summary?.payableMinor ?? 0
+            const unbilledMinor =
+              summary?.unbilledMinor ?? (currentBalance < 0 ? Math.abs(currentBalance) : 0)
 
             return (
               <div
                 key={account.id}
-                onClick={() => onSelectAccount(account.id)}
+                onClick={() => !isReorderMode && onSelectAccount(account.id)}
                 role="button"
                 tabIndex={0}
-                onKeyDown={(e) => handleKeyDown(e, account.id)}
+                onKeyDown={(e) => !isReorderMode && handleKeyDown(e, account.id)}
                 className="cursor-pointer px-3.5 py-2.5 hover:bg-surface-overlay/70 transition-colors space-y-1.5"
               >
                 <div className="grid grid-cols-[minmax(0,1fr)_90px_90px] sm:grid-cols-[minmax(0,1fr)_116px_116px] items-center gap-2">
                   <div className="min-w-0 flex items-center gap-2">
+                    {reorderControls}
                     <div className="w-7 h-7 rounded-md bg-surface-overlay border border-border/70 text-text flex items-center justify-center shrink-0">
                       <CreditCardIcon size={14} />
                     </div>
@@ -141,9 +237,9 @@ export const AccountGroupSection: React.FC<AccountGroupSectionProps> = ({
                   </div>
 
                   <div className="text-right tabular-nums">
-                    {billedDueMinor > 0 ? (
+                    {payableMinor > 0 ? (
                       <Amount
-                        minor={billedDueMinor}
+                        minor={payableMinor}
                         currency={account.currency}
                         tone="neutral"
                         size="sm"
@@ -157,7 +253,7 @@ export const AccountGroupSection: React.FC<AccountGroupSectionProps> = ({
 
                   <div className="text-right tabular-nums">
                     <Amount
-                      minor={owedMinor}
+                      minor={unbilledMinor}
                       currency={account.currency}
                       tone="neutral"
                       size="sm"
@@ -195,13 +291,14 @@ export const AccountGroupSection: React.FC<AccountGroupSectionProps> = ({
           return (
             <div
               key={account.id}
-              onClick={() => onSelectAccount(account.id)}
+              onClick={() => !isReorderMode && onSelectAccount(account.id)}
               role="button"
               tabIndex={0}
-              onKeyDown={(e) => handleKeyDown(e, account.id)}
+              onKeyDown={(e) => !isReorderMode && handleKeyDown(e, account.id)}
               className="cursor-pointer px-3.5 py-2.5 hover:bg-surface-overlay/70 transition-colors flex items-center justify-between gap-3"
             >
               <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                {reorderControls}
                 <div className="w-7 h-7 rounded-md bg-surface-overlay border border-border/70 text-text flex items-center justify-center shrink-0">
                   {renderKindIcon(account.kind as AccountKind)}
                 </div>

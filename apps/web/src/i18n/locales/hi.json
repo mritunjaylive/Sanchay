@@ -303,7 +303,15 @@
     "receiptLocalOnly": "रसीद केवल इस डिवाइस पर सहेजी गई (सिंक नहीं)",
     "searchAccount": "खाते फ़िल्टर करें…",
     "searchCategory": "श्रेणियाँ फ़िल्टर करें…",
-    "viewReceipt": "रसीद फ़ोटो देखें"
+    "viewReceipt": "रसीद फ़ोटो देखें",
+    "jumpYear": "वर्ष चुनें",
+    "pickingFromAccount": "स्रोत (से) खाता चुनें",
+    "pickingToAccount": "गंतव्य (को) खाता चुनें",
+    "showMonthTotals": "मासिक योग देखें",
+    "showTodayTotals": "आज का योग देखें",
+    "transferAccounts": "स्थानांतरण खाते",
+    "viewYearly": "वार्षिक",
+    "yearlyOverview": "वार्षिक सारांश"
   },
   "account": {
     "kinds": {
@@ -370,7 +378,9 @@
     "rollover": "रोलओवर",
     "deleteConfirm": "क्या आप इस बजट को समाप्त करना चाहते हैं?",
     "remainingDays": "इस अवधि में {{days}} दिन शेष",
-    "deleteTitle": "बजट समाप्त करें"
+    "deleteTitle": "बजट समाप्त करें",
+    "budgetLabel": "बजट",
+    "spentLabel": "खर्च"
   },
   "common": {
     "save": "सहेजें",
@@ -571,7 +581,18 @@
     "deleteTitle": "खाता हटाएं",
     "groupCashBanks": "नकद और बैंक",
     "groupCardsPayLater": "कार्ड और क्रेडिट",
-    "groupOther": "अन्य"
+    "groupOther": "अन्य",
+    "billedAmountHint": "पहले से बिल की गई बकाया राशि जो अभी तक चुकाई नहीं गई है",
+    "billedAmountLabel": "बिल की गई राशि (देय / बकाया)",
+    "groupLoans": "ऋण",
+    "moveDown": "खाते को नीचे ले जाएं",
+    "moveGroupDown": "समूह को नीचे ले जाएं",
+    "moveGroupUp": "समूह को ऊपर ले जाएं",
+    "moveUp": "खाते को ऊपर ले जाएं",
+    "reorder": "क्रम बदलें",
+    "totalDebtUsed": "कुल प्रयुक्त सीमा",
+    "unbilledAmountHint": "वर्तमान चक्र के वे खर्च जिनका बिल अभी नहीं बना है",
+    "unbilledAmountLabel": "बिना बिल वाली राशि (बकाया)"
   },
   "settings": {
     "title": "सेटिंग्स",
@@ -720,7 +741,8 @@
     "timeInputHelper": "तय करें कि लेन-देन का समय दर्ज और प्रदर्शित किया जाए या नहीं",
     "typeDeleteLabel": "DELETE टाइप करें",
     "unsyncedChangesTitle": "असिंक किए गए परिवर्तन",
-    "verifyCurrentPin": "वर्तमान पिन सत्यापित करें"
+    "verifyCurrentPin": "वर्तमान पिन सत्यापित करें",
+    "restoreBackup": "बैकअप पुनर्स्थापित करें (.json या .sanchay.enc)"
   },
   "errors": {
     "required": "यह फ़ील्ड आवश्यक है",
@@ -798,7 +820,20 @@
     "avalanche": "डेट एवलांच",
     "highestAprFirst": "सबसे अधिक ब्याज पहले",
     "debtFreeBy": "ऋण-मुक्त",
-    "interestSaved": "ब्याज की बचत"
+    "interestSaved": "ब्याज की बचत",
+    "addLoan": "नया ऋण जोड़ें",
+    "createLoan": "ऋण बनाएं",
+    "direction": "प्रकार",
+    "editLoan": "ऋण संपादित करें",
+    "firstEmiDate": "पहली EMI तिथि",
+    "interestRate": "वार्षिक ब्याज दर %",
+    "issueDate": "ऋण जारी करने की तिथि",
+    "loanName": "ऋण का नाम",
+    "monthlyEmi": "मासिक EMI (खाली छोड़ने पर स्वतः गणना)",
+    "paymentDate": "भुगतान तिथि",
+    "paymentDay": "भुगतान दिवस",
+    "principalAmount": "मूलधन राशि",
+    "tenureMonths": "अवधि (महीने)"
   },
   "import": {
     "title": "डेटा आयात",
@@ -811,7 +846,12 @@
     "encryptedRestored": "एन्क्रिप्टेड बैकअप से {{count}} रिकॉर्ड पुनर्स्थापित किए गए",
     "encryptedRestoreComplete": "एन्क्रिप्टेड बैकअप पुनर्स्थापित",
     "fallbackBlankAccount": "फ़ॉलबैक खाता",
-    "purgeTitle": "आयातित लेन-देन हटाएं"
+    "purgeTitle": "आयातित लेन-देन हटाएं",
+    "backupRestoredToast": "{{count}} रिकॉर्ड स्थानीय रूप से पुनर्स्थापित किए गए",
+    "invalidJsonBackup": "अमान्य संचय JSON बैकअप फ़ाइल।",
+    "restoreAction": "बैकअप पुनर्स्थापित करें",
+    "restoreConfirmMsg": "क्या {{transactions}} लेन-देन, {{accounts}} खाते, {{categories}} श्रेणियां, {{budgets}} बजट और {{goals}} लक्ष्य स्थानीय रूप से पुनर्स्थापित कर सिंक कतार में जोड़ें?",
+    "restoreConfirmTitle": "बैकअप पुनर्स्थापित करें"
   },
   "categories": {
     "manageTitle": "श्रेणियाँ प्रबंधित करें",

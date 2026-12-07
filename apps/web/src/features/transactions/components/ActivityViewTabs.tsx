@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { List, CalendarDays, CalendarRange, Sigma, type LucideIcon } from 'lucide-react'
 import { cn } from '../../../lib/cn'
 
-export type ActivityViewMode = 'daily' | 'monthly' | 'total'
+export type ActivityViewMode = 'daily' | 'monthly' | 'yearly' | 'total'
 
 export function ActivityViewTabs() {
   const { t } = useTranslation()
@@ -43,11 +43,11 @@ export function ActivityViewTabs() {
       active: !isCalendar && currentView === 'monthly',
     },
     {
-      key: 'total',
-      to: '/transactions?view=total',
-      label: t('transactions.viewTotal', 'Total'),
+      key: 'yearly',
+      to: '/transactions?view=yearly',
+      label: t('transactions.viewYearly', 'Yearly'),
       icon: Sigma,
-      active: !isCalendar && currentView === 'total',
+      active: !isCalendar && (currentView === 'yearly' || currentView === 'total'),
     },
   ]
 

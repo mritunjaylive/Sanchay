@@ -4,11 +4,12 @@ import {
   computeFlatEmi,
   amortizationSchedule,
   recordEmiTransactions,
+  calculateLoanPayoff,
   toBps,
   percentToBps,
   comparePayoffStrategies,
 } from '../loans'
-import type { LoanTerms, Account } from '@sanchay/shared'
+import type { LoanTerms, Account, Transaction } from '@sanchay/shared'
 
 describe('domain/loans — Loan Amortization & EMI Calculations with Bps', () => {
   const sampleTerms: LoanTerms = {
@@ -210,6 +211,78 @@ describe('domain/loans — Loan Amortization & EMI Calculations with Bps', () =>
       expect(comparison.avalanche.interestSavedMinor).toBeGreaterThan(0)
       expect(comparison.snowball.payoffOrder[0]?.id).toBe('small-low-apr')
       expect(comparison.avalanche.monthsSaved).toBeGreaterThan(0)
+    })
+  })
+
+  describe('firstEmiDate anchor & calculateLoanPayoff backdated EMIs', () => {
+    it('anchors schedule dates on firstEmiDate when provided', () => {
+      const anchored = amortizationSchedule({
+        ...sampleTerms,
+        startDate: '2026-01-10',
+        firstEmiDate: '2026-03-15',
+        paymentDay: 15,
+      })
+      expect(anchored[0]?.dueDate).toBe('2026-03-15')
+      expect(anchored[1]?.dueDate).toBe('2026-04-15')
+    })
+
+    it('counts backdated loan_schedule EMIs before openingDate so payoff progress never gets stuck at 0%', () => {
+      const loanAcc: Account = {
+        id: 'loan-acc-1',
+        userId: 'user-1',
+        name: 'Car Loan',
+        kind: 'loan',
+        currency: 'INR',
+        openingBalanceMinor: -10000000,
+        openingBilledMinor: 0,
+        openingDate: '2026-12-01',
+        icon: null,
+        color: null,
+        sortOrder: 0,
+        archivedAt: null,
+        excludeFromNetWorth: false,
+        creditLimitMinor: null,
+        statementDay: null,
+        dueDay: 5,
+        note: null,
+        createdAt: '2026-12-01T00:00:00Z',
+        updatedAt: '2026-12-01T00:00:00Z',
+        deletedAt: null,
+        serverSeq: null,
+        version: 1,
+      }
+
+      const backdatedEmi: Transaction = {
+        id: 'tx-emi-1',
+        userId: 'user-1',
+        type: 'transfer',
+        accountId: 'bank-1',
+        toAccountId: 'loan-acc-1',
+        amountMinor: 2500000,
+        toAmountMinor: 2500000,
+        baseAmountMinor: 2500000,
+        fxRate: '1',
+        occurredOn: '2026-10-05',
+        occurredTime: null,
+        categoryId: null,
+        payee: 'Loan EMI #1 Principal',
+        note: null,
+        paymentMethod: null,
+        recurringRuleId: null,
+        recurringOccurrenceDate: null,
+        adjustmentSign: null,
+        source: 'loan_schedule',
+        createdAt: '2026-10-05T00:00:00Z',
+        updatedAt: '2026-10-05T00:00:00Z',
+        deletedAt: null,
+        serverSeq: null,
+        version: 1,
+      }
+
+      const payoff = calculateLoanPayoff(loanAcc, sampleTerms, [backdatedEmi])
+      expect(payoff.paidPrincipal).toBe(2500000)
+      expect(payoff.remainingMinor).toBe(7500000)
+      expect(payoff.percentPaid).toBe(25)
     })
   })
 })

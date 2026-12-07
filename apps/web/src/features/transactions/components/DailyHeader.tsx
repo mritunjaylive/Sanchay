@@ -41,6 +41,10 @@ export interface DailyHeaderProps {
   incomeMinor: number
   expenseMinor: number
   netMinor: number
+  summaryLabel?: string | undefined
+  summaryScope?: 'month' | 'day' | undefined
+  onToggleSummaryScope?: (() => void) | undefined
+  isYearlyView?: boolean | undefined
   baseCurrency: string
   locale: string
 }
@@ -68,6 +72,10 @@ export function DailyHeader({
   incomeMinor,
   expenseMinor,
   netMinor,
+  summaryLabel,
+  summaryScope,
+  onToggleSummaryScope,
+  isYearlyView = false,
   baseCurrency,
   locale,
 }: DailyHeaderProps) {
@@ -122,9 +130,13 @@ export function DailyHeader({
               onClick={() => setIsMonthPickerOpen((v) => !v)}
               aria-expanded={isMonthPickerOpen}
               className="px-2.5 py-1 text-xs sm:text-sm font-bold text-text hover:text-primary flex items-center gap-1 whitespace-nowrap"
-              title={t('transactions.jumpMonthYear', 'Jump to month / year')}
+              title={
+                isYearlyView
+                  ? t('transactions.jumpYear', 'Select year')
+                  : t('transactions.jumpMonthYear', 'Jump to month / year')
+              }
             >
-              <span>{monthCursorLabel}</span>
+              <span>{isYearlyView ? monthCursor.slice(0, 4) : monthCursorLabel}</span>
               {isMonthFiltered && (
                 <span className="w-1.5 h-1.5 rounded-full bg-primary inline-block" />
               )}
@@ -345,8 +357,26 @@ export function DailyHeader({
         )}
       </div>
 
-      {/* Row 3: 3-Column Summary Strip (Income | Expenses | Total) */}
+      {/* Row 3: Context-Scoped 3-Column Summary Strip (Income | Expenses | Total) */}
       <Card className="p-0 overflow-hidden">
+        {summaryLabel && (
+          <div className="flex items-center justify-between px-3 py-1 bg-surface-elevated/60 border-b border-border/50 text-[10px]">
+            <span className="font-semibold uppercase tracking-wider text-text-muted">
+              {summaryLabel}
+            </span>
+            {onToggleSummaryScope && (
+              <button
+                type="button"
+                onClick={onToggleSummaryScope}
+                className="font-semibold text-primary hover:underline"
+              >
+                {summaryScope === 'day'
+                  ? t('transactions.showMonthTotals', 'Switch to Month')
+                  : t('transactions.showTodayTotals', 'Switch to Today')}
+              </button>
+            )}
+          </div>
+        )}
         <div className="grid grid-cols-3 divide-x divide-border/60 text-center">
           <div className="px-2 py-1.5 sm:px-4">
             <span className="text-[10px] font-medium text-text-muted block">

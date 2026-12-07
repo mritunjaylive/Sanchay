@@ -288,7 +288,15 @@
     "receiptLocalOnly": "Receipt saved locally (not synced)",
     "searchAccount": "Filter accounts…",
     "searchCategory": "Filter categories…",
-    "viewReceipt": "View receipt photo"
+    "viewReceipt": "View receipt photo",
+    "jumpYear": "Select year",
+    "pickingFromAccount": "Select source (From) account",
+    "pickingToAccount": "Select destination (To) account",
+    "showMonthTotals": "Switch to Month",
+    "showTodayTotals": "Switch to Today",
+    "transferAccounts": "Transfer Accounts",
+    "viewYearly": "Yearly",
+    "yearlyOverview": "Year Summary"
   },
   "account": {
     "kinds": {
@@ -355,7 +363,9 @@
     "rollover": "Rollover",
     "deleteConfirm": "End this budget?",
     "remainingDays": "{{days}} days left in period",
-    "deleteTitle": "End Budget"
+    "deleteTitle": "End Budget",
+    "budgetLabel": "Budget",
+    "spentLabel": "Spent"
   },
   "common": {
     "save": "Save",
@@ -571,7 +581,18 @@
     "deleteTitle": "Delete Account",
     "groupCashBanks": "Cash & Banks",
     "groupCardsPayLater": "Cards & Credit",
-    "groupOther": "Other"
+    "groupOther": "Other",
+    "billedAmountHint": "Already billed statement due, not yet paid",
+    "billedAmountLabel": "Billed Amount (Payable / Dues)",
+    "groupLoans": "Loans",
+    "moveDown": "Move account down",
+    "moveGroupDown": "Move group down",
+    "moveGroupUp": "Move group up",
+    "moveUp": "Move account up",
+    "reorder": "Reorder",
+    "totalDebtUsed": "Total Limit Used",
+    "unbilledAmountHint": "Current-cycle spends not yet billed",
+    "unbilledAmountLabel": "Unbilled Amount (Outstanding)"
   },
   "settings": {
     "title": "Settings",
@@ -720,7 +741,8 @@
     "timeInputHelper": "Decide whether timestamps are recorded and shown",
     "typeDeleteLabel": "Type DELETE",
     "unsyncedChangesTitle": "Unsynced changes",
-    "verifyCurrentPin": "Verify Current PIN"
+    "verifyCurrentPin": "Verify Current PIN",
+    "restoreBackup": "Restore Backup (.json or .sanchay.enc)"
   },
   "errors": {
     "required": "This field is required",
@@ -798,7 +820,20 @@
     "avalanche": "Debt Avalanche",
     "highestAprFirst": "Highest APR First",
     "debtFreeBy": "Debt-free",
-    "interestSaved": "Interest saved"
+    "interestSaved": "Interest saved",
+    "addLoan": "Add New Loan",
+    "createLoan": "Create Loan",
+    "direction": "Direction",
+    "editLoan": "Edit Loan",
+    "firstEmiDate": "First EMI Date",
+    "interestRate": "Interest % p.a.",
+    "issueDate": "Loan Issue Date",
+    "loanName": "Loan / Debt Name",
+    "monthlyEmi": "Monthly EMI (optional auto-compute if blank)",
+    "paymentDate": "Payment Date",
+    "paymentDay": "Payment Day",
+    "principalAmount": "Principal Amount",
+    "tenureMonths": "Tenure (Months)"
   },
   "import": {
     "title": "Data Import",
@@ -811,7 +846,12 @@
     "encryptedRestored": "Restored {{count}} records from encrypted backup",
     "encryptedRestoreComplete": "Encrypted Backup Restored",
     "fallbackBlankAccount": "Fallback Account",
-    "purgeTitle": "Remove Imported Transactions"
+    "purgeTitle": "Remove Imported Transactions",
+    "backupRestoredToast": "Restored {{count}} records locally",
+    "invalidJsonBackup": "Invalid Sanchay JSON backup file.",
+    "restoreAction": "Restore Backup",
+    "restoreConfirmMsg": "Restore {{transactions}} transactions, {{accounts}} accounts, {{categories}} categories, {{budgets}} budgets, and {{goals}} goals locally and queue sync?",
+    "restoreConfirmTitle": "Restore Backup"
   },
   "categories": {
     "manageTitle": "Manage Categories",

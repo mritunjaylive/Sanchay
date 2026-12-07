@@ -375,12 +375,25 @@ export default function TransactionEditorScreen() {
             toAccountCurrency={form.toAccount?.currency}
             isOpen={form.isAccountGridOpen}
             onToggleOpen={() => form.setIsAccountGridOpen((v) => !v)}
+            activeTransferSlot={form.activeTransferSlot}
+            onSelectTransferSlot={form.setActiveTransferSlot}
+            onSwapTransferAccounts={form.swapTransferAccounts}
             onSelectAccount={(accId) => {
               form.userTouchedAccountRef.current = true
               form.setAccountId(accId)
-              if (form.type === 'transfer') form.setActiveField('toAccount')
+              if (form.type === 'transfer') {
+                if (form.toAccountId === accId) form.setToAccountId('')
+                form.setActiveField('toAccount')
+                form.setActiveTransferSlot('to')
+              }
             }}
-            onSelectToAccount={(accId) => form.setToAccountId(accId)}
+            onSelectToAccount={(accId) => {
+              form.setToAccountId(accId)
+              if (form.type === 'transfer') {
+                form.setActiveTransferSlot(null)
+                form.setActiveField('amount')
+              }
+            }}
             onToAmountChange={form.setToAmountExpr}
             onCollapseKeypad={form.collapseKeypad}
           />

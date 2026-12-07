@@ -1,7 +1,7 @@
-import React from 'react'
+import React, { useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Bell, Clock, Database, Download, KeyRound, RefreshCw, Upload } from 'lucide-react'
+import { Bell, Clock, Database, Download, KeyRound, RefreshCw, RotateCcw, Upload } from 'lucide-react'
 import { Badge, Button, Card, Input, Select } from '../../../ui'
 import type { BackupReminderDays } from '../stores/settingsStore'
 
@@ -13,6 +13,7 @@ export interface DataBackupSettingsProps {
   onOpenEncModal: () => void
   isExporting: boolean
   onFullExport: () => void
+  onRestoreBackupFile: (file: File) => void
   lastBackupAt: string | null
   backupReminderDays: BackupReminderDays
   setBackupReminderDays: (days: BackupReminderDays) => void
@@ -38,6 +39,7 @@ export function DataBackupSettings({
   onOpenEncModal,
   isExporting,
   onFullExport,
+  onRestoreBackupFile,
   lastBackupAt,
   backupReminderDays,
   setBackupReminderDays,
@@ -51,11 +53,12 @@ export function DataBackupSettings({
 }: DataBackupSettingsProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const restoreInputRef = useRef<HTMLInputElement>(null)
   const q = query.trim().toLowerCase()
 
   const showSyncBackup = matchesQuery(
     q,
-    'sync backup json encrypted sanchay.enc export import csv xlsx pdf money manager mmbak',
+    'sync backup restore json encrypted sanchay.enc export import csv xlsx pdf mmbak',
   )
   const showBackupReminder = matchesQuery(q, 'backup reminder schedule overdue days last backup')
   const showDailyReminder = matchesQuery(q, 'daily reminder notification push evening expense nudge time')
@@ -126,6 +129,29 @@ export function DataBackupSettings({
             >
               {t('settings.exportAll', 'Export All Data as JSON Backup')}
             </Button>
+
+            <div className="sm:col-span-2">
+              <input
+                ref={restoreInputRef}
+                type="file"
+                accept=".json,application/json,.enc,.sanchay.enc"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  if (file) onRestoreBackupFile(file)
+                  e.target.value = ''
+                }}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                leftIcon={<RotateCcw size={15} />}
+                onClick={() => restoreInputRef.current?.click()}
+              >
+                {t('settings.restoreBackup', 'Restore Backup (.json or .sanchay.enc)')}
+              </Button>
+            </div>
           </div>
 
           <div className="pt-4 border-t border-border/60 grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -135,7 +161,7 @@ export function DataBackupSettings({
                   {t('settings.importDataTitle', 'Import Data')}
                 </span>
                 <span className="text-[11px] text-text-muted">
-                  {t('settings.importDataDesc', 'CSV, Money Manager (.mmbak), SQLite, or Backup')}
+                  {t('settings.importDataDesc', 'CSV, SQLite (.mmbak), JSON, or .sanchay.enc')}
                 </span>
               </div>
               <Button

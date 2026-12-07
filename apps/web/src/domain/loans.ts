@@ -9,7 +9,8 @@
  * All arithmetic uses integer minor units (bigint-safe number range).
  */
 import { roundHalfAwayFromZero } from '../lib/money'
-import type { LoanTerms } from '@sanchay/shared'
+import type { Account, LoanTerms, Transaction } from '@sanchay/shared'
+import { accountBalance } from './balance'
 import { addMonths, daysInMonth } from './dates'
 
 export interface AmortizationRow {
@@ -58,7 +59,7 @@ export function amortizationSchedule(
 
   // Reducing balance schedule
   let outstanding = principalMinor - prepaidPrincipalMinor
-  let dueDate = firstDueDate(startDate, paymentDay ?? 1)
+  let dueDate = firstDueDate(startDate, paymentDay ?? 1, terms.firstEmiDate)
 
   for (let i = 0; i < tenureMonths && outstanding > 0; i++) {
     const isLast = i === tenureMonths - 1
@@ -255,7 +256,7 @@ function flatSchedule(
       : roundHalfAwayFromZero(principalMinor / tenureMonths)
 
   let outstanding = principalMinor - prepaidPrincipal
-  let dueDate = firstDueDate(startDate, paymentDay ?? 1)
+  let dueDate = firstDueDate(startDate, paymentDay ?? 1, terms.firstEmiDate)
 
   for (let i = 0; i < tenureMonths && outstanding > 0; i++) {
     const isLast = i === tenureMonths - 1
@@ -288,8 +289,15 @@ function flatSchedule(
   return rows
 }
 
-/** First payment date after the loan start date on the given payment day. */
-function firstDueDate(startDate: string, paymentDay: number): string {
+/** First payment date after the loan start date on the given payment day (or explicit firstEmiDate). */
+function firstDueDate(
+  startDate: string,
+  paymentDay: number,
+  explicitFirstEmiDate?: string | null,
+): string {
+  if (explicitFirstEmiDate && /^\d{4}-\d{2}-\d{2}$/.test(explicitFirstEmiDate)) {
+    return explicitFirstEmiDate
+  }
   const [y, m] = startDate.split('-').map(Number) as [number, number]
   // Try this month first
   const clampedDay = Math.min(paymentDay, daysInMonth(y, m))
@@ -297,6 +305,49 @@ function firstDueDate(startDate: string, paymentDay: number): string {
   if (thisMonthDate > startDate) return thisMonthDate
   // Otherwise next month
   return nextPaymentDate(thisMonthDate, paymentDay)
+}
+
+/**
+ * Computes loan payoff progress and remaining principal across all non-deleted EMIs,
+ * including backdated principal transfers dated prior to account.openingDate.
+ */
+export function calculateLoanPayoff(
+  loanAccount: Account,
+  terms: LoanTerms,
+  transactions: Transaction[],
+): {
+  originalPrincipal: number
+  paidPrincipal: number
+  remainingMinor: number
+  percentPaid: number
+} {
+  const baseRemainingMinor = Math.abs(accountBalance(loanAccount, transactions))
+  const preOpeningPrincipalPaid = transactions
+    .filter(
+      (tx) =>
+        !tx.deletedAt &&
+        tx.type === 'transfer' &&
+        tx.occurredOn < loanAccount.openingDate &&
+        (terms.direction === 'borrowed'
+          ? tx.toAccountId === loanAccount.id
+          : tx.accountId === loanAccount.id),
+    )
+    .reduce((sum, tx) => sum + (tx.toAmountMinor ?? tx.amountMinor), 0)
+
+  const remainingMinor = Math.max(0, baseRemainingMinor - preOpeningPrincipalPaid)
+  const originalPrincipal = terms.principalMinor
+  const paidPrincipal = Math.max(0, originalPrincipal - remainingMinor)
+  const percentPaid =
+    originalPrincipal > 0
+      ? Math.min(100, Math.round((paidPrincipal / originalPrincipal) * 100))
+      : 0
+
+  return {
+    originalPrincipal,
+    paidPrincipal,
+    remainingMinor,
+    percentPaid,
+  }
 }
 
 function nextPaymentDate(fromDate: string, paymentDay: number): string {

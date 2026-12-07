@@ -1,6 +1,17 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { Theme } from '@sanchay/shared'
+import type { AccountGroupKey } from '../../accounts/lib/accountGroups'
+
+const DEFAULT_GROUP_ORDER: AccountGroupKey[] = [
+  'cash',
+  'bank',
+  'credit_card',
+  'pay_later',
+  'wallet',
+  'investment',
+  'loan',
+]
 
 export type Accent = 'teal' | 'blue' | 'violet' | 'rose' | 'amber' | 'emerald' | 'custom'
 export type StartScreen = 'home' | 'daily' | 'calendar'
@@ -19,13 +30,14 @@ interface SettingsState {
   hideBalances: boolean
   sidebarCollapsed: boolean
 
-  // Money Manager-style entry & display preferences
+  // Entry & display preferences
   startScreen: StartScreen
   inputOrder: InputOrder
   showDescriptionInList: boolean
   autocompleteEnabled: boolean
   timeInputMode: TimeInputMode
   subcategoriesEnabled: boolean
+  accountGroupOrder: AccountGroupKey[]
 
   // Reminders
   backupReminderDays: BackupReminderDays
@@ -45,6 +57,7 @@ interface SettingsState {
   setAutocompleteEnabled: (enabled: boolean) => void
   setTimeInputMode: (mode: TimeInputMode) => void
   setSubcategoriesEnabled: (enabled: boolean) => void
+  setAccountGroupOrder: (order: AccountGroupKey[]) => void
   setBackupReminderDays: (days: BackupReminderDays) => void
   setDailyReminderEnabled: (enabled: boolean) => void
   setDailyReminderTime: (time: string) => void
@@ -74,6 +87,7 @@ export const useSettingsStore = create<SettingsState>()(
       autocompleteEnabled: true,
       timeInputMode: 'input_only_desc',
       subcategoriesEnabled: true,
+      accountGroupOrder: DEFAULT_GROUP_ORDER,
       backupReminderDays: 7,
       dailyReminderEnabled: false,
       dailyReminderTime: '21:00',
@@ -95,6 +109,7 @@ export const useSettingsStore = create<SettingsState>()(
       setAutocompleteEnabled: (autocompleteEnabled) => set({ autocompleteEnabled }),
       setTimeInputMode: (timeInputMode) => set({ timeInputMode }),
       setSubcategoriesEnabled: (subcategoriesEnabled) => set({ subcategoriesEnabled }),
+      setAccountGroupOrder: (accountGroupOrder) => set({ accountGroupOrder }),
       setBackupReminderDays: (backupReminderDays) => set({ backupReminderDays }),
       setDailyReminderEnabled: (dailyReminderEnabled) => set({ dailyReminderEnabled }),
       setDailyReminderTime: (dailyReminderTime) => set({ dailyReminderTime }),
@@ -116,6 +131,7 @@ export const useSettingsStore = create<SettingsState>()(
         autocompleteEnabled: state.autocompleteEnabled,
         timeInputMode: state.timeInputMode,
         subcategoriesEnabled: state.subcategoriesEnabled,
+        accountGroupOrder: state.accountGroupOrder,
         backupReminderDays: state.backupReminderDays,
         dailyReminderEnabled: state.dailyReminderEnabled,
         dailyReminderTime: state.dailyReminderTime,

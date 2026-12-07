@@ -11,12 +11,13 @@ import {
   amortizationSchedule,
   recordEmiTransactions,
   comparePayoffStrategies,
+  calculateLoanPayoff,
   percentToBps,
   toBps,
   type DebtAccountInput,
 } from '../../../domain/loans'
 import { accountBalance } from '../../../domain/balance'
-import { todayLocal } from '../../../domain/dates'
+import { addMonths, daysInMonth, todayLocal } from '../../../domain/dates'
 import { formatMoney, parseAmountToMinor, minorToDecimalString } from '../../../lib/money'
 import {
   Page,
@@ -34,13 +35,9 @@ import {
 } from '../../../ui'
 import {
   Plus,
-  Landmark,
-  Calendar,
   CheckCircle2,
   Building,
-  CreditCard,
-  DollarSign,
-  PieChart,
+  Pencil,
 } from 'lucide-react'
 import type { Account } from '@sanchay/shared'
 import { PlanHeader } from '../../plan/components/PlanHeader'
@@ -54,15 +51,24 @@ export default function LoansScreen() {
   const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null)
   const [isRecordEmiOpen, setIsRecordEmiOpen] = useState(false)
   const [payingAccountId, setPayingAccountId] = useState('')
-  const [isNewLoanOpen, setIsNewLoanOpen] = useState(false)
+  const [emiDateStr, setEmiDateStr] = useState(() => todayLocal())
+  const [isLoanModalOpen, setIsLoanModalOpen] = useState(false)
+  const [editingLoanId, setEditingLoanId] = useState<string | null>(null)
 
-  // New loan form
+  // New / Edit loan form
   const [loanName, setLoanName] = useState('')
   const [direction, setDirection] = useState<'borrowed' | 'lent'>('borrowed')
   const [principalStr, setPrincipalStr] = useState('')
   const [rateStr, setRateStr] = useState('8.5')
   const [tenureMonths, setTenureMonths] = useState('36')
+  const [issueDate, setIssueDate] = useState(() => todayLocal())
+  const [firstEmiDate, setFirstEmiDate] = useState(() => {
+    const next = addMonths(todayLocal(), 1)
+    const [y, m] = next.split('-').map(Number) as [number, number]
+    return `${y}-${String(m).padStart(2, '0')}-${String(Math.min(5, daysInMonth(y, m))).padStart(2, '0')}`
+  })
   const [paymentDay, setPaymentDay] = useState('5')
+  const [customEmiStr, setCustomEmiStr] = useState('')
   const [extraMonthlyMajor, setExtraMonthlyMajor] = useState(5000)
 
   // DB queries
@@ -109,20 +115,15 @@ export default function LoansScreen() {
   const nextInstallment = schedule[nextInstallmentIndex]
   const remainingTenure = Math.max(0, schedule.length - paidInstallmentsCount)
 
-  // Current balance of selected loan
-  const currentBalanceMinor = useMemo(() => {
-    if (!selectedAccount || !transactions) return 0
-    return Math.abs(accountBalance(selectedAccount, transactions))
-  }, [selectedAccount, transactions])
-
-  // Payoff calculations
+  // Payoff calculations (counts all non-deleted principal EMIs even if backdated before openingDate)
   const payoff = useMemo(() => {
-    if (!selectedTerms) return { originalPrincipal: 0, paidPrincipal: 0, percentPaid: 0 }
-    const originalPrincipal = selectedTerms.principalMinor
-    const paidPrincipal = Math.max(0, originalPrincipal - currentBalanceMinor)
-    const percentPaid = originalPrincipal > 0 ? Math.min(100, Math.round((paidPrincipal / originalPrincipal) * 100)) : 0
-    return { originalPrincipal, paidPrincipal, percentPaid }
-  }, [selectedTerms, currentBalanceMinor])
+    if (!selectedAccount || !selectedTerms || !transactions) {
+      return { originalPrincipal: 0, paidPrincipal: 0, remainingMinor: 0, percentPaid: 0 }
+    }
+    return calculateLoanPayoff(selectedAccount, selectedTerms, transactions)
+  }, [selectedAccount, selectedTerms, transactions])
+
+  const currentBalanceMinor = payoff.remainingMinor
 
   // Snowball vs Avalanche payoff simulator across all borrowed active loans
   const debtComparison = useMemo(() => {
@@ -159,7 +160,11 @@ export default function LoansScreen() {
     if (!installment) return
 
     const now = new Date().toISOString()
-    const occurredOn = todayLocal()
+    const occurredOn = emiDateStr || todayLocal()
+
+    if (occurredOn < selectedAccount.openingDate) {
+      await accountRepo.update(selectedAccount.id, { openingDate: occurredOn })
+    }
 
     const params = {
       userId: user.id,
@@ -183,59 +188,130 @@ export default function LoansScreen() {
     setIsRecordEmiOpen(false)
   }
 
-  const handleCreateLoan = async (e: React.FormEvent) => {
+  const openNewLoanModal = () => {
+    const today = todayLocal()
+    const next = addMonths(today, 1)
+    const [y, m] = next.split('-').map(Number) as [number, number]
+    const defaultFirst = `${y}-${String(m).padStart(2, '0')}-${String(Math.min(5, daysInMonth(y, m))).padStart(2, '0')}`
+
+    setEditingLoanId(null)
+    setLoanName('')
+    setDirection('borrowed')
+    setPrincipalStr('')
+    setRateStr('8.5')
+    setTenureMonths('36')
+    setIssueDate(today)
+    setFirstEmiDate(defaultFirst)
+    setPaymentDay('5')
+    setCustomEmiStr('')
+    setIsLoanModalOpen(true)
+  }
+
+  const openEditLoanModal = () => {
+    if (!selectedAccount || !selectedTerms) return
+    const firstRowDue = schedule[0]?.dueDate ?? selectedTerms.firstEmiDate ?? addMonths(selectedAccount.openingDate, 1)
+    setEditingLoanId(selectedAccount.id)
+    setLoanName(selectedAccount.name)
+    setDirection(selectedTerms.direction)
+    setPrincipalStr(minorToDecimalString(selectedTerms.principalMinor, selectedAccount.currency))
+    setRateStr(String(selectedTerms.annualRateBps / 100))
+    setTenureMonths(String(selectedTerms.tenureMonths))
+    setIssueDate(selectedAccount.openingDate)
+    setFirstEmiDate(selectedTerms.firstEmiDate ?? firstRowDue)
+    setPaymentDay(String(selectedTerms.paymentDay ?? 5))
+    setCustomEmiStr(
+      selectedTerms.emiMinor
+        ? minorToDecimalString(selectedTerms.emiMinor, selectedAccount.currency)
+        : '',
+    )
+    setIsLoanModalOpen(true)
+  }
+
+  const handleSaveLoan = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!user || !loanName.trim() || !principalStr.trim()) return
 
-    const principalMinor = parseAmountToMinor(principalStr, baseCurrency)
+    const principalMinor = parseAmountToMinor(principalStr, selectedAccount?.currency ?? baseCurrency)
     const ratePercent = parseFloat(rateStr) || 0
     const rateBps = percentToBps(ratePercent)
-    const tenure = parseInt(tenureMonths, 10) || 12
-    const payDay = parseInt(paymentDay, 10) || 1
-    const today = todayLocal()
+    const tenure = Math.max(1, parseInt(tenureMonths, 10) || 12)
+    const parsedDayFromFirst = firstEmiDate ? parseInt(firstEmiDate.split('-')[2] ?? '', 10) : NaN
+    const payDay = Math.min(
+      31,
+      Math.max(1, parseInt(paymentDay, 10) || (Number.isFinite(parsedDayFromFirst) ? parsedDayFromFirst : 1)),
+    )
+    const effectiveIssueDate = issueDate || todayLocal()
+    const computedEmiMinor = computeReducingEmi(principalMinor, rateBps, tenure)
+    const parsedCustomEmi = customEmiStr.trim()
+      ? parseAmountToMinor(customEmiStr, selectedAccount?.currency ?? baseCurrency)
+      : 0
+    const emiMinor = parsedCustomEmi > 0 ? parsedCustomEmi : computedEmiMinor
 
-    // Compute monthly EMI
-    const emiMinor = computeReducingEmi(principalMinor, rateBps, tenure)
+    if (editingLoanId && selectedAccount && selectedTerms) {
+      await accountRepo.update(selectedAccount.id, {
+        name: loanName.trim(),
+        openingBalanceMinor: direction === 'lent' ? principalMinor : -principalMinor,
+        openingDate: effectiveIssueDate,
+        dueDay: payDay,
+      })
 
-    // 1. Create the loan Account (borrowed = negative liability; lent = positive receivable asset)
-    const createdAccount = await accountRepo.create({
-      userId: user.id,
-      name: loanName.trim(),
-      kind: 'loan',
-      currency: baseCurrency,
-      openingBalanceMinor: direction === 'lent' ? principalMinor : -principalMinor,
-      openingDate: today,
-      creditLimitMinor: null,
-      statementDay: null,
-      dueDay: payDay,
-      excludeFromNetWorth: false,
-      icon: null,
-      color: null,
-      sortOrder: (accounts?.length ?? 0) + 1,
-      archivedAt: null,
-      note: null,
-    })
+      await accountRepo.saveLoanTerms({
+        userId: user.id,
+        accountId: selectedAccount.id,
+        direction,
+        counterparty: selectedTerms.counterparty ?? null,
+        principalMinor,
+        annualRateBps: rateBps,
+        tenureMonths: tenure,
+        startDate: effectiveIssueDate,
+        firstEmiDate: firstEmiDate || null,
+        emiMinor,
+        paymentDay: payDay,
+        interestCategoryId: selectedTerms.interestCategoryId ?? null,
+        rateType: selectedTerms.rateType ?? 'reducing',
+      })
+    } else {
+      const createdAccount = await accountRepo.create({
+        userId: user.id,
+        name: loanName.trim(),
+        kind: 'loan',
+        currency: baseCurrency,
+        openingBalanceMinor: direction === 'lent' ? principalMinor : -principalMinor,
+        openingDate: effectiveIssueDate,
+        creditLimitMinor: null,
+        statementDay: null,
+        dueDay: payDay,
+        excludeFromNetWorth: false,
+        icon: null,
+        color: null,
+        sortOrder: (accounts?.length ?? 0) + 1,
+        archivedAt: null,
+        note: null,
+      })
 
-    // 2. Create the associated LoanTerms through the repository (atomic outbox write)
-    await accountRepo.saveLoanTerms({
-      userId: user.id,
-      accountId: createdAccount.id,
-      direction,
-      counterparty: null,
-      principalMinor,
-      annualRateBps: rateBps,
-      tenureMonths: tenure,
-      startDate: today,
-      emiMinor,
-      paymentDay: payDay,
-      interestCategoryId: null,
-      rateType: 'reducing',
-    })
+      await accountRepo.saveLoanTerms({
+        userId: user.id,
+        accountId: createdAccount.id,
+        direction,
+        counterparty: null,
+        principalMinor,
+        annualRateBps: rateBps,
+        tenureMonths: tenure,
+        startDate: effectiveIssueDate,
+        firstEmiDate: firstEmiDate || null,
+        emiMinor,
+        paymentDay: payDay,
+        interestCategoryId: null,
+        rateType: 'reducing',
+      })
 
-    setIsNewLoanOpen(false)
+      setSelectedAccountId(createdAccount.id)
+    }
+
+    setIsLoanModalOpen(false)
+    setEditingLoanId(null)
     setLoanName('')
     setPrincipalStr('')
-    setSelectedAccountId(createdAccount.id)
   }
 
   if (isLoading) {
@@ -259,7 +335,7 @@ export default function LoansScreen() {
             variant="primary"
             size="sm"
             leftIcon={<Plus size={16} />}
-            onClick={() => setIsNewLoanOpen(true)}
+            onClick={openNewLoanModal}
           >
             New Loan
           </Button>
@@ -272,7 +348,7 @@ export default function LoansScreen() {
           title="No active loans"
           description="Track home loans, car loans, education debt, or money lent to friends with full amortization schedules."
           actionLabel="New Loan"
-          onAction={() => setIsNewLoanOpen(true)}
+          onAction={openNewLoanModal}
         />
       ) : (
         <div className="space-y-6">
@@ -322,6 +398,14 @@ export default function LoansScreen() {
 
                   <div className="flex items-center gap-2">
                     <Button
+                      variant="outline"
+                      size="sm"
+                      leftIcon={<Pencil size={14} />}
+                      onClick={openEditLoanModal}
+                    >
+                      {t('common.edit', 'Edit')}
+                    </Button>
+                    <Button
                       variant="primary"
                       size="sm"
                       disabled={!nextInstallment}
@@ -331,6 +415,7 @@ export default function LoansScreen() {
                         if (bankAccounts && bankAccounts.length > 0 && !payingAccountId) {
                           setPayingAccountId(bankAccounts[0]!.id)
                         }
+                        setEmiDateStr(todayLocal())
                         setIsRecordEmiOpen(true)
                       }}
                     >
@@ -545,6 +630,14 @@ export default function LoansScreen() {
             </div>
           )}
 
+          <Input
+            type="date"
+            label={t('loans.paymentDate', 'Payment Date')}
+            value={emiDateStr}
+            onChange={(e) => setEmiDateStr(e.target.value)}
+            required
+          />
+
           <Select
             label="Paid from Account"
             value={payingAccountId}
@@ -573,15 +666,18 @@ export default function LoansScreen() {
         </form>
       </Modal>
 
-      {/* New Loan Modal */}
+      {/* Add / Edit Loan Modal */}
       <Modal
-        isOpen={isNewLoanOpen}
-        onClose={() => setIsNewLoanOpen(false)}
-        title="Add New Loan"
+        isOpen={isLoanModalOpen}
+        onClose={() => {
+          setIsLoanModalOpen(false)
+          setEditingLoanId(null)
+        }}
+        title={editingLoanId ? t('loans.editLoan', 'Edit Loan') : t('loans.addLoan', 'Add New Loan')}
       >
-        <form onSubmit={handleCreateLoan} className="space-y-4 py-1">
+        <form onSubmit={handleSaveLoan} className="space-y-4 py-1">
           <Input
-            label="Loan / Debt Name"
+            label={t('loans.loanName', 'Loan / Debt Name')}
             placeholder="e.g. HDFC Home Loan, Car Loan"
             value={loanName}
             onChange={(e) => setLoanName(e.target.value)}
@@ -590,9 +686,10 @@ export default function LoansScreen() {
 
           <div className="grid grid-cols-2 gap-3">
             <Select
-              label="Direction"
+              label={t('loans.direction', 'Direction')}
               value={direction}
               onChange={(e) => setDirection(e.target.value as 'borrowed' | 'lent')}
+              disabled={Boolean(editingLoanId)}
               options={[
                 { value: 'borrowed', label: 'Borrowed (I owe)' },
                 { value: 'lent', label: 'Lent (Someone owes me)' },
@@ -602,10 +699,34 @@ export default function LoansScreen() {
             <Input
               type="text"
               inputMode="decimal"
-              label="Principal Amount"
+              label={t('loans.principalAmount', 'Principal Amount')}
               placeholder="0.00"
               value={principalStr}
               onChange={(e) => setPrincipalStr(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <Input
+              type="date"
+              label={t('loans.issueDate', 'Loan Issue Date')}
+              value={issueDate}
+              onChange={(e) => setIssueDate(e.target.value)}
+              required
+            />
+            <Input
+              type="date"
+              label={t('loans.firstEmiDate', 'First EMI Date')}
+              value={firstEmiDate}
+              onChange={(e) => {
+                const next = e.target.value
+                setFirstEmiDate(next)
+                const dayPart = next.split('-')[2]
+                if (dayPart) {
+                  setPaymentDay(String(parseInt(dayPart, 10) || 1))
+                }
+              }}
               required
             />
           </div>
@@ -614,7 +735,7 @@ export default function LoansScreen() {
             <Input
               type="number"
               step="0.01"
-              label="Interest % p.a."
+              label={t('loans.interestRate', 'Interest % p.a.')}
               value={rateStr}
               onChange={(e) => setRateStr(e.target.value)}
               required
@@ -622,7 +743,8 @@ export default function LoansScreen() {
 
             <Input
               type="number"
-              label="Tenure (Months)"
+              min="1"
+              label={t('loans.tenureMonths', 'Tenure (Months)')}
               value={tenureMonths}
               onChange={(e) => setTenureMonths(e.target.value)}
               required
@@ -632,24 +754,38 @@ export default function LoansScreen() {
               type="number"
               min="1"
               max="31"
-              label="Payment Day"
+              label={t('loans.paymentDay', 'Payment Day')}
               value={paymentDay}
               onChange={(e) => setPaymentDay(e.target.value)}
               required
             />
           </div>
 
+          {editingLoanId && (
+            <Input
+              type="text"
+              inputMode="decimal"
+              label={t('loans.monthlyEmi', 'Monthly EMI (optional auto-compute if blank)')}
+              placeholder="Auto-calculated from principal, rate, tenure"
+              value={customEmiStr}
+              onChange={(e) => setCustomEmiStr(e.target.value)}
+            />
+          )}
+
           <div className="flex items-center gap-3 pt-3 border-t border-border">
             <Button
               type="button"
               variant="outline"
               className="flex-1"
-              onClick={() => setIsNewLoanOpen(false)}
+              onClick={() => {
+                setIsLoanModalOpen(false)
+                setEditingLoanId(null)
+              }}
             >
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button type="submit" variant="primary" className="flex-1">
-              Create Loan
+              {editingLoanId ? t('common.saveChanges', 'Save Changes') : t('loans.createLoan', 'Create Loan')}
             </Button>
           </div>
         </form>
