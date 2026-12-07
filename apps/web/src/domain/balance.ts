@@ -19,9 +19,11 @@ export function accountBalance(account: Account, transactions: Transaction[]): n
   let balance = account.openingBalanceMinor
 
   for (const tx of transactions) {
-    // Skip deleted and pre-opening-date
+    // Skip deleted and pre-opening-date transactions, except backdated loan EMI principal transfers
     if (tx.deletedAt) continue
-    if (tx.occurredOn < account.openingDate) continue
+    const allowPreOpeningLoanEmi =
+      account.kind === 'loan' && tx.source === 'loan_schedule' && tx.type === 'transfer'
+    if (tx.occurredOn < account.openingDate && !allowPreOpeningLoanEmi) continue
 
     if (tx.accountId === account.id) {
       switch (tx.type) {

@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { accountBalance } from '../balance'
 import {
   computeReducingEmi,
   computeFlatEmi,
@@ -280,6 +281,7 @@ describe('domain/loans — Loan Amortization & EMI Calculations with Bps', () =>
       }
 
       const payoff = calculateLoanPayoff(loanAcc, sampleTerms, [backdatedEmi])
+      expect(accountBalance(loanAcc, [backdatedEmi])).toBe(-7500000)
       expect(payoff.paidPrincipal).toBe(2500000)
       expect(payoff.remainingMinor).toBe(7500000)
       expect(payoff.percentPaid).toBe(25)

@@ -339,7 +339,8 @@
     "currency": "Currency",
     "archive": "Archive account",
     "reconcile": "Reconcile",
-    "excludeFromNetWorth": "Exclude from net worth"
+    "excludeFromNetWorth": "Exclude from net worth",
+    "openingDate": "Opening Date"
   },
   "budget": {
     "monthly": "Monthly budget",

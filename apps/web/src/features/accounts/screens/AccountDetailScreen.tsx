@@ -58,6 +58,7 @@ export default function AccountDetailScreen() {
   const [isEditOpen, setIsEditOpen] = useState(false)
   const [editName, setEditName] = useState('')
   const [editKind, setEditKind] = useState<AccountKind>('bank')
+  const [editOpeningDate, setEditOpeningDate] = useState('')
   const [editOpeningBalanceStr, setEditOpeningBalanceStr] = useState('0')
   const [editBilledStr, setEditBilledStr] = useState('0')
   const [editUnbilledStr, setEditUnbilledStr] = useState('0')
@@ -165,6 +166,7 @@ export default function AccountDetailScreen() {
   const openEditModal = () => {
     setEditName(account.name)
     setEditKind(account.kind as AccountKind)
+    setEditOpeningDate(account.openingDate)
     setEditOpeningBalanceStr(minorToDecimalString(account.openingBalanceMinor, account.currency))
     const billed = Math.max(0, account.openingBilledMinor ?? 0)
     const totalOpen = account.openingBalanceMinor < 0 ? Math.abs(account.openingBalanceMinor) : 0
@@ -202,6 +204,7 @@ export default function AccountDetailScreen() {
     await accountRepo.update(account.id, {
       name: editName.trim(),
       kind: editKind,
+      openingDate: editOpeningDate || account.openingDate,
       openingBalanceMinor: nextOpeningMinor,
       openingBilledMinor: nextOpeningBilledMinor,
       creditLimitMinor,
@@ -647,6 +650,12 @@ export default function AccountDetailScreen() {
                 label={t('account.openingBalance', 'Opening Balance')}
                 value={editOpeningBalanceStr}
                 onChange={(e) => setEditOpeningBalanceStr(e.target.value)}
+              />
+              <Input
+                type="date"
+                label={t('account.openingDate', 'Opening Date')}
+                value={editOpeningDate}
+                onChange={(e) => setEditOpeningDate(e.target.value)}
               />
             </div>
           )}
