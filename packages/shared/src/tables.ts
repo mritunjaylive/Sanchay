@@ -8,6 +8,8 @@ export const TABLES = [
   'loan_terms',
   'categories',
   'tags',
+  'categorization_rules',
+  'people',
   'recurring_rules',
   'recurring_overrides',
   'goals',

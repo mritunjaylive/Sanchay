@@ -1,4 +1,5 @@
 import { registerSW as vitePWARegister } from 'virtual:pwa-register'
+import { supportsServiceWorker } from '../lib/platform'
 
 let updateSW: (() => Promise<void>) | undefined
 
@@ -35,6 +36,7 @@ async function registerPeriodicBackgroundSync(
  * Never force-reloads mid-session.
  */
 export function registerSW(): void {
+  if (!supportsServiceWorker()) return
   try {
     if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
       navigator.serviceWorker.addEventListener('message', (event) => {

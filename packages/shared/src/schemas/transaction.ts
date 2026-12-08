@@ -17,6 +17,8 @@ export const transactionSchema = syncRowSchema.extend({
   baseAmountMinor: z.number().int(),
   recurringRuleId: z.string().uuid().nullable(),
   recurringOccurrenceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
+  personId: z.string().uuid().nullable().optional(),
+  iouDirection: z.enum(['lent', 'borrowed', 'settled']).nullable().optional(),
   source: z.enum(['manual', 'recurring', 'import', 'loan_schedule']).default('manual'),
   adjustmentSign: z.enum(['+', '-']).nullable(),
 }).superRefine((data, ctx) => {

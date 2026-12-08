@@ -84,6 +84,7 @@ export function calculateSpentForCategories(
   for (const tx of transactions) {
     if (tx.deletedAt) continue
     if (tx.type !== 'expense') continue
+    if (tx.personId || tx.iouDirection) continue
     if (tx.occurredOn < start || tx.occurredOn > end) continue
 
     if (!coveredCategories) {

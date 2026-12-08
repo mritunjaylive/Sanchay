@@ -16,6 +16,7 @@ import {
 } from '../../../lib/money'
 import { lightTap, errorVibrate } from '../../../lib/haptics'
 import { parseSmsOrUpiText } from '../../../domain/smsParser'
+import { applyCategorizationRules } from '../../../domain/rules'
 import { consumePendingShare } from '../../../lib/shareHandoff'
 import type { ReceiptSuggestions } from '../services/ocrService'
 import {
@@ -44,7 +45,7 @@ import {
   setLastUsedCategoryId,
   type TransactionBookmark,
 } from '../lib/bookmarks'
-import type { TransactionType, Category } from '@sanchay/shared'
+import type { TransactionType, Category, IouDirection } from '@sanchay/shared'
 
 export type EditorField = 'date' | 'amount' | 'category' | 'account' | 'toAccount' | 'payee' | 'note'
 
@@ -108,6 +109,8 @@ export function useTransactionForm(id: string | undefined) {
   const [note, setNote] = useState('')
   const [adjustmentSign, setAdjustmentSign] = useState<'+' | '-'>('+')
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([])
+  const [personId, setPersonId] = useState('')
+  const [iouDirection, setIouDirection] = useState<IouDirection | null>(null)
   const [showKeypad, setShowKeypad] = useState(false)
   const [budgetWarning, setBudgetWarning] = useState<string | null>(null)
 
@@ -144,6 +147,11 @@ export function useTransactionForm(id: string | undefined) {
   const accounts = useLiveQuery(() => db.accounts.filter((a) => !a.deletedAt).sortBy('sortOrder'), [])
   const categories = useLiveQuery(() => db.categories.filter((c) => !c.deletedAt).sortBy('sortOrder'), [])
   const tags = useLiveQuery(() => db.tags.filter((t) => !t.deletedAt).toArray(), [])
+  const people = useLiveQuery(() => db.people.filter((p) => !p.deletedAt).sortBy('name'), [])
+  const categorizationRules = useLiveQuery(
+    () => db.categorizationRules.filter((r) => !r.deletedAt && r.enabled).toArray(),
+    [],
+  )
   const allTxs = useLiveQuery(() => db.transactions.filter((tx) => !tx.deletedAt).toArray(), [])
   const allSplits = useLiveQuery(() => db.transactionSplits.filter((s) => !s.deletedAt).toArray(), [])
   const allBudgets = useLiveQuery(() => db.budgets.filter((b) => !b.deletedAt).toArray(), [])
@@ -179,6 +187,9 @@ export function useTransactionForm(id: string | undefined) {
       setPayee(existingTx.payee ?? '')
       setNote(existingTx.note ?? '')
       setAdjustmentSign(existingTx.adjustmentSign === '-' ? '-' : '+')
+      setPersonId(existingTx.personId ?? '')
+      setIouDirection(existingTx.iouDirection ?? null)
+      if (existingTx.personId) setIsMoreOptionsOpen(true)
     }
   }, [existingTx, accounts, baseCurrency])
 
@@ -209,13 +220,13 @@ export function useTransactionForm(id: string | undefined) {
   useEffect(() => {
     if (!isEditing || !id) return
     let active = true
-    void import('../lib/receiptAttachments').then(({ getReceiptForTransaction }) =>
-      getReceiptForTransaction(id).then((res) => {
-        if (!active || !res?.blob) return
+    void import('../services/receiptSyncService').then(({ resolveReceiptDisplayUrl }) =>
+      resolveReceiptDisplayUrl(id).then((res) => {
+        if (!active || !res?.url) return
         setIsMoreOptionsOpen(true)
         setReceiptPreviewUrl((prev) => {
-          if (prev) URL.revokeObjectURL(prev)
-          return URL.createObjectURL(res.blob)
+          if (prev && prev.startsWith('blob:')) URL.revokeObjectURL(prev)
+          return res.url
         })
       }),
     )
@@ -226,7 +237,7 @@ export function useTransactionForm(id: string | undefined) {
 
   useEffect(() => {
     return () => {
-      if (receiptPreviewUrl) {
+      if (receiptPreviewUrl && receiptPreviewUrl.startsWith('blob:')) {
         URL.revokeObjectURL(receiptPreviewUrl)
       }
     }
@@ -314,8 +325,33 @@ export function useTransactionForm(id: string | undefined) {
     return suggestPayees(allTxs, payee, 4)
   }, [autocompleteEnabled, allTxs, payee])
 
+  const applyRulesForDraft = (nextPayee: string, nextNote: string, nextType: TransactionType) => {
+    if (isEditing || !categorizationRules || categorizationRules.length === 0) return false
+    const match = applyCategorizationRules(
+      { payee: nextPayee, note: nextNote, type: nextType },
+      categorizationRules,
+    )
+    if (!match.matchedRule) return false
+
+    if (match.categoryId && !userTouchedCategoryRef.current) {
+      const matchedCat = categories?.find(
+        (c) => c.id === match.categoryId && !c.deletedAt && c.kind === nextType,
+      )
+      if (matchedCat) setCategoryId(matchedCat.id)
+    }
+    if (match.accountId && !userTouchedAccountRef.current) {
+      const matchedAcc = accounts?.find((a) => a.id === match.accountId && !a.deletedAt && !a.archivedAt)
+      if (matchedAcc) setAccountId(matchedAcc.id)
+    }
+    if (match.tagIds.length > 0) {
+      setSelectedTagIds((prev) => Array.from(new Set([...prev, ...match.tagIds])))
+    }
+    return true
+  }
+
   const handlePayeeChange = (value: string) => {
     setPayee(value)
+    if (applyRulesForDraft(value, note, type)) return
     if (autocompleteEnabled && allTxs && value.trim().length >= 2 && !userTouchedCategoryRef.current) {
       const suggestions = suggestCategoryForPayee(allTxs, value)
       const matched = suggestions
@@ -325,6 +361,11 @@ export function useTransactionForm(id: string | undefined) {
         setCategoryId(matched.id)
       }
     }
+  }
+
+  const handleNoteChange = (value: string) => {
+    setNote(value)
+    applyRulesForDraft(payee, value, type)
   }
 
   const activeAccount = accounts?.find((a) => a.id === accountId)
@@ -338,7 +379,7 @@ export function useTransactionForm(id: string | undefined) {
   const collapseKeypad = () => setShowKeypad(false)
 
   const applyParsedSms = (rawText: string) => {
-    const parsed = parseSmsOrUpiText(rawText, txCurrency)
+    const parsed = parseSmsOrUpiText(rawText, txCurrency, categorizationRules ?? undefined)
     if (!parsed.amountDecimal && !parsed.payee && !parsed.occurredOn && !parsed.accountLast4) {
       toast.error(t('transactions.smsNoDetails', 'Could not detect transaction details in text'))
       return false
@@ -353,6 +394,18 @@ export function useTransactionForm(id: string | undefined) {
         userTouchedAccountRef.current = true
         setAccountId(matchedAcc.id)
       }
+    } else if (parsed.matchedAccountId && !userTouchedAccountRef.current) {
+      const matchedAcc = accounts?.find((a) => a.id === parsed.matchedAccountId && !a.deletedAt)
+      if (matchedAcc) setAccountId(matchedAcc.id)
+    }
+    if (parsed.matchedCategoryId && !userTouchedCategoryRef.current) {
+      const matchedCat = categories?.find(
+        (c) => c.id === parsed.matchedCategoryId && !c.deletedAt && c.kind === parsed.type,
+      )
+      if (matchedCat) setCategoryId(matchedCat.id)
+    }
+    if (parsed.matchedTagIds && parsed.matchedTagIds.length > 0) {
+      setSelectedTagIds((prev) => Array.from(new Set([...prev, ...parsed.matchedTagIds!])))
     }
     toast.success(t('transactions.smsApplied', 'Prefilled details from SMS/UPI message'))
     return true
@@ -585,6 +638,8 @@ export function useTransactionForm(id: string | undefined) {
           adjustmentSign: type === 'adjustment' ? adjustmentSign : null,
           payee: payee.trim() || null,
           note: note.trim() || null,
+          personId: personId || null,
+          iouDirection: personId ? (iouDirection ?? (type === 'income' ? 'borrowed' : 'lent')) : null,
         },
         selectedTagIds,
         isSplitMode ? parsedSplits : [],
@@ -619,6 +674,8 @@ export function useTransactionForm(id: string | undefined) {
         adjustmentSign: null,
         recurringRuleId: null,
         recurringOccurrenceDate: null,
+        personId: personId || null,
+        iouDirection: personId ? (iouDirection ?? (type === 'income' ? 'borrowed' : 'lent')) : null,
         source: 'manual',
         tagIds: selectedTagIds,
         ...(isSplitMode && parsedSplits.length > 0 ? { splits: parsedSplits } : {}),
@@ -648,6 +705,8 @@ export function useTransactionForm(id: string | undefined) {
       setNote('')
       setOccurredTime(`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`)
       setBudgetWarning(null)
+      setPersonId('')
+      setIouDirection(null)
       setIsSplitMode(false)
       setSplitRows([])
       setReceiptSuggestions(null)
@@ -904,6 +963,11 @@ export function useTransactionForm(id: string | undefined) {
     setAdjustmentSign,
     selectedTagIds,
     setSelectedTagIds,
+    people,
+    personId,
+    setPersonId,
+    iouDirection,
+    setIouDirection,
     showKeypad,
     setShowKeypad,
     collapseKeypad,
@@ -943,6 +1007,7 @@ export function useTransactionForm(id: string | undefined) {
     addQuickAmount,
     payeeSuggestions,
     handlePayeeChange,
+    handleNoteChange,
     applyParsedSms,
     handlePasteSms,
     handleReceiptCapture,

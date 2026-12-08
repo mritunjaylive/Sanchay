@@ -1,7 +1,7 @@
 import React from 'react'
 import { useTranslation } from 'react-i18next'
 import { AlertTriangle, Calculator, X } from 'lucide-react'
-import { Card, Input, Keypad } from '../../../ui'
+import { Card, Input, Keypad, TimeInput } from '../../../ui'
 import { formatMoney } from '../../../lib/money'
 import { cn } from '../../../lib/cn'
 import type { EditorField } from '../hooks/useTransactionForm'
@@ -127,7 +127,7 @@ export function AmountSection({
 
           <div
             className={cn(
-              'grid gap-2 pl-18',
+              'grid gap-2',
               timeInputMode === 'off' ? 'grid-cols-1' : 'grid-cols-2',
             )}
           >
@@ -141,12 +141,11 @@ export function AmountSection({
               required
             />
             {timeInputMode !== 'off' && (
-              <Input
-                type="time"
+              <TimeInput
                 aria-label={t('transaction.time', 'Time')}
                 value={occurredTime}
                 onFocus={() => setActiveField('date')}
-                onChange={(e) => setOccurredTime(e.target.value)}
+                onChange={setOccurredTime}
                 className="h-9 text-xs"
               />
             )}

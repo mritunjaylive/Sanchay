@@ -66,9 +66,52 @@ export function balanceOn(account: Account, transactions: Transaction[], asOfDat
   return accountBalance(account, filtered)
 }
 
+export interface InvestmentValuation {
+  investedMinor: number
+  currentValueMinor: number
+  hasMarketValue: boolean
+  valuedAt: string | null
+  gainLossMinor: number
+  gainLossPercent: number | null
+}
+
+/**
+ * Computes invested cost basis (ledger balance), market valuation (or fallback to invested),
+ * and unrealized gain/loss metrics for investment accounts.
+ */
+export function getInvestmentValuation(
+  account: Account,
+  transactions: Transaction[],
+): InvestmentValuation {
+  const investedMinor = accountBalance(account, transactions)
+  const hasMarketValue =
+    account.kind === 'investment' &&
+    typeof account.currentValueMinor === 'number' &&
+    Number.isFinite(account.currentValueMinor)
+  const currentValueMinor = hasMarketValue
+    ? (account.currentValueMinor as number)
+    : investedMinor
+  const gainLossMinor = currentValueMinor - investedMinor
+  const gainLossPercent =
+    investedMinor > 0
+      ? Math.round((gainLossMinor / investedMinor) * 1000) / 10
+      : null
+
+  return {
+    investedMinor,
+    currentValueMinor,
+    hasMarketValue,
+    valuedAt: account.valuedAt ?? null,
+    gainLossMinor,
+    gainLossPercent,
+  }
+}
+
 /**
  * Calculate net worth: sum of all non-archived, non-excluded account balances
  * converted to base currency using the provided rate function.
+ * When `useMarketValue` is true and no historical `asOfDate` is given,
+ * investment accounts use `currentValueMinor` when recorded.
  *
  * Returns { assets, liabilities, netWorth } all in base currency minor units.
  */
@@ -77,6 +120,7 @@ export function netWorth(
   allTransactions: Transaction[],
   getBaseAmount: (minor: number, currency: string) => number,
   asOfDate?: string,
+  useMarketValue = true,
 ): { assets: number; liabilities: number; netWorth: number } {
   const liabilityKindSet = new Set<string>(LIABILITY_KINDS)
   let assets = 0
@@ -90,7 +134,13 @@ export function netWorth(
     const txs = allTransactions.filter(
       (tx) => tx.accountId === account.id || tx.toAccountId === account.id,
     )
-    const balance = asOfDate ? balanceOn(account, txs, asOfDate) : accountBalance(account, txs)
+    const balance = asOfDate
+      ? balanceOn(account, txs, asOfDate)
+      : useMarketValue &&
+          account.kind === 'investment' &&
+          typeof account.currentValueMinor === 'number'
+        ? account.currentValueMinor
+        : accountBalance(account, txs)
     const baseBalance = getBaseAmount(balance, account.currency)
 
     if (liabilityKindSet.has(account.kind)) {

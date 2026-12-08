@@ -17,7 +17,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
     const helperId = `${inputId}-helper`
 
     return (
-      <div className="w-full flex flex-col gap-1.5">
+      <div className="w-full min-w-0 flex flex-col gap-1.5">
         {label && (
           <label htmlFor={inputId} className="text-sm font-medium text-text select-none">
             {label}

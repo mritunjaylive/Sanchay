@@ -6,6 +6,8 @@
  */
 
 import { parseAmountToMinor } from '../lib/money'
+import { applyCategorizationRules } from './rules'
+import type { CategorizationRule } from '@sanchay/shared'
 
 export interface ParsedSmsTransaction {
   amountMinor: number | null
@@ -15,6 +17,9 @@ export interface ParsedSmsTransaction {
   accountLast4: string | null
   occurredOn: string | null
   providerHint: string | null
+  matchedCategoryId?: string | null
+  matchedAccountId?: string | null
+  matchedTagIds?: string[]
 }
 
 const MONTHS: Record<string, string> = {
@@ -103,6 +108,7 @@ function cleanPayee(raw: string): string | null {
 export function parseSmsOrUpiText(
   rawText: string,
   currency = 'INR',
+  rules?: CategorizationRule[],
 ): ParsedSmsTransaction {
   const text = rawText.replace(/\s+/g, ' ').trim()
   if (!text) {
@@ -191,6 +197,11 @@ export function parseSmsOrUpiText(
   )
   const providerHint = providerMatch?.[1] ?? null
 
+  const ruleMatch =
+    rules && rules.length > 0
+      ? applyCategorizationRules({ payee, note: text, type }, rules)
+      : null
+
   return {
     amountMinor,
     amountDecimal,
@@ -199,5 +210,12 @@ export function parseSmsOrUpiText(
     accountLast4,
     occurredOn,
     providerHint,
+    ...(ruleMatch?.matchedRule
+      ? {
+          matchedCategoryId: ruleMatch.categoryId,
+          matchedAccountId: ruleMatch.accountId,
+          matchedTagIds: ruleMatch.tagIds,
+        }
+      : {}),
   }
 }

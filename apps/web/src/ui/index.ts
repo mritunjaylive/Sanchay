@@ -4,6 +4,7 @@
 
 export * from './Button'
 export * from './Input'
+export * from './TimeInput'
 export * from './Select'
 export * from './SearchableSelect'
 export * from './Card'

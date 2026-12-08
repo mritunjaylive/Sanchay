@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
@@ -7,6 +7,7 @@ import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { periodFor, addOneMonth, subtractOneDay, todayLocal } from '../../../domain/dates'
 import { accountBalance, netWorth } from '../../../domain/balance'
+import { calculateSafeToSpend } from '../../../domain/forecast'
 import { calculatePeriodSummary, calculateCategoryBreakdown } from '../../../domain/reports'
 import { calculateGoalProgress } from '../../../domain/goals'
 import { calculateSpentForCategories } from '../../../domain/budgets'
@@ -38,13 +39,16 @@ import {
   Wallet,
   ShieldCheck,
   ChevronRight,
+  ChevronDown,
 } from 'lucide-react'
 import type { RecurringRule, Account, Category } from '@sanchay/shared'
 
 export default function HomeScreen() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { hideBalances, baseCurrency, locale, startScreen } = useSettingsStore()
+  const { hideBalances, baseCurrency, locale, startScreen, useMarketValueInNetWorth } =
+    useSettingsStore()
+  const [forecastExpanded, setForecastExpanded] = useState(false)
 
   useEffect(() => {
     if (startScreen === 'home') return
@@ -82,6 +86,7 @@ export default function HomeScreen() {
     () => db.recurringOverrides.filter((o) => !o.deletedAt).toArray(),
     [],
   )
+  const loanTerms = useLiveQuery(() => db.loanTerms.filter((l) => !l.deletedAt).toArray(), [])
 
   const isLoading = accounts === undefined || transactions === undefined
 
@@ -101,15 +106,33 @@ export default function HomeScreen() {
   // Multi-currency FX conversion for Net Worth
   const { convertToSync, hasRates } = useFxRatesMap()
 
-  const getBaseAmount = (minor: number, currency: string) => {
-    return convertToSync(minor, currency, baseCurrency)
-  }
+  const getBaseAmount = useCallback(
+    (minor: number, currency: string) => {
+      return convertToSync(minor, currency, baseCurrency)
+    },
+    [convertToSync, baseCurrency],
+  )
 
   // Net worth calculation
   const nw = useMemo(() => {
     if (!accounts || !transactions) return { assets: 0, liabilities: 0, netWorth: 0 }
-    return netWorth(accounts, transactions, getBaseAmount)
-  }, [accounts, transactions, convertToSync, baseCurrency])
+    return netWorth(accounts, transactions, getBaseAmount, undefined, useMarketValueInNetWorth)
+  }, [accounts, transactions, getBaseAmount, useMarketValueInNetWorth])
+
+  // Cashflow forecast ("Safe to Spend": liquid cash minus upcoming obligations in 30d)
+  const cashflowForecast = useMemo(() => {
+    if (!accounts || !transactions) return null
+    return calculateSafeToSpend({
+      accounts,
+      transactions,
+      recurringRules: recurringRules ?? [],
+      recurringOverrides: recurringOverrides ?? [],
+      loanTerms: loanTerms ?? [],
+      asOfDate: todayStr,
+      horizonDays: 30,
+      getBaseAmount,
+    })
+  }, [accounts, transactions, recurringRules, recurringOverrides, loanTerms, todayStr, getBaseAmount])
 
   // 30-day Net worth history for Sparkline
   const last30Days = useMemo(() => {
@@ -125,7 +148,7 @@ export default function HomeScreen() {
   const sparklineData = useMemo(() => {
     if (!accounts || !transactions) return []
     return last30Days.map((date) => netWorth(accounts, transactions, getBaseAmount, date).netWorth)
-  }, [accounts, transactions, last30Days, convertToSync, baseCurrency])
+  }, [accounts, transactions, last30Days, getBaseAmount])
 
   // Net worth delta (this month's net savings or 30-day delta)
   const nwDeltaMinor = useMemo(() => {
@@ -527,6 +550,113 @@ export default function HomeScreen() {
             )}
           </Card>
         </div>
+
+        {/* Band 1.5: 30-Day Cashflow Forecast ("Safe to Spend") */}
+        {cashflowForecast && (
+          <Card className="p-4 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                  <ShieldCheck size={18} />
+                </div>
+                <div className="min-w-0">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted block">
+                    {t('forecast.safeToSpend30d', 'Safe to Spend · 30d Liquidity Forecast')}
+                  </span>
+                  <div className="flex items-baseline gap-2.5 flex-wrap">
+                    {hideBalances ? (
+                      <span className="text-lg font-extrabold text-text">••••••</span>
+                    ) : (
+                      <Amount
+                        minor={cashflowForecast.safeToSpendMinor}
+                        currency={baseCurrency}
+                        tone={cashflowForecast.safeToSpendMinor >= 0 ? 'income' : 'danger'}
+                        showSign={cashflowForecast.safeToSpendMinor < 0}
+                        size="lg"
+                        className="font-extrabold"
+                      />
+                    )}
+                    <span className="text-[11px] text-text-muted">
+                      {t('forecast.liquidLabel', 'Liquid')}:{' '}
+                      <strong className="text-text">
+                        {hideBalances
+                          ? '••••'
+                          : formatMoney(cashflowForecast.liquidAssetsMinor, baseCurrency, locale)}
+                      </strong>{' '}
+                      − {t('forecast.dueLabel', 'Obligations')}:{' '}
+                      <strong className="text-rose-500">
+                        {hideBalances
+                          ? '••••'
+                          : formatMoney(
+                              cashflowForecast.upcomingObligationsMinor,
+                              baseCurrency,
+                              locale,
+                            )}
+                      </strong>
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                {cashflowForecast.obligations.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setForecastExpanded((v) => !v)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border bg-surface text-xs font-semibold text-text hover:bg-surface-overlay transition-colors"
+                  >
+                    <span>
+                      {forecastExpanded
+                        ? t('common.hide', 'Hide')
+                        : `${cashflowForecast.obligations.length} ${t('forecast.dueCount', 'due')}`}
+                    </span>
+                    <ChevronDown
+                      size={14}
+                      className={forecastExpanded ? 'rotate-180 transition-transform' : 'transition-transform'}
+                    />
+                  </button>
+                )}
+                <Link
+                  to="/reports/forecast"
+                  className="text-xs font-semibold text-primary hover:underline flex items-center gap-0.5 px-2 py-1"
+                >
+                  <span>{t('forecast.viewChart', 'Forecast')}</span>
+                  <ChevronRight size={13} />
+                </Link>
+              </div>
+            </div>
+
+            {forecastExpanded && cashflowForecast.obligations.length > 0 && (
+              <div className="pt-2.5 border-t border-border/60 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                {cashflowForecast.obligations.slice(0, 6).map((ob) => (
+                  <div
+                    key={ob.id}
+                    className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-surface-overlay/50 border border-border/50 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-semibold text-text truncate">{ob.title}</p>
+                      <span
+                        className={`text-[10px] block ${
+                          ob.isOverdue ? 'text-danger font-semibold' : 'text-text-muted'
+                        }`}
+                      >
+                        {formatDayLabel(ob.dueDate, locale)}
+                        {ob.isOverdue ? ` · ${t('bills.overdue', 'Overdue')}` : ''}
+                      </span>
+                    </div>
+                    <Amount
+                      minor={ob.baseAmountMinor}
+                      currency={baseCurrency}
+                      tone="danger"
+                      showSign={false}
+                      className="text-xs font-bold shrink-0"
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        )}
 
         {/* Band 2: Adaptive Bento Workbench */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">

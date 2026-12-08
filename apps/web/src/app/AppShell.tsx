@@ -8,6 +8,7 @@ import {
   Home,
   ArrowLeftRight,
   Wallet,
+  Users,
   Target,
   BarChart2,
   ArrowDownToLine,
@@ -460,6 +461,12 @@ function SlideOverDrawer({
               icon={<Wallet size={17} />}
               label={t('nav.accounts', 'Accounts')}
               forceActive={activeFlags.accounts}
+              onClick={onClose}
+            />
+            <DrawerLink
+              to="/people"
+              icon={<Users size={17} />}
+              label={t('nav.people', 'People & IOUs')}
               onClick={onClose}
             />
             <DrawerLink

@@ -81,6 +81,8 @@ serve(async (req) => {
       'loan_terms',
       'goals',
       'recurring_rules',
+      'categorization_rules',
+      'people',
       'tags',
       'categories',
       'accounts',

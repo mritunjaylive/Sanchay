@@ -23,6 +23,7 @@ import { accountBalance } from '../../../domain/balance'
 import { getCreditCardSummary } from '../../../domain/creditCards'
 import { todayLocal } from '../../../domain/dates'
 import { suggestCategoryForPayee, suggestPayees } from '../../../domain/suggestions'
+import { applyCategorizationRules } from '../../../domain/rules'
 import {
   evaluateExpression,
   formatMoney,
@@ -36,6 +37,7 @@ import {
   Keypad,
   Modal,
   SearchableSelect,
+  TimeInput,
   toast,
   type SearchableSelectOption,
 } from '../../../ui'
@@ -117,6 +119,10 @@ export function QuickAddModal({
   )
   const allTransactions = useLiveQuery(
     () => db.transactions.filter((tx) => !tx.deletedAt).toArray(),
+    [],
+  )
+  const categorizationRules = useLiveQuery(
+    () => db.categorizationRules.filter((r) => !r.deletedAt && r.enabled).toArray(),
     [],
   )
 
@@ -226,7 +232,38 @@ export function QuickAddModal({
   }, [autocompleteEnabled, allTransactions, payee])
 
   useEffect(() => {
-    if (!autocompleteEnabled || payee.trim().length < 2 || !allTransactions || relevantCategories.length === 0) {
+    if (!isOpen || (!payee.trim() && !note.trim())) return
+
+    const ruleMatch =
+      categorizationRules && categorizationRules.length > 0
+        ? applyCategorizationRules({ payee, note, type }, categorizationRules)
+        : null
+
+    if (ruleMatch?.matchedRule) {
+      if (
+        ruleMatch.categoryId &&
+        !userTouchedCategoryRef.current &&
+        relevantCategories.some((c) => c.id === ruleMatch.categoryId)
+      ) {
+        setCategoryId(ruleMatch.categoryId)
+      }
+      if (
+        ruleMatch.accountId &&
+        !skipAutoAccountRef.current &&
+        accounts?.some((a) => a.id === ruleMatch.accountId)
+      ) {
+        setAccountId(ruleMatch.accountId)
+      }
+      return
+    }
+
+    if (
+      !autocompleteEnabled ||
+      payee.trim().length < 2 ||
+      !allTransactions ||
+      relevantCategories.length === 0 ||
+      userTouchedCategoryRef.current
+    ) {
       return
     }
     const inferred = suggestCategoryForPayee(allTransactions, payee)
@@ -234,7 +271,17 @@ export function QuickAddModal({
     if (matched) {
       setCategoryId(matched.categoryId)
     }
-  }, [autocompleteEnabled, payee, allTransactions, relevantCategories])
+  }, [
+    isOpen,
+    autocompleteEnabled,
+    payee,
+    note,
+    type,
+    allTransactions,
+    relevantCategories,
+    categorizationRules,
+    accounts,
+  ])
 
   const accountBalances = useMemo(() => {
     const map = new Map<string, number>()
@@ -807,15 +854,19 @@ export function QuickAddModal({
               />
             </div>
             {timeInputMode !== 'off' && (
-              <div className="w-24">
-                <label className="mb-1 block text-xs font-medium text-text-muted">
+              <div className="w-32 shrink-0">
+                <label
+                  htmlFor="quick-add-time"
+                  className="mb-1 block text-xs font-medium text-text-muted"
+                >
                   {t('transactions.time', 'Time')}
                 </label>
-                <input
-                  type="time"
+                <TimeInput
+                  id="quick-add-time"
+                  aria-label={t('transactions.time', 'Time')}
                   value={occurredTime}
-                  onChange={(e) => setOccurredTime(e.target.value)}
-                  className="h-9 w-full rounded-xl border border-border bg-surface px-2 text-xs text-text focus:border-primary focus:outline-none"
+                  onChange={setOccurredTime}
+                  className="h-9 rounded-xl bg-surface px-2.5 text-xs"
                 />
               </div>
             )}

@@ -1,4 +1,5 @@
 import { db } from '../../../db/db'
+import { softDeleteWithOutbox } from '../../../db/outboxHelper'
 import { uuidv7 } from '../../../lib/ids'
 import type { Attachment } from '@sanchay/shared'
 
@@ -178,10 +179,21 @@ export async function deleteReceiptForTransaction(transactionId: string): Promis
   const existing = await db.attachments.where('transactionId').equals(transactionId).toArray()
   if (existing.length === 0) return
 
-  await db.transaction('rw', [db.attachments, db.pendingUploads], async () => {
+  const remotePaths: string[] = []
+  await db.transaction('rw', [db.attachments, db.pendingUploads, db.outbox], async () => {
     for (const att of existing) {
       await db.pendingUploads.where('attachmentId').equals(att.id).delete()
-      await db.attachments.delete(att.id)
+      if (att.storagePath && !att.storagePath.startsWith('local-only/')) {
+        remotePaths.push(att.storagePath)
+        await softDeleteWithOutbox(db.attachments, 'attachments', att.id)
+      } else {
+        await db.attachments.delete(att.id)
+      }
     }
   })
+
+  if (remotePaths.length > 0) {
+    const { removeRemoteReceiptObject } = await import('../services/receiptSyncService')
+    await Promise.allSettled(remotePaths.map((p) => removeRemoteReceiptObject(p)))
+  }
 }

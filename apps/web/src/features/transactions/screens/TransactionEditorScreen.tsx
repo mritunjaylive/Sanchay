@@ -352,7 +352,7 @@ export default function TransactionEditorScreen() {
                 form.setActiveField('note')
                 form.collapseKeypad()
               }}
-              onChange={(e) => form.setNote(e.target.value)}
+              onChange={(e) => form.handleNoteChange(e.target.value)}
               className="h-9 text-sm"
             />
           </Card>
@@ -418,6 +418,11 @@ export default function TransactionEditorScreen() {
             tags={form.tags}
             selectedTagIds={form.selectedTagIds}
             setSelectedTagIds={form.setSelectedTagIds}
+            people={form.people}
+            personId={form.personId}
+            setPersonId={form.setPersonId}
+            iouDirection={form.iouDirection}
+            setIouDirection={form.setIouDirection}
             isSplitMode={form.isSplitMode}
             onToggleSplitMode={form.toggleSplitMode}
             splitRows={form.splitRows}

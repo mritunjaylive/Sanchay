@@ -10,7 +10,7 @@ import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { ArrowRight, Check, Pencil, Copy, Trash2, Paperclip } from 'lucide-react'
 import { cn } from '../../../lib/cn'
 import { lightTap, mediumTap } from '../../../lib/haptics'
-import { getReceiptForTransaction } from '../lib/receiptAttachments'
+import { resolveReceiptDisplayUrl } from '../services/receiptSyncService'
 import { ReceiptLightboxModal } from './ReceiptLightboxModal'
 
 export interface TransactionRowProps {
@@ -56,7 +56,7 @@ export function TransactionRow({
   const { showDescriptionInList, timeInputMode } = useSettingsStore()
   const [swipeOffset, setSwipeOffset] = useState(0)
   const [isSwiping, setIsSwiping] = useState(false)
-  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null)
+  const [lightboxState, setLightboxState] = useState<{ url: string; isObjectUrl: boolean } | null>(null)
   const touchStartRef = useRef<{ x: number; y: number; startOffset: number } | null>(null)
   const swipeAxisRef = useRef<'horizontal' | 'vertical' | null>(null)
   const swipeOffsetRef = useRef(0)
@@ -83,18 +83,20 @@ export function TransactionRow({
 
   useEffect(() => {
     return () => {
-      if (lightboxUrl) URL.revokeObjectURL(lightboxUrl)
+      if (lightboxState?.isObjectUrl && lightboxState.url) {
+        URL.revokeObjectURL(lightboxState.url)
+      }
     }
-  }, [lightboxUrl])
+  }, [lightboxState])
 
   const openReceiptLightbox = async (e: React.MouseEvent) => {
     e.stopPropagation()
     lightTap()
-    const res = await getReceiptForTransaction(transaction.id)
-    if (res?.blob) {
-      setLightboxUrl((prev) => {
-        if (prev) URL.revokeObjectURL(prev)
-        return URL.createObjectURL(res.blob)
+    const res = await resolveReceiptDisplayUrl(transaction.id)
+    if (res?.url) {
+      setLightboxState((prev) => {
+        if (prev?.isObjectUrl && prev.url) URL.revokeObjectURL(prev.url)
+        return res
       })
     }
   }
@@ -443,10 +445,10 @@ export function TransactionRow({
     </div>
 
     <ReceiptLightboxModal
-      isOpen={Boolean(lightboxUrl)}
-      imageUrl={lightboxUrl}
+      isOpen={Boolean(lightboxState?.url)}
+      imageUrl={lightboxState?.url ?? null}
       title={title}
-      onClose={() => setLightboxUrl(null)}
+      onClose={() => setLightboxState(null)}
     />
     </div>
   )

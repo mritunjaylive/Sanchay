@@ -208,6 +208,13 @@ export const subtractOneMonth = (dateStr: string): string => addMonths(dateStr, 
 export const addOneYear = (dateStr: string): string => addYears(dateStr, 1)
 export const subtractOneYear = (dateStr: string): string => addYears(dateStr, -1)
 
+/** Add N calendar days to a YYYY-MM-DD date string in local calendar arithmetic. */
+export function addDays(dateStr: string, n: number): string {
+  const [y, m, d] = dateStr.split('-').map(Number) as [number, number, number]
+  const dt = new Date(y, m - 1, d + n)
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`
+}
+
 /** Return the next occurrence of a weekday (0=Sun…6=Sat) on or after startDate. */
 export function nextWeekday(dateStr: string, weekday: number): string {
   const [y, m, d] = dateStr.split('-').map(Number) as [number, number, number]

@@ -18,7 +18,10 @@ export interface AdvancedSettingsProps {
   setShowDescriptionInList: (show: boolean) => void
   autocompleteEnabled: boolean
   setAutocompleteEnabled: (enabled: boolean) => void
+  useMarketValueInNetWorth: boolean
+  setUseMarketValueInNetWorth: (enabled: boolean) => void
   onOpenDiagnostics: () => void
+  onOpenRulesModal: () => void
   query?: string
 }
 
@@ -40,15 +43,24 @@ export function AdvancedSettings({
   setShowDescriptionInList,
   autocompleteEnabled,
   setAutocompleteEnabled,
+  useMarketValueInNetWorth,
+  setUseMarketValueInNetWorth,
   onOpenDiagnostics,
+  onOpenRulesModal,
   query = '',
 }: AdvancedSettingsProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const q = query.trim().toLowerCase()
 
-  const showCalendarDay = matchesQuery(q, 'month start day salary cycle billing reporting net worth assets liabilities')
-  const showCategories = matchesQuery(q, 'category categories income expense transfer subcategory tags')
+  const showCalendarDay = matchesQuery(
+    q,
+    'month start day salary cycle billing reporting net worth assets liabilities investment market value',
+  )
+  const showCategories = matchesQuery(
+    q,
+    'category categories income expense transfer subcategory tags rules auto categorization pattern matching',
+  )
   const showWorkflow = matchesQuery(q, 'input order time picker description ledger payee autocomplete entry')
   const showDiagnostics = matchesQuery(q, 'sync diagnostics queue outbox error debug troubleshoot')
 
@@ -85,6 +97,29 @@ export function AdvancedSettings({
             )}
             className="sm:max-w-xs"
           />
+
+          <div className="px-3.5 py-2.5 flex items-center justify-between text-xs rounded-xl border border-border bg-surface">
+            <div>
+              <span className="font-medium text-text block">
+                {t('settings.useMarketValueInNetWorth', 'Use Current Value in Net Worth')}
+              </span>
+              <span className="text-[11px] text-text-muted">
+                {t(
+                  'settings.useMarketValueInNetWorthDesc',
+                  'Count recorded market valuations for investment accounts instead of invested cost basis',
+                )}
+              </span>
+            </div>
+            <Button
+              type="button"
+              variant={useMarketValueInNetWorth ? 'primary' : 'outline'}
+              size="sm"
+              onClick={() => setUseMarketValueInNetWorth(!useMarketValueInNetWorth)}
+              className="h-7 px-3 text-[11px] shrink-0"
+            >
+              {useMarketValueInNetWorth ? 'ON' : 'OFF'}
+            </Button>
+          </div>
 
           <div className="flex items-start gap-2 rounded-xl bg-surface px-3.5 py-2.5 border border-border/70 text-[11px] text-text-muted">
             <Info size={14} className="text-primary shrink-0 mt-0.5" />
@@ -153,6 +188,14 @@ export function AdvancedSettings({
               className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-medium text-text hover:bg-surface-overlay transition-colors"
             >
               <span>{t('settings.tagSettings', 'Tag Settings')}</span>
+              <span className="text-text-muted">→</span>
+            </button>
+            <button
+              type="button"
+              onClick={onOpenRulesModal}
+              className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-medium text-text hover:bg-surface-overlay transition-colors"
+            >
+              <span>{t('rules.title', 'Auto-Categorization Rules')}</span>
               <span className="text-text-muted">→</span>
             </button>
           </div>

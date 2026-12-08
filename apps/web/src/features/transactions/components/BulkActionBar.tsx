@@ -1,12 +1,13 @@
 import React from 'react'
 import { useTranslation } from 'react-i18next'
-import { CheckSquare, Square, Trash2 } from 'lucide-react'
+import { CheckSquare, Pencil, Square, Trash2 } from 'lucide-react'
 import { Button } from '../../../ui'
 
 export interface BulkActionBarProps {
   selectedCount: number
   totalCount: number
   onSelectAll: () => void
+  onBulkEdit: () => void
   onBulkDelete: () => void
 }
 
@@ -14,6 +15,7 @@ export function BulkActionBar({
   selectedCount,
   totalCount,
   onSelectAll,
+  onBulkEdit,
   onBulkDelete,
 }: BulkActionBarProps) {
   const { t } = useTranslation()
@@ -40,6 +42,15 @@ export function BulkActionBar({
         </button>
       </div>
       <div className="flex items-center gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          leftIcon={<Pencil size={14} />}
+          disabled={selectedCount === 0}
+          onClick={onBulkEdit}
+        >
+          {t('transactions.bulkEdit', 'Bulk Edit')}
+        </Button>
         <Button
           variant="danger"
           size="sm"

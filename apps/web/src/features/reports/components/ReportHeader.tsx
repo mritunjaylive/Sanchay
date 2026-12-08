@@ -19,6 +19,8 @@ export function ReportHeader({ rightElement }: ReportHeaderProps) {
     { path: '/reports/trends', label: t('reports.trendsTab', 'Trends') },
     { path: '/reports/net-worth', label: t('reports.netWorthTab', 'Net Worth') },
     { path: '/reports/budget', label: t('reports.budgetVsActualTab', 'Budget vs Actual') },
+    { path: '/reports/forecast', label: t('reports.forecastTab', 'Forecast') },
+    { path: '/reports/cashback', label: t('reports.cashbackTab', 'Cashback ROI') },
   ]
 
   return (

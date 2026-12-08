@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import React, { useCallback, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import {
@@ -38,7 +38,7 @@ import { useFxRatesMap } from '../../fx/hooks/useFxRatesMap'
 
 export default function NetWorthScreen() {
   const { t } = useTranslation()
-  const { baseCurrency, locale } = useSettingsStore()
+  const { baseCurrency, locale, useMarketValueInNetWorth } = useSettingsStore()
   const [viewMode, setViewMode] = useState<'visual' | 'table'>('visual')
 
   const todayStr = todayLocal()
@@ -48,13 +48,16 @@ export default function NetWorthScreen() {
   const transactions = useLiveQuery(() => db.transactions.filter((tx) => !tx.deletedAt).toArray(), [])
   const { convertToSync, hasRates } = useFxRatesMap()
 
-  const getBaseAmount = (minor: number, currency: string) => convertToSync(minor, currency, baseCurrency)
+  const getBaseAmount = useCallback(
+    (minor: number, currency: string) => convertToSync(minor, currency, baseCurrency),
+    [convertToSync, baseCurrency],
+  )
 
   // Current Net Worth
   const currentNW = useMemo(() => {
     if (!accounts || !transactions) return { assets: 0, liabilities: 0, netWorth: 0 }
-    return netWorth(accounts, transactions, getBaseAmount)
-  }, [accounts, transactions, convertToSync, baseCurrency])
+    return netWorth(accounts, transactions, getBaseAmount, undefined, useMarketValueInNetWorth)
+  }, [accounts, transactions, getBaseAmount, useMarketValueInNetWorth])
 
   // Month-end points for the last 6 months
   const monthlyHistory = useMemo(() => {
@@ -93,7 +96,7 @@ export default function NetWorthScreen() {
     }
 
     return history
-  }, [accounts, transactions, currentMonth])
+  }, [accounts, transactions, currentMonth, getBaseAmount])
 
   if (accounts === undefined || transactions === undefined) {
     return (

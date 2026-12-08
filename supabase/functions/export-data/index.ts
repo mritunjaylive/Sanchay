@@ -53,6 +53,8 @@ serve(async (req) => {
       'loan_terms',
       'categories',
       'tags',
+      'categorization_rules',
+      'people',
       'transactions',
       'transaction_splits',
       'transaction_tags',

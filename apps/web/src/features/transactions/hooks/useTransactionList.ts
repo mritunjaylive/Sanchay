@@ -83,6 +83,8 @@ export function useTransactionList() {
 
   const [isSelectMode, setIsSelectMode] = useState(false)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [isBulkEditOpen, setIsBulkEditOpen] = useState(false)
+  const [isDuplicateScannerOpen, setIsDuplicateScannerOpen] = useState(false)
 
   const transactions = useLiveQuery(async () => {
     const list = await db.transactions.filter((tx) => !tx.deletedAt).toArray()
@@ -607,6 +609,10 @@ export function useTransactionList() {
     setIsSelectMode,
     selectedIds,
     setSelectedIds,
+    isBulkEditOpen,
+    setIsBulkEditOpen,
+    isDuplicateScannerOpen,
+    setIsDuplicateScannerOpen,
     accounts,
     isLoading,
     uniqueCategories,

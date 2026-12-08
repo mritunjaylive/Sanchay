@@ -15,6 +15,8 @@ export * from './schemas/budget.js'
 export * from './schemas/recurring.js'
 export * from './schemas/goal.js'
 export * from './schemas/notification.js'
+export * from './schemas/rule.js'
+export * from './schemas/person.js'
 
 // Enums and constants
 export * from './enums.js'

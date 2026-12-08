@@ -24,6 +24,8 @@ import {
 import { EditProfileModal } from '../../auth/components/EditProfileModal'
 import { ChangePasswordModal } from '../../auth/components/ChangePasswordModal'
 import { SyncDiagnosticsModal } from '../../sync/components/SyncDiagnosticsModal'
+import { DuplicateScannerModal } from '../../transactions/components/DuplicateScannerModal'
+import { CategorizationRulesModal } from '../components/CategorizationRulesModal'
 import { fxService } from '../../fx/services/fxService'
 import { todayLocal } from '../../../domain/dates'
 import { useAppLock } from '../../auth/hooks/useAppLock'
@@ -84,6 +86,10 @@ export default function SettingsScreen() {
     setTimeInputMode,
     subcategoriesEnabled,
     setSubcategoriesEnabled,
+    useMarketValueInNetWorth,
+    setUseMarketValueInNetWorth,
+    syncReceiptPhotos,
+    setSyncReceiptPhotos,
     backupReminderDays,
     setBackupReminderDays,
     dailyReminderEnabled,
@@ -97,6 +103,8 @@ export default function SettingsScreen() {
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false)
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false)
   const [isDiagnosticsOpen, setIsDiagnosticsOpen] = useState(false)
+  const [isDuplicateScannerOpen, setIsDuplicateScannerOpen] = useState(false)
+  const [isRulesModalOpen, setIsRulesModalOpen] = useState(false)
   const backupRestore = useBackupRestore(user?.id)
 
   const hasEmailPassword = Boolean(
@@ -552,7 +560,10 @@ export default function SettingsScreen() {
             setShowDescriptionInList={setShowDescriptionInList}
             autocompleteEnabled={autocompleteEnabled}
             setAutocompleteEnabled={setAutocompleteEnabled}
+            useMarketValueInNetWorth={useMarketValueInNetWorth}
+            setUseMarketValueInNetWorth={setUseMarketValueInNetWorth}
             onOpenDiagnostics={() => setIsDiagnosticsOpen(true)}
+            onOpenRulesModal={() => setIsRulesModalOpen(true)}
             query={searchQuery}
           />
         )}
@@ -612,6 +623,12 @@ export default function SettingsScreen() {
             onDailyReminderTimeChange={(time) => void handleDailyReminderTimeChange(time)}
             pushSupported={pushService.isSupported()}
             pushPermission={pushService.getPermission()}
+            syncReceiptPhotos={syncReceiptPhotos}
+            onToggleSyncReceiptPhotos={(enabled) => {
+              setSyncReceiptPhotos(enabled)
+              if (enabled) syncEngine.triggerSync(true)
+            }}
+            onOpenDuplicateScanner={() => setIsDuplicateScannerOpen(true)}
             query={searchQuery}
           />
         )}
@@ -652,6 +669,14 @@ export default function SettingsScreen() {
         onClose={() => setIsPasswordModalOpen(false)}
       />
       <SyncDiagnosticsModal isOpen={isDiagnosticsOpen} onClose={() => setIsDiagnosticsOpen(false)} />
+      <DuplicateScannerModal
+        isOpen={isDuplicateScannerOpen}
+        onClose={() => setIsDuplicateScannerOpen(false)}
+      />
+      <CategorizationRulesModal
+        isOpen={isRulesModalOpen}
+        onClose={() => setIsRulesModalOpen(false)}
+      />
 
       {/* Base Currency Change Modal */}
       <Modal

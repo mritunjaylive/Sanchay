@@ -37,6 +37,8 @@ interface SettingsState {
   autocompleteEnabled: boolean
   timeInputMode: TimeInputMode
   subcategoriesEnabled: boolean
+  useMarketValueInNetWorth: boolean
+  syncReceiptPhotos: boolean
   accountGroupOrder: AccountGroupKey[]
 
   // Reminders
@@ -57,6 +59,8 @@ interface SettingsState {
   setAutocompleteEnabled: (enabled: boolean) => void
   setTimeInputMode: (mode: TimeInputMode) => void
   setSubcategoriesEnabled: (enabled: boolean) => void
+  setUseMarketValueInNetWorth: (enabled: boolean) => void
+  setSyncReceiptPhotos: (enabled: boolean) => void
   setAccountGroupOrder: (order: AccountGroupKey[]) => void
   setBackupReminderDays: (days: BackupReminderDays) => void
   setDailyReminderEnabled: (enabled: boolean) => void
@@ -87,6 +91,8 @@ export const useSettingsStore = create<SettingsState>()(
       autocompleteEnabled: true,
       timeInputMode: 'input_only_desc',
       subcategoriesEnabled: true,
+      useMarketValueInNetWorth: true,
+      syncReceiptPhotos: false,
       accountGroupOrder: DEFAULT_GROUP_ORDER,
       backupReminderDays: 7,
       dailyReminderEnabled: false,
@@ -109,6 +115,8 @@ export const useSettingsStore = create<SettingsState>()(
       setAutocompleteEnabled: (autocompleteEnabled) => set({ autocompleteEnabled }),
       setTimeInputMode: (timeInputMode) => set({ timeInputMode }),
       setSubcategoriesEnabled: (subcategoriesEnabled) => set({ subcategoriesEnabled }),
+      setUseMarketValueInNetWorth: (useMarketValueInNetWorth) => set({ useMarketValueInNetWorth }),
+      setSyncReceiptPhotos: (syncReceiptPhotos) => set({ syncReceiptPhotos }),
       setAccountGroupOrder: (accountGroupOrder) => set({ accountGroupOrder }),
       setBackupReminderDays: (backupReminderDays) => set({ backupReminderDays }),
       setDailyReminderEnabled: (dailyReminderEnabled) => set({ dailyReminderEnabled }),
@@ -131,6 +139,8 @@ export const useSettingsStore = create<SettingsState>()(
         autocompleteEnabled: state.autocompleteEnabled,
         timeInputMode: state.timeInputMode,
         subcategoriesEnabled: state.subcategoriesEnabled,
+        useMarketValueInNetWorth: state.useMarketValueInNetWorth,
+        syncReceiptPhotos: state.syncReceiptPhotos,
         accountGroupOrder: state.accountGroupOrder,
         backupReminderDays: state.backupReminderDays,
         dailyReminderEnabled: state.dailyReminderEnabled,

@@ -1,8 +1,8 @@
 import React, { useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Bell, Clock, Database, Download, KeyRound, RefreshCw, RotateCcw, Upload } from 'lucide-react'
-import { Badge, Button, Card, Input, Select } from '../../../ui'
+import { Bell, Clock, CopyCheck, Database, Download, KeyRound, RefreshCw, RotateCcw, Upload } from 'lucide-react'
+import { Badge, Button, Card, Select, TimeInput } from '../../../ui'
 import type { BackupReminderDays } from '../stores/settingsStore'
 
 export interface DataBackupSettingsProps {
@@ -23,6 +23,9 @@ export interface DataBackupSettingsProps {
   onDailyReminderTimeChange: (time: string) => void
   pushSupported: boolean
   pushPermission: NotificationPermission
+  syncReceiptPhotos: boolean
+  onToggleSyncReceiptPhotos: (enabled: boolean) => void
+  onOpenDuplicateScanner: () => void
   query?: string
 }
 
@@ -49,6 +52,9 @@ export function DataBackupSettings({
   onDailyReminderTimeChange,
   pushSupported,
   pushPermission,
+  syncReceiptPhotos,
+  onToggleSyncReceiptPhotos,
+  onOpenDuplicateScanner,
   query = '',
 }: DataBackupSettingsProps) {
   const { t } = useTranslation()
@@ -58,7 +64,7 @@ export function DataBackupSettings({
 
   const showSyncBackup = matchesQuery(
     q,
-    'sync backup restore json encrypted sanchay.enc export import csv xlsx pdf mmbak',
+    'sync backup restore json encrypted sanchay.enc export import csv xlsx pdf mmbak duplicate scan cleanup receipt photos cloud storage',
   )
   const showBackupReminder = matchesQuery(q, 'backup reminder schedule overdue days last backup')
   const showDailyReminder = matchesQuery(q, 'daily reminder notification push evening expense nudge time')
@@ -195,6 +201,53 @@ export function DataBackupSettings({
               </Button>
             </div>
           </div>
+
+          <div className="flex items-center justify-between gap-3 p-3.5 bg-surface rounded-lg border border-border">
+            <div>
+              <span className="text-xs font-semibold text-text block">
+                {t('settings.syncReceiptPhotos', 'Sync Receipt Photos to Cloud')}
+              </span>
+              <span className="text-[11px] text-text-muted">
+                {t(
+                  'settings.syncReceiptPhotosDesc',
+                  'Upload compressed receipt photos privately in the background across your devices',
+                )}
+              </span>
+            </div>
+            <Button
+              type="button"
+              variant={syncReceiptPhotos ? 'primary' : 'outline'}
+              size="sm"
+              onClick={() => onToggleSyncReceiptPhotos(!syncReceiptPhotos)}
+              className="h-8 px-3 text-xs shrink-0"
+            >
+              {syncReceiptPhotos ? 'ON' : 'OFF'}
+            </Button>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 p-3.5 bg-surface rounded-lg border border-border">
+            <div>
+              <span className="text-xs font-semibold text-text block">
+                {t('transactions.duplicateScannerTitle', 'Duplicate Transaction Detector')}
+              </span>
+              <span className="text-[11px] text-text-muted">
+                {t(
+                  'settings.duplicateScanDesc',
+                  'Find and clean up matching transactions within +/- 1 day',
+                )}
+              </span>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              leftIcon={<CopyCheck size={14} />}
+              onClick={onOpenDuplicateScanner}
+              className="h-8 text-xs shrink-0"
+            >
+              {t('transactions.scanForDuplicates', 'Scan for Duplicates')}
+            </Button>
+          </div>
         </>
       )}
 
@@ -270,11 +323,11 @@ export function DataBackupSettings({
                   </span>
                 )}
               </div>
-              <Input
-                type="time"
+              <TimeInput
                 aria-label={t('settings.reminderTimeLabel', 'Preferred reminder time (local)')}
                 value={dailyReminderTime}
-                onChange={(e) => onDailyReminderTimeChange(e.target.value)}
+                onChange={onDailyReminderTimeChange}
+                allowClear={false}
                 className="w-36 h-9 text-xs"
               />
             </div>

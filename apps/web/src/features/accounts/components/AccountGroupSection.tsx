@@ -13,7 +13,7 @@ import {
   ChevronDown,
 } from 'lucide-react'
 import { Card, Amount } from '../../../ui'
-import { accountBalance } from '../../../domain/balance'
+import { accountBalance, getInvestmentValuation } from '../../../domain/balance'
 import { getCreditCardSummary } from '../../../domain/creditCards'
 import { formatMoney } from '../../../lib/money'
 import { cn } from '../../../lib/cn'
@@ -288,6 +288,10 @@ export const AccountGroupSection: React.FC<AccountGroupSectionProps> = ({
             )
           }
 
+          const isInvestment = account.kind === 'investment'
+          const inv =
+            isInvestment && transactions ? getInvestmentValuation(account, transactions) : null
+
           return (
             <div
               key={account.id}
@@ -317,18 +321,42 @@ export const AccountGroupSection: React.FC<AccountGroupSectionProps> = ({
                       <Archive size={11} className="text-text-muted shrink-0" />
                     )}
                   </div>
+                  {inv && inv.hasMarketValue && (
+                    <div className="flex items-center gap-2 text-[10px] text-text-muted mt-0.5 tabular-nums flex-wrap">
+                      <span>
+                        {t('accounts.invested', 'Invested')}:{' '}
+                        {formatMoney(inv.investedMinor, account.currency, locale)}
+                      </span>
+                      <span
+                        className={cn(
+                          'font-semibold px-1.5 py-0.5 rounded-full',
+                          inv.gainLossMinor >= 0
+                            ? 'bg-emerald-500/10 text-emerald-500'
+                            : 'bg-rose-500/10 text-rose-500',
+                        )}
+                      >
+                        {inv.gainLossMinor >= 0 ? '+' : ''}
+                        {formatMoney(inv.gainLossMinor, account.currency, locale)}
+                        {inv.gainLossPercent !== null
+                          ? ` (${inv.gainLossMinor >= 0 ? '+' : ''}${inv.gainLossPercent}%)`
+                          : ''}
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
 
               <Amount
-                minor={currentBalance}
+                minor={inv && inv.hasMarketValue ? inv.currentValueMinor : currentBalance}
                 currency={account.currency}
-                tone={currentBalance < 0 ? 'danger' : 'neutral'}
+                tone={(inv && inv.hasMarketValue ? inv.currentValueMinor : currentBalance) < 0 ? 'danger' : 'neutral'}
                 size="sm"
-                showSign={currentBalance < 0}
+                showSign={(inv && inv.hasMarketValue ? inv.currentValueMinor : currentBalance) < 0}
                 className={cn(
                   'font-bold shrink-0 tabular-nums',
-                  currentBalance < 0 ? 'text-danger' : 'text-text',
+                  (inv && inv.hasMarketValue ? inv.currentValueMinor : currentBalance) < 0
+                    ? 'text-danger'
+                    : 'text-text',
                 )}
               />
             </div>

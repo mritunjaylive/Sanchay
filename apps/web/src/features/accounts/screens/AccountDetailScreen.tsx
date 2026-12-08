@@ -6,7 +6,7 @@ import { db } from '../../../db/db'
 import { accountRepo } from '../../../db/repositories/accountRepo'
 import { transactionRepo } from '../../../db/repositories/transactionRepo'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
-import { accountBalance, balanceOn } from '../../../domain/balance'
+import { accountBalance, balanceOn, getInvestmentValuation } from '../../../domain/balance'
 import { subtractOneDay, todayLocal } from '../../../domain/dates'
 import { getCreditCardSummary } from '../../../domain/creditCards'
 import { fxService } from '../../fx/services/fxService'
@@ -41,6 +41,7 @@ import {
   Building,
   Plus,
   Pencil,
+  TrendingUp,
 } from 'lucide-react'
 import { LIABILITY_KINDS, type Transaction, type Account, type AccountKind, type Category } from '@sanchay/shared'
 
@@ -66,6 +67,10 @@ export default function AccountDetailScreen() {
   const [editStatementDay, setEditStatementDay] = useState('')
   const [editDueDay, setEditDueDay] = useState('')
   const [editExcludeNetWorth, setEditExcludeNetWorth] = useState(false)
+
+  const [isValuationOpen, setIsValuationOpen] = useState(false)
+  const [valuationAmountStr, setValuationAmountStr] = useState('')
+  const [valuationDateStr, setValuationDateStr] = useState('')
 
   const todayStr = todayLocal()
 
@@ -161,7 +166,30 @@ export default function AccountDetailScreen() {
 
   const currentBalance = transactions ? accountBalance(account, transactions) : account.openingBalanceMinor
   const isCreditCard = account.kind === 'credit_card' || account.kind === 'pay_later'
+  const isInvestment = account.kind === 'investment'
   const cardSummary = isCreditCard && transactions ? getCreditCardSummary(account, transactions, todayStr) : null
+  const invValuation =
+    isInvestment && transactions ? getInvestmentValuation(account, transactions) : null
+
+  const openValuationModal = () => {
+    const initialMinor = invValuation?.hasMarketValue
+      ? invValuation.currentValueMinor
+      : currentBalance
+    setValuationAmountStr(minorToDecimalString(initialMinor, account.currency))
+    setValuationDateStr(account.valuedAt ?? todayStr)
+    setIsValuationOpen(true)
+  }
+
+  const handleSaveValuation = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!valuationAmountStr.trim()) return
+    const nextValueMinor = parseAmountToMinor(valuationAmountStr, account.currency)
+    await accountRepo.update(account.id, {
+      currentValueMinor: nextValueMinor,
+      valuedAt: valuationDateStr || todayStr,
+    })
+    setIsValuationOpen(false)
+  }
 
   const openEditModal = () => {
     setEditName(account.name)
@@ -321,6 +349,16 @@ export default function AccountDetailScreen() {
             >
               {t('common.edit', 'Edit')}
             </Button>
+            {isInvestment && (
+              <Button
+                variant="outline"
+                size="sm"
+                leftIcon={<TrendingUp size={15} />}
+                onClick={openValuationModal}
+              >
+                {t('accounts.updateCurrentValue', 'Update Current Value')}
+              </Button>
+            )}
             <Button
               variant="outline"
               size="sm"
@@ -462,6 +500,69 @@ export default function AccountDetailScreen() {
                 {account.dueDay && <span>Payment due: {account.dueDay}</span>}
               </div>
             )}
+          </div>
+        )}
+
+        {/* Investment Valuation Summary */}
+        {isInvestment && invValuation && (
+          <div className="mt-6 pt-5 border-t border-border/40 grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <span className="text-xs text-text-muted block">
+                {t('accounts.investedCostBasis', 'Invested (Cost Basis)')}
+              </span>
+              <Amount
+                minor={invValuation.investedMinor}
+                currency={account.currency}
+                tone="neutral"
+                showSign={invValuation.investedMinor < 0}
+                size="lg"
+                className="font-bold block mt-0.5"
+              />
+            </div>
+            <div>
+              <span className="text-xs text-text-muted block">
+                {t('accounts.currentMarketValue', 'Current Market Value')}
+              </span>
+              <Amount
+                minor={invValuation.currentValueMinor}
+                currency={account.currency}
+                tone="neutral"
+                showSign={invValuation.currentValueMinor < 0}
+                size="lg"
+                className="font-bold block mt-0.5"
+              />
+              {invValuation.valuedAt && (
+                <span className="text-[11px] text-text-muted block mt-0.5">
+                  {t('accounts.valuedOn', 'As of {{date}}', { date: invValuation.valuedAt })}
+                </span>
+              )}
+            </div>
+            <div>
+              <span className="text-xs text-text-muted block">
+                {t('accounts.unrealizedGainLoss', 'Unrealized Gain / Loss')}
+              </span>
+              <div className="flex items-baseline gap-1.5 mt-0.5">
+                <Amount
+                  minor={invValuation.gainLossMinor}
+                  currency={account.currency}
+                  tone={invValuation.gainLossMinor >= 0 ? 'income' : 'danger'}
+                  showSign={true}
+                  size="lg"
+                  className="font-bold"
+                />
+                {invValuation.gainLossPercent !== null && (
+                  <span
+                    className={cn(
+                      'text-xs font-semibold',
+                      invValuation.gainLossMinor >= 0 ? 'text-emerald-500' : 'text-rose-500',
+                    )}
+                  >
+                    ({invValuation.gainLossMinor >= 0 ? '+' : ''}
+                    {invValuation.gainLossPercent}%)
+                  </span>
+                )}
+              </div>
+            </div>
           </div>
         )}
       </Card>
@@ -736,6 +837,44 @@ export default function AccountDetailScreen() {
               variant="outline"
               className="flex-1"
               onClick={() => setIsEditOpen(false)}
+            >
+              {t('common.cancel', 'Cancel')}
+            </Button>
+            <Button type="submit" variant="primary" className="flex-1">
+              {t('common.save', 'Save')}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Update Investment Valuation Modal */}
+      <Modal
+        isOpen={isValuationOpen}
+        onClose={() => setIsValuationOpen(false)}
+        title={t('accounts.updateCurrentValue', 'Update Current Value')}
+        size="sm"
+      >
+        <form onSubmit={handleSaveValuation} className="space-y-4">
+          <Input
+            type="text"
+            inputMode="decimal"
+            label={`${t('accounts.currentMarketValue', 'Current Market Value')} (${account.currency})`}
+            value={valuationAmountStr}
+            onChange={(e) => setValuationAmountStr(e.target.value)}
+            required
+          />
+          <Input
+            type="date"
+            label={t('accounts.valuationDate', 'Valuation Date')}
+            value={valuationDateStr}
+            onChange={(e) => setValuationDateStr(e.target.value)}
+          />
+          <div className="flex items-center gap-3 pt-2 border-t border-border">
+            <Button
+              type="button"
+              variant="outline"
+              className="flex-1"
+              onClick={() => setIsValuationOpen(false)}
             >
               {t('common.cancel', 'Cancel')}
             </Button>

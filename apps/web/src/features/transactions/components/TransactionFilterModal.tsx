@@ -18,6 +18,7 @@ interface TransactionFilterModalProps {
   accounts: Account[] | undefined
   uniqueCategories: Category[]
   onClearAll: () => void
+  onOpenDuplicateScanner?: () => void
 }
 
 export function TransactionFilterModal({
@@ -36,6 +37,7 @@ export function TransactionFilterModal({
   accounts,
   uniqueCategories,
   onClearAll,
+  onOpenDuplicateScanner,
 }: TransactionFilterModalProps) {
   const { t } = useTranslation()
 
@@ -93,6 +95,23 @@ export function TransactionFilterModal({
             onChange={(e) => onDateToChange(e.target.value)}
           />
         </div>
+
+        {onOpenDuplicateScanner && (
+          <div className="pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="w-full"
+              onClick={() => {
+                onClose()
+                onOpenDuplicateScanner()
+              }}
+            >
+              {t('transactions.scanForDuplicates', 'Scan for Duplicates')}
+            </Button>
+          </div>
+        )}
 
         <div className="flex items-center gap-3 pt-4 border-t border-border">
           <Button

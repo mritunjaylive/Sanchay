@@ -535,6 +535,16 @@ export class SyncEngine {
         console.warn('Materialize occurrences error:', e)
       }
 
+      // 4. Optional background receipt photo upload (when user opts in via Settings)
+      try {
+        const { uploadPendingReceipts } = await import(
+          '../../transactions/services/receiptSyncService'
+        )
+        await uploadPendingReceipts()
+      } catch (e) {
+        console.warn('Background receipt sync skipped:', e)
+      }
+
       // Success
       this.retryCount = 0
       this.authRetryCount = 0
@@ -974,6 +984,8 @@ export class SyncEngine {
       case 'loan_terms': return db.loanTerms
       case 'categories': return db.categories
       case 'tags': return db.tags
+      case 'categorization_rules': return db.categorizationRules
+      case 'people': return db.people
       case 'transactions': return db.transactions
       case 'transaction_tags': return db.transactionTags
       case 'transaction_splits': return db.transactionSplits

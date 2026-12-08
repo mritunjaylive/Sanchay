@@ -3,6 +3,7 @@ import type { Account, Category, Transaction } from '@sanchay/shared'
 import { accountBalance } from '../../../domain/balance'
 import { todayLocal } from '../../../domain/dates'
 import { formatMoney, getCurrencyExponent, minorToDecimalString } from '../../../lib/money'
+import { saveExportedFile } from '../../../lib/platform'
 
 export interface ExportFilterOptions {
   dateFrom?: string
@@ -605,16 +606,7 @@ export function generatePdfBytes(
 }
 
 export function triggerDownload(bytes: Uint8Array | string, filename: string, mimeType: string): void {
-  const blobPart = typeof bytes === 'string' ? bytes : new Uint8Array(bytes)
-  const blob = new Blob([blobPart], { type: mimeType })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = filename
-  document.body.appendChild(link)
-  link.click()
-  link.remove()
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  saveExportedFile(bytes, filename, mimeType)
 }
 
 export { formatMoney }

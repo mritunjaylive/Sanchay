@@ -2,7 +2,7 @@ import React from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Camera, ChevronDown, ChevronUp, Plus, Repeat, Split, X } from 'lucide-react'
-import type { Category, Tag, TransactionType } from '@sanchay/shared'
+import type { Category, IouDirection, Person, Tag, TransactionType } from '@sanchay/shared'
 import { Button, Card, Input, Select } from '../../../ui'
 import { formatMoney, minorToDecimalString } from '../../../lib/money'
 import { lightTap } from '../../../lib/haptics'
@@ -17,6 +17,11 @@ export interface MoreOptionsPanelProps {
   tags?: Tag[] | undefined
   selectedTagIds: string[]
   setSelectedTagIds: (ids: string[]) => void
+  people?: Person[] | undefined
+  personId?: string | undefined
+  setPersonId?: ((id: string) => void) | undefined
+  iouDirection?: IouDirection | null | undefined
+  setIouDirection?: ((dir: IouDirection | null) => void) | undefined
   isSplitMode: boolean
   onToggleSplitMode: () => void
   splitRows: SplitDraftRow[]
@@ -46,6 +51,11 @@ export function MoreOptionsPanel({
   tags,
   selectedTagIds,
   setSelectedTagIds,
+  people,
+  personId = '',
+  setPersonId,
+  iouDirection,
+  setIouDirection,
   isSplitMode,
   onToggleSplitMode,
   splitRows,
@@ -73,6 +83,7 @@ export function MoreOptionsPanel({
     selectedTagIds.length +
     (isSplitMode ? 1 : 0) +
     (receiptPreviewUrl ? 1 : 0) +
+    (personId ? 1 : 0) +
     (customFxRate && customFxRate !== '1' ? 1 : 0)
 
   return (
@@ -385,6 +396,64 @@ export function MoreOptionsPanel({
                   )
                 })}
               </div>
+            </div>
+          )}
+
+          {/* Person / IOU Ledger */}
+          {setPersonId && (
+            <div className="space-y-2 pt-1 border-t border-border/40">
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider">
+                  {t('people.iouLabel', 'Split / IOU with Person')}
+                </label>
+                <Link
+                  to="/people"
+                  className="text-[11px] font-semibold text-primary hover:underline"
+                >
+                  {t('people.managePeople', 'Manage People')}
+                </Link>
+              </div>
+              <Select
+                value={personId}
+                onChange={(e) => {
+                  const nextId = e.target.value
+                  setPersonId(nextId)
+                  if (nextId && !iouDirection && setIouDirection) {
+                    setIouDirection(type === 'income' ? 'borrowed' : 'lent')
+                  } else if (!nextId && setIouDirection) {
+                    setIouDirection(null)
+                  }
+                }}
+                options={[
+                  { value: '', label: t('people.none', 'None (Personal transaction)') },
+                  ...(people ?? []).map((p) => ({ value: p.id, label: p.name })),
+                ]}
+              />
+              {personId && setIouDirection && (
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(
+                    [
+                      ['lent', t('people.dirLent', 'I Lent')],
+                      ['borrowed', t('people.dirBorrowed', 'I Borrowed')],
+                      ['settled', t('people.dirSettled', 'Settlement')],
+                    ] as const
+                  ).map(([dir, label]) => (
+                    <button
+                      key={dir}
+                      type="button"
+                      onClick={() => setIouDirection(dir)}
+                      className={cn(
+                        'px-2 py-1.5 rounded-lg border text-[11px] font-semibold transition-colors',
+                        (iouDirection ?? (type === 'income' ? 'borrowed' : 'lent')) === dir
+                          ? 'border-primary bg-primary/10 text-primary'
+                          : 'border-border bg-surface text-text-muted hover:text-text',
+                      )}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>

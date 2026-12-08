@@ -29,6 +29,13 @@ export interface CreateTransactionParams
   splits?: TransactionSplitInput[]
 }
 
+export interface BulkUpdateUndoSnapshot {
+  id: string
+  prevAccountId: string
+  prevCategoryId: string | null
+  prevTagIds: string[]
+}
+
 export const transactionRepo = {
   async getById(id: string): Promise<Transaction | undefined> {
     return db.transactions.get(id)
@@ -278,31 +285,63 @@ export const transactionRepo = {
       tagIdsToAdd?: string[]
       tagIdsToRemove?: string[]
     },
-  ): Promise<void> {
-    for (const id of ids) {
-      const tx = await db.transactions.get(id)
-      if (!tx || tx.deletedAt) continue
+  ): Promise<BulkUpdateUndoSnapshot[]> {
+    const snapshots: BulkUpdateUndoSnapshot[] = []
+    await db.transaction('rw', [db.transactions, db.transactionTags, db.outbox], async () => {
+      for (const id of ids) {
+        const tx = await db.transactions.get(id)
+        if (!tx || tx.deletedAt) continue
 
-      const txPatch: Partial<Transaction> = {}
-      if (patch.categoryId !== undefined) txPatch.categoryId = patch.categoryId
-      if (patch.accountId !== undefined) txPatch.accountId = patch.accountId
+        const currentTags = await this.getTagsForTransaction(id)
+        snapshots.push({
+          id,
+          prevAccountId: tx.accountId,
+          prevCategoryId: tx.categoryId,
+          prevTagIds: currentTags,
+        })
 
-      if (Object.keys(txPatch).length > 0) {
-        await this.update(id, txPatch)
-      }
-
-      if (patch.tagIdsToAdd?.length || patch.tagIdsToRemove?.length) {
-        const current = await this.getTagsForTransaction(id)
-        let nextTags = [...current]
-        if (patch.tagIdsToAdd) {
-          nextTags = Array.from(new Set([...nextTags, ...patch.tagIdsToAdd]))
+        const txPatch: Partial<Transaction> = {}
+        if (patch.categoryId !== undefined && tx.type !== 'adjustment') {
+          txPatch.categoryId = patch.categoryId
         }
-        if (patch.tagIdsToRemove) {
-          const toRemove = new Set(patch.tagIdsToRemove)
-          nextTags = nextTags.filter((t) => !toRemove.has(t))
+        if (patch.accountId !== undefined && tx.toAccountId !== patch.accountId) {
+          txPatch.accountId = patch.accountId
         }
-        await this.update(id, {}, nextTags)
+
+        let nextTags: string[] | undefined
+        if (patch.tagIdsToAdd?.length || patch.tagIdsToRemove?.length) {
+          nextTags = [...currentTags]
+          if (patch.tagIdsToAdd) {
+            nextTags = Array.from(new Set([...nextTags, ...patch.tagIdsToAdd]))
+          }
+          if (patch.tagIdsToRemove) {
+            const toRemove = new Set(patch.tagIdsToRemove)
+            nextTags = nextTags.filter((t) => !toRemove.has(t))
+          }
+        }
+
+        if (Object.keys(txPatch).length > 0 || nextTags !== undefined) {
+          await this.update(id, txPatch, nextTags)
+        }
       }
-    }
+    })
+    return snapshots
+  },
+
+  async restoreBulkUpdate(snapshots: BulkUpdateUndoSnapshot[]): Promise<void> {
+    await db.transaction('rw', [db.transactions, db.transactionTags, db.outbox], async () => {
+      for (const snap of snapshots) {
+        const tx = await db.transactions.get(snap.id)
+        if (!tx || tx.deletedAt) continue
+        await this.update(
+          snap.id,
+          {
+            accountId: snap.prevAccountId,
+            categoryId: snap.prevCategoryId,
+          },
+          snap.prevTagIds,
+        )
+      }
+    })
   },
 }

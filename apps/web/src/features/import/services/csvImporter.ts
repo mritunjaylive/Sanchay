@@ -7,6 +7,7 @@ import { fxService } from '../../fx/services/fxService'
 import { uuidv7 } from '../../../lib/ids'
 import { parseAmountToMinor } from '../../../lib/money'
 import { todayLocal } from '../../../domain/dates'
+import { applyCategorizationRules } from '../../../domain/rules'
 
 export interface CsvColumnMapping {
   dateCol: string
@@ -886,6 +887,11 @@ export async function importCsvBatch(params: {
   // Snapshot counts and memoize categories/tags across thousands of imported rows
   const beforeCatCount = await db.categories.filter((c) => !c.deletedAt).count()
   const beforeTagCount = await db.tags.filter((tg) => !tg.deletedAt).count()
+  const activeRules = await db.categorizationRules
+    .filter((r) => !r.deletedAt && r.enabled)
+    .toArray()
+  const activeCategories = await db.categories.filter((c) => !c.deletedAt).toArray()
+  const categoryById = new Map(activeCategories.map((c) => [c.id, c]))
   const categoryCache = new Map<string, string>()
   const tagCache = new Map<string, string>()
 
@@ -1025,6 +1031,24 @@ export async function importCsvBatch(params: {
 
     const rawTagVal = tagIdx !== null ? row[tagIdx] ?? '' : ''
     const tagIds: string[] = []
+
+    const ruleMatch =
+      activeRules.length > 0
+        ? applyCategorizationRules({ payee: payeeVal, note: noteVal, type: txType }, activeRules)
+        : null
+
+    if (!categoryId && ruleMatch?.categoryId && (txType === 'expense' || txType === 'income' || txType === 'transfer')) {
+      const ruleCat = categoryById.get(ruleMatch.categoryId)
+      if (ruleCat && ruleCat.kind === txType) {
+        categoryId = ruleCat.id
+      }
+    }
+    if (ruleMatch?.tagIds && ruleMatch.tagIds.length > 0) {
+      for (const tid of ruleMatch.tagIds) {
+        if (!tagIds.includes(tid)) tagIds.push(tid)
+      }
+    }
+
     if (rawTagVal.trim()) {
       const parts = rawTagVal
         .split(/[,;|]/)

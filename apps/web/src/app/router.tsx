@@ -17,12 +17,15 @@ const BudgetsPage = lazy(() => import('../features/budgets/screens/BudgetsScreen
 const BillsPage = lazy(() => import('../features/bills/screens/BillsScreen'))
 const LoansPage = lazy(() => import('../features/loans/screens/LoansScreen'))
 const GoalsPage = lazy(() => import('../features/goals/screens/GoalsScreen'))
+const PeoplePage = lazy(() => import('../features/people/screens/PeopleScreen'))
 const ReportSummaryPage = lazy(() => import('../features/reports/screens/SummaryScreen'))
 const ReportCategoriesPage = lazy(() => import('../features/reports/screens/CategoriesScreen'))
 const ReportDescriptionPage = lazy(() => import('../features/reports/screens/DescriptionReportScreen'))
 const ReportTrendsPage = lazy(() => import('../features/reports/screens/TrendsScreen'))
 const ReportNetWorthPage = lazy(() => import('../features/reports/screens/NetWorthScreen'))
 const ReportBudgetPage = lazy(() => import('../features/reports/screens/BudgetReportScreen'))
+const ReportForecastPage = lazy(() => import('../features/reports/screens/ForecastScreen'))
+const ReportCashbackPage = lazy(() => import('../features/reports/screens/CashbackRoiScreen'))
 const CalendarPage = lazy(() => import('../features/reports/screens/CalendarScreen'))
 const ImportPage = lazy(() => import('../features/import/screens/ImportScreen'))
 const ExportPage = lazy(() => import('../features/export/screens/ExportScreen'))
@@ -237,12 +240,15 @@ const router = createBrowserRouter([
       { path: 'bills', element: <BillsPage />, handle: { titleKey: 'nav.bills' } },
       { path: 'loans', element: <LoansPage />, handle: { titleKey: 'nav.loans' } },
       { path: 'goals', element: <GoalsPage />, handle: { titleKey: 'nav.goals' } },
+      { path: 'people', element: <PeoplePage />, handle: { titleKey: 'nav.people' } },
       { path: 'reports/summary', element: <ReportSummaryPage />, handle: { titleKey: 'nav.reportsSummary' } },
       { path: 'reports/categories', element: <ReportCategoriesPage />, handle: { titleKey: 'nav.reportsCategories' } },
       { path: 'reports/description', element: <ReportDescriptionPage />, handle: { titleKey: 'nav.reportsDescription' } },
       { path: 'reports/trends', element: <ReportTrendsPage />, handle: { titleKey: 'nav.reportsTrends' } },
       { path: 'reports/net-worth', element: <ReportNetWorthPage />, handle: { titleKey: 'nav.reportsNetWorth' } },
       { path: 'reports/budget', element: <ReportBudgetPage />, handle: { titleKey: 'nav.reportsBudget' } },
+      { path: 'reports/forecast', element: <ReportForecastPage />, handle: { titleKey: 'nav.reportsForecast' } },
+      { path: 'reports/cashback', element: <ReportCashbackPage />, handle: { titleKey: 'nav.reportsCashback' } },
       { path: 'calendar', element: <CalendarPage />, handle: { titleKey: 'nav.calendar' } },
       { path: 'import', element: <ImportPage />, handle: { titleKey: 'nav.importData' } },
       { path: 'export', element: <ExportPage />, handle: { titleKey: 'nav.export' } },

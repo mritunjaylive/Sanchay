@@ -8,6 +8,7 @@
  *
  * @see Sanchay_spec.md section 11.2, F-076, F-077
  */
+import { isNativePlatform } from '../../../lib/platform'
 
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
@@ -24,6 +25,7 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
 
 export const pushService = {
   isSupported(): boolean {
+    if (isNativePlatform()) return false
     return (
       typeof window !== 'undefined' &&
       'Notification' in window &&

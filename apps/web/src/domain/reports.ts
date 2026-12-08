@@ -8,7 +8,7 @@
  * @see Sanchay_spec.md section 10.9
  */
 
-import type { Transaction, TransactionSplit, Category } from '@sanchay/shared'
+import type { Account, Transaction, TransactionSplit, Category } from '@sanchay/shared'
 import { groupActiveSplitsByTransaction, resolveCategoryAllocations } from './splits'
 
 export interface PeriodSummary {
@@ -93,6 +93,7 @@ export function calculatePeriodSummary(
 
   for (const tx of transactions) {
     if (tx.deletedAt) continue
+    if (tx.personId || tx.iouDirection) continue
     if (tx.occurredOn < startDate || tx.occurredOn > endDate) continue
 
     const baseAmount = tx.baseAmountMinor ?? tx.amountMinor
@@ -145,6 +146,7 @@ export function calculateCategoryBreakdown(
   let totalAmountMinor = 0
   for (const tx of transactions) {
     if (tx.deletedAt) continue
+    if (tx.personId || tx.iouDirection) continue
     if (tx.type !== kind) continue
     if (tx.occurredOn < startDate || tx.occurredOn > endDate) continue
 
@@ -266,6 +268,7 @@ export function calculateDailyTotals(
 
   for (const tx of transactions) {
     if (tx.deletedAt) continue
+    if (tx.personId || tx.iouDirection) continue
     if (tx.occurredOn < startDate || tx.occurredOn > endDate) continue
     if (tx.type !== 'income' && tx.type !== 'expense') continue
 
@@ -305,6 +308,7 @@ export function calculateMonthlyTrends(
 
   for (const tx of transactions) {
     if (tx.deletedAt) continue
+    if (tx.personId || tx.iouDirection) continue
     if (tx.type !== 'income' && tx.type !== 'expense') continue
 
     const monthKey = tx.occurredOn.substring(0, 7)
@@ -341,6 +345,7 @@ export function calculateTopPayees(
 
   for (const tx of transactions) {
     if (tx.deletedAt) continue
+    if (tx.personId || tx.iouDirection) continue
     if (tx.type !== 'expense') continue
     if (!tx.payee) continue
     if (tx.occurredOn < startDate || tx.occurredOn > endDate) continue
@@ -389,6 +394,7 @@ export function calculateWeekdaySpendPattern(
 
   for (const tx of transactions) {
     if (tx.deletedAt) continue
+    if (tx.personId || tx.iouDirection) continue
     if (tx.type !== 'expense' && tx.type !== 'income') continue
     if (tx.occurredOn < startDate || tx.occurredOn > endDate) continue
 
@@ -471,6 +477,7 @@ export function calculateDescriptionBreakdown(
 
   for (const tx of transactions) {
     if (tx.deletedAt) continue
+    if (tx.personId || tx.iouDirection) continue
     if (tx.type !== kind) continue
     if (tx.occurredOn < startDate || tx.occurredOn > endDate) continue
 
@@ -506,4 +513,117 @@ export function calculateDescriptionBreakdown(
       transactionIds: g.transactionIds,
     }))
     .sort((a, b) => b.amountMinor - a.amountMinor)
+}
+
+export interface CashbackRoiItem {
+  accountId: string
+  accountName: string
+  accountKind: Account['kind']
+  currency: string
+  spendMinor: number
+  rewardsMinor: number
+  netOutflowMinor: number
+  roiPercent: number
+  rewardTxCount: number
+  spendTxCount: number
+}
+
+const CASHBACK_KEYWORD_RE = /\b(cashback|cash back|reward|rewards|rebate|points credit)\b/i
+
+function isCashbackRewardTx(tx: Transaction, categoryMap: Map<string, Category>): boolean {
+  if (tx.type !== 'income') return false
+  const cat = tx.categoryId ? categoryMap.get(tx.categoryId) : undefined
+  if (cat && CASHBACK_KEYWORD_RE.test(cat.name)) return true
+  if (tx.payee && CASHBACK_KEYWORD_RE.test(tx.payee)) return true
+  if (tx.note && CASHBACK_KEYWORD_RE.test(tx.note)) return true
+  return false
+}
+
+/**
+ * Ranks credit cards, PayLater accounts, and wallets by cashback / rewards yield
+ * relative to total spend in `[startDate, endDate]`. All monetary amounts are returned
+ * in base currency using `getBaseAmount` (or transaction `baseAmountMinor`).
+ */
+export function calculateCashbackRoi(
+  accounts: Account[],
+  transactions: Transaction[],
+  categories: Category[],
+  startDate: string,
+  endDate: string,
+  getBaseAmount?: (minor: number, currency: string) => number,
+): CashbackRoiItem[] {
+  const categoryMap = new Map<string, Category>(categories.map((c) => [c.id, c]))
+  const eligibleKinds = new Set<string>(['credit_card', 'pay_later', 'wallet'])
+
+  const statsMap = new Map<
+    string,
+    {
+      account: Account
+      spendMinor: number
+      rewardsMinor: number
+      spendTxCount: number
+      rewardTxCount: number
+    }
+  >()
+
+  for (const acc of accounts) {
+    if (acc.deletedAt || acc.archivedAt) continue
+    if (!eligibleKinds.has(acc.kind)) continue
+    statsMap.set(acc.id, {
+      account: acc,
+      spendMinor: 0,
+      rewardsMinor: 0,
+      spendTxCount: 0,
+      rewardTxCount: 0,
+    })
+  }
+
+  for (const tx of transactions) {
+    if (tx.deletedAt) continue
+    if (tx.occurredOn < startDate || tx.occurredOn > endDate) continue
+
+    const entry = statsMap.get(tx.accountId)
+    if (!entry) continue
+
+    const amt = getBaseAmount
+      ? getBaseAmount(tx.amountMinor, entry.account.currency)
+      : (tx.baseAmountMinor ?? tx.amountMinor)
+
+    if (tx.type === 'expense') {
+      entry.spendMinor += amt
+      entry.spendTxCount += 1
+    } else if (isCashbackRewardTx(tx, categoryMap)) {
+      entry.rewardsMinor += amt
+      entry.rewardTxCount += 1
+    }
+  }
+
+  const items: CashbackRoiItem[] = []
+  for (const entry of statsMap.values()) {
+    if (entry.spendMinor === 0 && entry.rewardsMinor === 0) continue
+    const roiPercent =
+      entry.spendMinor > 0
+        ? Math.round((entry.rewardsMinor / entry.spendMinor) * 10000) / 100
+        : 0
+
+    items.push({
+      accountId: entry.account.id,
+      accountName: entry.account.name,
+      accountKind: entry.account.kind,
+      currency: entry.account.currency,
+      spendMinor: entry.spendMinor,
+      rewardsMinor: entry.rewardsMinor,
+      netOutflowMinor: entry.spendMinor - entry.rewardsMinor,
+      roiPercent,
+      rewardTxCount: entry.rewardTxCount,
+      spendTxCount: entry.spendTxCount,
+    })
+  }
+
+  return items.sort(
+    (a, b) =>
+      b.roiPercent - a.roiPercent ||
+      b.rewardsMinor - a.rewardsMinor ||
+      b.spendMinor - a.spendMinor,
+  )
 }

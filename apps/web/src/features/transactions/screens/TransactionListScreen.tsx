@@ -21,6 +21,8 @@ import { TransactionRow } from '../components/TransactionRow'
 import { DailyHeader } from '../components/DailyHeader'
 import { FilterBar } from '../components/FilterBar'
 import { BulkActionBar } from '../components/BulkActionBar'
+import { BulkEditModal } from '../components/BulkEditModal'
+import { DuplicateScannerModal } from '../components/DuplicateScannerModal'
 import { TransactionFilterModal } from '../components/TransactionFilterModal'
 import { ReminderBanners } from '../../notifications/components/ReminderBanners'
 import { Receipt } from 'lucide-react'
@@ -126,6 +128,7 @@ export default function TransactionListScreen() {
                 selectedCount={list.selectedIds.size}
                 totalCount={list.filtered.length}
                 onSelectAll={list.selectAll}
+                onBulkEdit={() => list.setIsBulkEditOpen(true)}
                 onBulkDelete={() => void list.handleBulkDelete()}
               />
             )}
@@ -546,6 +549,22 @@ export default function TransactionListScreen() {
           accounts={list.accounts}
           uniqueCategories={list.uniqueCategories}
           onClearAll={list.clearAllFilters}
+          onOpenDuplicateScanner={() => list.setIsDuplicateScannerOpen(true)}
+        />
+
+        <BulkEditModal
+          isOpen={list.isBulkEditOpen}
+          onClose={() => list.setIsBulkEditOpen(false)}
+          selectedIds={Array.from(list.selectedIds)}
+          onCompleted={() => {
+            list.setSelectedIds(new Set())
+            list.setIsSelectMode(false)
+          }}
+        />
+
+        <DuplicateScannerModal
+          isOpen={list.isDuplicateScannerOpen}
+          onClose={() => list.setIsDuplicateScannerOpen(false)}
         />
       </Page>
     </PullToRefresh>
