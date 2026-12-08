@@ -15,7 +15,10 @@
 import type { CryptoWorkerRequest, CryptoWorkerResponse } from '../workers/crypto.worker'
 
 export const PBKDF2_ITERATIONS = 310_000
-export const BACKUP_PBKDF2_ITERATIONS = 150_000
+export const BACKUP_PBKDF2_ITERATIONS = 600_000
+export const MIN_DECRYPT_ITERATIONS = 10_000
+export const MAX_DECRYPT_ITERATIONS = 2_000_000
+export const BACKUP_MIN_PASSPHRASE_LENGTH = 12
 export const SALT_BYTES = 16
 export const HASH_BYTES = 32
 
@@ -63,6 +66,13 @@ function getCryptoWorker(): Worker | null {
   }
 }
 
+class WorkerUnavailableError extends Error {
+  constructor(message = 'Crypto worker unavailable') {
+    super(message)
+    this.name = 'WorkerUnavailableError'
+  }
+}
+
 async function runInCryptoWorker(
   req:
     | { op: 'hashPin'; pin: string; saltHex: string; iterations: number }
@@ -75,13 +85,37 @@ async function runInCryptoWorker(
   return new Promise<string>((resolve, reject) => {
     pendingWorkerRequests.set(id, { resolve, reject })
     worker.postMessage({ ...req, id } as CryptoWorkerRequest)
-  }).catch(() => null)
+  }).catch((err: unknown) => {
+    const msg = err instanceof Error ? err.message : ''
+    if (msg === 'Crypto worker failed') {
+      throw new WorkerUnavailableError(msg)
+    }
+    throw err instanceof Error ? err : new Error(String(err))
+  })
+}
+
+export function resolveDecryptIterations(rawIterations: unknown): number {
+  if (rawIterations === undefined || rawIterations === null) {
+    return BACKUP_PBKDF2_ITERATIONS
+  }
+  if (
+    typeof rawIterations !== 'number' ||
+    !Number.isInteger(rawIterations) ||
+    rawIterations < MIN_DECRYPT_ITERATIONS
+  ) {
+    throw new Error('Encrypted backup iteration count is invalid or too low')
+  }
+  if (rawIterations > MAX_DECRYPT_ITERATIONS) {
+    throw new Error('Encrypted backup iteration count exceeds safe limit')
+  }
+  return rawIterations
 }
 
 export interface StoredPinV1 {
   salt: string
   hash: string
   autoLockMinutes?: number
+  pinLength?: number
   v?: never
 }
 
@@ -91,6 +125,7 @@ export interface StoredPinV2 {
   salt: string
   hash: string
   autoLockMinutes?: number
+  pinLength?: number
 }
 
 export type StoredPinConfig = StoredPinV1 | StoredPinV2
@@ -146,13 +181,17 @@ export async function hashPin(
   saltHex: string,
   iterations = PBKDF2_ITERATIONS,
 ): Promise<string> {
-  const workerResult = await runInCryptoWorker({
-    op: 'hashPin',
-    pin,
-    saltHex,
-    iterations,
-  })
-  if (workerResult !== null) return workerResult
+  try {
+    const workerResult = await runInCryptoWorker({
+      op: 'hashPin',
+      pin,
+      saltHex,
+      iterations,
+    })
+    if (workerResult !== null) return workerResult
+  } catch (err) {
+    if (!(err instanceof WorkerUnavailableError)) throw err
+  }
 
   const encoder = new TextEncoder()
   const keyMaterial = await crypto.subtle.importKey(
@@ -233,14 +272,18 @@ export async function encryptWithPassphrase(
   passphrase: string,
   iterations = BACKUP_PBKDF2_ITERATIONS,
 ): Promise<string> {
-  const safeIterations = Math.max(100_000, iterations)
-  const workerResult = await runInCryptoWorker({
-    op: 'encryptText',
-    plaintext,
-    passphrase,
-    iterations: safeIterations,
-  })
-  if (workerResult !== null) return workerResult
+  const safeIterations = Math.min(MAX_DECRYPT_ITERATIONS, Math.max(100_000, iterations))
+  try {
+    const workerResult = await runInCryptoWorker({
+      op: 'encryptText',
+      plaintext,
+      passphrase,
+      iterations: safeIterations,
+    })
+    if (workerResult !== null) return workerResult
+  } catch (err) {
+    if (!(err instanceof WorkerUnavailableError)) throw err
+  }
 
   const salt = new Uint8Array(16)
   const iv = new Uint8Array(12)
@@ -268,23 +311,24 @@ export async function encryptWithPassphrase(
 
 /**
  * Decrypts a JSON `.sanchay.enc` payload encrypted by `encryptWithPassphrase`.
+ * Falls back inline if the crypto worker crashes/is unavailable, while propagating
+ * real passphrase/integrity errors.
  */
 export async function decryptWithPassphrase(
   packedJson: string,
   passphrase: string,
 ): Promise<string> {
-  const worker = getCryptoWorker()
-  if (worker) {
-    const id = ++workerReqId
-    return new Promise<string>((resolve, reject) => {
-      pendingWorkerRequests.set(id, { resolve, reject })
-      worker.postMessage({
-        id,
-        op: 'decryptText',
-        packedBase64: packedJson,
-        passphrase,
-      } as CryptoWorkerRequest)
+  try {
+    const workerResult = await runInCryptoWorker({
+      op: 'decryptText',
+      packedBase64: packedJson,
+      passphrase,
     })
+    if (workerResult !== null) return workerResult
+  } catch (err) {
+    if (!(err instanceof WorkerUnavailableError)) {
+      throw err
+    }
   }
 
   const parsed = JSON.parse(packedJson) as {
@@ -300,10 +344,7 @@ export async function decryptWithPassphrase(
   const salt = base64ToBytes(parsed.salt)
   const iv = base64ToBytes(parsed.iv)
   const ct = base64ToBytes(parsed.ct)
-  const iterations =
-    typeof parsed.iterations === 'number' && parsed.iterations >= 10_000
-      ? parsed.iterations
-      : BACKUP_PBKDF2_ITERATIONS
+  const iterations = resolveDecryptIterations(parsed.iterations)
 
   const key = await deriveAesGcmKeyInline(passphrase, salt, iterations, ['decrypt'])
   const plainBuf = await crypto.subtle.decrypt(

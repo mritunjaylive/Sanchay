@@ -67,28 +67,42 @@ export default function HomeScreen() {
     [todayStr, monthStartDay],
   )
 
-  // Reactive Dexie queries
-  const accounts = useLiveQuery(() => db.accounts.filter((a) => !a.deletedAt).sortBy('sortOrder'), [])
-  const transactions = useLiveQuery(() => db.transactions.filter((tx) => !tx.deletedAt).toArray(), [])
-  const transactionSplits = useLiveQuery(() => db.transactionSplits.filter((s) => !s.deletedAt).toArray(), [])
-  const budgets = useLiveQuery(() => db.budgets.filter((b) => !b.deletedAt).toArray(), [])
-  const categories = useLiveQuery(() => db.categories.filter((c) => !c.deletedAt).toArray(), [])
-  const goals = useLiveQuery(() => db.goals.filter((g) => !g.deletedAt).toArray(), [])
-  const goalContributions = useLiveQuery(
-    () => db.goalContributions.filter((c) => !c.deletedAt).toArray(),
-    [],
-  )
-  const recurringRules = useLiveQuery(
-    () => db.recurringRules.filter((r) => !r.deletedAt).toArray(),
-    [],
-  )
-  const recurringOverrides = useLiveQuery(
-    () => db.recurringOverrides.filter((o) => !o.deletedAt).toArray(),
-    [],
-  )
-  const loanTerms = useLiveQuery(() => db.loanTerms.filter((l) => !l.deletedAt).toArray(), [])
+  // Consolidated reactive Dexie queries (reduces independent re-renders from 11 subscriptions to 2)
+  const coreData = useLiveQuery(async () => {
+    const [accounts, transactions, categories, loanTerms] = await Promise.all([
+      db.accounts.filter((a) => !a.deletedAt).sortBy('sortOrder'),
+      db.transactions.filter((tx) => !tx.deletedAt).toArray(),
+      db.categories.filter((c) => !c.deletedAt).toArray(),
+      db.loanTerms.filter((l) => !l.deletedAt).toArray(),
+    ])
+    return { accounts, transactions, categories, loanTerms }
+  }, [])
 
-  const isLoading = accounts === undefined || transactions === undefined
+  const planningData = useLiveQuery(async () => {
+    const [transactionSplits, budgets, goals, goalContributions, recurringRules, recurringOverrides] =
+      await Promise.all([
+        db.transactionSplits.filter((s) => !s.deletedAt).toArray(),
+        db.budgets.filter((b) => !b.deletedAt).toArray(),
+        db.goals.filter((g) => !g.deletedAt).toArray(),
+        db.goalContributions.filter((c) => !c.deletedAt).toArray(),
+        db.recurringRules.filter((r) => !r.deletedAt).toArray(),
+        db.recurringOverrides.filter((o) => !o.deletedAt).toArray(),
+      ])
+    return { transactionSplits, budgets, goals, goalContributions, recurringRules, recurringOverrides }
+  }, [])
+
+  const accounts = coreData?.accounts
+  const transactions = coreData?.transactions
+  const categories = coreData?.categories
+  const loanTerms = coreData?.loanTerms
+  const transactionSplits = planningData?.transactionSplits
+  const budgets = planningData?.budgets
+  const goals = planningData?.goals
+  const goalContributions = planningData?.goalContributions
+  const recurringRules = planningData?.recurringRules
+  const recurringOverrides = planningData?.recurringOverrides
+
+  const isLoading = coreData === undefined || planningData === undefined
 
   // Category and Account lookup maps
   const categoryMap = useMemo(() => {

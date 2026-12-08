@@ -108,12 +108,76 @@ export function getInvestmentValuation(
 }
 
 /**
+ * Computes balances for all provided accounts in a single O(accounts + transactions) pass
+ * instead of O(accounts × transactions). Optionally caps transactions at `asOfDate` (inclusive).
+ */
+export function computeAccountBalances(
+  accounts: Account[],
+  allTransactions: Transaction[],
+  asOfDate?: string,
+): Map<string, number> {
+  const balances = new Map<string, number>()
+  const accountById = new Map<string, Account>()
+
+  for (const acc of accounts) {
+    if (acc.deletedAt) continue
+    accountById.set(acc.id, acc)
+    balances.set(acc.id, asOfDate && asOfDate < acc.openingDate ? 0 : acc.openingBalanceMinor)
+  }
+
+  for (const tx of allTransactions) {
+    if (tx.deletedAt) continue
+    if (asOfDate && tx.occurredOn > asOfDate) continue
+
+    const src = accountById.get(tx.accountId)
+    if (src) {
+      const skipForAsOf = Boolean(asOfDate && asOfDate < src.openingDate)
+      const allowPreOpeningLoanEmi =
+        src.kind === 'loan' && tx.source === 'loan_schedule' && tx.type === 'transfer'
+      if (!skipForAsOf && (tx.occurredOn >= src.openingDate || allowPreOpeningLoanEmi)) {
+        const prev = balances.get(src.id) ?? 0
+        switch (tx.type) {
+          case 'income':
+            balances.set(src.id, prev + tx.amountMinor)
+            break
+          case 'expense':
+          case 'transfer':
+            balances.set(src.id, prev - tx.amountMinor)
+            break
+          case 'adjustment':
+            balances.set(
+              src.id,
+              tx.adjustmentSign === '+' ? prev + tx.amountMinor : prev - tx.amountMinor,
+            )
+            break
+        }
+      }
+    }
+
+    if (tx.type === 'transfer' && tx.toAccountId) {
+      const dest = accountById.get(tx.toAccountId)
+      if (dest) {
+        const skipForAsOf = Boolean(asOfDate && asOfDate < dest.openingDate)
+        const allowPreOpeningLoanEmi =
+          dest.kind === 'loan' && tx.source === 'loan_schedule' && tx.type === 'transfer'
+        if (!skipForAsOf && (tx.occurredOn >= dest.openingDate || allowPreOpeningLoanEmi)) {
+          const prev = balances.get(dest.id) ?? 0
+          balances.set(dest.id, prev + (tx.toAmountMinor ?? tx.amountMinor))
+        }
+      }
+    }
+  }
+
+  return balances
+}
+
+/**
  * Calculate net worth: sum of all non-archived, non-excluded account balances
  * converted to base currency using the provided rate function.
  * When `useMarketValue` is true and no historical `asOfDate` is given,
  * investment accounts use `currentValueMinor` when recorded.
  *
- * Returns { assets, liabilities, netWorth } all in base currency minor units.
+ * Runs in O(accounts + transactions) single pass.
  */
 export function netWorth(
   accounts: Account[],
@@ -123,6 +187,7 @@ export function netWorth(
   useMarketValue = true,
 ): { assets: number; liabilities: number; netWorth: number } {
   const liabilityKindSet = new Set<string>(LIABILITY_KINDS)
+  const balanceMap = computeAccountBalances(accounts, allTransactions, asOfDate)
   let assets = 0
   let liabilities = 0
 
@@ -131,16 +196,14 @@ export function netWorth(
     if (account.archivedAt) continue
     if (account.excludeFromNetWorth) continue
 
-    const txs = allTransactions.filter(
-      (tx) => tx.accountId === account.id || tx.toAccountId === account.id,
-    )
-    const balance = asOfDate
-      ? balanceOn(account, txs, asOfDate)
-      : useMarketValue &&
-          account.kind === 'investment' &&
-          typeof account.currentValueMinor === 'number'
+    const ledgerBalance = balanceMap.get(account.id) ?? 0
+    const balance =
+      !asOfDate &&
+      useMarketValue &&
+      account.kind === 'investment' &&
+      typeof account.currentValueMinor === 'number'
         ? account.currentValueMinor
-        : accountBalance(account, txs)
+        : ledgerBalance
     const baseBalance = getBaseAmount(balance, account.currency)
 
     if (liabilityKindSet.has(account.kind)) {

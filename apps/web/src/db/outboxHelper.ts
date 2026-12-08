@@ -34,6 +34,10 @@ export function registerOutboxWriteListener(listener: OutboxWriteListener | null
   _onOutboxWrite = listener
 }
 
+export function notifyOutboxWrite(): void {
+  _onOutboxWrite?.()
+}
+
 /**
  * Atomically writes (upserts) a record into a Dexie table and records/coalesces
  * an outbox entry in the same transaction.
@@ -49,11 +53,10 @@ export async function upsertWithOutbox<T extends SyncableEntity>(
   await db.transaction('rw', [table, db.outbox], async () => {
     await table.put(item)
 
-    // Coalesce: find existing outbox entry for this table + rowId
+    // Coalesce: O(1) lookup via [table+rowId] compound index
     const existing = await db.outbox
-      .where('table')
-      .equals(serverTableName)
-      .and((entry) => entry.rowId === item.id)
+      .where('[table+rowId]')
+      .equals([serverTableName, item.id])
       .first()
 
     if (existing?.id) {
@@ -94,18 +97,58 @@ export async function softDeleteWithOutbox<T extends SyncableEntity>(
   serverTableName: TableName,
   id: string,
 ): Promise<void> {
-  const existing = await table.get(id as unknown as string)
-  if (!existing) return
+  let modified = false
 
-  const now = new Date().toISOString()
-  const updated: T = {
-    ...existing,
-    deletedAt: now,
-    updatedAt: now,
-    version: (existing.version ?? 1) + 1,
+  await db.transaction('rw', [table, db.outbox], async () => {
+    const existing = await table.get(id as unknown as string)
+    if (!existing) return
+
+    const now = new Date().toISOString()
+    const updated: T = {
+      ...existing,
+      deletedAt: now,
+      updatedAt: now,
+      version: (existing.version ?? 1) + 1,
+    }
+    const snapshot = toServer(updated as unknown as Record<string, unknown>)
+
+    await table.put(updated)
+
+    const outboxEntry = await db.outbox
+      .where('[table+rowId]')
+      .equals([serverTableName, updated.id])
+      .first()
+
+    if (outboxEntry?.id) {
+      await db.outbox.update(outboxEntry.id, {
+        op: 'delete',
+        snapshot,
+        updatedAt: now,
+        attempt: 0,
+        attempts: 0,
+        lastError: null,
+        status: 'pending',
+      })
+    } else {
+      await db.outbox.add({
+        table: serverTableName,
+        rowId: updated.id,
+        op: 'delete',
+        snapshot,
+        updatedAt: now,
+        attempt: 0,
+        attempts: 0,
+        lastError: null,
+        lastAttemptAt: null,
+        status: 'pending',
+      })
+    }
+    modified = true
+  })
+
+  if (modified) {
+    _onOutboxWrite?.()
   }
-
-  await upsertWithOutbox(table, serverTableName, updated)
 }
 
 /**
@@ -125,12 +168,8 @@ export async function bulkUpsertWithOutbox<T extends SyncableEntity>(
   await db.transaction('rw', [table, db.outbox], async () => {
     await table.bulkPut(items)
 
-    const itemIds = new Set(items.map((item) => item.id))
-    const existingRows = await db.outbox
-      .where('table')
-      .equals(serverTableName)
-      .and((entry) => itemIds.has(entry.rowId))
-      .toArray()
+    const keyPairs = items.map((item) => [serverTableName, item.id] as [TableName, string])
+    const existingRows = await db.outbox.where('[table+rowId]').anyOf(keyPairs).toArray()
 
     const existingByRowId = new Map(existingRows.map((e) => [e.rowId, e]))
     const toAdd: Array<{

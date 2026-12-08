@@ -1,20 +1,41 @@
 /**
  * lib/backup.ts — Full JSON & PBKDF2/AES-GCM encrypted (.sanchay.enc) backup helpers.
  *
- * Uses crypto.worker.ts via encryptWithPassphrase/decryptWithPassphrase and writes
- * restored rows via upsertWithOutbox so offline restores sync automatically.
+ * Uses crypto.worker.ts via encryptWithPassphrase/decryptWithPassphrase (600k PBKDF2),
+ * validates restored records against @sanchay/shared Zod schemas, clears stale serverSeq,
+ * and writes inside a single atomic Dexie transaction via bulkUpsertWithOutbox.
  */
 
 import { db } from '../db/db'
-import { upsertWithOutbox, type SyncableEntity } from '../db/outboxHelper'
+import { bulkUpsertWithOutbox, notifyOutboxWrite, type SyncableEntity } from '../db/outboxHelper'
 import {
+  BACKUP_MIN_PASSPHRASE_LENGTH,
   BACKUP_PBKDF2_ITERATIONS,
   decryptWithPassphrase,
   encryptWithPassphrase,
 } from './crypto'
 import type { Table } from 'dexie'
-import type { Attachment } from '@sanchay/shared'
+import {
+  accountSchema,
+  attachmentSchema,
+  budgetSchema,
+  categorizationRuleSchema,
+  categorySchema,
+  goalContributionSchema,
+  goalSchema,
+  loanTermsSchema,
+  personSchema,
+  recurringOverrideSchema,
+  recurringRuleSchema,
+  savedFilterSchema,
+  tagSchema,
+  transactionSchema,
+  transactionSplitSchema,
+  transactionTagSchema,
+  type Attachment,
+} from '@sanchay/shared'
 import type { TableName } from '@sanchay/shared/tables'
+import type { ZodTypeAny } from 'zod'
 
 export interface SanchayBackupPayload {
   format?: string
@@ -49,6 +70,9 @@ export interface BackupRestoreSummary {
   totalRows: number
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const VALIDATION_PLACEHOLDER_UUID = '00000000-0000-4000-8000-000000000000'
+
 function isLocalOnlyAttachmentPath(path: unknown): boolean {
   return String(path ?? '').startsWith('local-only/')
 }
@@ -81,8 +105,8 @@ export async function collectFullBackupPayload(): Promise<SanchayBackupPayload> 
 }
 
 export async function createEncryptedBackup(passphrase: string): Promise<string> {
-  if (passphrase.length < 8) {
-    throw new Error('Passphrase must be at least 8 characters')
+  if (passphrase.length < BACKUP_MIN_PASSPHRASE_LENGTH) {
+    throw new Error(`Passphrase must be at least ${BACKUP_MIN_PASSPHRASE_LENGTH} characters`)
   }
   const payload = await collectFullBackupPayload()
   return encryptWithPassphrase(JSON.stringify(payload), passphrase, BACKUP_PBKDF2_ITERATIONS)
@@ -149,6 +173,49 @@ export async function parseEncryptedBackup(
   return parsed
 }
 
+function validateAndNormalizeRow(
+  rawRow: Record<string, unknown>,
+  schema: ZodTypeAny,
+  tableName: TableName,
+  currentUserId: string | undefined,
+  now: string,
+): SyncableEntity & Record<string, unknown> {
+  if (!rawRow || typeof rawRow !== 'object' || typeof rawRow['id'] !== 'string') {
+    throw new Error(`Invalid row in ${tableName}: missing string id`)
+  }
+  const resolvedUserId =
+    currentUserId || (typeof rawRow['userId'] === 'string' ? rawRow['userId'] : '')
+
+  // Normalize sync metadata: strip untrusted/stale serverSeq and preserve valid timestamps
+  const candidate: Record<string, unknown> = {
+    ...rawRow,
+    id: rawRow['id'],
+    userId: UUID_RE.test(resolvedUserId) ? resolvedUserId : VALIDATION_PLACEHOLDER_UUID,
+    createdAt: typeof rawRow['createdAt'] === 'string' ? rawRow['createdAt'] : now,
+    updatedAt: now,
+    deletedAt: typeof rawRow['deletedAt'] === 'string' ? rawRow['deletedAt'] : null,
+    serverSeq: null,
+    version: typeof rawRow['version'] === 'number' && Number.isInteger(rawRow['version'])
+      ? Math.max(1, (rawRow['version'] as number) + 1)
+      : 1,
+  }
+
+  const parsed = schema.safeParse(candidate)
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0]
+    throw new Error(
+      `Invalid ${tableName} record (${String(rawRow['id'])}): ${issue?.path.join('.') || 'schema'} ${issue?.message ?? 'validation failed'}`,
+    )
+  }
+
+  // Re-attach the resolved runtime userId cleanly (supports non-UUID mock user IDs in tests)
+  return {
+    ...(parsed.data as SyncableEntity & Record<string, unknown>),
+    userId: resolvedUserId,
+    serverSeq: null,
+  }
+}
+
 export async function restoreBackupPayload(
   payload: SanchayBackupPayload,
   currentUserId?: string,
@@ -159,52 +226,87 @@ export async function restoreBackupPayload(
     rows: Array<Record<string, unknown>> | undefined
     table: Table<SyncableEntity, string>
     tableName: TableName
+    schema: ZodTypeAny
   }> = [
-    { rows: payload.accounts, table: db.accounts as unknown as Table<SyncableEntity, string>, tableName: 'accounts' },
-    { rows: payload.loanTerms, table: db.loanTerms as unknown as Table<SyncableEntity, string>, tableName: 'loan_terms' },
-    { rows: payload.categories, table: db.categories as unknown as Table<SyncableEntity, string>, tableName: 'categories' },
-    { rows: payload.tags, table: db.tags as unknown as Table<SyncableEntity, string>, tableName: 'tags' },
-    { rows: payload.categorizationRules, table: db.categorizationRules as unknown as Table<SyncableEntity, string>, tableName: 'categorization_rules' },
-    { rows: payload.people, table: db.people as unknown as Table<SyncableEntity, string>, tableName: 'people' },
-    { rows: payload.recurringRules, table: db.recurringRules as unknown as Table<SyncableEntity, string>, tableName: 'recurring_rules' },
-    { rows: payload.recurringOverrides, table: db.recurringOverrides as unknown as Table<SyncableEntity, string>, tableName: 'recurring_overrides' },
-    { rows: payload.goals, table: db.goals as unknown as Table<SyncableEntity, string>, tableName: 'goals' },
-    { rows: payload.transactions, table: db.transactions as unknown as Table<SyncableEntity, string>, tableName: 'transactions' },
-    { rows: payload.transactionTags, table: db.transactionTags as unknown as Table<SyncableEntity, string>, tableName: 'transaction_tags' },
-    { rows: payload.transactionSplits, table: db.transactionSplits as unknown as Table<SyncableEntity, string>, tableName: 'transaction_splits' },
-    { rows: payload.attachments, table: db.attachments as unknown as Table<SyncableEntity, string>, tableName: 'attachments' },
-    { rows: payload.budgets, table: db.budgets as unknown as Table<SyncableEntity, string>, tableName: 'budgets' },
-    { rows: payload.goalContributions, table: db.goalContributions as unknown as Table<SyncableEntity, string>, tableName: 'goal_contributions' },
-    { rows: payload.savedFilters, table: db.savedFilters as unknown as Table<SyncableEntity, string>, tableName: 'saved_filters' },
+    { rows: payload.accounts, table: db.accounts as unknown as Table<SyncableEntity, string>, tableName: 'accounts', schema: accountSchema },
+    { rows: payload.loanTerms, table: db.loanTerms as unknown as Table<SyncableEntity, string>, tableName: 'loan_terms', schema: loanTermsSchema },
+    { rows: payload.categories, table: db.categories as unknown as Table<SyncableEntity, string>, tableName: 'categories', schema: categorySchema },
+    { rows: payload.tags, table: db.tags as unknown as Table<SyncableEntity, string>, tableName: 'tags', schema: tagSchema },
+    { rows: payload.categorizationRules, table: db.categorizationRules as unknown as Table<SyncableEntity, string>, tableName: 'categorization_rules', schema: categorizationRuleSchema },
+    { rows: payload.people, table: db.people as unknown as Table<SyncableEntity, string>, tableName: 'people', schema: personSchema },
+    { rows: payload.recurringRules, table: db.recurringRules as unknown as Table<SyncableEntity, string>, tableName: 'recurring_rules', schema: recurringRuleSchema },
+    { rows: payload.recurringOverrides, table: db.recurringOverrides as unknown as Table<SyncableEntity, string>, tableName: 'recurring_overrides', schema: recurringOverrideSchema },
+    { rows: payload.goals, table: db.goals as unknown as Table<SyncableEntity, string>, tableName: 'goals', schema: goalSchema },
+    { rows: payload.transactions, table: db.transactions as unknown as Table<SyncableEntity, string>, tableName: 'transactions', schema: transactionSchema },
+    { rows: payload.transactionTags, table: db.transactionTags as unknown as Table<SyncableEntity, string>, tableName: 'transaction_tags', schema: transactionTagSchema },
+    { rows: payload.transactionSplits, table: db.transactionSplits as unknown as Table<SyncableEntity, string>, tableName: 'transaction_splits', schema: transactionSplitSchema },
+    { rows: payload.attachments, table: db.attachments as unknown as Table<SyncableEntity, string>, tableName: 'attachments', schema: attachmentSchema },
+    { rows: payload.budgets, table: db.budgets as unknown as Table<SyncableEntity, string>, tableName: 'budgets', schema: budgetSchema },
+    { rows: payload.goalContributions, table: db.goalContributions as unknown as Table<SyncableEntity, string>, tableName: 'goal_contributions', schema: goalContributionSchema },
+    { rows: payload.savedFilters, table: db.savedFilters as unknown as Table<SyncableEntity, string>, tableName: 'saved_filters', schema: savedFilterSchema },
+  ]
+
+  // Phase 1: Validate and normalize every row up front before mutating IndexedDB
+  const prepared: Array<{
+    table: Table<SyncableEntity, string>
+    tableName: TableName
+    rows: Array<SyncableEntity & Record<string, unknown>>
+  }> = []
+
+  for (const m of mappings) {
+    if (!Array.isArray(m.rows) || m.rows.length === 0) continue
+    const validatedRows: Array<SyncableEntity & Record<string, unknown>> = []
+    for (const rawRow of m.rows) {
+      validatedRows.push(
+        validateAndNormalizeRow(rawRow, m.schema, m.tableName, currentUserId, now),
+      )
+    }
+    prepared.push({ table: m.table, tableName: m.tableName, rows: validatedRows })
+  }
+
+  // Phase 2: Write all validated tables + outbox in a single atomic Dexie transaction
+  const allRestoreTables = [
+    ...mappings.map((m) => m.table),
+    db.pendingUploads,
+    db.outbox,
   ]
 
   let totalRows = 0
-  for (const m of mappings) {
-    if (!Array.isArray(m.rows)) continue
-    for (const rawRow of m.rows) {
-      if (!rawRow || typeof rawRow['id'] !== 'string') continue
-      const userId = currentUserId || (typeof rawRow['userId'] === 'string' ? rawRow['userId'] : '')
-      const row: SyncableEntity & Record<string, unknown> = {
-        ...rawRow,
-        id: rawRow['id'],
-        userId,
-        createdAt: typeof rawRow['createdAt'] === 'string' ? rawRow['createdAt'] : now,
-        updatedAt: now,
-        deletedAt: typeof rawRow['deletedAt'] === 'string' ? rawRow['deletedAt'] : null,
-        serverSeq: typeof rawRow['serverSeq'] === 'number' ? rawRow['serverSeq'] : null,
-        version: typeof rawRow['version'] === 'number' ? (rawRow['version'] as number) + 1 : 1,
+  await db.transaction('rw', allRestoreTables, async () => {
+    for (const batch of prepared) {
+      if (batch.tableName === 'attachments') {
+        const syncedAttachments: Array<SyncableEntity & Record<string, unknown>> = []
+        const localAttachments: Attachment[] = []
+
+        for (const row of batch.rows) {
+          if (isLocalOnlyAttachmentPath(row['storagePath'])) {
+            const hasLocalBlob =
+              (await db.pendingUploads.where('attachmentId').equals(row.id).count()) > 0
+            if (hasLocalBlob) {
+              localAttachments.push(row as unknown as Attachment)
+            }
+          } else {
+            syncedAttachments.push(row)
+          }
+        }
+
+        if (localAttachments.length > 0) {
+          await db.attachments.bulkPut(localAttachments)
+          totalRows += localAttachments.length
+        }
+        if (syncedAttachments.length > 0) {
+          await bulkUpsertWithOutbox(batch.table, batch.tableName, syncedAttachments, true)
+          totalRows += syncedAttachments.length
+        }
+      } else if (batch.rows.length > 0) {
+        await bulkUpsertWithOutbox(batch.table, batch.tableName, batch.rows, true)
+        totalRows += batch.rows.length
       }
-      if (m.tableName === 'attachments' && isLocalOnlyAttachmentPath(row['storagePath'])) {
-        // Local-only receipt blobs reside in db.pendingUploads; skip orphaned metadata without a local blob.
-        const hasLocalBlob =
-          (await db.pendingUploads.where('attachmentId').equals(row.id).count()) > 0
-        if (!hasLocalBlob) continue
-        await db.attachments.put(row as unknown as Attachment)
-      } else {
-        await upsertWithOutbox(m.table, m.tableName, row)
-      }
-      totalRows++
     }
+  })
+
+  if (totalRows > 0) {
+    notifyOutboxWrite()
   }
 
   return {

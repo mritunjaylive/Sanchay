@@ -280,47 +280,6 @@ class SanchayDB extends Dexie {
     })
 
     /**
-     * Version 6: Add `people` store and `personId` index on `transactions` for People/IOU ledger.
-     */
-    this.version(6).stores({
-      profiles: 'id, userId, updatedAt',
-      accounts: 'id, userId, kind, updatedAt, archivedAt, sortOrder',
-      loanTerms: 'id, accountId, userId, updatedAt',
-      categories: 'id, userId, kind, parentId, updatedAt, archivedAt, sortOrder',
-      tags: 'id, userId, updatedAt',
-      categorizationRules: 'id, userId, priority, enabled, updatedAt',
-      people: 'id, userId, updatedAt, deletedAt',
-      transactions: [
-        'id',
-        'userId',
-        'occurredOn',
-        'updatedAt',
-        '[accountId+occurredOn]',
-        '[categoryId+occurredOn]',
-        '[type+occurredOn]',
-        'payee',
-        'recurringRuleId',
-        'personId',
-        'deletedAt',
-      ].join(', '),
-      transactionTags: 'id, transactionId, tagId, updatedAt',
-      transactionSplits: 'id, transactionId, categoryId, updatedAt, deletedAt',
-      attachments: 'id, transactionId, uploadState, updatedAt',
-      budgets: 'id, categoryId, effectiveFrom, userId, updatedAt',
-      recurringRules: 'id, userId, mode, updatedAt',
-      recurringOverrides: 'id, ruleId, occurrenceDate, updatedAt',
-      goals: 'id, userId, updatedAt, completedAt',
-      goalContributions: 'id, goalId, occurredOn, updatedAt',
-      savedFilters: 'id, userId, updatedAt',
-      notifications: 'id, userId, readAt, dedupeKey, updatedAt',
-      fxRates: '[date+quote], date, quote',
-      outbox: '++id, table, rowId, updatedAt, attempt, status',
-      syncState: 'table',
-      pendingUploads: '++id, attachmentId, attempt',
-      kv: 'key',
-    })
-
-    /**
      * Version 5: Add `categorizationRules` store for auto-categorization rules.
      */
     this.version(5).stores({
@@ -399,6 +358,47 @@ class SanchayDB extends Dexie {
       pendingUploads: '++id, attachmentId, attempt',
       kv: 'key',
     })
+
+    /**
+     * Version 7: Add `[table+rowId]` compound index on `outbox` for O(1) coalescing lookups.
+     */
+    this.version(7).stores({
+      profiles: 'id, userId, updatedAt',
+      accounts: 'id, userId, kind, updatedAt, archivedAt, sortOrder',
+      loanTerms: 'id, accountId, userId, updatedAt',
+      categories: 'id, userId, kind, parentId, updatedAt, archivedAt, sortOrder',
+      tags: 'id, userId, updatedAt',
+      categorizationRules: 'id, userId, priority, enabled, updatedAt',
+      people: 'id, userId, updatedAt, deletedAt',
+      transactions: [
+        'id',
+        'userId',
+        'occurredOn',
+        'updatedAt',
+        '[accountId+occurredOn]',
+        '[categoryId+occurredOn]',
+        '[type+occurredOn]',
+        'payee',
+        'recurringRuleId',
+        'personId',
+        'deletedAt',
+      ].join(', '),
+      transactionTags: 'id, transactionId, tagId, updatedAt',
+      transactionSplits: 'id, transactionId, categoryId, updatedAt, deletedAt',
+      attachments: 'id, transactionId, uploadState, updatedAt',
+      budgets: 'id, categoryId, effectiveFrom, userId, updatedAt',
+      recurringRules: 'id, userId, mode, updatedAt',
+      recurringOverrides: 'id, ruleId, occurrenceDate, updatedAt',
+      goals: 'id, userId, updatedAt, completedAt',
+      goalContributions: 'id, goalId, occurredOn, updatedAt',
+      savedFilters: 'id, userId, updatedAt',
+      notifications: 'id, userId, readAt, dedupeKey, updatedAt',
+      fxRates: '[date+quote], date, quote',
+      outbox: '++id, table, rowId, [table+rowId], updatedAt, attempt, status',
+      syncState: 'table',
+      pendingUploads: '++id, attachmentId, attempt',
+      kv: 'key',
+    })
   }
 
   /** Wipe all local IndexedDB tables cleanly. */
@@ -412,16 +412,6 @@ class SanchayDB extends Dexie {
 }
 
 export const db = new SanchayDB()
-
-/** Ensure IndexedDB storage is persisted (prevents eviction). */
-export async function requestPersistentStorage(): Promise<boolean> {
-  try {
-    if (typeof navigator === 'undefined' || !navigator.storage?.persist) return false
-    return await navigator.storage.persist()
-  } catch {
-    return false
-  }
-}
 
 /** Get storage usage estimate. */
 export async function getStorageEstimate(): Promise<{ usageBytes: number; quotaBytes: number }> {

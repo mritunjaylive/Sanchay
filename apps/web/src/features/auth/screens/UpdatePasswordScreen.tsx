@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { AlertCircle, ArrowLeft, Eye, EyeOff, Lock } from 'lucide-react'
 import { useAuthStore } from '../stores/authStore'
 import { Button, Input, LanguageSwitcher, Logo, toast } from '../../../ui'
+import { PASSWORD_MIN_LENGTH, validatePassword } from '../lib/passwordPolicy'
 
 export default function UpdatePasswordScreen() {
   const { t } = useTranslation()
@@ -44,8 +45,13 @@ export default function UpdatePasswordScreen() {
       return
     }
 
-    if (newPassword.length < 8) {
-      setFormError(t('auth.newPasswordMinLength', 'Password must be at least 8 characters'))
+    if (!validatePassword(newPassword).isValid) {
+      setFormError(
+        t('auth.passwordLength', {
+          min: PASSWORD_MIN_LENGTH,
+          defaultValue: `Password must be at least ${PASSWORD_MIN_LENGTH} characters`,
+        }),
+      )
       return
     }
 
@@ -86,7 +92,7 @@ export default function UpdatePasswordScreen() {
         <p className="text-sm text-text-muted mt-1">
           {t(
             'auth.updatePasswordSubtitle',
-            'Choose a strong new password (at least 8 characters) for your account.',
+            'Choose a strong new password (at least 10 characters) for your account.',
           )}
         </p>
         <div className="flex justify-center mt-3">
@@ -149,6 +155,21 @@ export default function UpdatePasswordScreen() {
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
             leftIcon={<Lock size={18} />}
+            helperText={
+              newPassword.length > 0 && validatePassword(newPassword).isValid
+                ? t(`auth.strength.${validatePassword(newPassword).strength}`, {
+                    defaultValue: `Strength: ${validatePassword(newPassword).strength}`,
+                  })
+                : t('auth.passwordHint', 'Minimum 10 characters')
+            }
+            error={
+              newPassword.length > 0 && !validatePassword(newPassword).isValid
+                ? t('auth.passwordLength', {
+                    min: PASSWORD_MIN_LENGTH,
+                    defaultValue: `Password must be at least ${PASSWORD_MIN_LENGTH} characters`,
+                  })
+                : undefined
+            }
             rightIcon={
               <button
                 type="button"
@@ -163,7 +184,7 @@ export default function UpdatePasswordScreen() {
                 {showNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
               </button>
             }
-            minLength={8}
+            minLength={PASSWORD_MIN_LENGTH}
             required
             autoComplete="new-password"
           />
@@ -175,6 +196,11 @@ export default function UpdatePasswordScreen() {
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
             leftIcon={<Lock size={18} />}
+            error={
+              confirmPassword.length > 0 && confirmPassword !== newPassword
+                ? t('auth.passwordMismatch', 'Passwords do not match')
+                : undefined
+            }
             rightIcon={
               <button
                 type="button"
@@ -189,7 +215,7 @@ export default function UpdatePasswordScreen() {
                 {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
               </button>
             }
-            minLength={8}
+            minLength={PASSWORD_MIN_LENGTH}
             required
             autoComplete="new-password"
           />

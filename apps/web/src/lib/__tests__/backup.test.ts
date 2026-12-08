@@ -88,12 +88,21 @@ describe('lib/backup (JSON validate, summarize & Dexie+outbox restore)', () => {
   })
 
   it('excludes local-only receipt metadata from backup export and orphaned restore, and never queues them in outbox', async () => {
+    const oldUserId = '11111111-1111-4111-8111-111111111111'
+    const newUserId = '22222222-2222-4222-8222-222222222222'
+    const tx1Id = '33333333-3333-4333-8333-333333333333'
+    const tx2Id = '44444444-4444-4444-8444-444444444444'
+    const attExportLocalId = '55555555-5555-4555-8555-555555555555'
+    const attExportCloudId = '66666666-6666-4666-8666-666666666666'
+    const attLocalId = '77777777-7777-4777-8777-777777777777'
+    const attCloudId = '88888888-8888-4888-8888-888888888888'
+
     await db.attachments.bulkPut([
       {
-        id: 'att-export-local',
-        userId: 'u-old',
-        transactionId: 'tx-1',
-        storagePath: 'local-only/receipts/tx-1/att-export-local.webp',
+        id: attExportLocalId,
+        userId: oldUserId,
+        transactionId: tx1Id,
+        storagePath: `local-only/receipts/${tx1Id}/${attExportLocalId}.webp`,
         mimeType: 'image/webp',
         sizeBytes: 1024,
         width: 800,
@@ -106,10 +115,10 @@ describe('lib/backup (JSON validate, summarize & Dexie+outbox restore)', () => {
         version: 1,
       },
       {
-        id: 'att-export-cloud',
-        userId: 'u-old',
-        transactionId: 'tx-2',
-        storagePath: 'u-old/tx-2/receipt.jpg',
+        id: attExportCloudId,
+        userId: oldUserId,
+        transactionId: tx2Id,
+        storagePath: `${oldUserId}/${tx2Id}/receipt.jpg`,
         mimeType: 'image/jpeg',
         sizeBytes: 2048,
         width: 800,
@@ -124,7 +133,7 @@ describe('lib/backup (JSON validate, summarize & Dexie+outbox restore)', () => {
     ])
 
     const exported = await collectFullBackupPayload()
-    expect(exported.attachments?.map((a) => a['id'])).toEqual(['att-export-cloud'])
+    expect(exported.attachments?.map((a) => a['id'])).toEqual([attExportCloudId])
 
     await db.attachments.clear()
 
@@ -137,10 +146,10 @@ describe('lib/backup (JSON validate, summarize & Dexie+outbox restore)', () => {
       transactions: [],
       attachments: [
         {
-          id: 'att-local',
-          userId: 'u-old',
-          transactionId: 'tx-1',
-          storagePath: 'local-only/att-local.jpg',
+          id: attLocalId,
+          userId: oldUserId,
+          transactionId: tx1Id,
+          storagePath: `local-only/${attLocalId}.jpg`,
           mimeType: 'image/jpeg',
           sizeBytes: 1024,
           width: 800,
@@ -148,10 +157,10 @@ describe('lib/backup (JSON validate, summarize & Dexie+outbox restore)', () => {
           uploadState: 'pending',
         },
         {
-          id: 'att-cloud',
-          userId: 'u-old',
-          transactionId: 'tx-2',
-          storagePath: 'u-old/tx-2/receipt.jpg',
+          id: attCloudId,
+          userId: oldUserId,
+          transactionId: tx2Id,
+          storagePath: `${oldUserId}/${tx2Id}/receipt.jpg`,
           mimeType: 'image/jpeg',
           sizeBytes: 2048,
           width: 800,
@@ -161,36 +170,36 @@ describe('lib/backup (JSON validate, summarize & Dexie+outbox restore)', () => {
       ],
     }
 
-    const restored = await restoreBackupPayload(sample, 'u-new')
+    const restored = await restoreBackupPayload(sample, newUserId)
     // Orphaned local-only attachment (no pendingUploads blob) is skipped completely
     expect(restored.totalRows).toBe(1)
     expect(await db.attachments.count()).toBe(1)
-    expect(await db.attachments.get('att-local')).toBeUndefined()
+    expect(await db.attachments.get(attLocalId)).toBeUndefined()
 
-    const cloudRow = await db.attachments.get('att-cloud')
-    expect(cloudRow?.storagePath).toBe('u-old/tx-2/receipt.jpg')
+    const cloudRow = await db.attachments.get(attCloudId)
+    expect(cloudRow?.storagePath).toBe(`${oldUserId}/${tx2Id}/receipt.jpg`)
 
     const outboxEntries = await db.outbox.toArray()
     expect(outboxEntries).toHaveLength(1)
     expect(outboxEntries[0]?.table).toBe('attachments')
-    expect(outboxEntries[0]?.rowId).toBe('att-cloud')
+    expect(outboxEntries[0]?.rowId).toBe(attCloudId)
 
     // Same-device restore where local blob still exists restores metadata locally without enqueueing outbox
     await db.outbox.clear()
     await db.pendingUploads.add({
-      attachmentId: 'att-local',
+      attachmentId: attLocalId,
       blob: new Blob(['img'], { type: 'image/jpeg' }),
-      storagePath: 'local-only/att-local.jpg',
+      storagePath: `local-only/${attLocalId}.jpg`,
       mimeType: 'image/jpeg',
       attempt: 0,
       createdAt: '2026-12-01T10:00:00Z',
     })
     const sameDevice = await restoreBackupPayload(
       { ...sample, attachments: [sample.attachments![0]!] },
-      'u-new',
+      newUserId,
     )
     expect(sameDevice.totalRows).toBe(1)
-    expect((await db.attachments.get('att-local'))?.userId).toBe('u-new')
+    expect((await db.attachments.get(attLocalId))?.userId).toBe(newUserId)
     expect(await db.outbox.count()).toBe(0)
   })
 })

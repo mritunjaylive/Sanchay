@@ -7,7 +7,7 @@ import { db } from '../../../db/db'
 import { accountRepo } from '../../../db/repositories/accountRepo'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
-import { accountBalance, getInvestmentValuation, netWorth } from '../../../domain/balance'
+import { computeAccountBalances, getInvestmentValuation, netWorth } from '../../../domain/balance'
 import { getCreditCardSummary } from '../../../domain/creditCards'
 import { useFxRatesMap } from '../../fx/hooks/useFxRatesMap'
 import { formatMoney } from '../../../lib/money'
@@ -108,6 +108,11 @@ export default function AccountsScreen() {
     }
   }, [filteredAccounts, transactions, convertToSync, baseCurrency])
 
+  const balancesMap = useMemo(() => {
+    if (!accounts || !transactions) return null
+    return computeAccountBalances(filteredAccounts, transactions)
+  }, [accounts, filteredAccounts, transactions])
+
   const groupedLedger = useMemo<AccountLedgerGroup[]>(() => {
     const groups = groupAccountsByOrder(filteredAccounts, accountGroupOrder)
     return groups.map(({ def, items }) => {
@@ -122,10 +127,10 @@ export default function AccountsScreen() {
           subtotalUnbilledBase += convertToSync(summary.unbilledMinor, acc.currency, baseCurrency)
           subtotalBase += convertToSync(summary.totalDebtMinor, acc.currency, baseCurrency)
         } else {
-          const bal = transactions
+          const bal = balancesMap
             ? useMarketValueInNetWorth && acc.kind === 'investment'
-              ? getInvestmentValuation(acc, transactions).currentValueMinor
-              : accountBalance(acc, transactions)
+              ? getInvestmentValuation(acc, transactions ?? []).currentValueMinor
+              : (balancesMap.get(acc.id) ?? acc.openingBalanceMinor)
             : acc.openingBalanceMinor
           const conv = convertToSync(bal, acc.currency, baseCurrency)
           subtotalBase += def.isLiability ? Math.abs(Math.min(0, conv)) : conv
@@ -145,7 +150,7 @@ export default function AccountsScreen() {
         subtotalUnbilledBase: def.isCreditTwoCol ? subtotalUnbilledBase : undefined,
       }
     })
-  }, [filteredAccounts, accountGroupOrder, transactions, convertToSync, baseCurrency, useMarketValueInNetWorth, t])
+  }, [filteredAccounts, accountGroupOrder, transactions, balancesMap, convertToSync, baseCurrency, useMarketValueInNetWorth, t])
 
   const handleMoveGroup = (groupId: AccountGroupKey, direction: 'up' | 'down') => {
     const visibleOrder = groupedLedger.map((g) => g.id)

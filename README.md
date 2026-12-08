@@ -38,7 +38,7 @@ Every read and write operates immediately against a local, versioned IndexedDB d
 ### 5. Imports, Multi-Format Exports, Reminders & Security
 - **100% Local Data Import & Multi-Format Export:** Client-side CSV and SQLite (`.mmbak`, `.sqlite`) backup importer with duplicate cleanup and batch undo, paired with a dedicated Export center supporting **CSV**, **Excel (`.xlsx`)**, **PDF**, plain **JSON**, and AES-256-GCM encrypted **`.sanchay.enc`** snapshots.
 - **Backup & Daily Logging Reminders:** Overdue local backup reminders and optional daily evening logging reminders (Web Push when permitted, with an in-app nudge banner fallback).
-- **Security & Privacy:** 310,000-iteration PBKDF2-HMAC-SHA-256 PIN lock with escalating lockouts and optional WebAuthn biometrics, privacy balance-masking toggle, custom confirmation dialogs (no native browser popups), and strict CSP.
+- **Security & Privacy:** 310,000-iteration PBKDF2-HMAC-SHA-256 device privacy screen PIN lock (supports 4–6 digits with escalating lockouts and optional WebAuthn biometrics — note that local IndexedDB storage remains plaintext on-device), privacy balance-masking toggle, custom confirmation dialogs (no native browser popups), 600,000-iteration AES-256-GCM `.sanchay.enc` backup encryption, and pinned CSP.
 - **Internationalization & PWA:** Full English (`en`) and Hindi (`hi`) localization (`820` synced translation keys), Workbox `injectManifest` offline precaching, and responsive mobile bottom-tabs + desktop sidebar navigation.
 
 ---

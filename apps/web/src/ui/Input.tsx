@@ -2,9 +2,9 @@ import React, { useId } from 'react'
 import { cn } from '../lib/cn'
 
 export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
-  label?: string
-  error?: string
-  helperText?: string
+  label?: string | undefined
+  error?: string | undefined
+  helperText?: string | undefined
   leftIcon?: React.ReactNode
   rightIcon?: React.ReactNode
 }

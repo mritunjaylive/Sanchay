@@ -87,13 +87,13 @@ describe('Password reset & in-app password change flows', () => {
       const confirmInput = screen.getByLabelText(/^confirm new password$/i)
       const submitBtn = screen.getByRole('button', { name: /update password/i })
 
-      // Min length check (< 8 chars)
+      // Min length check (< 10 chars)
       fireEvent.change(newInput, { target: { value: 'short' } })
       fireEvent.change(confirmInput, { target: { value: 'short' } })
       fireEvent.click(submitBtn)
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
-        /password must be at least 8 characters/i,
+        /password must be at least 10 characters/i,
       )
       expect(updateSpy).not.toHaveBeenCalled()
 
@@ -102,7 +102,7 @@ describe('Password reset & in-app password change flows', () => {
       fireEvent.change(confirmInput, { target: { value: 'DifferentPass123' } })
       fireEvent.click(submitBtn)
 
-      expect(await screen.findByText(/passwords do not match/i)).toBeInTheDocument()
+      expect((await screen.findAllByText(/passwords do not match/i)).length).toBeGreaterThanOrEqual(1)
       expect(updateSpy).not.toHaveBeenCalled()
     })
 

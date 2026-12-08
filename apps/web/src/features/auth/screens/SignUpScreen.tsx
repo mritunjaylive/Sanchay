@@ -2,8 +2,9 @@ import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '../stores/authStore'
-import { Button, Input, LanguageSwitcher, Logo, BrandName } from '../../../ui'
+import { Button, Input, LanguageSwitcher, Logo } from '../../../ui'
 import { Mail, Lock, User, AlertCircle, CheckCircle } from 'lucide-react'
+import { PASSWORD_MIN_LENGTH, validatePassword } from '../lib/passwordPolicy'
 
 export default function SignUpScreen() {
   const { t } = useTranslation()
@@ -22,8 +23,13 @@ export default function SignUpScreen() {
     clearError()
     setFormError(null)
 
-    if (password.length < 10) {
-      setFormError(t('auth.passwordLength', 'Password must be at least 10 characters'))
+    if (!validatePassword(password).isValid) {
+      setFormError(
+        t('auth.passwordLength', {
+          min: PASSWORD_MIN_LENGTH,
+          defaultValue: `Password must be at least ${PASSWORD_MIN_LENGTH} characters`,
+        }),
+      )
       return
     }
 
@@ -108,11 +114,31 @@ export default function SignUpScreen() {
         <Input
           type="password"
           label={t('auth.password', 'Password')}
-          placeholder="Minimum 10 characters"
+          placeholder={t('auth.passwordHint', 'Minimum 10 characters')}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           leftIcon={<Lock size={18} />}
-          helperText={t('auth.passwordHint', 'Minimum 10 characters')}
+          helperText={
+            password.length === 0
+              ? t('auth.passwordHint', 'Minimum 10 characters')
+              : validatePassword(password).isValid
+                ? t(`auth.strength.${validatePassword(password).strength}`, {
+                    defaultValue: `Strength: ${validatePassword(password).strength}`,
+                  })
+                : t('auth.passwordCharsRemaining', {
+                    count: PASSWORD_MIN_LENGTH - password.length,
+                    defaultValue: `${PASSWORD_MIN_LENGTH - password.length} more character(s) needed`,
+                  })
+          }
+          error={
+            password.length > 0 && !validatePassword(password).isValid
+              ? t('auth.passwordLength', {
+                  min: PASSWORD_MIN_LENGTH,
+                  defaultValue: `Password must be at least ${PASSWORD_MIN_LENGTH} characters`,
+                })
+              : undefined
+          }
+          minLength={PASSWORD_MIN_LENGTH}
           required
           autoComplete="new-password"
         />
@@ -120,10 +146,15 @@ export default function SignUpScreen() {
         <Input
           type="password"
           label={t('auth.confirmPassword', 'Confirm Password')}
-          placeholder="Re-enter password"
+          placeholder={t('auth.reenterPassword', 'Re-enter password')}
           value={confirmPassword}
           onChange={(e) => setConfirmPassword(e.target.value)}
           leftIcon={<Lock size={18} />}
+          error={
+            confirmPassword.length > 0 && confirmPassword !== password
+              ? t('auth.passwordMismatch', 'Passwords do not match')
+              : undefined
+          }
           required
           autoComplete="new-password"
         />

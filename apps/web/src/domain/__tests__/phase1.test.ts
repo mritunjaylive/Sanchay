@@ -118,44 +118,51 @@ describe('Phase 1: Duplicates, Auto-Categorization Rules & Atomic Bulk Edit', ()
   })
 
   it('performs atomic bulkUpdate with undo restoration and syncs rules through backup', async () => {
+    const acc1Id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1'
+    const acc2Id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2'
+    const catOldId = 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1'
+    const catNewId = 'cccccccc-cccc-4ccc-8ccc-ccccccccccc2'
+    const tagOldId = 'dddddddd-dddd-4ddd-8ddd-ddddddddddd1'
+    const tagNewId = 'dddddddd-dddd-4ddd-8ddd-ddddddddddd2'
+
     const t1 = await transactionRepo.create({
       userId: '11111111-1111-4111-8111-111111111111',
       type: 'expense',
-      accountId: 'acc-1',
+      accountId: acc1Id,
       toAccountId: null,
       amountMinor: 1000,
       toAmountMinor: null,
       baseAmountMinor: 1000,
       fxRate: '1',
       occurredOn: '2026-12-01',
-      categoryId: 'cat-old',
+      categoryId: catOldId,
       payee: 'Tea',
       note: null,
       paymentMethod: null,
       adjustmentSign: null,
       recurringRuleId: null,
       recurringOccurrenceDate: null,
-      tagIds: ['tag-old'],
+      tagIds: [tagOldId],
     })
 
     const snapshots = await transactionRepo.bulkUpdate([t1.id], {
-      categoryId: 'cat-new',
-      accountId: 'acc-2',
-      tagIdsToAdd: ['tag-new'],
-      tagIdsToRemove: ['tag-old'],
+      categoryId: catNewId,
+      accountId: acc2Id,
+      tagIdsToAdd: [tagNewId],
+      tagIdsToRemove: [tagOldId],
     })
 
     expect(snapshots).toHaveLength(1)
     const updated = await db.transactions.get(t1.id)
-    expect(updated?.categoryId).toBe('cat-new')
-    expect(updated?.accountId).toBe('acc-2')
-    expect(await transactionRepo.getTagsForTransaction(t1.id)).toEqual(['tag-new'])
+    expect(updated?.categoryId).toBe(catNewId)
+    expect(updated?.accountId).toBe(acc2Id)
+    expect(await transactionRepo.getTagsForTransaction(t1.id)).toEqual([tagNewId])
 
     await transactionRepo.restoreBulkUpdate(snapshots)
     const restored = await db.transactions.get(t1.id)
-    expect(restored?.categoryId).toBe('cat-old')
-    expect(restored?.accountId).toBe('acc-1')
-    expect(await transactionRepo.getTagsForTransaction(t1.id)).toEqual(['tag-old'])
+    expect(restored?.categoryId).toBe(catOldId)
+    expect(restored?.accountId).toBe(acc1Id)
+    expect(await transactionRepo.getTagsForTransaction(t1.id)).toEqual([tagOldId])
 
     // Rule repo + backup round-trip
     const rule = await ruleRepo.create({
@@ -165,7 +172,7 @@ describe('Phase 1: Duplicates, Auto-Categorization Rules & Atomic Bulk Edit', ()
       matchType: 'exact',
       pattern: 'Blue Tokai',
       targetType: 'expense',
-      categoryId: 'cat-new',
+      categoryId: catNewId,
       accountId: null,
       tagIds: [],
       priority: 50,

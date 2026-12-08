@@ -40,6 +40,13 @@ import { DataBackupSettings } from '../components/DataBackupSettings'
 import { DecryptBackupModal } from '../components/DecryptBackupModal'
 import { useBackupRestore } from '../hooks/useBackupRestore'
 import {
+  BACKUP_PASSPHRASE_MIN_LENGTH,
+  PIN_MAX_LENGTH,
+  PIN_MIN_LENGTH,
+  validateBackupPassphrase,
+  validatePin,
+} from '../../auth/lib/passwordPolicy'
+import {
   Palette,
   Sliders,
   Shield,
@@ -183,12 +190,18 @@ export default function SettingsScreen() {
   const handleSavePin = async (e: React.FormEvent) => {
     e.preventDefault()
     setPinError(null)
-    if (!/^\d{4,6}$/.test(newPin)) {
-      setPinError('PIN must be 4 to 6 numeric digits')
+    if (!validatePin(newPin)) {
+      setPinError(
+        t('settings.pinInvalidFormat', {
+          min: PIN_MIN_LENGTH,
+          max: PIN_MAX_LENGTH,
+          defaultValue: `PIN must be ${PIN_MIN_LENGTH} to ${PIN_MAX_LENGTH} numeric digits`,
+        }),
+      )
       return
     }
     if (newPin !== confirmPin) {
-      setPinError('PINs do not match')
+      setPinError(t('settings.pinMismatch', 'PINs do not match'))
       return
     }
     await setPin(newPin)
@@ -219,8 +232,8 @@ export default function SettingsScreen() {
       if (!result.success) {
         setChallengeError(
           result.error === 'locked_out'
-            ? 'Too many incorrect attempts. Please try again later.'
-            : 'Incorrect PIN. The lock was not removed.',
+            ? t('auth.tooManyAttemptsGeneric', 'Too many incorrect attempts. Please try again later.')
+            : t('settings.pinIncorrectNotRemoved', 'Incorrect PIN. The lock was not removed.'),
         )
         return
       }
@@ -231,8 +244,8 @@ export default function SettingsScreen() {
       if (!retry.success) {
         setChallengeError(
           retry.error === 'locked_out'
-            ? 'Too many incorrect attempts. Please try again later.'
-            : 'Incorrect PIN. Auto-lock timeout unchanged.',
+            ? t('auth.tooManyAttemptsGeneric', 'Too many incorrect attempts. Please try again later.')
+            : t('settings.pinIncorrectAutoLockUnchanged', 'Incorrect PIN. Auto-lock timeout unchanged.'),
         )
         return
       }
@@ -250,6 +263,7 @@ export default function SettingsScreen() {
   const [isDeleting, setIsDeleting] = useState(false)
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
   const [deleteConfirmText, setDeleteConfirmText] = useState('')
+  const [deletePassword, setDeletePassword] = useState('')
   const [monthStartDay, setMonthStartDay] = useState(profile?.monthStartDay?.toString() ?? '1')
 
   // Base Currency Change Migration State
@@ -339,8 +353,13 @@ export default function SettingsScreen() {
   const handleEncryptedExport = async (e: React.FormEvent) => {
     e.preventDefault()
     setEncError(null)
-    if (encPassphrase.length < 8) {
-      setEncError(t('settings.passphraseMinLength', 'Passphrase must be at least 8 characters.'))
+    if (!validateBackupPassphrase(encPassphrase).isValid) {
+      setEncError(
+        t('settings.passphraseMinLength', {
+          min: BACKUP_PASSPHRASE_MIN_LENGTH,
+          defaultValue: `Passphrase must be at least ${BACKUP_PASSPHRASE_MIN_LENGTH} characters.`,
+        }),
+      )
       return
     }
     if (encPassphrase !== encConfirmPassphrase) {
@@ -438,11 +457,19 @@ export default function SettingsScreen() {
     if (deleteConfirmText.trim().toUpperCase() !== 'DELETE') return
     setIsDeleting(true)
     try {
-      await deleteAccount()
+      const res = await deleteAccount({
+        confirmation: 'DELETE',
+        ...(deletePassword ? { password: deletePassword } : {}),
+      })
+      if (res.error) {
+        toast.error(res.error)
+        return
+      }
+      setDeletePassword('')
       setIsDeleteModalOpen(false)
       navigate('/auth/sign-in')
     } catch {
-      toast.error('Failed to delete account. Please try again.')
+      toast.error(t('settings.deleteAccountFailed', 'Failed to delete account. Please try again.'))
     } finally {
       setIsDeleting(false)
     }
@@ -593,6 +620,7 @@ export default function SettingsScreen() {
             onSignOutAll={() => void handleSignOutAllClick()}
             onDeleteAccount={() => {
               setDeleteConfirmText('')
+              setDeletePassword('')
               setIsDeleteModalOpen(true)
             }}
             query={searchQuery}
@@ -757,50 +785,81 @@ export default function SettingsScreen() {
       <Modal
         isOpen={isPinModalOpen}
         onClose={() => setIsPinModalOpen(false)}
-        title={hasPin ? 'Change Application PIN' : 'Set Application PIN'}
+        title={
+          hasPin
+            ? t('settings.changePinModalTitle', 'Change Application PIN')
+            : t('settings.setPinModalTitle', 'Set Application PIN')
+        }
       >
         <form onSubmit={(e) => void handleSavePin(e)} className="space-y-4">
           <p className="text-xs text-text-muted leading-relaxed">
-            Choose a 4 to 6 digit security PIN. Your PIN is hashed with a cryptographic salt using the Web Crypto API
-            and stored exclusively on this device.
+            {t(
+              'settings.pinModalDesc',
+              'Choose a 4 to 6 digit privacy-screen PIN. Your PIN is hashed locally using PBKDF2, while stored IndexedDB records remain unencrypted on this device.',
+            )}
           </p>
 
           {pinError && (
-            <div className="p-3 bg-danger/10 border border-danger/20 rounded-xl text-xs text-danger font-medium">
+            <div
+              role="alert"
+              className="p-3 bg-danger/10 border border-danger/20 rounded-xl text-xs text-danger font-medium"
+            >
               {pinError}
             </div>
           )}
 
           <Input
             type="password"
-            label="Enter PIN (4-6 digits)"
+            label={t('settings.enterPinLabel', 'Enter PIN (4-6 digits)')}
             inputMode="numeric"
             pattern="[0-9]*"
-            maxLength={6}
+            maxLength={PIN_MAX_LENGTH}
             value={newPin}
             onChange={(e) => setNewPin(e.target.value)}
+            helperText={
+              newPin.length > 0 && validatePin(newPin)
+                ? t('settings.pinLengthReady', {
+                    count: newPin.length,
+                    defaultValue: `${newPin.length}-digit PIN ready`,
+                  })
+                : t('settings.pinHelperRange', 'Numeric only, 4 to 6 digits')
+            }
+            error={
+              newPin.length > 0 && !validatePin(newPin)
+                ? t('settings.pinInvalidFormat', {
+                    min: PIN_MIN_LENGTH,
+                    max: PIN_MAX_LENGTH,
+                    defaultValue: `PIN must be ${PIN_MIN_LENGTH} to ${PIN_MAX_LENGTH} numeric digits`,
+                  })
+                : undefined
+            }
             placeholder="••••"
             required
           />
 
           <Input
             type="password"
-            label="Confirm PIN"
+            label={t('settings.confirmPinLabel', 'Confirm PIN')}
             inputMode="numeric"
             pattern="[0-9]*"
-            maxLength={6}
+            maxLength={PIN_MAX_LENGTH}
             value={confirmPin}
             onChange={(e) => setConfirmPin(e.target.value)}
+            error={
+              confirmPin.length > 0 && confirmPin !== newPin
+                ? t('settings.pinMismatch', 'PINs do not match')
+                : undefined
+            }
             placeholder="••••"
             required
           />
 
           <div className="flex justify-end gap-3 pt-3 border-t border-border">
             <Button type="button" variant="outline" onClick={() => setIsPinModalOpen(false)}>
-              Cancel
+              {t('common.cancel', 'Cancel')}
             </Button>
             <Button type="submit" variant="primary">
-              Save PIN
+              {t('settings.savePin', 'Save PIN')}
             </Button>
           </div>
         </form>
@@ -855,22 +914,40 @@ export default function SettingsScreen() {
           <p className="text-xs text-text-muted leading-relaxed">
             {t(
               'settings.encryptedBackupDesc',
-              'Your backup is encrypted locally with AES-256-GCM using a key derived from your passphrase (PBKDF2 150,000 iterations). Do not lose this passphrase — it cannot be recovered.',
+              'Your backup is encrypted locally with AES-256-GCM using a key derived from your passphrase (PBKDF2 600,000 iterations). Do not lose this passphrase — it cannot be recovered.',
             )}
           </p>
 
           {encError && (
-            <div className="p-3 bg-danger/10 border border-danger/20 rounded-xl text-xs text-danger font-medium">
+            <div
+              role="alert"
+              className="p-3 bg-danger/10 border border-danger/20 rounded-xl text-xs text-danger font-medium"
+            >
               {encError}
             </div>
           )}
 
           <Input
             type="password"
-            label={t('settings.backupPassphrase', 'Backup Passphrase (min 8 chars)')}
+            label={t('settings.backupPassphrase', 'Backup Passphrase (min 12 chars)')}
             value={encPassphrase}
             onChange={(e) => setEncPassphrase(e.target.value)}
-            minLength={8}
+            helperText={
+              encPassphrase.length > 0 && validateBackupPassphrase(encPassphrase).isValid
+                ? t(`auth.strength.${validateBackupPassphrase(encPassphrase).strength}`, {
+                    defaultValue: `Strength: ${validateBackupPassphrase(encPassphrase).strength}`,
+                  })
+                : t('settings.passphraseMinHint', 'Use at least 12 characters with mixed letters and digits')
+            }
+            error={
+              encPassphrase.length > 0 && !validateBackupPassphrase(encPassphrase).isValid
+                ? t('settings.passphraseMinLength', {
+                    min: BACKUP_PASSPHRASE_MIN_LENGTH,
+                    defaultValue: `Passphrase must be at least ${BACKUP_PASSPHRASE_MIN_LENGTH} characters.`,
+                  })
+                : undefined
+            }
+            minLength={BACKUP_PASSPHRASE_MIN_LENGTH}
             required
           />
 
@@ -879,7 +956,12 @@ export default function SettingsScreen() {
             label={t('settings.confirmPassphrase', 'Confirm Passphrase')}
             value={encConfirmPassphrase}
             onChange={(e) => setEncConfirmPassphrase(e.target.value)}
-            minLength={8}
+            error={
+              encConfirmPassphrase.length > 0 && encConfirmPassphrase !== encPassphrase
+                ? t('settings.passphraseMismatch', 'Passphrases do not match.')
+                : undefined
+            }
+            minLength={BACKUP_PASSPHRASE_MIN_LENGTH}
             required
           />
 
@@ -915,6 +997,20 @@ export default function SettingsScreen() {
             placeholder="DELETE"
             required
           />
+          {hasEmailPassword && (
+            <Input
+              type="password"
+              label={t('auth.currentPassword', 'Current Password')}
+              value={deletePassword}
+              onChange={(e) => setDeletePassword(e.target.value)}
+              placeholder="••••••••"
+              helperText={t(
+                'settings.deletePasswordReauthHint',
+                'Required if you signed in more than 15 minutes ago',
+              )}
+              autoComplete="current-password"
+            />
+          )}
           <div className="flex justify-end gap-2 pt-2 border-t border-border">
             <Button type="button" variant="outline" onClick={() => setIsDeleteModalOpen(false)}>
               {t('common.cancel', 'Cancel')}

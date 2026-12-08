@@ -22,6 +22,8 @@ export default function App() {
     isAppHidden,
     verifyAndUnlock,
     hasPin,
+    pinLength,
+    lockoutUntil,
     hasBiometric,
     verifyBiometricAndUnlock,
   } = useAppLock()
@@ -59,6 +61,8 @@ export default function App() {
           <AppLockModal
             isOpen={isLocked}
             onUnlock={verifyAndUnlock}
+            pinLength={pinLength}
+            initialLockoutUntil={lockoutUntil}
             hasBiometric={hasBiometric}
             onBiometricUnlock={verifyBiometricAndUnlock}
           />

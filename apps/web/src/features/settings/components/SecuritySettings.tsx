@@ -96,10 +96,16 @@ export function SecuritySettings({
               <span className="text-sm font-semibold text-text block">
                 {t('settings.pinLock', 'PIN App Lock')}
               </span>
-              <span className="text-xs text-text-muted">
+              <span className="text-xs text-text-muted block">
                 {hasPin
                   ? t('settings.pinLockActive', 'PIN protection active • Locks when app is minimized or hidden.')
                   : t('settings.pinLockInactive', 'Require a 4 to 6-digit PIN to open the app.')}
+              </span>
+              <span className="text-[11px] text-text-subtle block mt-0.5">
+                {t(
+                  'settings.pinPrivacyScreenNote',
+                  'Privacy screen for shared devices — local IndexedDB data remains unencrypted on-device.',
+                )}
               </span>
             </div>
             <div className="flex items-center gap-2">

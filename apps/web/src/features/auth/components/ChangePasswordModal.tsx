@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { AlertCircle, Eye, EyeOff, Lock } from 'lucide-react'
 import { useAuthStore } from '../stores/authStore'
 import { Button, Input, Modal, toast } from '../../../ui'
+import { PASSWORD_MIN_LENGTH, validatePassword } from '../lib/passwordPolicy'
 
 interface ChangePasswordModalProps {
   isOpen: boolean
@@ -73,8 +74,13 @@ export function ChangePasswordModal({ isOpen, onClose }: ChangePasswordModalProp
       return
     }
 
-    if (newPassword.length < 8) {
-      setFormError(t('auth.newPasswordMinLength', 'Password must be at least 8 characters'))
+    if (!validatePassword(newPassword).isValid) {
+      setFormError(
+        t('auth.passwordLength', {
+          min: PASSWORD_MIN_LENGTH,
+          defaultValue: `Password must be at least ${PASSWORD_MIN_LENGTH} characters`,
+        }),
+      )
       return
     }
 
@@ -190,6 +196,21 @@ export function ChangePasswordModal({ isOpen, onClose }: ChangePasswordModalProp
           value={newPassword}
           onChange={(e) => setNewPassword(e.target.value)}
           leftIcon={<Lock size={16} />}
+          helperText={
+            newPassword.length > 0 && validatePassword(newPassword).isValid
+              ? t(`auth.strength.${validatePassword(newPassword).strength}`, {
+                  defaultValue: `Strength: ${validatePassword(newPassword).strength}`,
+                })
+              : t('auth.passwordHint', 'Minimum 10 characters')
+          }
+          error={
+            newPassword.length > 0 && !validatePassword(newPassword).isValid
+              ? t('auth.passwordLength', {
+                  min: PASSWORD_MIN_LENGTH,
+                  defaultValue: `Password must be at least ${PASSWORD_MIN_LENGTH} characters`,
+                })
+              : undefined
+          }
           rightIcon={
             <button
               type="button"
@@ -204,7 +225,7 @@ export function ChangePasswordModal({ isOpen, onClose }: ChangePasswordModalProp
               {showNew ? <EyeOff size={16} /> : <Eye size={16} />}
             </button>
           }
-          minLength={8}
+          minLength={PASSWORD_MIN_LENGTH}
           required
           autoComplete="new-password"
         />
@@ -216,6 +237,11 @@ export function ChangePasswordModal({ isOpen, onClose }: ChangePasswordModalProp
           value={confirmPassword}
           onChange={(e) => setConfirmPassword(e.target.value)}
           leftIcon={<Lock size={16} />}
+          error={
+            confirmPassword.length > 0 && confirmPassword !== newPassword
+              ? t('auth.passwordMismatch', 'Passwords do not match')
+              : undefined
+          }
           rightIcon={
             <button
               type="button"
@@ -230,7 +256,7 @@ export function ChangePasswordModal({ isOpen, onClose }: ChangePasswordModalProp
               {showConfirm ? <EyeOff size={16} /> : <Eye size={16} />}
             </button>
           }
-          minLength={8}
+          minLength={PASSWORD_MIN_LENGTH}
           required
           autoComplete="new-password"
         />

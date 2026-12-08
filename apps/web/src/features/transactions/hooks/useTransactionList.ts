@@ -86,18 +86,42 @@ export function useTransactionList() {
   const [isBulkEditOpen, setIsBulkEditOpen] = useState(false)
   const [isDuplicateScannerOpen, setIsDuplicateScannerOpen] = useState(false)
 
+  const yearForQuery = (dateFrom || monthCursor).substring(0, 4)
+
   const transactions = useLiveQuery(async () => {
-    const list = await db.transactions.filter((tx) => !tx.deletedAt).toArray()
+    let collection
+    if (dateFrom || dateTo) {
+      collection = db.transactions
+        .where('occurredOn')
+        .between(dateFrom || '0000-01-01', dateTo || '9999-12-31', true, true)
+    } else if (activeView === 'monthly') {
+      collection = db.transactions
+        .where('occurredOn')
+        .between(`${yearForQuery}-01-01`, `${yearForQuery}-12-31`, true, true)
+    } else {
+      collection = db.transactions.toCollection()
+    }
+    const list = await collection.filter((tx) => !tx.deletedAt).toArray()
     return list.sort((a, b) => {
       const dateCmp = b.occurredOn.localeCompare(a.occurredOn)
       if (dateCmp !== 0) return dateCmp
       return (b.occurredTime ?? '').localeCompare(a.occurredTime ?? '') || b.createdAt.localeCompare(a.createdAt)
     })
-  }, [])
-  const accounts = useLiveQuery(() => db.accounts.filter((a) => !a.deletedAt).toArray(), [])
-  const categories = useLiveQuery(() => db.categories.filter((c) => !c.deletedAt).toArray(), [])
+  }, [dateFrom, dateTo, activeView, yearForQuery])
 
-  const isLoading = transactions === undefined || accounts === undefined || categories === undefined
+  const txMeta = useLiveQuery(async () => {
+    const [accountsList, categoriesList, firstTx, lastTx] = await Promise.all([
+      db.accounts.filter((a) => !a.deletedAt).toArray(),
+      db.categories.filter((c) => !c.deletedAt).toArray(),
+      db.transactions.orderBy('occurredOn').first(),
+      db.transactions.orderBy('occurredOn').last(),
+    ])
+    return { accountsList, categoriesList, firstTx, lastTx }
+  }, [])
+  const accounts = txMeta?.accountsList
+  const categories = txMeta?.categoriesList
+
+  const isLoading = transactions === undefined || txMeta === undefined
 
   const uniqueCategories = useMemo(() => {
     if (!categories) return []
@@ -127,15 +151,28 @@ export function useTransactionList() {
   }, [categories])
 
   const availableYears = useMemo(() => {
-    if (!transactions) return []
     const years = new Set<string>()
-    for (const tx of transactions) {
-      if (tx.occurredOn && tx.occurredOn.length >= 4) {
-        years.add(tx.occurredOn.substring(0, 4))
+    const firstYear = txMeta?.firstTx?.occurredOn?.substring(0, 4)
+    const lastYear = txMeta?.lastTx?.occurredOn?.substring(0, 4)
+    if (firstYear && lastYear) {
+      const startY = parseInt(firstYear, 10)
+      const endY = parseInt(lastYear, 10)
+      if (!Number.isNaN(startY) && !Number.isNaN(endY) && endY >= startY && endY - startY <= 50) {
+        for (let y = endY; y >= startY; y--) {
+          years.add(String(y))
+        }
+        return Array.from(years)
+      }
+    }
+    if (transactions) {
+      for (const tx of transactions) {
+        if (tx.occurredOn && tx.occurredOn.length >= 4) {
+          years.add(tx.occurredOn.substring(0, 4))
+        }
       }
     }
     return Array.from(years).sort((a, b) => b.localeCompare(a))
-  }, [transactions])
+  }, [txMeta?.firstTx, txMeta?.lastTx, transactions])
 
   const filteredNonDate = useMemo(() => {
     if (!transactions) return []

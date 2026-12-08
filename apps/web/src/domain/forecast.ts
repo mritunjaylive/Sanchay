@@ -8,7 +8,7 @@
  * Pure module: zero DOM, window, or clock side effects.
  */
 import type { Account, LoanTerms, RecurringOverride, RecurringRule, Transaction } from '@sanchay/shared'
-import { accountBalance } from './balance'
+import { computeAccountBalances } from './balance'
 import { getCreditCardSummary } from './creditCards'
 import { addDays } from './dates'
 import { amortizationSchedule, calculateLoanPayoff } from './loans'
@@ -83,13 +83,13 @@ export function calculateSafeToSpend({
   const activeAccounts = accounts.filter((a) => !a.deletedAt && !a.archivedAt)
   const accountById = new Map<string, Account>(activeAccounts.map((a) => [a.id, a]))
 
-  // 1. Liquid balances across cash, bank, wallet (excluding accounts marked excludeFromNetWorth?
-  // Cashflow includes operational liquid accounts even if excluded? Usually respects non-archived active liquid accounts.)
+  // 1. Liquid balances across cash, bank, wallet in a single O(A + T) pass
+  const balancesMap = computeAccountBalances(activeAccounts, activeTransactions)
   let liquidAssetsMinor = 0
   for (const acc of activeAccounts) {
     if (!LIQUID_ACCOUNT_KINDS.has(acc.kind)) continue
     if (acc.excludeFromNetWorth) continue
-    const bal = accountBalance(acc, activeTransactions)
+    const bal = balancesMap.get(acc.id) ?? 0
     liquidAssetsMinor += getBaseAmount(bal, acc.currency)
   }
 

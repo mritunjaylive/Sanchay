@@ -136,7 +136,7 @@ interface AuthState {
   resendConfirmation: (email: string) => Promise<{ error: string | null }>
   signOut: (opts?: SignOutOptions) => Promise<SignOutResult>
   signOutAll: (opts?: SignOutOptions) => Promise<SignOutResult>
-  deleteAccount: () => Promise<{ error: string | null }>
+  deleteAccount: (opts?: { confirmation?: string; password?: string }) => Promise<{ error: string | null }>
   resetPassword: (email: string) => Promise<{ error: string | null }>
   updatePassword: (newPassword: string) => Promise<{ error: string | null }>
   setProfile: (profile: Profile) => void
@@ -371,7 +371,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   signInOffline: async () => {
-    if (import.meta.env.PROD) return // Not available in production
+    if (!import.meta.env.DEV) return // Stripped in production bundles
 
     const offlineUserId = '00000000-0000-0000-0000-000000000001'
     const mockSession = {
@@ -604,7 +604,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     return { ok: true, pending: 0 }
   },
 
-  deleteAccount: async () => {
+  deleteAccount: async (opts) => {
     const { session } = get()
     if (!session?.access_token) return { error: 'Not authenticated' }
 
@@ -616,11 +616,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           Authorization: `Bearer ${session.access_token}`,
           'Content-Type': 'application/json',
         },
+        body: JSON.stringify({
+          confirmation: opts?.confirmation ?? 'DELETE',
+          ...(opts?.password ? { password: opts.password } : {}),
+        }),
       })
 
       if (!response.ok) {
         const errJson = await response.json().catch(() => ({}))
-        return { error: (errJson as { error?: string }).error || 'Failed to delete account' }
+        const errObj = errJson as { error?: string; message?: string }
+        return { error: errObj.message || errObj.error || 'Failed to delete account' }
       }
 
       await db.wipeAll()

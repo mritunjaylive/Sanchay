@@ -32,6 +32,24 @@ export const LOCKOUT_STATE_KEY = 'app_lock_attempt_state'
 export const LAST_HIDDEN_KEY = 'app_lock_last_hidden_at'
 export const BIOMETRIC_CREDENTIAL_KEY = 'app_lock_biometric_cred_id'
 
+let _pinMutex: Promise<void> = Promise.resolve()
+
+/** Serializes PIN verification attempts so concurrent calls cannot race past the lockout gate. */
+function withPinMutex<T>(fn: () => Promise<T>): Promise<T> {
+  const prev = _pinMutex
+  let release!: () => void
+  _pinMutex = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  return prev.then(fn).finally(() => release())
+}
+
+function getMonotonicMs(): number | null {
+  return typeof performance !== 'undefined' && typeof performance.now === 'function'
+    ? performance.now()
+    : null
+}
+
 export const AUTO_LOCK_OPTIONS: Array<{ value: number; labelKey: string; defaultLabel: string; isHighRisk?: boolean }> = [
   { value: 0, labelKey: 'settings.lockImmediately', defaultLabel: 'Immediately' },
   { value: 0.5, labelKey: 'settings.lock30Seconds', defaultLabel: '30 seconds' },
@@ -51,12 +69,19 @@ async function recordFailedAttempt(
   get: () => AppLockState,
   set: (partial: Partial<AppLockState>) => void,
   now = Date.now(),
+  monoNow: number | null = getMonotonicMs(),
 ): Promise<number> {
   const nextAttempts = get().failedAttempts + 1
   const lockoutDuration = getLockoutDurationSeconds(nextAttempts)
   const nextLockoutUntil = lockoutDuration > 0 ? now + lockoutDuration * 1000 : null
+  const nextLockoutMonoUntil =
+    lockoutDuration > 0 && monoNow !== null ? monoNow + lockoutDuration * 1000 : null
 
-  set({ failedAttempts: nextAttempts, lockoutUntil: nextLockoutUntil })
+  set({
+    failedAttempts: nextAttempts,
+    lockoutUntil: nextLockoutUntil,
+    lockoutMonoUntil: nextLockoutMonoUntil,
+  })
   await db.kv.put({
     key: LOCKOUT_STATE_KEY,
     value: { failedAttempts: nextAttempts, lockoutUntil: nextLockoutUntil },
@@ -66,6 +91,7 @@ async function recordFailedAttempt(
 
 export interface AppLockState {
   hasPin: boolean
+  pinLength: number | null
   hasBiometric: boolean
   biometricCredentialId: string | null
   isLocked: boolean
@@ -73,6 +99,8 @@ export interface AppLockState {
   autoLockMinutes: number
   failedAttempts: number
   lockoutUntil: number | null
+  lockoutMonoUntil: number | null
+  lastHiddenMonoAt: number | null
   isReady: boolean
 
   // Actions
@@ -95,6 +123,7 @@ let _initialized = false
 
 export const useAppLockStore = create<AppLockState>((set, get) => ({
   hasPin: false,
+  pinLength: null,
   hasBiometric: false,
   biometricCredentialId: null,
   isLocked: false,
@@ -102,6 +131,8 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
   autoLockMinutes: 5,
   failedAttempts: 0,
   lockoutUntil: null,
+  lockoutMonoUntil: null,
+  lastHiddenMonoAt: null,
   isReady: false,
 
   init: async (clock = Date.now) => {
@@ -117,12 +148,17 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
       if (pinEntry?.value) {
         const config = pinEntry.value as StoredPinConfig
         const autoLockMinutes = config.autoLockMinutes ?? 5
+        const pinLength =
+          typeof config.pinLength === 'number' && config.pinLength >= 4 && config.pinLength <= 6
+            ? config.pinLength
+            : null
         const biometricCredId =
           typeof biometricEntry?.value === 'string' && biometricEntry.value.length > 0
             ? biometricEntry.value
             : null
         set({
           hasPin: true,
+          pinLength,
           hasBiometric: Boolean(biometricCredId),
           biometricCredentialId: biometricCredId,
           isLocked: true, // Always lock on cold start if PIN is configured
@@ -131,6 +167,7 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
       } else {
         set({
           hasPin: false,
+          pinLength: null,
           hasBiometric: false,
           biometricCredentialId: null,
           isLocked: false,
@@ -178,25 +215,23 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
   },
 
   handleVisibilityChange: async (hidden: boolean, clock = Date.now) => {
-    const { hasPin, isLocked, autoLockMinutes } = get()
+    const { hasPin, isLocked, autoLockMinutes, lastHiddenMonoAt } = get()
     if (!hasPin) return
 
     const now = clock()
+    const monoNow = clock === Date.now ? getMonotonicMs() : null
 
     if (hidden) {
-      set({ isAppHidden: true })
-      // Save last hidden timestamp
+      set({ isAppHidden: true, lastHiddenMonoAt: monoNow })
       await db.kv.put({ key: LAST_HIDDEN_KEY, value: now })
       if (autoLockMinutes === 0) {
         set({ isLocked: true })
       }
     } else {
-      // App became visible
       set({ isAppHidden: false })
       if (isLocked) return
 
       if (autoLockMinutes === -1) {
-        // -1 means lock on app cold start only, never on background resume
         return
       }
 
@@ -208,10 +243,15 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
         return
       }
 
-      const elapsedMs = now - lastHiddenAt
+      const wallElapsedMs = now - lastHiddenAt
+      const monoElapsedMs =
+        monoNow !== null && lastHiddenMonoAt !== null ? monoNow - lastHiddenMonoAt : 0
+      // Defeat backward system clock tampering by locking if clock went backward (< 0) or monotonic timer elapsed
+      const effectiveElapsedMs =
+        wallElapsedMs < 0 ? Number.MAX_SAFE_INTEGER : Math.max(wallElapsedMs, monoElapsedMs)
       const thresholdMs = autoLockMinutes * 60_000
 
-      if (elapsedMs >= thresholdMs) {
+      if (effectiveElapsedMs >= thresholdMs) {
         set({ isLocked: true })
       }
     }
@@ -225,6 +265,7 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
       iterations: PBKDF2_ITERATIONS,
       salt,
       hash,
+      pinLength: pin.length,
       autoLockMinutes,
     }
 
@@ -236,10 +277,12 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
 
     set({
       hasPin: true,
+      pinLength: pin.length,
       isLocked: false,
       autoLockMinutes,
       failedAttempts: 0,
       lockoutUntil: null,
+      lockoutMonoUntil: null,
     })
   },
 
@@ -266,9 +309,14 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
   },
 
   verifyBiometricAndUnlock: async () => {
-    const { biometricCredentialId, lockoutUntil } = get()
+    const { biometricCredentialId, lockoutUntil, lockoutMonoUntil } = get()
     const now = Date.now()
-    if (!biometricCredentialId || (lockoutUntil && now < lockoutUntil)) {
+    const monoNow = getMonotonicMs()
+    if (
+      !biometricCredentialId ||
+      (lockoutUntil && now < lockoutUntil) ||
+      (lockoutMonoUntil && monoNow !== null && monoNow < lockoutMonoUntil)
+    ) {
       return false
     }
     const verified = await verifyBiometricUnlock(biometricCredentialId)
@@ -277,6 +325,8 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
         isLocked: false,
         failedAttempts: 0,
         lockoutUntil: null,
+        lockoutMonoUntil: null,
+        lastHiddenMonoAt: null,
       })
       await Promise.all([
         db.kv.delete(LOCKOUT_STATE_KEY),
@@ -286,134 +336,163 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
     return verified
   },
 
-  updateAutoLockMinutes: async (newMinutes: number, currentPinForVerification?: string) => {
-    const { autoLockMinutes } = get()
-    const entry = await db.kv.get(PIN_CONFIG_KEY)
-    if (!entry?.value) {
-      return { success: false, error: 'no_pin_set' }
-    }
-
-    const config = entry.value as StoredPinConfig
-
-    // If increasing duration or setting to -1 (less secure), require verification
-    const isIncreasing =
-      (newMinutes === -1 && autoLockMinutes !== -1) ||
-      (newMinutes !== -1 && autoLockMinutes !== -1 && newMinutes > autoLockMinutes)
-
-    if (isIncreasing) {
-      if (!currentPinForVerification) {
-        return { success: false, error: 'pin_required' }
+  updateAutoLockMinutes: (newMinutes: number, currentPinForVerification?: string) =>
+    withPinMutex(async () => {
+      const { autoLockMinutes } = get()
+      const entry = await db.kv.get(PIN_CONFIG_KEY)
+      if (!entry?.value) {
+        return { success: false, error: 'no_pin_set' }
       }
-      // PIN guesses made here count towards the same lockout as the lock screen.
-      const { lockoutUntil } = get()
-      if (lockoutUntil && Date.now() < lockoutUntil) {
-        return { success: false, error: 'locked_out' }
-      }
-      const { isValid } = await verifyPinWithConfig(currentPinForVerification, config)
-      if (!isValid) {
-        await recordFailedAttempt(get, set)
-        return { success: false, error: 'invalid_pin' }
-      }
-    }
 
-    const updatedConfig: StoredPinConfig = {
-      ...config,
-      autoLockMinutes: newMinutes,
-    }
-
-    await db.kv.put({ key: PIN_CONFIG_KEY, value: updatedConfig })
-    set({ autoLockMinutes: newMinutes })
-    return { success: true }
-  },
-
-  removePin: async (currentPinForVerification?: string) => {
-    const entry = await db.kv.get(PIN_CONFIG_KEY)
-    if (entry?.value) {
-      // Removing the lock always requires the current PIN.
-      if (!currentPinForVerification) {
-        return { success: false, error: 'pin_required' }
-      }
-      const { lockoutUntil } = get()
-      if (lockoutUntil && Date.now() < lockoutUntil) {
-        return { success: false, error: 'locked_out' }
-      }
       const config = entry.value as StoredPinConfig
-      const { isValid } = await verifyPinWithConfig(currentPinForVerification, config)
-      if (!isValid) {
-        await recordFailedAttempt(get, set)
-        return { success: false, error: 'invalid_pin' }
+
+      // If increasing duration or setting to -1 (less secure), require verification
+      const isIncreasing =
+        (newMinutes === -1 && autoLockMinutes !== -1) ||
+        (newMinutes !== -1 && autoLockMinutes !== -1 && newMinutes > autoLockMinutes)
+
+      if (isIncreasing) {
+        if (!currentPinForVerification) {
+          return { success: false, error: 'pin_required' }
+        }
+        const { lockoutUntil, lockoutMonoUntil } = get()
+        const monoNow = getMonotonicMs()
+        if (
+          (lockoutUntil && Date.now() < lockoutUntil) ||
+          (lockoutMonoUntil && monoNow !== null && monoNow < lockoutMonoUntil)
+        ) {
+          return { success: false, error: 'locked_out' }
+        }
+        const { isValid } = await verifyPinWithConfig(currentPinForVerification, config)
+        if (!isValid) {
+          await recordFailedAttempt(get, set)
+          return { success: false, error: 'invalid_pin' }
+        }
       }
-    }
 
-    await Promise.all([
-      db.kv.delete(PIN_CONFIG_KEY),
-      db.kv.delete(LOCKOUT_STATE_KEY),
-      db.kv.delete(LAST_HIDDEN_KEY),
-      db.kv.delete(BIOMETRIC_CREDENTIAL_KEY),
-    ])
+      const updatedConfig: StoredPinConfig = {
+        ...config,
+        autoLockMinutes: newMinutes,
+      }
 
-    set({
-      hasPin: false,
-      hasBiometric: false,
-      biometricCredentialId: null,
-      isLocked: false,
-      autoLockMinutes: 5,
-      failedAttempts: 0,
-      lockoutUntil: null,
-    })
-
-    return { success: true }
-  },
-
-  verifyAndUnlock: async (pin: string) => {
-    const { lockoutUntil } = get()
-    const now = Date.now()
-
-    if (lockoutUntil && now < lockoutUntil) {
-      const remaining = Math.ceil((lockoutUntil - now) / 1000)
-      return { success: false, lockoutSeconds: remaining }
-    }
-
-    const entry = await db.kv.get(PIN_CONFIG_KEY)
-    if (!entry?.value) {
-      set({ isLocked: false })
+      await db.kv.put({ key: PIN_CONFIG_KEY, value: updatedConfig })
+      set({ autoLockMinutes: newMinutes })
       return { success: true }
-    }
+    }),
 
-    const config = entry.value as StoredPinConfig
-    const { isValid, needsMigration } = await verifyPinWithConfig(pin, config)
+  removePin: (currentPinForVerification?: string) =>
+    withPinMutex(async () => {
+      const entry = await db.kv.get(PIN_CONFIG_KEY)
+      if (entry?.value) {
+        if (!currentPinForVerification) {
+          return { success: false, error: 'pin_required' }
+        }
+        const { lockoutUntil, lockoutMonoUntil } = get()
+        const monoNow = getMonotonicMs()
+        if (
+          (lockoutUntil && Date.now() < lockoutUntil) ||
+          (lockoutMonoUntil && monoNow !== null && monoNow < lockoutMonoUntil)
+        ) {
+          return { success: false, error: 'locked_out' }
+        }
+        const config = entry.value as StoredPinConfig
+        const { isValid } = await verifyPinWithConfig(currentPinForVerification, config)
+        if (!isValid) {
+          await recordFailedAttempt(get, set)
+          return { success: false, error: 'invalid_pin' }
+        }
+      }
 
-    if (isValid) {
-      set({
-        isLocked: false,
-        failedAttempts: 0,
-        lockoutUntil: null,
-      })
       await Promise.all([
+        db.kv.delete(PIN_CONFIG_KEY),
         db.kv.delete(LOCKOUT_STATE_KEY),
         db.kv.delete(LAST_HIDDEN_KEY),
+        db.kv.delete(BIOMETRIC_CREDENTIAL_KEY),
       ])
 
-      // Upgrade legacy v1 hash to PBKDF2 v2 seamlessly if needed
-      if (needsMigration) {
-        const newSalt = generateSalt()
-        const newHash = await hashPin(pin, newSalt, PBKDF2_ITERATIONS)
-        const upgradedConfig: StoredPinV2 = {
-          v: 2,
-          iterations: PBKDF2_ITERATIONS,
-          salt: newSalt,
-          hash: newHash,
-          autoLockMinutes: config.autoLockMinutes ?? 5,
-        }
-        await db.kv.put({ key: PIN_CONFIG_KEY, value: upgradedConfig })
-      }
+      set({
+        hasPin: false,
+        pinLength: null,
+        hasBiometric: false,
+        biometricCredentialId: null,
+        isLocked: false,
+        autoLockMinutes: 5,
+        failedAttempts: 0,
+        lockoutUntil: null,
+        lockoutMonoUntil: null,
+      })
 
       return { success: true }
-    } else {
-      const lockoutDuration = await recordFailedAttempt(get, set, now)
-      return { success: false, lockoutSeconds: lockoutDuration }
-    }
-  },
+    }),
+
+  verifyAndUnlock: (pin: string) =>
+    withPinMutex(async () => {
+      const { lockoutUntil, lockoutMonoUntil } = get()
+      const now = Date.now()
+      const monoNow = getMonotonicMs()
+
+      const monoRemaining =
+        lockoutMonoUntil && monoNow !== null && monoNow < lockoutMonoUntil
+          ? Math.ceil((lockoutMonoUntil - monoNow) / 1000)
+          : 0
+      const wallRemaining =
+        lockoutUntil && now < lockoutUntil ? Math.ceil((lockoutUntil - now) / 1000) : 0
+      const activeRemaining = Math.max(wallRemaining, monoRemaining)
+
+      if (activeRemaining > 0) {
+        return { success: false, lockoutSeconds: activeRemaining }
+      }
+
+      const entry = await db.kv.get(PIN_CONFIG_KEY)
+      if (!entry?.value) {
+        set({ isLocked: false })
+        return { success: true }
+      }
+
+      const config = entry.value as StoredPinConfig
+      const { isValid, needsMigration } = await verifyPinWithConfig(pin, config)
+
+      if (isValid) {
+        set({
+          isLocked: false,
+          pinLength: pin.length,
+          failedAttempts: 0,
+          lockoutUntil: null,
+          lockoutMonoUntil: null,
+          lastHiddenMonoAt: null,
+        })
+        await Promise.all([
+          db.kv.delete(LOCKOUT_STATE_KEY),
+          db.kv.delete(LAST_HIDDEN_KEY),
+        ])
+
+        // Upgrade legacy v1 hash or backfill pinLength metadata seamlessly on successful unlock
+        if (needsMigration || config.pinLength !== pin.length) {
+          const newSalt = needsMigration ? generateSalt() : config.salt
+          const newHash = needsMigration
+            ? await hashPin(pin, newSalt, PBKDF2_ITERATIONS)
+            : config.hash
+          const upgradedConfig: StoredPinV2 = {
+            v: 2,
+            iterations: needsMigration
+              ? PBKDF2_ITERATIONS
+              : config.v === 2
+                ? config.iterations
+                : PBKDF2_ITERATIONS,
+            salt: newSalt,
+            hash: newHash,
+            pinLength: pin.length,
+            autoLockMinutes: config.autoLockMinutes ?? 5,
+          }
+          await db.kv.put({ key: PIN_CONFIG_KEY, value: upgradedConfig })
+        }
+
+        return { success: true }
+      } else {
+        const lockoutDuration = await recordFailedAttempt(get, set, now, monoNow)
+        return { success: false, lockoutSeconds: lockoutDuration }
+      }
+    }),
 
   lock: () => set({ isLocked: true }),
 }))

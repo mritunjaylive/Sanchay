@@ -126,6 +126,10 @@ async function handleEncryptText(
   })
 }
 
+const MIN_DECRYPT_ITERATIONS = 10_000
+const MAX_DECRYPT_ITERATIONS = 2_000_000
+const DEFAULT_BACKUP_ITERATIONS = 600_000
+
 async function handleDecryptText(packedJson: string, passphrase: string): Promise<string> {
   const parsed = JSON.parse(packedJson) as {
     v?: number
@@ -140,9 +144,21 @@ async function handleDecryptText(packedJson: string, passphrase: string): Promis
   const salt = base64ToBytes(parsed.salt)
   const iv = base64ToBytes(parsed.iv)
   const ct = base64ToBytes(parsed.ct)
-  const iterations = typeof parsed.iterations === 'number' && parsed.iterations >= 10_000
-    ? parsed.iterations
-    : 150_000
+
+  let iterations = DEFAULT_BACKUP_ITERATIONS
+  if (parsed.iterations !== undefined && parsed.iterations !== null) {
+    if (
+      typeof parsed.iterations !== 'number' ||
+      !Number.isInteger(parsed.iterations) ||
+      parsed.iterations < MIN_DECRYPT_ITERATIONS
+    ) {
+      throw new Error('Encrypted backup iteration count is invalid or too low')
+    }
+    if (parsed.iterations > MAX_DECRYPT_ITERATIONS) {
+      throw new Error('Encrypted backup iteration count exceeds safe limit')
+    }
+    iterations = parsed.iterations
+  }
 
   const key = await deriveAesGcmKey(passphrase, salt, iterations, ['decrypt'])
   const plainBuf = await crypto.subtle.decrypt(

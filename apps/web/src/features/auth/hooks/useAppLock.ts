@@ -20,6 +20,7 @@ export function useAppLock() {
   return {
     isReady: store.isReady,
     hasPin: store.hasPin,
+    pinLength: store.pinLength,
     hasBiometric: store.hasBiometric,
     isLocked: store.isLocked,
     isAppHidden: store.isAppHidden,
