@@ -425,19 +425,25 @@ export function useTransactionList() {
     }
   }, [isSelectMode, hasActiveFilters, groupedByDay.length])
 
+  const fontScale = useSettingsStore((s) => s.fontScale)
+
   const rowVirtualizer = useVirtualizer({
     count: flatItems.length,
     getScrollElement: () =>
       typeof document !== 'undefined' ? document.getElementById('main-content') : null,
     estimateSize: (index) => {
       const item = flatItems[index]
-      if (!item) return 68
-      return item.kind === 'header' ? (item.isFirstGroup ? 38 : 54) : 68
+      if (!item) return 76
+      return item.kind === 'header' ? (item.isFirstGroup ? 44 : 58) : 76
     },
     overscan: 10,
     scrollMargin,
     initialRect: { width: 390, height: 800 },
   })
+
+  useLayoutEffect(() => {
+    rowVirtualizer.measure()
+  }, [fontScale, rowVirtualizer])
 
   const virtualRows = rowVirtualizer.getVirtualItems()
   const activeStickyGroup = useMemo(() => {

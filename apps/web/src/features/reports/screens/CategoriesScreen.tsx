@@ -315,7 +315,7 @@ export default function CategoriesScreen() {
 
                   {/* Donut Center Label */}
                   <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center px-4">
-                    <span className="text-[10px] uppercase font-bold text-text-muted tracking-wider">
+                    <span className="text-xs uppercase font-bold text-text-muted tracking-wider">
                       {breakdown.length} Categories
                     </span>
                     <span className="text-base font-black text-text mt-0.5 truncate max-w-[120px]">
@@ -343,7 +343,7 @@ export default function CategoriesScreen() {
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
                           <span
-                            className="inline-flex min-w-[40px] items-center justify-center rounded-md px-1.5 py-0.5 text-[11px] font-bold text-white tabular-nums shrink-0"
+                            className="inline-flex min-w-[40px] items-center justify-center rounded-md px-1.5 py-0.5 text-xs font-bold text-white tabular-nums shrink-0"
                             style={{ backgroundColor: color }}
                           >
                             {item.percentage}%
@@ -392,7 +392,7 @@ export default function CategoriesScreen() {
           ) : (
             <Card className="p-0 rounded-2xl overflow-hidden">
               <table className="w-full text-xs text-left">
-                <thead className="bg-surface-overlay text-text-muted uppercase text-[10px] tracking-wider border-b border-border/50">
+                <thead className="bg-surface-overlay text-text-muted uppercase text-xs tracking-wider border-b border-border/50">
                   <tr>
                     <th className="p-3.5">Category</th>
                     <th className="p-3.5">Transactions</th>

@@ -395,7 +395,7 @@ export default function LoansScreen() {
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Button
                       variant="outline"
                       size="sm"
@@ -435,7 +435,7 @@ export default function LoansScreen() {
                     tone="primary"
                     size="md"
                   />
-                  <div className="flex justify-between text-[11px] text-text-muted">
+                  <div className="flex flex-wrap justify-between gap-2 text-xs text-text-muted">
                     <span>Paid: {formatMoney(payoff.paidPrincipal, selectedAccount.currency, locale)}</span>
                     <span>Remaining: {formatMoney(currentBalanceMinor, selectedAccount.currency, locale)}</span>
                   </div>
@@ -478,7 +478,7 @@ export default function LoansScreen() {
                 <div className="overflow-x-auto no-scrollbar -mx-5 px-5">
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="border-b border-border/60 text-text-muted uppercase text-[10px] tracking-wider">
+                      <tr className="border-b border-border/60 text-text-muted uppercase text-xs tracking-wider">
                         <th className="py-2.5 pr-3">#</th>
                         <th className="py-2.5 px-3">Date</th>
                         <th className="py-2.5 px-3">EMI</th>
@@ -511,7 +511,7 @@ export default function LoansScreen() {
                 </div>
 
                 {schedule.length > 12 && (
-                  <p className="text-center text-[11px] text-text-muted pt-1">
+                  <p className="text-center text-xs text-text-muted pt-1">
                     Showing first 12 of {schedule.length} installments
                   </p>
                 )}

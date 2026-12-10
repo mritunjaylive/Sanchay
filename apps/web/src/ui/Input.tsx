@@ -19,7 +19,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
     return (
       <div className="w-full min-w-0 flex flex-col gap-1.5">
         {label && (
-          <label htmlFor={inputId} className="text-sm font-medium text-text select-none">
+          <label htmlFor={inputId} className="text-sm font-semibold text-text select-none">
             {label}
           </label>
         )}
@@ -35,7 +35,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             aria-invalid={!!error}
             aria-describedby={error ? errorId : helperText ? helperId : undefined}
             className={cn(
-              'w-full min-h-[44px] px-3 py-2 text-sm bg-surface-elevated text-text border border-border rounded-lg placeholder:text-text-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:border-primary disabled:opacity-50 disabled:bg-surface-overlay',
+              'w-full min-h-[48px] px-3.5 py-2.5 text-base sm:text-sm bg-surface-elevated text-text border border-border rounded-xl placeholder:text-text-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:border-primary disabled:opacity-50 disabled:bg-surface-overlay',
               leftIcon && 'pl-10',
               rightIcon && 'pr-10',
               error && 'border-danger focus-visible:ring-danger focus-visible:border-danger',

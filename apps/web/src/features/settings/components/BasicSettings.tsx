@@ -6,6 +6,7 @@ import { Avatar, Badge, Button, Card, Input, SegmentedControl, Select } from '..
 import {
   DEFAULT_CUSTOM_ACCENT,
   type Accent,
+  type FontScale,
   type StartScreen,
 } from '../stores/settingsStore'
 
@@ -30,6 +31,8 @@ export interface BasicSettingsProps {
   setAccent: (accent: Accent) => void
   customAccentColor: string
   setCustomAccentColor: (hex: string) => void
+  fontScale: FontScale
+  setFontScale: (scale: FontScale) => void
   currentLang: 'en' | 'hi'
   onLanguageChange: (lang: string) => void
   baseCurrency: string
@@ -56,6 +59,8 @@ export function BasicSettings({
   setAccent,
   customAccentColor,
   setCustomAccentColor,
+  fontScale,
+  setFontScale,
   currentLang,
   onLanguageChange,
   baseCurrency,
@@ -81,9 +86,10 @@ export function BasicSettings({
 
   const showProfile = matchesQuery(q, 'profile name avatar account email edit')
   const showTheme = matchesQuery(q, 'theme appearance dark light system mode color accent brand')
+  const showTextSize = matchesQuery(q, 'text size font scale readability zoom')
   const showLocale = matchesQuery(q, 'language hindi english currency inr usd eur gbp start screen daily home calendar')
 
-  if (!showProfile && !showTheme && !showLocale) {
+  if (!showProfile && !showTheme && !showTextSize && !showLocale) {
     return null
   }
 
@@ -122,10 +128,10 @@ export function BasicSettings({
                 {email || t('auth.offlineMode', 'Offline Account')}
               </p>
               <div className="mt-2 flex items-center gap-1.5 flex-wrap">
-                <Badge variant="neutral" size="sm" className="font-mono text-[10px]">
+                <Badge variant="neutral" size="sm" className="font-mono text-xs">
                   {profileCurrency || baseCurrency}
                 </Badge>
-                <Badge variant="neutral" size="sm" className="text-[10px]">
+                <Badge variant="neutral" size="sm" className="text-xs">
                   {currentLang === 'hi' ? 'हिन्दी (Hindi)' : 'English'}
                 </Badge>
               </div>
@@ -134,7 +140,7 @@ export function BasicSettings({
         </Card>
       )}
 
-      {(showTheme || showLocale) && (
+      {(showTheme || showTextSize || showLocale) && (
         <Card className="p-5 sm:p-6 space-y-5">
           <div className="flex items-center gap-2 pb-3 border-b border-border/60">
             <Palette size={17} className="text-primary" />
@@ -142,7 +148,7 @@ export function BasicSettings({
               <h2 className="text-sm sm:text-base font-bold text-text">
                 {t('settings.basicSection', 'Basic Preferences')}
               </h2>
-              <p className="text-[11px] text-text-muted">
+              <p className="text-xs text-text-muted">
                 {t('settings.basicDesc', 'Everyday appearance, currency, launch screen, and quick lock controls')}
               </p>
             </div>
@@ -173,11 +179,11 @@ export function BasicSettings({
                     <span className="text-xs font-semibold text-text uppercase tracking-wider block">
                       {t('settings.brandAccent', 'Brand Accent Color')}
                     </span>
-                    <span className="text-[11px] text-text-muted">
+                    <span className="text-xs text-text-muted">
                       {t('settings.brandAccentHint', 'Used as the single active highlight across light & dark surfaces.')}
                     </span>
                   </div>
-                  <span className="text-[11px] font-mono text-text-muted uppercase">
+                  <span className="text-xs font-mono text-text-muted uppercase">
                     {accent === 'custom' ? customAccentColor : accent || 'teal'}
                   </span>
                 </div>
@@ -231,7 +237,7 @@ export function BasicSettings({
                       <span className="text-xs font-semibold text-text block">
                         {t('settings.customAccentColor', 'Manual Custom Color')}
                       </span>
-                      <span className="text-[11px] text-text-muted">
+                      <span className="text-xs text-text-muted">
                         {t('settings.customAccentDesc', 'Choose any hex color for your personal accent')}
                       </span>
                     </div>
@@ -259,6 +265,41 @@ export function BasicSettings({
                 </div>
               </div>
             </>
+          )}
+
+          {showTextSize && (
+            <div className="space-y-2.5 pt-4 border-t border-border/60">
+              <div>
+                <label className="text-xs font-semibold text-text uppercase tracking-wider block">
+                  {t('settings.textSize', 'Text Size')}
+                </label>
+                <p className="text-xs text-text-muted mt-0.5">
+                  {t('settings.textSizeHint', 'Scales typography, buttons, and spacing across all screens')}
+                </p>
+              </div>
+              <SegmentedControl
+                value={fontScale}
+                onChange={(v) => setFontScale(v as FontScale)}
+                options={[
+                  { value: 'normal', label: t('settings.textSizeNormal', 'Normal') },
+                  { value: 'large', label: t('settings.textSizeLarge', 'Large') },
+                  { value: 'xlarge', label: t('settings.textSizeXlarge', 'Extra Large') },
+                ]}
+                size="md"
+                className="w-full max-w-md"
+              />
+              <div
+                data-testid="font-scale-preview"
+                className="rounded-xl border border-border bg-surface px-3.5 py-2.5 flex items-center justify-between gap-3"
+              >
+                <span className="text-sm font-medium text-text truncate">
+                  {t('settings.textSizePreview', 'Sample grocery expense')}
+                </span>
+                <span className="text-sm font-bold text-text tabular-nums shrink-0">
+                  {t('settings.textSizePreviewAmount', '−₹240.00')}
+                </span>
+              </div>
+            </div>
           )}
 
           {showLocale && (
@@ -302,7 +343,7 @@ export function BasicSettings({
                     { value: 'calendar', label: t('settings.startCalendar', 'Calendar') },
                   ]}
                 />
-                <p className="text-[11px] text-text-muted mt-1">
+                <p className="text-xs text-text-muted mt-1">
                   {t('settings.startScreenHelper', 'Screen shown first when you open Sanchay')}
                 </p>
               </div>

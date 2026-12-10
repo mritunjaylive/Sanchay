@@ -353,17 +353,17 @@ export default function BillsScreen() {
                             size="md"
                           />
                           <div className="min-w-0">
-                            <h4 className="font-bold text-sm text-text truncate">{rule.title}</h4>
+                            <h4 className="font-bold text-[15px] text-text truncate">{rule.title}</h4>
                             <p className="text-xs text-danger font-semibold mt-0.5">
                               Due {formatDayLabel(occurrenceDate, locale)} • Overdue
                             </p>
-                            <span className="text-[11px] text-text-muted">
+                            <span className="text-xs text-text-muted">
                               {account?.name}
                             </span>
                           </div>
                         </div>
 
-                        <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0 pt-2 sm:pt-0 border-t sm:border-none border-border/40">
+                        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3 shrink-0 pt-2.5 sm:pt-0 border-t sm:border-none border-border/40">
                           <Amount
                             minor={amountMinor}
                             currency={account?.currency ?? baseCurrency}
@@ -422,14 +422,14 @@ export default function BillsScreen() {
                             size="md"
                           />
                           <div className="min-w-0">
-                            <h4 className="font-bold text-sm text-text truncate">{rule.title}</h4>
+                            <h4 className="font-bold text-[15px] text-text truncate">{rule.title}</h4>
                             <p className="text-xs text-text-muted mt-0.5">
                               Due {formatDayLabel(occurrenceDate, locale)} • {account?.name}
                             </p>
                           </div>
                         </div>
 
-                        <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0 pt-2 sm:pt-0 border-t sm:border-none border-border/40">
+                        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3 shrink-0 pt-2.5 sm:pt-0 border-t sm:border-none border-border/40">
                           <Amount
                             minor={amountMinor}
                             currency={account?.currency ?? baseCurrency}
@@ -484,7 +484,7 @@ export default function BillsScreen() {
               return (
                 <Card
                   key={rule.id}
-                  className="p-4 rounded-2xl flex items-center justify-between gap-4"
+                  className="p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <CategoryIcon
@@ -493,20 +493,20 @@ export default function BillsScreen() {
                       size="md"
                     />
                     <div className="min-w-0">
-                      <h4 className="font-bold text-sm text-text truncate">{rule.title}</h4>
+                      <h4 className="font-bold text-[15px] text-text truncate">{rule.title}</h4>
                       <p className="text-xs text-text-muted mt-0.5">
                         {rule.freq.toUpperCase()} • {account?.name} • Mode: {rule.mode}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3 shrink-0">
+                  <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 pt-2 sm:pt-0 border-t sm:border-none border-border/40">
                     <Amount
                       minor={rule.amountMinor}
                       currency={account?.currency ?? baseCurrency}
                       tone="neutral"
                       showSign={false}
-                      className="text-sm font-bold text-text"
+                      className="text-[15px] font-bold text-text"
                     />
 
                     <Button

@@ -101,31 +101,33 @@ Deno.serve(async (req) => {
   const userId = user.id
 
   try {
-    // 1. Delete user files from 'receipts' storage bucket
-    try {
-      const PAGE = 100
-      for (let guard = 0; guard < 1000; guard++) {
-        const { data: files, error: listError } = await adminClient.storage
-          .from('receipts')
-          .list(userId, { limit: PAGE })
-        if (listError) throw listError
-        if (!files || files.length === 0) break
+    // Order matters: every step below is idempotent, so if one fails the caller can simply retry.
+    //   1. wipe database rows atomically (single Postgres transaction)
+    //   2. delete the user's receipt files; a failure here ABORTS (it used to be swallowed, which
+    //      left files behind forever once the auth user was gone and nothing could retry)
+    //   3. delete the auth user last, only once nothing else of theirs is left
 
-        const filePaths = files.map((f) => `${userId}/${f.name}`)
-        const { error: removeError } = await adminClient.storage.from('receipts').remove(filePaths)
-        if (removeError) throw removeError
-        if (files.length < PAGE) break
-      }
-    } catch (storageErr) {
-      console.warn('Storage cleanup warning:', storageErr)
-    }
-
-    // 2. Delete all user rows atomically inside a single Postgres transaction
+    // 1. Delete all user rows atomically inside a single Postgres transaction
     const { error: rpcError } = await adminClient.rpc('delete_user_data', {
       p_user_id: userId,
     })
     if (rpcError) {
       throw new Error(`Atomic account wipe failed: ${rpcError.message}`)
+    }
+
+    // 2. Delete user files from 'receipts' storage bucket
+    const PAGE = 100
+    for (let guard = 0; guard < 1000; guard++) {
+      const { data: files, error: listError } = await adminClient.storage
+        .from('receipts')
+        .list(userId, { limit: PAGE })
+      if (listError) throw new Error(`Receipt cleanup failed: ${listError.message}`)
+      if (!files || files.length === 0) break
+
+      const filePaths = files.map((f) => `${userId}/${f.name}`)
+      const { error: removeError } = await adminClient.storage.from('receipts').remove(filePaths)
+      if (removeError) throw new Error(`Receipt cleanup failed: ${removeError.message}`)
+      if (files.length < PAGE) break
     }
 
     // 3. Delete the auth user

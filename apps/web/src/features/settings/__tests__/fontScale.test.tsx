@@ -1,0 +1,122 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { render, screen, fireEvent, act } from '@testing-library/react'
+
+vi.mock('../../../pwa/register', () => ({
+  registerSW: () => {},
+  applyUpdate: async () => {},
+  registerPeriodicSync: async () => {},
+  initPWA: () => {},
+  applyServiceWorkerUpdate: async () => {},
+}))
+
+import '../../../i18n/i18n'
+import { useSettingsStore } from '../stores/settingsStore'
+import { ThemeProvider, FONT_SCALE_PERCENT } from '../../../app/ThemeProvider'
+import { BasicSettings } from '../components/BasicSettings'
+
+describe('Global fontScale setting & ThemeProvider root scaling', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    useSettingsStore.setState({ fontScale: 'normal' })
+    document.documentElement.style.fontSize = ''
+
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      configurable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    })
+  })
+
+  afterEach(() => {
+    document.documentElement.style.fontSize = ''
+  })
+
+  it('defaults to normal and persists fontScale changes to localStorage', () => {
+    expect(useSettingsStore.getState().fontScale).toBe('normal')
+
+    useSettingsStore.getState().setFontScale('large')
+    expect(useSettingsStore.getState().fontScale).toBe('large')
+
+    const stored = JSON.parse(localStorage.getItem('sanchay-settings') || '{}') as {
+      state?: { fontScale?: string }
+    }
+    expect(stored.state?.fontScale).toBe('large')
+
+    useSettingsStore.getState().setFontScale('xlarge')
+    const storedAfter = JSON.parse(localStorage.getItem('sanchay-settings') || '{}') as {
+      state?: { fontScale?: string }
+    }
+    expect(storedAfter.state?.fontScale).toBe('xlarge')
+  })
+
+  it('applies 100%, 112.5%, and 125% root fontSize on documentElement via ThemeProvider', () => {
+    const { rerender } = render(
+      <ThemeProvider>
+        <div>content</div>
+      </ThemeProvider>,
+    )
+
+    expect(document.documentElement.style.fontSize).toBe(FONT_SCALE_PERCENT.normal)
+    expect(document.documentElement.style.fontSize).toBe('100%')
+
+    act(() => {
+      useSettingsStore.getState().setFontScale('large')
+    })
+    rerender(
+      <ThemeProvider>
+        <div>content</div>
+      </ThemeProvider>,
+    )
+    expect(document.documentElement.style.fontSize).toBe('112.5%')
+
+    act(() => {
+      useSettingsStore.getState().setFontScale('xlarge')
+    })
+    rerender(
+      <ThemeProvider>
+        <div>content</div>
+      </ThemeProvider>,
+    )
+    expect(document.documentElement.style.fontSize).toBe('125%')
+  })
+
+  it('renders Text Size selector with live preview in BasicSettings and filters by search query', () => {
+    const setFontScale = vi.fn()
+    render(
+      <BasicSettings
+        displayName="Mritunjay"
+        avatarUrl={null}
+        onOpenEditProfile={vi.fn()}
+        theme="system"
+        setTheme={vi.fn()}
+        accent="teal"
+        setAccent={vi.fn()}
+        customAccentColor="#0F766E"
+        setCustomAccentColor={vi.fn()}
+        fontScale="normal"
+        setFontScale={setFontScale}
+        currentLang="en"
+        onLanguageChange={vi.fn()}
+        baseCurrency="INR"
+        onRequestCurrencyChange={vi.fn()}
+        startScreen="daily"
+        setStartScreen={vi.fn()}
+        query="font scale"
+      />,
+    )
+
+    expect(screen.getByTestId('font-scale-preview')).toBeInTheDocument()
+    const xlargeTab = screen.getByRole('tab', { name: 'Extra Large' })
+    fireEvent.click(xlargeTab)
+    expect(setFontScale).toHaveBeenCalledWith('xlarge')
+  })
+})

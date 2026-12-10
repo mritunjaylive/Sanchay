@@ -238,7 +238,7 @@ export default function PeopleScreen() {
       {/* Aggregate KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card className="p-4 space-y-1">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+          <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
             {t('people.owedToYou', 'Owed to You')}
           </span>
           {hideBalances ? (
@@ -255,7 +255,7 @@ export default function PeopleScreen() {
           )}
         </Card>
         <Card className="p-4 space-y-1">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+          <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
             {t('people.youOwe', 'You Owe')}
           </span>
           {hideBalances ? (
@@ -272,7 +272,7 @@ export default function PeopleScreen() {
           )}
         </Card>
         <Card className="p-4 space-y-1">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+          <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
             {t('people.netBalance', 'Net IOU Balance')}
           </span>
           {hideBalances ? (
@@ -334,14 +334,14 @@ export default function PeopleScreen() {
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-bold text-sm text-text truncate">
+                        <span className="font-bold text-[15px] text-text truncate">
                           {item.person.name}
                         </span>
                         <Badge variant={statusVariant} size="sm">
                           {statusLabel}
                         </Badge>
                       </div>
-                      <div className="flex items-center gap-3 text-[11px] text-text-muted mt-0.5 flex-wrap">
+                      <div className="flex items-center gap-3 text-xs text-text-muted mt-0.5 flex-wrap">
                         <span>
                           {item.txCount} {t('people.entries', 'entries')}
                         </span>

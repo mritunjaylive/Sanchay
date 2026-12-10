@@ -221,7 +221,7 @@ export default function GoalsScreen() {
                     )}
 
                     {linkedAccount && (
-                      <p className="text-[11px] text-primary font-semibold mt-0.5">
+                      <p className="text-xs text-primary font-semibold mt-0.5">
                         Linked: {linkedAccount.name}
                       </p>
                     )}
@@ -275,17 +275,17 @@ export default function GoalsScreen() {
                 </div>
 
                 {/* Bottom: Monthly Hint & Add Contribution Action */}
-                <div className="pt-3 border-t border-border/40 flex items-center justify-between gap-2 text-xs">
-                  <div>
+                <div className="pt-3 border-t border-border/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+                  <div className="min-w-0">
                     {!isDone && sinkingPlan.requiredMonthlySavingMinor ? (
                       <div className="space-y-0.5">
-                        <span className="text-text-muted text-[11px] block">
+                        <span className="text-text-muted text-xs block">
                           {t('goals.sinkingFundMonthly', 'Sinking fund')}:{' '}
                           <Amount
                             minor={sinkingPlan.requiredMonthlySavingMinor}
                             currency={goal.currency}
                             showSign={false}
-                            className="font-bold inline text-[11px] text-text"
+                            className="font-bold inline text-xs text-text"
                           />
                           /mo
                           {sinkingPlan.requiredWeeklySavingMinor ? (
@@ -296,14 +296,14 @@ export default function GoalsScreen() {
                                 minor={sinkingPlan.requiredWeeklySavingMinor}
                                 currency={goal.currency}
                                 showSign={false}
-                                className="font-semibold inline text-[11px] text-text-muted"
+                                className="font-semibold inline text-xs text-text-muted"
                               />
                               /wk
                             </>
                           ) : null}
                         </span>
                         {sinkingPlan.monthsRemaining !== null && (
-                          <span className="text-[10px] text-text-muted block">
+                          <span className="text-xs text-text-muted block">
                             {sinkingPlan.status === 'overdue'
                               ? t('goals.targetOverdue', 'Target date passed')
                               : t('goals.monthsLeft', {
@@ -314,7 +314,7 @@ export default function GoalsScreen() {
                         )}
                       </div>
                     ) : (
-                      <span className="text-text-muted text-[11px]">
+                      <span className="text-text-muted text-xs">
                         {isDone ? 'Goal reached!' : `${formatMoney(progress.remainingMinor, goal.currency, locale)} left`}
                       </span>
                     )}
@@ -334,7 +334,7 @@ export default function GoalsScreen() {
                         }
                         setIsContributionOpen(true)
                       }}
-                      className="text-xs font-semibold h-8"
+                      className="text-xs font-semibold min-h-[36px] self-start sm:self-auto shrink-0"
                     >
                       + Add Funds
                     </Button>

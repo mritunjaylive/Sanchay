@@ -46,17 +46,21 @@ values (
 ) on conflict (id) do nothing;
 
 -- ── 3. Whitelist enforcement tests ──────────────────────────────────────────
--- 1. Whitelist enforcement: pushing to non-whitelisted fx_rates raises exception
-select throws_ok(
+-- 1. Whitelist enforcement: sync_push reports a non-whitelisted table as rejected (it does not raise)
+create temp table _fx as
+select public.sync_push(jsonb_build_array(
+  jsonb_build_object(
+    'table', 'fx_rates',
+    'row', jsonb_build_object('id', gen_random_uuid(), 'rate_per_usd', 1.0)
+  )
+)) as res;
+
+select results_eq(
   $$
-    select public.sync_push(jsonb_build_array(
-      jsonb_build_object(
-        'table', 'fx_rates',
-        'row', jsonb_build_object('id', gen_random_uuid(), 'rate_per_usd', 1.0)
-      )
-    ))
+    select jsonb_array_length(res->'accepted'), jsonb_array_length(res->'rejected'), res->'rejected'->0->>'error'
+    from _fx
   $$,
-  'Table not allowed for sync: fx_rates',
+  $$ values (0, 1, 'Table not allowed for sync: fx_rates') $$,
   '1. sync_push rejects non-whitelisted fx_rates table'
 );
 
@@ -152,11 +156,12 @@ select results_eq(
   '4. sync_pull seeds 1,500 transactions in one burst, loops pages of 500 until has_more is false, and returns every row exactly once'
 );
 
--- 5. Guard test: overlap pull fetching many rows successfully without crashing
+-- 5. Guard test: an overlap pull that starts near the end of the data finishes in one page.
+--    (Cursor is derived from the data: server_seq values are global, so a fixed cursor is brittle.)
 select is(
   (
     select public.sync_pull(
-      p_cursor => 500,
+      p_cursor => (select max(server_seq) - 100 from public.transactions),
       p_tables => array['transactions'],
       p_page_size => 500,
       p_apply_overlap => true

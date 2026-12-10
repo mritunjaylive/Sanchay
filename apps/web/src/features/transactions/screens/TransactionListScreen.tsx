@@ -52,7 +52,7 @@ export default function TransactionListScreen() {
 
   return (
     <PullToRefresh onRefresh={list.handleRefresh}>
-      <Page width="wide" className="space-y-3 pt-0 sm:pt-0">
+      <Page width="wide" className="space-y-3 px-4 sm:px-5 lg:px-7 pt-0 sm:pt-0">
         {/* Sticky Daily Header */}
         <DailyHeader
           monthCursor={list.monthCursor}
@@ -146,7 +146,7 @@ export default function TransactionListScreen() {
                   onAction={() => list.navigate('/transactions/new?type=expense')}
                 />
               ) : (
-                <Card className="p-0 overflow-hidden divide-y divide-border/50">
+                <Card className="-mx-4 sm:mx-0 rounded-none sm:rounded-2xl border-x-0 sm:border-x p-0 overflow-hidden divide-y divide-border/50">
                   {list.monthlyRollups.map((m) => (
                     <button
                       key={m.ym}
@@ -155,15 +155,15 @@ export default function TransactionListScreen() {
                         list.applyMonthFilter(m.ym)
                         list.navigate('/transactions?view=daily')
                       }}
-                      className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-surface-overlay/70 transition-colors text-left"
+                      className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-surface-overlay/70 active:scale-[0.98] transition-all text-left"
                     >
                       <div>
-                        <span className="text-sm font-bold text-text block">{m.ym}</span>
-                        <span className="text-[11px] text-text-muted">
+                        <span className="text-[15px] font-bold text-text block">{m.ym}</span>
+                        <span className="text-xs text-text-muted">
                           {m.count} {t('transactions.records', 'records')}
                         </span>
                       </div>
-                      <div className="flex items-center gap-4 text-xs font-mono tabular-nums">
+                      <div className="flex items-center gap-3 text-xs sm:text-sm font-mono tabular-nums">
                         <span className="text-blue-500 font-semibold">
                           +{formatMoney(m.incomeMinor, list.baseCurrency, list.locale)}
                         </span>
@@ -266,32 +266,35 @@ export default function TransactionListScreen() {
                 className="py-16"
               />
             ) : (
-              <div ref={list.listContainerRef} className="relative">
+              <div
+                ref={list.listContainerRef}
+                className="relative -mx-4 sm:mx-0 rounded-none sm:rounded-2xl border-x-0 sm:border-x border-border/0"
+              >
                 {list.activeStickyGroup && (() => {
                   const parts = list.formatDayParts(list.activeStickyGroup.date)
                   return (
-                    <div className="sticky top-[8.25rem] z-10 px-3.5 py-2 mb-1 bg-surface-elevated/95 backdrop-blur-md border-b border-border flex items-center justify-between text-xs pointer-events-none">
-                      <div className="flex items-center gap-2">
-                        <span className="text-base font-extrabold text-text tabular-nums">
+                    <div className="sticky top-[11.5rem] sm:top-[12rem] z-10 px-4 py-2.5 mb-1 bg-surface-elevated/95 backdrop-blur-md border-b border-border flex items-center justify-between gap-2 pointer-events-none">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-sm font-bold text-text tabular-nums">
                           {parts.dayNum}
                         </span>
                         {parts.dayName && (
-                          <span className="px-1.5 py-0.5 rounded bg-surface-overlay text-[10px] font-semibold text-text-secondary">
+                          <span className="px-2 py-0.5 rounded-md bg-surface-overlay text-xs font-semibold text-text-secondary">
                             {parts.dayName}
                           </span>
                         )}
-                        <span className="text-[11px] font-medium text-text-muted tabular-nums">
+                        <span className="text-xs font-medium text-text-muted tabular-nums">
                           {parts.monthYear}
                         </span>
                       </div>
-                      <div className="flex items-center gap-3 font-semibold">
+                      <div className="flex items-center gap-3 text-xs font-semibold tabular-nums shrink-0">
                         {list.activeStickyGroup.dayIncomeMinor > 0 && (
                           <Amount
                             minor={list.activeStickyGroup.dayIncomeMinor}
                             currency={list.baseCurrency}
                             tone="income"
                             showSign={false}
-                            className="text-xs font-bold"
+                            className="text-xs font-semibold tabular-nums"
                           />
                         )}
                         {list.activeStickyGroup.dayExpenseMinor > 0 && (
@@ -300,7 +303,7 @@ export default function TransactionListScreen() {
                             currency={list.baseCurrency}
                             tone="expense"
                             showSign={false}
-                            className="text-xs font-bold"
+                            className="text-xs font-semibold tabular-nums"
                           />
                         )}
                       </div>
@@ -338,31 +341,31 @@ export default function TransactionListScreen() {
                             <div
                               className={
                                 item.isFirstGroup
-                                  ? 'flex items-center justify-between px-3.5 py-2 bg-surface-elevated border border-border rounded-t-xl text-xs'
-                                  : 'mt-2.5 flex items-center justify-between px-3.5 py-2 bg-surface-elevated border border-border rounded-t-xl text-xs'
+                                  ? 'flex items-center justify-between gap-2 px-4 py-2.5 bg-surface-elevated border-y sm:border border-border rounded-none sm:rounded-t-2xl'
+                                  : 'mt-3 flex items-center justify-between gap-2 px-4 py-2.5 bg-surface-elevated border-y sm:border border-border rounded-none sm:rounded-t-2xl'
                               }
                             >
-                              <div className="flex items-center gap-2">
-                                <span className="text-base font-extrabold text-text tabular-nums">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className="text-sm font-bold text-text tabular-nums">
                                   {parts.dayNum}
                                 </span>
                                 {parts.dayName && (
-                                  <span className="px-1.5 py-0.5 rounded bg-surface-overlay text-[10px] font-semibold text-text-secondary">
+                                  <span className="px-2 py-0.5 rounded-md bg-surface-overlay text-xs font-semibold text-text-secondary">
                                     {parts.dayName}
                                   </span>
                                 )}
-                                <span className="text-[11px] font-medium text-text-muted tabular-nums">
+                                <span className="text-xs font-medium text-text-muted tabular-nums">
                                   {parts.monthYear}
                                 </span>
                               </div>
-                              <div className="flex items-center gap-3 font-semibold">
+                              <div className="flex items-center gap-3 text-xs font-semibold tabular-nums shrink-0">
                                 {item.dayIncomeMinor > 0 && (
                                   <Amount
                                     minor={item.dayIncomeMinor}
                                     currency={list.baseCurrency}
                                     tone="income"
                                     showSign={false}
-                                    className="text-xs font-bold"
+                                    className="text-xs font-semibold tabular-nums"
                                   />
                                 )}
                                 {item.dayExpenseMinor > 0 && (
@@ -371,7 +374,7 @@ export default function TransactionListScreen() {
                                     currency={list.baseCurrency}
                                     tone="expense"
                                     showSign={false}
-                                    className="text-xs font-bold"
+                                    className="text-xs font-semibold tabular-nums"
                                   />
                                 )}
                               </div>
@@ -381,8 +384,8 @@ export default function TransactionListScreen() {
                           <div
                             className={
                               item.isLastInGroup
-                                ? 'bg-surface border-x border-b border-border rounded-b-xl overflow-hidden'
-                                : 'bg-surface border-x border-b border-border/50 overflow-hidden'
+                                ? 'bg-surface border-x-0 sm:border-x border-b border-border rounded-none sm:rounded-b-2xl overflow-hidden'
+                                : 'bg-surface border-x-0 sm:border-x border-b border-border/50 overflow-hidden'
                             }
                           >
                             <TransactionRow
@@ -421,7 +424,7 @@ export default function TransactionListScreen() {
                 <span className="text-xs font-semibold uppercase tracking-wider text-text-muted truncate">
                   {list.headerSummary.label}
                 </span>
-                <span className="text-[11px] font-mono text-text-muted shrink-0">
+                <span className="text-xs font-mono text-text-muted shrink-0">
                   {list.headerSummary.count} tx
                 </span>
               </div>
@@ -466,7 +469,7 @@ export default function TransactionListScreen() {
                   <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
                     {t('transactions.dailyPulse', 'Daily Cashflow Pulse')}
                   </span>
-                  <span className="text-[10px] text-text-muted font-mono">
+                  <span className="text-xs text-text-muted font-mono">
                     {list.railChartData.length}d
                   </span>
                 </div>

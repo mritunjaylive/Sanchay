@@ -75,6 +75,8 @@ export default function SettingsScreen() {
     setAccent,
     customAccentColor,
     setCustomAccentColor,
+    fontScale,
+    setFontScale,
     locale,
     setLocale,
     baseCurrency,
@@ -563,6 +565,8 @@ export default function SettingsScreen() {
             setAccent={setAccent}
             customAccentColor={customAccentColor}
             setCustomAccentColor={setCustomAccentColor}
+            fontScale={fontScale}
+            setFontScale={setFontScale}
             currentLang={currentLang}
             onLanguageChange={handleLanguageChange}
             baseCurrency={baseCurrency}

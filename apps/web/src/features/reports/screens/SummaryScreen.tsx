@@ -274,7 +274,7 @@ export default function SummaryScreen() {
               size="lg"
               className="font-black block"
             />
-            <p className="text-[11px] text-text-muted">
+            <p className="text-xs text-text-muted">
               {summary.transactionCount} transactions recorded
             </p>
           </Card>
@@ -289,11 +289,11 @@ export default function SummaryScreen() {
                 <h2 className="text-sm font-bold text-text">
                   {t('reports.cumulativeCashflow', 'Cumulative Cashflow')}
                 </h2>
-                <span className="text-[11px] text-text-muted">
+                <span className="text-xs text-text-muted">
                   Running income vs spending over {start} → {end}
                 </span>
               </div>
-              <div className="flex items-center gap-3 text-[11px] font-semibold text-text">
+              <div className="flex items-center gap-3 text-xs font-semibold text-text">
                 <span className="flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-success" />
                   Income
@@ -375,7 +375,7 @@ export default function SummaryScreen() {
                 <h2 className="text-sm font-bold text-text">
                   {t('reports.weekdaySpend', 'Spending by Day of Week')}
                 </h2>
-                <span className="text-[11px] text-text-muted">
+                <span className="text-xs text-text-muted">
                   Click any bar or weekday pill to inspect average daily spend
                 </span>
               </div>
@@ -448,7 +448,7 @@ export default function SummaryScreen() {
                   onClick={() =>
                     setSelectedWeekday((prev) => (prev === w.weekdayIndex ? null : w.weekdayIndex))
                   }
-                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors ${
+                  className={`px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${
                     selectedWeekday === w.weekdayIndex
                       ? 'bg-primary text-primary-foreground border-primary'
                       : 'bg-surface border-border text-text-muted hover:text-text'
@@ -490,13 +490,13 @@ export default function SummaryScreen() {
                 >
                   <div className="flex justify-between items-center text-xs font-semibold">
                     <span className="text-text flex items-center gap-2 min-w-0">
-                      <span className="text-[11px] text-text-muted w-4 font-normal">{idx + 1}.</span>
+                      <span className="text-xs text-text-muted w-4 font-normal">{idx + 1}.</span>
                       <span className="truncate">{p.payee}</span>
                       <ArrowUpRight size={12} className="text-text-muted opacity-0 group-hover:opacity-100 transition-opacity" />
                     </span>
                     <span className="text-danger shrink-0">
                       -{formatMoney(p.amountMinor, baseCurrency, locale)}{' '}
-                      <span className="text-[10px] text-text-muted font-normal">
+                      <span className="text-xs text-text-muted font-normal">
                         ({Math.round(percentOfTotal)}%)
                       </span>
                     </span>

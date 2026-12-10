@@ -129,8 +129,30 @@ export const pushService = {
       const {
         data: { session },
       } = await supabase.auth.getSession()
-      if (!session?.user?.id) return
+      const userId = session?.user?.id
+      if (!userId) return
       const tzOffsetMinutes = -new Date().getTimezoneOffset()
+
+      // Source of truth for the scheduled `push-dispatch` function: profiles.notification_prefs,
+      // written through the normal outbox so it syncs like any other profile change.
+      try {
+        const { profileRepo } = await import('../../../db/repositories/profileRepo')
+        const existing = await profileRepo.getByUserId(userId)
+        if (existing) {
+          await profileRepo.update(userId, {
+            notificationPrefs: {
+              ...(existing.notificationPrefs ?? {}),
+              daily_reminder_enabled: enabled,
+              daily_reminder_time: reminderTimeLocal,
+              daily_reminder_tz_offset_min: tzOffsetMinutes,
+            },
+          })
+        }
+      } catch {
+        // Best-effort; the metadata write below keeps older deployments working.
+      }
+
+      // Legacy copy in auth metadata, kept so a not-yet-redeployed push-dispatch still works.
       await supabase.auth.updateUser({
         data: {
           daily_reminder_enabled: enabled,
@@ -139,7 +161,7 @@ export const pushService = {
         },
       })
     } catch {
-      // Best-effort metadata sync for scheduled push dispatch
+      // Best-effort sync for scheduled push dispatch
     }
   },
 }

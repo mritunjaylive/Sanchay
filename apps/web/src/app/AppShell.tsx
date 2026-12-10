@@ -273,7 +273,7 @@ export function AppShell() {
           'flex-1 overflow-y-auto outline-none scroll-pt-36',
           hideTabBar
             ? 'pb-[env(safe-area-inset-bottom)]'
-            : 'pb-[calc(var(--tab-bar-height)+env(safe-area-inset-bottom))] md:pb-4',
+            : 'pb-[calc(var(--tab-bar-height)+2rem+env(safe-area-inset-bottom))] md:pb-4',
         )}
       >
         <Suspense
@@ -288,27 +288,27 @@ export function AppShell() {
         </Suspense>
       </main>
 
-      {/* Mobile Bottom Navigation Bar (5 clean core actions, no More modal) */}
+      {/* Mobile Bottom Navigation Bar (Material-3 proportions + center FAB) */}
       {!hideTabBar && (
         <nav
           aria-label="Main navigation"
           className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-border bg-surface-elevated/95 backdrop-blur-md pb-safe-inset"
         >
-          <div className="flex items-center justify-around h-[60px] px-1">
+          <div className="flex items-center justify-around h-16 px-1">
             <TabBarItem
               to={startScreen === 'daily' ? '/' : '/transactions'}
-              icon={<ArrowLeftRight size={19} />}
+              icon={<ArrowLeftRight size={22} />}
               label={t('nav.daily', 'Daily')}
               forceActive={isActivityActive}
             />
             <TabBarItem
               to="/reports/summary"
-              icon={<BarChart2 size={19} />}
+              icon={<BarChart2 size={22} />}
               label={t('nav.stats', 'Stats')}
               forceActive={isInsightsActive}
             />
 
-            {/* Compact Center Add Action */}
+            {/* Center Material FAB */}
             <button
               type="button"
               onClick={() => {
@@ -316,20 +316,20 @@ export function AppShell() {
                 navigate('/transactions/new')
               }}
               aria-label={t('transactions.addTransaction', 'Add Transaction')}
-              className="w-11 h-11 rounded-full flex items-center justify-center bg-primary text-primary-foreground shadow-sm active:scale-95 transition-transform"
+              className="w-14 h-14 -mt-3 rounded-full flex items-center justify-center bg-primary text-primary-foreground shadow-md border-2 border-surface active:scale-95 transition-transform shrink-0"
             >
-              <Plus size={22} strokeWidth={2.5} />
+              <Plus size={24} strokeWidth={2.5} />
             </button>
 
             <TabBarItem
               to="/budgets"
-              icon={<Target size={19} />}
+              icon={<Target size={22} />}
               label={t('nav.budgetLabel', 'Budget')}
               forceActive={isPlanActive}
             />
             <TabBarItem
               to="/accounts"
-              icon={<Wallet size={19} />}
+              icon={<Wallet size={22} />}
               label={t('nav.accounts', 'Accounts')}
               forceActive={isAccountsActive}
             />
@@ -605,13 +605,27 @@ function TabBarItem({ to, icon, label, end, forceActive }: TabBarItemProps) {
       className={({ isActive }) => {
         const active = forceActive ?? isActive
         return cn(
-          'flex flex-col items-center justify-center gap-0.5 px-2.5 py-1 rounded-lg touch-target transition-colors',
+          'flex-1 flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl touch-target transition-all active:scale-[0.98]',
           active ? 'text-primary font-semibold' : 'text-text-muted hover:text-text',
         )
       }}
     >
-      {icon}
-      <span className="text-[10px] leading-tight">{label}</span>
+      {({ isActive }) => {
+        const active = forceActive ?? isActive
+        return (
+          <>
+            <span
+              className={cn(
+                'px-4 py-1 rounded-full transition-colors flex items-center justify-center',
+                active ? 'bg-primary/15 text-primary' : 'text-text-muted',
+              )}
+            >
+              {icon}
+            </span>
+            <span className="text-xs font-medium leading-tight">{label}</span>
+          </>
+        )
+      }}
     </NavLink>
   )
 }

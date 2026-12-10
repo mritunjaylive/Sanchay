@@ -339,7 +339,7 @@ export default function BudgetsScreen() {
                   <span className="text-xs font-extrabold text-text block">
                     {aggregate.percentUsed}%
                   </span>
-                  <span className="text-[9px] uppercase tracking-wider text-text-muted block">
+                  <span className="text-xs uppercase tracking-wider text-text-muted block">
                     used
                   </span>
                 </div>
@@ -379,7 +379,7 @@ export default function BudgetsScreen() {
 
             return (
               <Card key={item.budget.id} className="p-5 space-y-4 rounded-2xl border-border/60">
-                <div className="flex items-start justify-between gap-2">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                   <div className="flex items-start gap-3 min-w-0 flex-1">
                     <div className="shrink-0">
                       {isOverall ? (
@@ -396,11 +396,11 @@ export default function BudgetsScreen() {
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <h3 className="text-sm font-bold text-text truncate">{title}</h3>
+                      <h3 className="text-[15px] sm:text-base font-bold text-text truncate">{title}</h3>
                       <div className="flex flex-wrap gap-1.5 mt-1">
                         {item.budget.rollover && (
                           <Badge variant="neutral" size="sm" title="Rollover enabled">
-                            <RotateCcw size={10} className="mr-1" />
+                            <RotateCcw size={11} className="mr-1" />
                             <span>{t('budgets.rollover', 'Rollover')}</span>
                           </Badge>
                         )}
@@ -418,12 +418,12 @@ export default function BudgetsScreen() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1 shrink-0">
+                  <div className="flex items-center justify-end gap-1.5 shrink-0 flex-wrap">
                     <Button
                       variant="ghost"
                       size="sm"
                       onClick={() => handleEdit(item.budget)}
-                      className="text-xs text-primary font-semibold px-2 h-7"
+                      className="text-xs text-primary font-semibold px-2.5 h-8"
                     >
                       {t('common.edit', 'Edit')}
                     </Button>
@@ -431,7 +431,7 @@ export default function BudgetsScreen() {
                       variant="ghost"
                       size="sm"
                       onClick={() => handleDelete(item.budget.id)}
-                      className="text-xs text-danger font-semibold px-2 h-7"
+                      className="text-xs text-danger font-semibold px-2.5 h-8"
                     >
                       {t('common.delete', 'Delete')}
                     </Button>

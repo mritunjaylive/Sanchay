@@ -261,8 +261,8 @@ export default function AccountsScreen() {
       {/* Pinned 3-Column Assets | Liabilities | Total Strip */}
       <Card className="p-0 overflow-hidden sticky top-0 z-20 shadow-xs">
         <div className="grid grid-cols-3 divide-x divide-border/60 text-center">
-          <div className="px-2 py-2.5 sm:px-4">
-            <span className="text-[11px] font-medium text-text-muted block">
+          <div className="px-2 py-2.5 sm:px-4 min-w-0">
+            <span className="text-xs font-medium text-text-muted block truncate">
               {t('accounts.assetsShort', 'Assets')}
             </span>
             <Amount
@@ -270,11 +270,11 @@ export default function AccountsScreen() {
               currency={baseCurrency}
               tone="neutral"
               showSign={false}
-              className="text-xs sm:text-base font-bold text-blue-500 block mt-0.5 tabular-nums"
+              className="text-sm sm:text-base font-bold text-blue-500 block mt-0.5 tabular-nums truncate"
             />
           </div>
-          <div className="px-2 py-2.5 sm:px-4">
-            <span className="text-[11px] font-medium text-text-muted block">
+          <div className="px-2 py-2.5 sm:px-4 min-w-0">
+            <span className="text-xs font-medium text-text-muted block truncate">
               {t('accounts.liabilitiesShort', 'Liabilities')}
             </span>
             <Amount
@@ -282,11 +282,11 @@ export default function AccountsScreen() {
               currency={baseCurrency}
               tone="neutral"
               showSign={false}
-              className="text-xs sm:text-base font-bold text-rose-500 block mt-0.5 tabular-nums"
+              className="text-sm sm:text-base font-bold text-rose-500 block mt-0.5 tabular-nums truncate"
             />
           </div>
-          <div className="px-2 py-2.5 sm:px-4">
-            <span className="text-[11px] font-medium text-text-muted block">
+          <div className="px-2 py-2.5 sm:px-4 min-w-0">
+            <span className="text-xs font-medium text-text-muted block truncate">
               {t('accounts.totalShort', 'Total')}
             </span>
             <Amount
@@ -294,7 +294,7 @@ export default function AccountsScreen() {
               currency={baseCurrency}
               tone="neutral"
               showSign={false}
-              className="text-xs sm:text-base font-extrabold text-text block mt-0.5 tabular-nums"
+              className="text-sm sm:text-base font-extrabold text-text block mt-0.5 tabular-nums truncate"
             />
           </div>
         </div>
@@ -306,7 +306,7 @@ export default function AccountsScreen() {
         <aside className="lg:col-span-4 lg:order-2 space-y-4 lg:sticky lg:top-4">
           <Card variant="hero" className="p-4 space-y-3">
             <div>
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted block">
+              <span className="text-xs font-semibold uppercase tracking-wider text-text-muted block">
                 {t('home.totalNetWorth', 'Net Worth')}
               </span>
               <Amount
@@ -345,10 +345,10 @@ export default function AccountsScreen() {
           {creditOverview && (
             <Card className="p-4 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
                   {t('accounts.creditOverview', 'Credit & PayLater')}
                 </span>
-                <span className="text-[11px] font-mono text-text-muted">
+                <span className="text-xs font-mono text-text-muted">
                   {creditOverview.count} cards
                 </span>
               </div>
@@ -404,7 +404,7 @@ export default function AccountsScreen() {
                     }
                     size="sm"
                   />
-                  <div className="flex items-center justify-between text-[11px] text-text-muted">
+                  <div className="flex items-center justify-between gap-2 flex-wrap text-xs text-text-muted">
                     <span>{creditOverview.utilPercent}% used</span>
                     <span>
                       Limit: {formatMoney(creditOverview.totalLimitBase, baseCurrency, locale)}

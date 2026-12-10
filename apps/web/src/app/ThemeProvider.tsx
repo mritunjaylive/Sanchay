@@ -1,11 +1,17 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { useSettingsStore, type Accent } from '../features/settings/stores/settingsStore'
+import { useSettingsStore, type Accent, type FontScale } from '../features/settings/stores/settingsStore'
 
 interface ThemeProviderProps {
   children: ReactNode
 }
 
 const VALID_ACCENTS: Accent[] = ['teal', 'blue', 'violet', 'rose', 'amber', 'emerald', 'custom']
+
+export const FONT_SCALE_PERCENT: Record<FontScale, string> = {
+  normal: '100%',
+  large: '112.5%',
+  xlarge: '125%',
+}
 
 function hexToRgb(hex: string): { r: number; g: number; b: number } | null {
   const match = /^#([0-9a-fA-F]{6})$/.exec(hex.trim())
@@ -95,6 +101,7 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   const theme = useSettingsStore((s) => s.theme)
   const accent = useSettingsStore((s) => s.accent)
   const customAccentColor = useSettingsStore((s) => s.customAccentColor)
+  const fontScale = useSettingsStore((s) => s.fontScale)
   const [systemIsDark, setSystemIsDark] = useState(() =>
     typeof window !== 'undefined' ? window.matchMedia('(prefers-color-scheme: dark)').matches : false,
   )
@@ -138,6 +145,10 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     root.style.removeProperty('--color-accent')
     root.style.removeProperty('--color-primary-foreground')
   }, [isDark, accent, customAccentColor])
+
+  useEffect(() => {
+    document.documentElement.style.fontSize = FONT_SCALE_PERCENT[fontScale] ?? '100%'
+  }, [fontScale])
 
   return <>{children}</>
 }

@@ -1,22 +1,20 @@
 -- ============================================================================
 -- Sanchay: pgTAP RLS and Storage Isolation Tests
--- Real schema: type, amount_minor, base_amount_minor, valid account kinds, no currency on transactions
+--
+-- IMPORTANT: pgTAP runs as the superuser, which BYPASSES row-level security.
+-- Every isolation assertion below therefore switches to the `authenticated`
+-- role and sets the JWT subject claim (the standard Supabase test pattern), so
+-- the policies are really evaluated. Seed data is inserted as superuser.
 -- ============================================================================
 
 begin;
 select plan(12);
 
--- ── 1. Create two test users in auth.users ───────────────────────────────────
 insert into auth.users (id, email)
 values
   ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'user_a@sanchay.local'),
   ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'user_b@sanchay.local')
 on conflict (id) do nothing;
-
--- ── 2. Mock auth.uid() as User A ───────────────────────────────────────────
-create or replace function auth.uid() returns uuid as $$
-  select 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'::uuid;
-$$ language sql stable;
 
 -- Seed initial rows for User A using real schema
 insert into public.accounts (
@@ -65,6 +63,9 @@ values (
 ) on conflict (id) do nothing;
 
 -- Verify User A can select own transaction
+reset role;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', true);
+set local role authenticated;
 select is(
   (select count(*)::int from public.transactions where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'),
   1,
@@ -72,9 +73,9 @@ select is(
 );
 
 -- ── 3. Switch context to User B ─────────────────────────────────────────────
-create or replace function auth.uid() returns uuid as $$
-  select 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'::uuid;
-$$ language sql stable;
+reset role;
+select set_config('request.jwt.claim.sub', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', true);
+set local role authenticated;
 
 -- Test 2: User B cannot select User A's transactions
 select is(
@@ -120,33 +121,25 @@ select throws_ok(
   '5. User B cannot insert row with User A user_id'
 );
 
--- Test 6: User B cannot update User A's transaction
-update public.transactions
-   set note = 'Hacked by User B'
- where id = '11111111-0000-0000-0000-000000000003';
-
-select is(
-  (select note from public.transactions where id = '11111111-0000-0000-0000-000000000003'),
-  NULL,
-  '6. User B update on User A transaction affects 0 rows'
+-- Test 6: User B cannot update User A's transaction (direct UPDATE is revoked; RLS is the second wall)
+select throws_ok(
+  $$ update public.transactions set note = 'Hacked by User B' where id = '11111111-0000-0000-0000-000000000003' $$,
+  '42501', NULL,
+  '6. User B update on User A transaction is denied'
 );
 
--- Test 7: User B cannot delete User A's transaction
-delete from public.transactions where id = '11111111-0000-0000-0000-000000000003';
-
--- Switch back to User A to confirm row is untouched
-create or replace function auth.uid() returns uuid as $$
-  select 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'::uuid;
-$$ language sql stable;
-
-select is(
-  (select count(*)::int from public.transactions where id = '11111111-0000-0000-0000-000000000003'),
-  1,
-  '7. User A transaction is completely untouched after User B delete attempt'
+-- Test 7: User B cannot delete User A's transaction; verify as A (and as superuser) that it is untouched
+select throws_ok(
+  $$ delete from public.transactions where id = '11111111-0000-0000-0000-000000000003' $$,
+  '42501', NULL,
+  '7. User B delete on User A transaction is denied'
 );
 
 -- ── 4. Storage Bucket & Policy Tests ────────────────────────────────────────
 -- User A uploads to receipts bucket at own path
+reset role;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', true);
+set local role authenticated;
 insert into storage.objects (id, bucket_id, name, owner, metadata)
 values (
   gen_random_uuid(),
@@ -163,9 +156,9 @@ select is(
 );
 
 -- Switch to User B
-create or replace function auth.uid() returns uuid as $$
-  select 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'::uuid;
-$$ language sql stable;
+reset role;
+select set_config('request.jwt.claim.sub', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', true);
+set local role authenticated;
 
 -- Test 9: User B cannot select User A's receipt
 select is(

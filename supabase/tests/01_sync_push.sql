@@ -67,7 +67,7 @@ select results_eq(
         jsonb_build_object(
           'table', 'transactions',
           'row', jsonb_build_object(
-            'id', 't1111111-1111-1111-1111-111111111111',
+            'id', 'd1111111-1111-1111-1111-111111111111',
             'account_id', 'a1111111-1111-1111-1111-111111111111',
             'category_id', 'c1111111-1111-1111-1111-111111111111',
             'type', 'expense',
@@ -88,15 +88,13 @@ select results_eq(
 );
 
 -- Test 2: Edit amount_minor, category, and note
-select results_eq(
-  $$
-    select amount_minor = 32000 and category_id = 'c2222222-2222-2222-2222-222222222222'::uuid and note = 'Dinner at restaurant'
-    from (
-      select public.sync_push(jsonb_build_array(
+-- (sync_push runs in its own statement: a volatile function's writes are not
+--  visible to the calling statement's snapshot, so the read-back is a later statement)
+create temp table _r2 as select public.sync_push(jsonb_build_array(
         jsonb_build_object(
           'table', 'transactions',
           'row', jsonb_build_object(
-            'id', 't1111111-1111-1111-1111-111111111111',
+            'id', 'd1111111-1111-1111-1111-111111111111',
             'account_id', 'a1111111-1111-1111-1111-111111111111',
             'category_id', 'c2222222-2222-2222-2222-222222222222',
             'type', 'expense',
@@ -109,10 +107,16 @@ select results_eq(
             'version', 2
           )
         )
-      ))
+      )) as res;
+
+select results_eq(
+  $$
+    select amount_minor = 32000 and category_id = 'c2222222-2222-2222-2222-222222222222'::uuid and note = 'Dinner at restaurant'
+    from (
+      select res from _r2
     ) p
     cross join lateral (
-      select amount_minor, category_id, note from public.transactions where id = 't1111111-1111-1111-1111-111111111111'
+      select amount_minor, category_id, note from public.transactions where id = 'd1111111-1111-1111-1111-111111111111'
     ) t
   $$,
   $$ values (true) $$,
@@ -120,15 +124,13 @@ select results_eq(
 );
 
 -- Test 3: Soft delete sets deleted_at
-select results_eq(
-  $$
-    select deleted_at is not null
-    from (
-      select public.sync_push(jsonb_build_array(
+-- (sync_push runs in its own statement: a volatile function's writes are not
+--  visible to the calling statement's snapshot, so the read-back is a later statement)
+create temp table _r3 as select public.sync_push(jsonb_build_array(
         jsonb_build_object(
           'table', 'transactions',
           'row', jsonb_build_object(
-            'id', 't1111111-1111-1111-1111-111111111111',
+            'id', 'd1111111-1111-1111-1111-111111111111',
             'account_id', 'a1111111-1111-1111-1111-111111111111',
             'category_id', 'c2222222-2222-2222-2222-222222222222',
             'type', 'expense',
@@ -142,10 +144,16 @@ select results_eq(
             'version', 3
           )
         )
-      ))
+      )) as res;
+
+select results_eq(
+  $$
+    select deleted_at is not null
+    from (
+      select res from _r3
     ) p
     cross join lateral (
-      select deleted_at from public.transactions where id = 't1111111-1111-1111-1111-111111111111'
+      select deleted_at from public.transactions where id = 'd1111111-1111-1111-1111-111111111111'
     ) t
   $$,
   $$ values (true) $$,
@@ -155,13 +163,13 @@ select results_eq(
 -- Test 4: Stale write is rejected
 select results_eq(
   $$
-    select jsonb_array_length(res->'rejected') = 1 and (res->'rejected'->0->'row'->>'id') = 't1111111-1111-1111-1111-111111111111'
+    select jsonb_array_length(res->'rejected') = 1 and (res->'rejected'->0->'row'->>'id') = 'd1111111-1111-1111-1111-111111111111'
     from (
       select public.sync_push(jsonb_build_array(
         jsonb_build_object(
           'table', 'transactions',
           'row', jsonb_build_object(
-            'id', 't1111111-1111-1111-1111-111111111111',
+            'id', 'd1111111-1111-1111-1111-111111111111',
             'account_id', 'a1111111-1111-1111-1111-111111111111',
             'category_id', 'c2222222-2222-2222-2222-222222222222',
             'type', 'expense',
@@ -184,13 +192,13 @@ select results_eq(
 -- Test 5: Equal updated_at tie-break uses version
 select results_eq(
   $$
-    select (res->'accepted'->0->>'id') = 't1111111-1111-1111-1111-111111111111'
+    select (res->'accepted'->0->>'id') = 'd1111111-1111-1111-1111-111111111111'
     from (
       select public.sync_push(jsonb_build_array(
         jsonb_build_object(
           'table', 'transactions',
           'row', jsonb_build_object(
-            'id', 't1111111-1111-1111-1111-111111111111',
+            'id', 'd1111111-1111-1111-1111-111111111111',
             'account_id', 'a1111111-1111-1111-1111-111111111111',
             'category_id', 'c2222222-2222-2222-2222-222222222222',
             'type', 'expense',
@@ -199,9 +207,9 @@ select results_eq(
             'occurred_on', '2026-10-04',
             'note', 'Tie breaker write',
             'created_at', now(),
-            'updated_at', (select updated_at from public.transactions where id = 't1111111-1111-1111-1111-111111111111'),
+            'updated_at', (select updated_at from public.transactions where id = 'd1111111-1111-1111-1111-111111111111'),
             'deleted_at', null,
-            'version', (select version + 1 from public.transactions where id = 't1111111-1111-1111-1111-111111111111')
+            'version', (select version + 1 from public.transactions where id = 'd1111111-1111-1111-1111-111111111111')
           )
         )
       )) as res
@@ -212,15 +220,13 @@ select results_eq(
 );
 
 -- Test 6: Timestamp clamp on far-future dates
-select results_eq(
-  $$
-    select updated_at <= now() + interval '5 minutes 5 seconds'
-    from (
-      select public.sync_push(jsonb_build_array(
+-- (sync_push runs in its own statement: a volatile function's writes are not
+--  visible to the calling statement's snapshot, so the read-back is a later statement)
+create temp table _r6 as select public.sync_push(jsonb_build_array(
         jsonb_build_object(
           'table', 'transactions',
           'row', jsonb_build_object(
-            'id', 't2222222-2222-2222-2222-222222222222',
+            'id', 'd2222222-2222-2222-2222-222222222222',
             'account_id', 'a1111111-1111-1111-1111-111111111111',
             'category_id', 'c1111111-1111-1111-1111-111111111111',
             'type', 'expense',
@@ -233,10 +239,16 @@ select results_eq(
             'version', 1
           )
         )
-      ))
+      )) as res;
+
+select results_eq(
+  $$
+    select updated_at <= now() + interval '5 minutes 5 seconds'
+    from (
+      select res from _r6
     ) p
     cross join lateral (
-      select updated_at from public.transactions where id = 't2222222-2222-2222-2222-222222222222'
+      select updated_at from public.transactions where id = 'd2222222-2222-2222-2222-222222222222'
     ) t
   $$,
   $$ values (true) $$,
@@ -244,15 +256,13 @@ select results_eq(
 );
 
 -- Test 7: accepted[].server_seq matches the stored row's server_seq
-select results_eq(
-  $$
-    select (res->'accepted'->0->>'server_seq')::bigint = t.server_seq
-    from (
-      select public.sync_push(jsonb_build_array(
+-- (sync_push runs in its own statement: a volatile function's writes are not
+--  visible to the calling statement's snapshot, so the read-back is a later statement)
+create temp table _r7 as select public.sync_push(jsonb_build_array(
         jsonb_build_object(
           'table', 'transactions',
           'row', jsonb_build_object(
-            'id', 't3333333-3333-3333-3333-333333333333',
+            'id', 'd3333333-3333-3333-3333-333333333333',
             'account_id', 'a1111111-1111-1111-1111-111111111111',
             'category_id', 'c1111111-1111-1111-1111-111111111111',
             'type', 'expense',
@@ -265,10 +275,16 @@ select results_eq(
             'version', 1
           )
         )
-      )) as res
+      )) as res;
+
+select results_eq(
+  $$
+    select (res->'accepted'->0->>'server_seq')::bigint = t.server_seq
+    from (
+      select res from _r7
     ) p
     cross join lateral (
-      select server_seq from public.transactions where id = 't3333333-3333-3333-3333-333333333333'
+      select server_seq from public.transactions where id = 'd3333333-3333-3333-3333-333333333333'
     ) t
   $$,
   $$ values (true) $$,

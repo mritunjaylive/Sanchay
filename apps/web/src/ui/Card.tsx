@@ -10,7 +10,7 @@ export function Card({ className, variant = 'default', children, ...props }: Car
     default: 'bg-surface-elevated border border-border rounded-xl',
     hero: 'bg-surface-elevated border border-border border-t-2 border-t-primary rounded-xl shadow-xs',
     interactive:
-      'bg-surface-elevated border border-border rounded-xl hover:border-text-muted/50 transition-colors duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-primary',
+      'bg-surface-elevated border border-border rounded-xl hover:border-text-muted/50 active:scale-[0.98] transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-primary',
     outline: 'bg-transparent border border-border rounded-xl',
     elevated: 'bg-surface-elevated border border-border rounded-xl shadow-sm',
   }

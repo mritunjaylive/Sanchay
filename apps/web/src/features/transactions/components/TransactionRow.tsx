@@ -141,6 +141,9 @@ export function TransactionRow({
       : t('common.unspecified', 'Unspecified'))
 
   const subtitleParts: string[] = []
+  if (showDate) {
+    subtitleParts.push(formatDayLabel(transaction.occurredOn, i18n.language))
+  }
   if (isTransfer) {
     const fromName = account?.name || t('common.unspecified', 'Account')
     const toName = toAccount?.name || t('common.unspecified', 'Account')
@@ -153,17 +156,15 @@ export function TransactionRow({
     subtitleParts.push(category.name)
   }
 
-  if (
-    transaction.occurredTime &&
-    (timeInputMode === 'always_show' ||
-      (timeInputMode === 'input_only_desc' && Boolean(transaction.note?.trim())))
-  ) {
-    subtitleParts.push(transaction.occurredTime)
-  }
-
   if (showDescriptionInList && transaction.note?.trim()) {
     subtitleParts.push(transaction.note.trim())
   }
+
+  const showTimestamp = Boolean(
+    transaction.occurredTime &&
+      (timeInputMode === 'always_show' ||
+        (timeInputMode === 'input_only_desc' && Boolean(transaction.note?.trim()))),
+  )
 
   const handleClick = (e: React.MouseEvent) => {
     if (didSwipeRef.current) {
@@ -280,7 +281,7 @@ export function TransactionRow({
   return (
     <div
       data-swipe-row={swipeEnabled ? 'true' : undefined}
-      className={cn('relative overflow-hidden rounded-xl', className)}
+      className={cn('relative overflow-hidden rounded-none sm:rounded-xl', className)}
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
@@ -296,7 +297,7 @@ export function TransactionRow({
             type="button"
             onClick={triggerEdit}
             aria-label={t('common.edit', 'Edit')}
-            className="flex-1 flex flex-col items-center justify-center gap-0.5 bg-primary text-primary-foreground text-[11px] font-semibold px-2 touch-target"
+            className="flex-1 flex flex-col items-center justify-center gap-0.5 bg-primary text-primary-foreground text-xs font-semibold px-2 touch-target"
           >
             <Pencil size={15} />
             <span>{t('common.edit', 'Edit')}</span>
@@ -306,7 +307,7 @@ export function TransactionRow({
               type="button"
               onClick={triggerDuplicate}
               aria-label={t('transaction.duplicate', 'Duplicate')}
-              className="flex-1 flex flex-col items-center justify-center gap-0.5 bg-amber-500 text-white text-[11px] font-semibold px-2 touch-target"
+              className="flex-1 flex flex-col items-center justify-center gap-0.5 bg-amber-500 text-white text-xs font-semibold px-2 touch-target"
             >
               <Copy size={15} />
               <span>{t('transaction.duplicate', 'Duplicate')}</span>
@@ -325,7 +326,7 @@ export function TransactionRow({
             type="button"
             onClick={triggerDelete}
             aria-label={t('common.delete', 'Delete')}
-            className="w-full flex flex-col items-center justify-center gap-0.5 bg-danger text-white text-[11px] font-semibold px-2 touch-target"
+            className="w-full flex flex-col items-center justify-center gap-0.5 bg-danger text-white text-xs font-semibold px-2 touch-target"
           >
             <Trash2 size={15} />
             <span>{t('common.delete', 'Delete')}</span>
@@ -347,37 +348,35 @@ export function TransactionRow({
           transform: swipeOffset !== 0 ? `translateX(${swipeOffset}px)` : undefined,
         }}
         className={cn(
-          'relative group flex items-center justify-between gap-2.5 px-3 py-2 bg-surface',
+          'relative group flex items-center justify-between gap-3.5 px-4 py-3.5 min-h-[72px] bg-surface',
           !isSwiping && 'transition-transform duration-200 ease-out',
-          'hover:bg-surface-overlay/70 active:scale-[0.995] cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/40',
+          'hover:bg-surface-overlay/70 active:scale-[0.98] cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/40',
           selected && 'bg-primary/10 hover:bg-primary/15',
         )}
       >
-      <div className="flex items-center gap-2.5 min-w-0 flex-1">
-        {isSelectMode && (
-          <button
-            type="button"
-            aria-label={selected ? 'Deselect transaction' : 'Select transaction'}
-            onClick={(e) => {
-              e.stopPropagation()
-              onSelect?.(transaction.id, !selected)
-            }}
-            className={cn(
-              'w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors focus:outline-none focus:ring-1 focus:ring-primary',
-              selected
-                ? 'bg-primary border-primary text-white'
-                : 'border-border bg-surface hover:border-primary',
-            )}
-          >
-            {selected && <Check size={12} className="stroke-[3]" />}
-          </button>
-        )}
+        <div className="flex items-center gap-3.5 min-w-0 flex-1">
+          {isSelectMode && (
+            <button
+              type="button"
+              aria-label={selected ? 'Deselect transaction' : 'Select transaction'}
+              onClick={(e) => {
+                e.stopPropagation()
+                onSelect?.(transaction.id, !selected)
+              }}
+              className={cn(
+                'w-5 h-5 rounded border flex items-center justify-center shrink-0 transition-colors focus:outline-none focus:ring-1 focus:ring-primary',
+                selected
+                  ? 'bg-primary border-primary text-white'
+                  : 'border-border bg-surface hover:border-primary',
+              )}
+            >
+              {selected && <Check size={13} className="stroke-[3]" />}
+            </button>
+          )}
 
-        {/* Left Category Column: compact icon + short category label */}
-        <div className="w-24 sm:w-28 shrink-0 flex items-center gap-1.5 min-w-0">
           {isTransfer ? (
-            <div className="w-7 h-7 rounded-lg bg-amber-500/12 text-amber-500 flex items-center justify-center shrink-0">
-              <ArrowRight size={14} />
+            <div className="w-11 h-11 rounded-2xl bg-amber-500/12 text-amber-500 border border-amber-500/20 flex items-center justify-center shrink-0">
+              <ArrowRight size={20} />
             </div>
           ) : (
             <CategoryIcon
@@ -385,64 +384,55 @@ export function TransactionRow({
               name={category?.name}
               color={category?.color}
               kind={category?.kind}
-              size="xs"
+              size="md"
+              className="w-11 h-11 rounded-2xl"
             />
           )}
-          <span className="text-[11px] font-medium text-text-secondary truncate">
-            {isTransfer
-              ? category?.name || t('transaction.transfer', 'Transfer')
-              : isAdjustment
-                ? t('transaction.adjustment', 'Adjustment')
-                : category?.name || t('common.unspecified', 'Other')}
-          </span>
-        </div>
 
-        {/* Middle Payee/Note + Account Metadata Column */}
-        <div className="min-w-0 flex-1">
-          <p className="text-xs sm:text-sm font-semibold text-text truncate leading-snug">
-            {title}
-            {showDescriptionInList && transaction.note?.trim() && transaction.payee?.trim() && (
-              <span className="font-normal text-text-muted ml-1.5 text-[11px]">
-                · {transaction.note.trim()}
-              </span>
+          <div className="min-w-0 flex-1 space-y-1">
+            {/* Line 1: Payee / Title + Amount */}
+            <div className="flex items-center justify-between gap-2.5 min-w-0">
+              <p className="text-[15px] sm:text-base font-semibold text-text truncate leading-snug min-w-0">
+                {title}
+              </p>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {hasReceipt && (
+                  <button
+                    type="button"
+                    onClick={(e) => void openReceiptLightbox(e)}
+                    aria-label={t('transactions.viewReceipt', 'View receipt photo')}
+                    title={t('transactions.viewReceipt', 'View receipt photo')}
+                    className="p-1.5 rounded-lg border border-border/70 bg-surface-overlay/70 text-primary hover:bg-primary/15 transition-colors"
+                  >
+                    <Paperclip size={13} />
+                  </button>
+                )}
+                <Amount
+                  minor={displayAmountMinor}
+                  currency={displayCurrency}
+                  tone={tone}
+                  showSign={true}
+                  className="text-[15px] sm:text-base font-bold tabular-nums shrink-0"
+                />
+              </div>
+            </div>
+
+            {/* Line 2: Account + Category / Note on left; Timestamp on right */}
+            {(subtitleParts.length > 0 || showTimestamp) && (
+              <div className="flex items-center justify-between gap-2.5 min-w-0">
+                <span className="text-[13px] text-text-muted truncate min-w-0 leading-snug">
+                  {subtitleParts.join(' · ')}
+                </span>
+                {showTimestamp && (
+                  <span className="text-xs text-text-muted shrink-0 tabular-nums leading-snug">
+                    {transaction.occurredTime}
+                  </span>
+                )}
+              </div>
             )}
-          </p>
-          <div className="flex items-center gap-1 text-[11px] text-text-muted truncate">
-            {showDate && (
-              <>
-                <span>{formatDayLabel(transaction.occurredOn, i18n.language)}</span>
-                {subtitleParts.length > 0 && <span>·</span>}
-              </>
-            )}
-            <span className="truncate">{subtitleParts.join(' · ')}</span>
           </div>
         </div>
       </div>
-
-      {/* Right Color-Coded Amount & Receipt Indicator Column */}
-      <div className="flex items-center gap-2 shrink-0">
-        {hasReceipt && (
-          <button
-            type="button"
-            onClick={(e) => void openReceiptLightbox(e)}
-            aria-label={t('transactions.viewReceipt', 'View receipt photo')}
-            title={t('transactions.viewReceipt', 'View receipt photo')}
-            className="p-1.5 rounded-lg border border-border/70 bg-surface-overlay/70 text-primary hover:bg-primary/15 transition-colors"
-          >
-            <Paperclip size={13} />
-          </button>
-        )}
-        <div className="text-right">
-          <Amount
-            minor={displayAmountMinor}
-            currency={displayCurrency}
-            tone={tone}
-            showSign={true}
-            className="text-xs sm:text-sm font-bold block"
-          />
-        </div>
-      </div>
-    </div>
 
     <ReceiptLightboxModal
       isOpen={Boolean(lightboxState?.url)}

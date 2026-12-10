@@ -360,7 +360,7 @@ export default function HomeScreen() {
             </h1>
             <span className="text-xs text-text-muted">{formattedDate}</span>
           </div>
-          <span className="text-[11px] font-mono text-text-muted hidden sm:inline">
+          <span className="text-xs font-mono text-text-muted hidden sm:inline">
             {monthStart} – {monthEnd}
           </span>
         </div>
@@ -373,7 +373,7 @@ export default function HomeScreen() {
           <Card variant="hero" className="lg:col-span-5 p-4 flex flex-col justify-between">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted block">
+                <span className="text-xs font-semibold uppercase tracking-wider text-text-muted block">
                   {t('home.totalNetWorth', 'Total Net Worth')}
                 </span>
                 <div className="mt-1 flex items-baseline gap-2 flex-wrap">
@@ -390,7 +390,7 @@ export default function HomeScreen() {
                     <Badge
                       variant={nwDeltaMinor >= 0 ? 'success' : 'danger'}
                       size="sm"
-                      className="text-[10px] font-semibold"
+                      className="text-xs font-semibold"
                     >
                       {nwDeltaMinor >= 0 ? '+' : '-'}
                       <Amount
@@ -413,18 +413,18 @@ export default function HomeScreen() {
 
             <div className="grid grid-cols-2 gap-3 mt-3 pt-2.5 border-t border-border/60 text-xs">
               <div>
-                <span className="text-text-muted text-[11px] block">
+                <span className="text-text-muted text-xs block">
                   {t('accounts.totalAssets', 'Assets')}
                 </span>
                 <Amount
                   minor={nw.assets}
                   currency={baseCurrency}
                   tone="income"
-                  className="text-xs font-bold block mt-0.5"
+                  className="text-sm font-bold block mt-0.5"
                 />
               </div>
               <div className="text-right">
-                <span className="text-text-muted text-[11px] block">
+                <span className="text-text-muted text-xs block">
                   {t('accounts.totalLiabilities', 'Liabilities')}
                 </span>
                 <Amount
@@ -432,7 +432,7 @@ export default function HomeScreen() {
                   currency={baseCurrency}
                   tone="danger"
                   showSign={false}
-                  className="text-xs font-bold block mt-0.5"
+                  className="text-sm font-bold block mt-0.5"
                 />
               </div>
             </div>
@@ -441,7 +441,7 @@ export default function HomeScreen() {
           {/* 2. Monthly Cashflow & Safe-to-Spend Budget Pace */}
           <Card className="lg:col-span-4 p-4 flex flex-col justify-between gap-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+              <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
                 {t('reports.netSavings', 'Monthly Cashflow')}
               </span>
               <Badge variant={summary.netSavingsMinor >= 0 ? 'success' : 'danger'} size="sm">
@@ -477,15 +477,15 @@ export default function HomeScreen() {
 
             {safeToSpend ? (
               <div className="pt-2 border-t border-border/60 space-y-1.5">
-                <div className="flex items-center justify-between text-[11px]">
+                <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
                   <span className="text-text-muted flex items-center gap-1 font-medium">
-                    <ShieldCheck size={13} className="text-primary" />
+                    <ShieldCheck size={14} className="text-primary shrink-0" />
                     <span>{t('home.safeToSpend', 'Safe to Spend')}:</span>
                     <Amount
                       minor={safeToSpend.dailyMinor}
                       currency={baseCurrency}
                       showSign={false}
-                      className="text-[11px] font-bold text-text inline"
+                      className="text-xs font-bold text-text inline"
                     />
                     <span>/d</span>
                   </span>
@@ -499,7 +499,7 @@ export default function HomeScreen() {
                 </div>
               </div>
             ) : (
-              <div className="pt-2 border-t border-border/60 flex items-center justify-between text-[11px]">
+              <div className="pt-2 border-t border-border/60 flex items-center justify-between text-xs">
                 <span className="text-text-muted">
                   {t('home.noBudgetsSet', 'No monthly budget set')}
                 </span>
@@ -513,37 +513,37 @@ export default function HomeScreen() {
           {/* 3. Upcoming Bills Queue (shows up to 3 bills) */}
           <Card className="md:col-span-2 lg:col-span-3 p-4 flex flex-col justify-between">
             <div className="flex items-center justify-between gap-2 mb-2">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted flex items-center gap-1.5">
+              <span className="text-xs font-semibold uppercase tracking-wider text-text-muted flex items-center gap-1.5">
                 <Receipt size={14} className="text-primary" />
                 <span>{t('home.upcomingBills', 'Upcoming Bills')}</span>
               </span>
               <Link
                 to="/bills"
-                className="text-[11px] font-semibold text-primary hover:underline flex items-center gap-0.5"
+                className="text-xs font-semibold text-primary hover:underline flex items-center gap-0.5"
               >
                 <span>{t('common.manage', 'Manage')}</span>
-                <ChevronRight size={12} />
+                <ChevronRight size={13} />
               </Link>
             </div>
 
             {upcomingBills.length === 0 ? (
               <div className="py-2">
                 <p className="text-sm font-semibold text-text">0 due</p>
-                <p className="text-[11px] text-text-muted mt-0.5">
+                <p className="text-xs text-text-muted mt-0.5">
                   {t('home.noUpcomingBills', 'Nothing due in the next 30 days')}
                 </p>
               </div>
             ) : (
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 {upcomingBills.slice(0, 3).map((bill) => (
                   <div
                     key={`${bill.rule.id}-${bill.occurrenceDate}`}
                     className="flex items-center justify-between gap-2 text-xs"
                   >
                     <div className="min-w-0">
-                      <p className="font-semibold text-text truncate">{bill.rule.title}</p>
+                      <p className="font-semibold text-[13px] text-text truncate">{bill.rule.title}</p>
                       <span
-                        className={`text-[10px] block ${
+                        className={`text-xs block ${
                           bill.isOverdue ? 'text-danger font-semibold' : 'text-text-muted'
                         }`}
                       >
@@ -556,7 +556,7 @@ export default function HomeScreen() {
                       currency={baseCurrency}
                       tone={bill.isOverdue ? 'danger' : 'neutral'}
                       showSign={false}
-                      className="text-xs font-bold shrink-0"
+                      className="text-[13px] font-bold shrink-0"
                     />
                   </div>
                 ))}
@@ -574,7 +574,7 @@ export default function HomeScreen() {
                   <ShieldCheck size={18} />
                 </div>
                 <div className="min-w-0">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted block">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-text-muted block">
                     {t('forecast.safeToSpend30d', 'Safe to Spend · 30d Liquidity Forecast')}
                   </span>
                   <div className="flex items-baseline gap-2.5 flex-wrap">
@@ -590,7 +590,7 @@ export default function HomeScreen() {
                         className="font-extrabold"
                       />
                     )}
-                    <span className="text-[11px] text-text-muted">
+                    <span className="text-xs text-text-muted">
                       {t('forecast.liquidLabel', 'Liquid')}:{' '}
                       <strong className="text-text">
                         {hideBalances
@@ -650,7 +650,7 @@ export default function HomeScreen() {
                     <div className="min-w-0">
                       <p className="font-semibold text-text truncate">{ob.title}</p>
                       <span
-                        className={`text-[10px] block ${
+                        className={`text-xs block ${
                           ob.isOverdue ? 'text-danger font-semibold' : 'text-text-muted'
                         }`}
                       >
@@ -733,7 +733,7 @@ export default function HomeScreen() {
                             showSign={true}
                             className="text-xs font-bold"
                           />
-                          <span className="text-[10px] text-text-muted">({cat.percentage}%)</span>
+                          <span className="text-xs text-text-muted">({cat.percentage}%)</span>
                         </div>
                       </div>
                       <ProgressBar value={cat.percentage} max={100} tone="primary" size="sm" />
@@ -778,15 +778,15 @@ export default function HomeScreen() {
                         type="button"
                         key={acc.id}
                         onClick={() => navigate(`/accounts/${acc.id}`)}
-                        className="w-full text-left flex items-center justify-between py-2.5 px-1.5 rounded-lg hover:bg-surface-overlay/60 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40"
+                        className="w-full text-left flex items-center justify-between py-3 px-2 rounded-lg hover:bg-surface-overlay/60 active:scale-[0.98] transition-all focus:outline-none focus:ring-2 focus:ring-primary/40"
                       >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="w-7 h-7 rounded-md bg-surface-overlay border border-border flex items-center justify-center text-text text-[11px] font-bold shrink-0">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-9 h-9 rounded-xl bg-surface-overlay border border-border flex items-center justify-center text-text text-xs font-bold shrink-0">
                             {acc.name.substring(0, 2).toUpperCase()}
                           </div>
                           <div className="min-w-0">
-                            <p className="text-xs font-semibold text-text truncate">{acc.name}</p>
-                            <span className="text-[10px] text-text-muted uppercase tracking-wider block">
+                            <p className="text-[15px] font-semibold text-text truncate">{acc.name}</p>
+                            <span className="text-xs text-text-muted uppercase tracking-wider block">
                               {acc.kind.replace('_', ' ')}
                             </span>
                           </div>
@@ -796,7 +796,7 @@ export default function HomeScreen() {
                           minor={currentBalanceMinor}
                           currency={acc.currency}
                           showSign={false}
-                          className="text-xs font-bold text-text shrink-0"
+                          className="text-[15px] font-bold text-text shrink-0"
                         />
                       </button>
                     )
@@ -854,27 +854,27 @@ export default function HomeScreen() {
                         className="flex items-center justify-between gap-3 p-2.5 rounded-lg bg-surface border border-border/70"
                       >
                         <div className="min-w-0">
-                          <p className="text-xs font-semibold text-text truncate">{goal.name}</p>
-                          <div className="text-[10px] text-text-muted mt-0.5 flex items-center gap-1">
+                          <p className="text-sm font-semibold text-text truncate">{goal.name}</p>
+                          <div className="text-xs text-text-muted mt-0.5 flex items-center gap-1">
                             <Amount
                               minor={progress.progressMinor}
                               currency={goal.currency}
                               showSign={false}
-                              className="font-medium inline text-[10px]"
+                              className="font-medium inline text-xs"
                             />
                             <span>/</span>
                             <Amount
                               minor={progress.targetMinor}
                               currency={goal.currency}
                               showSign={false}
-                              className="font-medium inline text-[10px]"
+                              className="font-medium inline text-xs"
                             />
                           </div>
                         </div>
 
                         <div className="shrink-0">
-                          <ProgressRing value={progress.percentComplete} size={36} tone="primary">
-                            <span className="text-[9px] font-bold text-text">
+                          <ProgressRing value={progress.percentComplete} size={40} tone="primary">
+                            <span className="text-xs font-bold text-text">
                               {Math.round(progress.percentComplete)}%
                             </span>
                           </ProgressRing>

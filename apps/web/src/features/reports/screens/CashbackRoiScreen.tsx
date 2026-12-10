@@ -115,7 +115,7 @@ export default function CashbackRoiScreen() {
       {/* Aggregate Rewards KPI */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card className="p-4 space-y-1">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+          <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
             {t('cashback.totalRewards', 'Total Cashback & Rewards')}
           </span>
           <Amount
@@ -128,7 +128,7 @@ export default function CashbackRoiScreen() {
           />
         </Card>
         <Card className="p-4 space-y-1">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+          <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
             {t('cashback.totalSpend', 'Card & Wallet Spend')}
           </span>
           <Amount
@@ -141,7 +141,7 @@ export default function CashbackRoiScreen() {
           />
         </Card>
         <Card className="p-4 space-y-1">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+          <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
             {t('cashback.effectiveYield', 'Effective Return Rate')}
           </span>
           <span className="text-xl font-extrabold text-primary block tabular-nums">
@@ -152,12 +152,12 @@ export default function CashbackRoiScreen() {
 
       {/* Leaderboard */}
       <Card className="p-5 sm:p-6 rounded-2xl space-y-4">
-        <div className="flex items-center justify-between pb-2 border-b border-border/40">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-border/40">
           <h2 className="text-sm font-bold text-text flex items-center gap-2">
             <Award size={16} className="text-amber-500" />
             <span>{t('cashback.rankedByRoi', 'Accounts Ranked by Reward ROI')}</span>
           </h2>
-          <span className="text-[11px] text-text-muted">
+          <span className="text-xs text-text-muted">
             {t(
               'cashback.detectionHint',
               'Matches income under a Cashback/Rewards category or note',
@@ -195,7 +195,7 @@ export default function CashbackRoiScreen() {
                       <span className="text-sm font-bold text-text block truncate">
                         {item.accountName}
                       </span>
-                      <span className="text-[11px] text-text-muted">
+                      <span className="text-xs text-text-muted">
                         {item.spendTxCount} {t('cashback.spends', 'spends')} · {item.rewardTxCount}{' '}
                         {t('cashback.rewardsCount', 'rewards')}
                       </span>
@@ -215,8 +215,8 @@ export default function CashbackRoiScreen() {
                 />
 
                 <div className="grid grid-cols-3 gap-2 text-xs pt-1">
-                  <div>
-                    <span className="text-[10px] text-text-muted block">
+                  <div className="min-w-0">
+                    <span className="text-xs text-text-muted block truncate">
                       {t('cashback.spend', 'Spend')}
                     </span>
                     <Amount
@@ -227,8 +227,8 @@ export default function CashbackRoiScreen() {
                       className="font-semibold tabular-nums"
                     />
                   </div>
-                  <div>
-                    <span className="text-[10px] text-text-muted block">
+                  <div className="min-w-0">
+                    <span className="text-xs text-text-muted block truncate">
                       {t('cashback.earned', 'Cashback Earned')}
                     </span>
                     <Amount
@@ -239,8 +239,8 @@ export default function CashbackRoiScreen() {
                       className="font-semibold tabular-nums"
                     />
                   </div>
-                  <div className="text-right">
-                    <span className="text-[10px] text-text-muted block">
+                  <div className="min-w-0 text-right">
+                    <span className="text-xs text-text-muted block truncate">
                       {t('cashback.netSpend', 'Net Spend')}
                     </span>
                     <Amount

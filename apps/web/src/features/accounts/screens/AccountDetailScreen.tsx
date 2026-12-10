@@ -424,7 +424,7 @@ export default function AccountDetailScreen() {
           {/* Sparkline */}
           {sparklineData.length > 1 && !hideBalances && (
             <div className="w-full sm:w-44 pt-2">
-              <span className="text-[11px] text-text-muted block mb-1">30-day balance trend</span>
+              <span className="text-xs text-text-muted block mb-1">30-day balance trend</span>
               <Sparkline data={sparklineData} height={44} className="w-full" />
             </div>
           )}
@@ -447,7 +447,7 @@ export default function AccountDetailScreen() {
                   className="font-bold block mt-0.5"
                 />
                 {cardSummary.paymentDueDate && (
-                  <span className="text-[11px] text-text-muted block mt-0.5">
+                  <span className="text-xs text-text-muted block mt-0.5">
                     {t('accounts.dueLabel', 'Due')}: {cardSummary.paymentDueDate}
                   </span>
                 )}
@@ -532,7 +532,7 @@ export default function AccountDetailScreen() {
                 className="font-bold block mt-0.5"
               />
               {invValuation.valuedAt && (
-                <span className="text-[11px] text-text-muted block mt-0.5">
+                <span className="text-xs text-text-muted block mt-0.5">
                   {t('accounts.valuedOn', 'As of {{date}}', { date: invValuation.valuedAt })}
                 </span>
               )}
@@ -772,7 +772,7 @@ export default function AccountDetailScreen() {
                     value={editBilledStr}
                     onChange={(e) => setEditBilledStr(e.target.value)}
                   />
-                  <p className="text-[11px] text-text-muted mt-1 leading-snug">
+                  <p className="text-xs text-text-muted mt-1 leading-snug">
                     {t('accounts.billedAmountHint', 'Already billed statement due, not yet paid')}
                   </p>
                 </div>
@@ -784,7 +784,7 @@ export default function AccountDetailScreen() {
                     value={editUnbilledStr}
                     onChange={(e) => setEditUnbilledStr(e.target.value)}
                   />
-                  <p className="text-[11px] text-text-muted mt-1 leading-snug">
+                  <p className="text-xs text-text-muted mt-1 leading-snug">
                     {t('accounts.unbilledAmountHint', 'Current-cycle spends not yet billed')}
                   </p>
                 </div>

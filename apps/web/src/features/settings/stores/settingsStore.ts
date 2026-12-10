@@ -14,6 +14,7 @@ const DEFAULT_GROUP_ORDER: AccountGroupKey[] = [
 ]
 
 export type Accent = 'teal' | 'blue' | 'violet' | 'rose' | 'amber' | 'emerald' | 'custom'
+export type FontScale = 'normal' | 'large' | 'xlarge'
 export type StartScreen = 'home' | 'daily' | 'calendar'
 export type InputOrder = 'amount_first' | 'category_first'
 export type TimeInputMode = 'input_only_desc' | 'always_show' | 'off'
@@ -25,6 +26,7 @@ interface SettingsState {
   theme: Theme
   accent: Accent
   customAccentColor: string
+  fontScale: FontScale
   locale: string
   baseCurrency: string
   hideBalances: boolean
@@ -49,6 +51,7 @@ interface SettingsState {
   setTheme: (theme: Theme) => void
   setAccent: (accent: Accent) => void
   setCustomAccentColor: (hex: string) => void
+  setFontScale: (fontScale: FontScale) => void
   setHideBalances: (hide: boolean) => void
   setLocale: (locale: string) => void
   setBaseCurrency: (currency: string) => void
@@ -81,6 +84,7 @@ export const useSettingsStore = create<SettingsState>()(
       theme: 'system',
       accent: 'teal',
       customAccentColor: DEFAULT_CUSTOM_ACCENT,
+      fontScale: 'normal',
       locale: 'en-IN',
       baseCurrency: 'INR',
       hideBalances: false,
@@ -105,6 +109,7 @@ export const useSettingsStore = create<SettingsState>()(
           accent: 'custom',
           customAccentColor: normalizeHex(hex),
         }),
+      setFontScale: (fontScale) => set({ fontScale }),
       setHideBalances: (hideBalances) => set({ hideBalances }),
       setLocale: (locale) => set({ locale }),
       setBaseCurrency: (baseCurrency) => set({ baseCurrency }),
@@ -129,6 +134,7 @@ export const useSettingsStore = create<SettingsState>()(
         theme: state.theme,
         accent: state.accent,
         customAccentColor: state.customAccentColor,
+        fontScale: state.fontScale,
         locale: state.locale,
         baseCurrency: state.baseCurrency,
         hideBalances: state.hideBalances,

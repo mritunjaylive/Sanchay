@@ -54,7 +54,7 @@ export function ActivityViewTabs() {
   return (
     <nav
       aria-label="Activity view"
-      className="inline-flex p-0.5 bg-surface-overlay rounded-lg border border-border gap-0.5 overflow-x-auto no-scrollbar"
+      className="w-full sm:w-auto inline-flex p-1 bg-surface-overlay rounded-xl border border-border gap-1 overflow-x-auto no-scrollbar"
     >
       {tabs.map((tab) => {
         const Icon = tab.icon
@@ -64,13 +64,13 @@ export function ActivityViewTabs() {
             to={tab.to}
             aria-current={tab.active ? 'page' : undefined}
             className={cn(
-              'inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-md whitespace-nowrap transition-colors',
+              'min-h-[40px] flex-1 sm:flex-initial justify-center inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] font-semibold rounded-lg whitespace-nowrap transition-colors border-b-2',
               tab.active
-                ? 'bg-primary text-primary-foreground shadow-2xs'
-                : 'text-text-muted hover:text-text hover:bg-surface-elevated/70',
+                ? 'bg-primary text-primary-foreground border-primary shadow-xs'
+                : 'border-transparent text-text-muted hover:text-text hover:bg-surface-elevated/70',
             )}
           >
-            <Icon size={12} />
+            <Icon size={14} />
             <span>{tab.label}</span>
           </Link>
         )

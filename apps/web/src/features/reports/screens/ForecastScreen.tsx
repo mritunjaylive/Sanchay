@@ -298,7 +298,7 @@ export default function ForecastScreen() {
                         </Badge>
                       )}
                     </div>
-                    <span className="text-[11px] text-text-muted block">
+                    <span className="text-xs text-text-muted block">
                       {formatDayLabel(item.dueDate, locale)} ·{' '}
                       {item.kind === 'card_due'
                         ? t('forecast.kindCard', 'Card Statement Due')

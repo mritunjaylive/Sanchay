@@ -91,12 +91,12 @@ export const AccountGroupSection: React.FC<AccountGroupSectionProps> = ({
     <Card className={cn('p-0 overflow-hidden', group.borderClass)}>
       <div
         className={cn(
-          'flex items-center justify-between bg-surface-elevated px-3.5 py-2 border-b border-border/60 gap-2',
+          'flex items-center justify-between bg-surface-elevated px-4 py-2.5 border-b border-border/60 gap-2',
         )}
       >
         <div className="flex items-center gap-2 min-w-0">
           <span className={cn('w-2 h-2 rounded-full shrink-0', group.dotClass)} />
-          <span className="text-xs font-semibold text-text truncate">{group.title}</span>
+          <span className="text-xs sm:text-sm font-semibold text-text truncate">{group.title}</span>
           {isReorderMode && onMoveGroup && (
             <div className="flex items-center gap-0.5 ml-1">
               <button
@@ -122,20 +122,20 @@ export const AccountGroupSection: React.FC<AccountGroupSectionProps> = ({
         </div>
 
         {group.isCreditTwoCol ? (
-          <div className="grid grid-cols-[90px_90px] sm:grid-cols-[116px_116px] gap-2 text-right tabular-nums shrink-0">
+          <div className="hidden sm:grid sm:grid-cols-[120px_120px] gap-2 text-right tabular-nums shrink-0">
             <Amount
               minor={group.subtotalPayableBase ?? 0}
               currency={baseCurrency}
               tone="neutral"
               showSign={false}
-              className="text-xs font-bold text-rose-500"
+              className="text-xs sm:text-sm font-bold text-rose-500"
             />
             <Amount
               minor={group.subtotalUnbilledBase ?? 0}
               currency={baseCurrency}
               tone="neutral"
               showSign={false}
-              className="text-xs font-bold text-text"
+              className="text-xs sm:text-sm font-bold text-text"
             />
           </div>
         ) : (
@@ -145,7 +145,7 @@ export const AccountGroupSection: React.FC<AccountGroupSectionProps> = ({
             tone="neutral"
             showSign={false}
             className={cn(
-              'text-xs font-bold tabular-nums shrink-0',
+              'text-xs sm:text-sm font-bold tabular-nums shrink-0',
               group.isLiability ? 'text-rose-500' : 'text-blue-500',
             )}
           />
@@ -153,7 +153,7 @@ export const AccountGroupSection: React.FC<AccountGroupSectionProps> = ({
       </div>
 
       {group.isCreditTwoCol && (
-        <div className="grid grid-cols-[minmax(0,1fr)_90px_90px] sm:grid-cols-[minmax(0,1fr)_116px_116px] items-center gap-2 px-3.5 py-1.5 border-b border-border/40 bg-surface-overlay/40 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+        <div className="hidden sm:grid sm:grid-cols-[minmax(0,1fr)_120px_120px] items-center gap-2 px-4 py-2 border-b border-border/40 bg-surface-overlay/40 text-xs font-semibold uppercase tracking-wider text-text-muted">
           <span>{group.title}</span>
           <span className="text-right">{t('accounts.balancePayable', 'Balance Payable')}</span>
           <span className="text-right">{t('accounts.outstBalance', 'Outst. Balance')}</span>
@@ -210,33 +210,69 @@ export const AccountGroupSection: React.FC<AccountGroupSectionProps> = ({
                 role="button"
                 tabIndex={0}
                 onKeyDown={(e) => !isReorderMode && handleKeyDown(e, account.id)}
-                className="cursor-pointer px-3.5 py-2.5 hover:bg-surface-overlay/70 transition-colors space-y-1.5"
+                className="cursor-pointer px-4 py-3.5 hover:bg-surface-overlay/70 active:scale-[0.98] transition-all space-y-2"
               >
-                <div className="grid grid-cols-[minmax(0,1fr)_90px_90px] sm:grid-cols-[minmax(0,1fr)_116px_116px] items-center gap-2">
-                  <div className="min-w-0 flex items-center gap-2">
+                <div className="flex flex-col gap-2 sm:grid sm:grid-cols-[minmax(0,1fr)_120px_120px] sm:items-center sm:gap-2">
+                  <div className="min-w-0 flex items-center gap-3">
                     {reorderControls}
-                    <div className="w-7 h-7 rounded-md bg-surface-overlay border border-border/70 text-text flex items-center justify-center shrink-0">
-                      <CreditCardIcon size={14} />
+                    <div className="w-9 h-9 rounded-xl bg-surface-overlay border border-border/70 text-text flex items-center justify-center shrink-0">
+                      <CreditCardIcon size={16} />
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
-                        <span className="font-semibold text-sm text-text truncate">{account.name}</span>
+                        <span className="font-semibold text-[15px] sm:text-base text-text truncate">
+                          {account.name}
+                        </span>
                         {account.excludeFromNetWorth && (
-                          <EyeOff size={11} className="text-text-muted shrink-0" />
+                          <EyeOff size={12} className="text-text-muted shrink-0" />
                         )}
                         {account.archivedAt && (
-                          <Archive size={11} className="text-text-muted shrink-0" />
+                          <Archive size={12} className="text-text-muted shrink-0" />
                         )}
                       </div>
                       {summary?.paymentDueDate && (
-                        <span className="text-[10px] text-text-muted block">
+                        <span className="text-xs text-text-muted block">
                           {t('accounts.dueLabel', 'Due')}: {summary.paymentDueDate}
                         </span>
                       )}
                     </div>
                   </div>
 
-                  <div className="text-right tabular-nums">
+                  {/* Mobile stacked payable / outstanding row so long INR values never collide */}
+                  <div className="grid grid-cols-2 gap-3 pl-12 sm:hidden">
+                    <div className="min-w-0">
+                      <span className="text-xs text-text-muted block truncate">
+                        {t('accounts.balancePayable', 'Balance Payable')}
+                      </span>
+                      {payableMinor > 0 ? (
+                        <Amount
+                          minor={payableMinor}
+                          currency={account.currency}
+                          tone="neutral"
+                          size="sm"
+                          showSign={false}
+                          className="text-[15px] font-bold text-rose-500 tabular-nums"
+                        />
+                      ) : (
+                        <span className="text-[15px] text-text-muted">-</span>
+                      )}
+                    </div>
+                    <div className="min-w-0 text-right">
+                      <span className="text-xs text-text-muted block truncate">
+                        {t('accounts.outstBalance', 'Outst. Balance')}
+                      </span>
+                      <Amount
+                        minor={unbilledMinor}
+                        currency={account.currency}
+                        tone="neutral"
+                        size="sm"
+                        showSign={false}
+                        className="text-[15px] font-bold text-text tabular-nums"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="hidden sm:block text-right tabular-nums">
                     {payableMinor > 0 ? (
                       <Amount
                         minor={payableMinor}
@@ -244,28 +280,28 @@ export const AccountGroupSection: React.FC<AccountGroupSectionProps> = ({
                         tone="neutral"
                         size="sm"
                         showSign={false}
-                        className="font-bold text-rose-500"
+                        className="font-bold text-rose-500 text-[15px]"
                       />
                     ) : (
                       <span className="text-sm text-text-muted">-</span>
                     )}
                   </div>
 
-                  <div className="text-right tabular-nums">
+                  <div className="hidden sm:block text-right tabular-nums">
                     <Amount
                       minor={unbilledMinor}
                       currency={account.currency}
                       tone="neutral"
                       size="sm"
                       showSign={false}
-                      className="font-bold text-text"
+                      className="font-bold text-text text-[15px]"
                     />
                   </div>
                 </div>
 
                 {creditLimit > 0 && (
-                  <div className="pl-9 flex items-center gap-2">
-                    <div className="flex-1 h-1 bg-surface-overlay rounded-full overflow-hidden">
+                  <div className="pl-12 flex items-center gap-2 flex-wrap">
+                    <div className="flex-1 min-w-[80px] h-1.5 bg-surface-overlay rounded-full overflow-hidden">
                       <div
                         className={cn(
                           'h-full rounded-full',
@@ -278,7 +314,7 @@ export const AccountGroupSection: React.FC<AccountGroupSectionProps> = ({
                         style={{ width: `${Math.min(100, utilization)}%` }}
                       />
                     </div>
-                    <span className="text-[10px] text-text-muted tabular-nums shrink-0">
+                    <span className="text-xs text-text-muted tabular-nums shrink-0">
                       {t('accounts.limitLabel', 'Limit')}:{' '}
                       {formatMoney(creditLimit, account.currency, locale)}
                     </span>
@@ -299,30 +335,32 @@ export const AccountGroupSection: React.FC<AccountGroupSectionProps> = ({
               role="button"
               tabIndex={0}
               onKeyDown={(e) => !isReorderMode && handleKeyDown(e, account.id)}
-              className="cursor-pointer px-3.5 py-2.5 hover:bg-surface-overlay/70 transition-colors flex items-center justify-between gap-3"
+              className="cursor-pointer px-4 py-3.5 hover:bg-surface-overlay/70 active:scale-[0.98] transition-all flex items-center justify-between gap-3"
             >
-              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <div className="flex items-center gap-3 min-w-0 flex-1">
                 {reorderControls}
-                <div className="w-7 h-7 rounded-md bg-surface-overlay border border-border/70 text-text flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-surface-overlay border border-border/70 text-text flex items-center justify-center shrink-0">
                   {renderKindIcon(account.kind as AccountKind)}
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
-                    <span className="font-semibold text-sm text-text truncate">{account.name}</span>
+                    <span className="font-semibold text-[15px] sm:text-base text-text truncate">
+                      {account.name}
+                    </span>
                     {account.currency !== baseCurrency && (
-                      <span className="text-[10px] font-mono uppercase px-1 rounded bg-surface-overlay text-text-muted">
+                      <span className="text-xs font-mono uppercase px-1.5 rounded bg-surface-overlay text-text-muted">
                         {account.currency}
                       </span>
                     )}
                     {account.excludeFromNetWorth && (
-                      <EyeOff size={11} className="text-text-muted shrink-0" />
+                      <EyeOff size={12} className="text-text-muted shrink-0" />
                     )}
                     {account.archivedAt && (
-                      <Archive size={11} className="text-text-muted shrink-0" />
+                      <Archive size={12} className="text-text-muted shrink-0" />
                     )}
                   </div>
                   {inv && inv.hasMarketValue && (
-                    <div className="flex items-center gap-2 text-[10px] text-text-muted mt-0.5 tabular-nums flex-wrap">
+                    <div className="flex items-center gap-2 text-xs text-text-muted mt-0.5 tabular-nums flex-wrap">
                       <span>
                         {t('accounts.invested', 'Invested')}:{' '}
                         {formatMoney(inv.investedMinor, account.currency, locale)}
@@ -353,7 +391,7 @@ export const AccountGroupSection: React.FC<AccountGroupSectionProps> = ({
                 size="sm"
                 showSign={(inv && inv.hasMarketValue ? inv.currentValueMinor : currentBalance) < 0}
                 className={cn(
-                  'font-bold shrink-0 tabular-nums',
+                  'text-[15px] sm:text-base font-bold shrink-0 tabular-nums',
                   (inv && inv.hasMarketValue ? inv.currentValueMinor : currentBalance) < 0
                     ? 'text-danger'
                     : 'text-text',
