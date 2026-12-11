@@ -70,8 +70,8 @@ export function PageHeader({
   }
 
   return (
-    <header className={cn('flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4', className)}>
-      <div className="flex items-center gap-2.5 min-w-0">
+    <header className={cn('flex flex-wrap items-center justify-between gap-2 sm:gap-4', className)}>
+      <div className="flex items-center gap-2.5 min-w-0 flex-1">
         {backTo && (
           <button
             type="button"
@@ -87,7 +87,7 @@ export function PageHeader({
             {title}
           </h1>
           {subtitle && (
-            <p className="text-xs sm:text-sm text-text-muted mt-0.5 leading-snug">
+            <p className="text-xs sm:text-sm text-text-muted mt-0.5 leading-snug truncate sm:whitespace-normal">
               {subtitle}
             </p>
           )}
@@ -95,7 +95,7 @@ export function PageHeader({
       </div>
 
       {headerActions && (
-        <div className="flex items-center gap-2 flex-wrap sm:shrink-0">
+        <div className="flex items-center gap-2 shrink-0 max-w-full">
           {headerActions}
         </div>
       )}

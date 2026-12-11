@@ -10,6 +10,7 @@ import {
 
 describe('lib/backup (JSON validate, summarize & Dexie+outbox restore)', () => {
   beforeEach(async () => {
+    await db.profiles.clear()
     await db.accounts.clear()
     await db.categories.clear()
     await db.transactions.clear()
@@ -137,7 +138,7 @@ describe('lib/backup (JSON validate, summarize & Dexie+outbox restore)', () => {
 
     await db.attachments.clear()
 
-    // Legacy backup payload containing both an orphaned local-only attachment (no blob) and a cloud attachment
+    // Cross-account remote attachment is omitted; same-account cloud attachment is restored & queued
     const sample: SanchayBackupPayload = {
       format: 'sanchay-backup',
       exportedAt: '2026-12-01T10:00:00Z',
@@ -160,7 +161,18 @@ describe('lib/backup (JSON validate, summarize & Dexie+outbox restore)', () => {
           id: attCloudId,
           userId: oldUserId,
           transactionId: tx2Id,
-          storagePath: `${oldUserId}/${tx2Id}/receipt.jpg`,
+          storagePath: `${newUserId}/${tx2Id}/receipt.jpg`,
+          mimeType: 'image/jpeg',
+          sizeBytes: 2048,
+          width: 800,
+          height: 600,
+          uploadState: 'uploaded',
+        },
+        {
+          id: attExportCloudId,
+          userId: oldUserId,
+          transactionId: tx2Id,
+          storagePath: `${oldUserId}/${tx2Id}/foreign.jpg`,
           mimeType: 'image/jpeg',
           sizeBytes: 2048,
           width: 800,
@@ -171,13 +183,15 @@ describe('lib/backup (JSON validate, summarize & Dexie+outbox restore)', () => {
     }
 
     const restored = await restoreBackupPayload(sample, newUserId)
-    // Orphaned local-only attachment (no pendingUploads blob) is skipped completely
+    // Orphaned local-only attachment AND cross-account remote attachment are skipped
     expect(restored.totalRows).toBe(1)
+    expect(restored.skippedCrossAccountAttachments).toBe(1)
     expect(await db.attachments.count()).toBe(1)
     expect(await db.attachments.get(attLocalId)).toBeUndefined()
+    expect(await db.attachments.get(attExportCloudId)).toBeUndefined()
 
     const cloudRow = await db.attachments.get(attCloudId)
-    expect(cloudRow?.storagePath).toBe(`${oldUserId}/${tx2Id}/receipt.jpg`)
+    expect(cloudRow?.storagePath).toBe(`${newUserId}/${tx2Id}/receipt.jpg`)
 
     const outboxEntries = await db.outbox.toArray()
     expect(outboxEntries).toHaveLength(1)
@@ -201,5 +215,44 @@ describe('lib/backup (JSON validate, summarize & Dexie+outbox restore)', () => {
     expect(sameDevice.totalRows).toBe(1)
     expect((await db.attachments.get(attLocalId))?.userId).toBe(newUserId)
     expect(await db.outbox.count()).toBe(0)
+  })
+
+  it('restores profiles atomically and normalizes id and userId to currentUserId (S-06)', async () => {
+    const oldUserId = '11111111-1111-4111-8111-111111111111'
+    const newUserId = '22222222-2222-4222-8222-222222222222'
+    const payload: SanchayBackupPayload = {
+      format: 'sanchay-backup',
+      exportedAt: '2026-12-01T10:00:00Z',
+      version: 2,
+      profiles: [
+        {
+          id: oldUserId,
+          userId: oldUserId,
+          displayName: 'Test User',
+          baseCurrency: 'INR',
+          locale: 'en-IN',
+          timeZone: 'Asia/Kolkata',
+          weekStart: 1,
+          monthStartDay: 5,
+          theme: 'dark',
+          accent: 'teal',
+          defaultAccountId: null,
+          hideBalances: false,
+          notificationPrefs: null,
+          onboardedAt: '2026-01-01T00:00:00.000Z',
+          serverSeq: 99,
+        },
+      ],
+      accounts: [],
+    }
+
+    const restored = await restoreBackupPayload(payload, newUserId)
+    expect(restored.totalRows).toBe(1)
+
+    const saved = await db.profiles.get(newUserId)
+    expect(saved?.id).toBe(newUserId)
+    expect(saved?.userId).toBe(newUserId)
+    expect(saved?.monthStartDay).toBe(5)
+    expect(saved?.serverSeq).toBeNull()
   })
 })

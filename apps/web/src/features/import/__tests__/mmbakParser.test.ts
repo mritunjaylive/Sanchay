@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto'
 import initSqlJs from 'sql.js'
 import * as fflate from 'fflate'
 import { db } from '../../../db/db'
-import { parseMmbak, importMmbakBatch, undoImportBatch } from '../services/mmbakParser'
+import { parseMmbak, importMmbakBatch, undoImportBatch, parseAmountToIntegerMinor } from '../services/mmbakParser'
 
 describe('Money Manager (.mmbak / .sqlite) Importer (F-081)', () => {
   let SQL: Awaited<ReturnType<typeof initSqlJs>>
@@ -246,5 +246,13 @@ describe('Money Manager (.mmbak / .sqlite) Importer (F-081)', () => {
 
     expect(parsed.transactions).toHaveLength(5000)
     expect(parseDurationMs).toBeLessThan(5000) // Within 5 seconds!
+  })
+
+  it('uses BigInt half-away-from-zero minor unit conversion without float drift and rejects trailing junk (S-09)', () => {
+    expect(parseAmountToIntegerMinor(1.005, 'INR')).toBe(101)
+    expect(parseAmountToIntegerMinor('1.005', 'INR')).toBe(101)
+    expect(parseAmountToIntegerMinor('-1,234.50', 'INR')).toBe(123450)
+    expect(parseAmountToIntegerMinor('123abc', 'INR')).toBe(0)
+    expect(parseAmountToIntegerMinor('10+5', 'INR')).toBe(0)
   })
 })

@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect, useRef } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { PiggyBank, Receipt, Target, Landmark } from 'lucide-react'
@@ -13,6 +13,14 @@ export function PlanHeader({ rightElement }: PlanHeaderProps) {
   const { t } = useTranslation()
   const location = useLocation()
   const { isHidden } = useScrollDirection('main-content')
+  const activeTabRef = useRef<HTMLAnchorElement>(null)
+
+  useEffect(() => {
+    const el = activeTabRef.current
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
+    }
+  }, [location.pathname])
 
   const tabs = [
     { path: '/budgets', label: t('nav.budgets', 'Budgets'), icon: PiggyBank },
@@ -24,11 +32,11 @@ export function PlanHeader({ rightElement }: PlanHeaderProps) {
   return (
     <div
       className={cn(
-        'sticky top-0 z-20 -mx-3 sm:mx-0 px-3 sm:px-0 py-2 bg-surface/95 backdrop-blur-md flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-border transition-transform duration-200 motion-reduce:transition-none will-change-transform',
+        'sticky top-0 z-20 -mx-3 sm:mx-0 px-3 sm:px-0 py-2 bg-surface/95 backdrop-blur-md flex items-center justify-between gap-2 pb-2.5 border-b border-border transition-transform duration-200 motion-reduce:transition-none will-change-transform',
         isHidden ? '-translate-y-full pointer-events-none md:translate-y-0 md:pointer-events-auto' : 'translate-y-0',
       )}
     >
-      <div className="overflow-x-auto no-scrollbar -mx-1 px-1">
+      <div className="flex-1 min-w-0 overflow-x-auto no-scrollbar -mx-1 px-1">
         <nav
           aria-label="Plan navigation"
           className="inline-flex p-1 bg-surface-overlay rounded-lg border border-border gap-1"
@@ -40,9 +48,10 @@ export function PlanHeader({ rightElement }: PlanHeaderProps) {
               <Link
                 key={tab.path}
                 to={tab.path}
+                ref={isActive ? activeTabRef : undefined}
                 aria-current={isActive ? 'page' : undefined}
                 className={cn(
-                  'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap transition-colors',
+                  'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap shrink-0 transition-colors',
                   isActive
                     ? 'bg-primary text-primary-foreground'
                     : 'text-text-muted hover:text-text hover:bg-surface-elevated/70',

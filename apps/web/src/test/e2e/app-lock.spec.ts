@@ -57,6 +57,6 @@ test.describe('App Lock & Lockout Schedule (F-073)', () => {
     await page.reload()
 
     // AppLockModal should be visible on load
-    await expect(page.locator('text=Enter App PIN').or(page.locator('text=Locked'))).toBeVisible()
+    await expect(page.locator('text=Enter App PIN').or(page.locator('text=Locked')).first()).toBeVisible()
   })
 })

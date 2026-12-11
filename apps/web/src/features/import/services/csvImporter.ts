@@ -6,7 +6,7 @@ import { categoryRepo, tagRepo, cleanEntityName } from '../../../db/repositories
 import { fxService } from '../../fx/services/fxService'
 import { uuidv7 } from '../../../lib/ids'
 import { parseAmountToMinor } from '../../../lib/money'
-import { todayLocal } from '../../../domain/dates'
+import { daysInMonth, todayLocal } from '../../../domain/dates'
 import { applyCategorizationRules } from '../../../domain/rules'
 
 export interface CsvColumnMapping {
@@ -59,6 +59,7 @@ export interface CsvImportSummary {
   batchId: string
   createdCount: number
   skippedDuplicates: number
+  skippedInvalidDates?: number
   createdAccounts: number
   createdCategories: number
   createdTags: number
@@ -274,21 +275,38 @@ export function detectCsvColumns(headers: string[]): CsvColumnMapping {
   }
 }
 
-export function normalizeCsvDate(raw: string, fallbackDate = todayLocal()): string {
+function validateCalendarDateParts(year: number, month: number, day: number): string | null {
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return null
+  if (year < 1000 || year > 9999) return null
+  if (month < 1 || month > 12) return null
+  const maxDay = daysInMonth(year, month)
+  if (day < 1 || day > maxDay) return null
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+}
+
+export function normalizeCsvDate(raw: string): string | null {
   const s = raw.trim().split(/\s+/)[0] ?? ''
-  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s
-  const ymdSlash = /^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/.exec(s)
-  if (ymdSlash) {
-    return `${ymdSlash[1]!}-${ymdSlash[2]!.padStart(2, '0')}-${ymdSlash[3]!.padStart(2, '0')}`
+  if (!s) return null
+
+  const ymd = /^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/.exec(s)
+  if (ymd) {
+    return validateCalendarDateParts(
+      parseInt(ymd[1]!, 10),
+      parseInt(ymd[2]!, 10),
+      parseInt(ymd[3]!, 10),
+    )
   }
+
   const dmy = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(s)
   if (dmy) {
-    const day = dmy[1]!.padStart(2, '0')
-    const month = dmy[2]!.padStart(2, '0')
-    const year = dmy[3]!
-    return `${year}-${month}-${day}`
+    return validateCalendarDateParts(
+      parseInt(dmy[3]!, 10),
+      parseInt(dmy[2]!, 10),
+      parseInt(dmy[1]!, 10),
+    )
   }
-  return fallbackDate
+
+  return null
 }
 
 export function normalizeCsvTime(raw: string, rawDateWithTime?: string): string | null {
@@ -646,12 +664,12 @@ export function inspectCsvDuplicates(params: {
   }
 
   const csvSigCounts = new Map<string, number>()
-  const fallbackToday = todayLocal()
   let totalCsvValidRows = 0
 
   for (const row of rows) {
     const rawDate = dIdx !== null ? row[dIdx] ?? '' : ''
-    const occurredOn = normalizeCsvDate(rawDate, fallbackToday)
+    const occurredOn = normalizeCsvDate(rawDate)
+    if (!occurredOn) continue
     const occurredTime = tmIdx !== null ? normalizeCsvTime(row[tmIdx] ?? '', rawDate) : normalizeCsvTime('', rawDate)
     let txType = tIdx !== null ? normalizeCsvType(row[tIdx] ?? '') : 'expense'
     const rawAmount = aIdx !== null ? row[aIdx] ?? '0' : '0'
@@ -806,7 +824,7 @@ export async function importCsvBatch(params: {
   let earliestDate = fallbackToday
   for (const row of rows) {
     const rawDate = dIdx !== null ? row[dIdx] ?? '' : ''
-    const normDate = normalizeCsvDate(rawDate, '')
+    const normDate = normalizeCsvDate(rawDate)
     if (normDate && normDate < earliestDate) {
       earliestDate = normDate
     }
@@ -936,10 +954,15 @@ export async function importCsvBatch(params: {
     }
   }
 
+  let skippedInvalidDates = 0
   for (let rowIdx = 0; rowIdx < rows.length; rowIdx++) {
     const row = rows[rowIdx]!
     const rawDate = dIdx !== null ? row[dIdx] ?? '' : ''
-    const occurredOn = normalizeCsvDate(rawDate, fallbackToday)
+    const occurredOn = normalizeCsvDate(rawDate)
+    if (!occurredOn) {
+      skippedInvalidDates++
+      continue
+    }
     const occurredTime = tmIdx !== null ? normalizeCsvTime(row[tmIdx] ?? '', rawDate) : normalizeCsvTime('', rawDate)
     const rawType = tIdx !== null ? row[tIdx] ?? '' : 'expense'
     let txType: TransactionType = normalizeCsvType(rawType)
@@ -1160,6 +1183,7 @@ export async function importCsvBatch(params: {
     batchId,
     createdCount: createdIds.length,
     skippedDuplicates,
+    ...(skippedInvalidDates > 0 ? { skippedInvalidDates } : {}),
     createdAccounts,
     createdCategories,
     createdTags,

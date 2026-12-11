@@ -328,13 +328,18 @@ export default function LoansScreen() {
       {/* Header */}
       <PageHeader
         title={t('nav.loans', 'Loans & Debt')}
-        subtitle="Track mortgages, personal loans, EMI schedules, and payoff progress"
+        subtitle={
+          <span className="hidden sm:inline">
+            Track mortgages, personal loans, EMI schedules, and payoff progress
+          </span>
+        }
         actions={
           <Button
             variant="primary"
             size="sm"
             leftIcon={<Plus size={16} />}
             onClick={openNewLoanModal}
+            className="shrink-0"
           >
             New Loan
           </Button>

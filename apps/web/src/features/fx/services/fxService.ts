@@ -83,15 +83,20 @@ export const fxService = {
       if (exact) return exact.ratePerUsd
     }
 
-    // 2. Fall back to most recent available rate from local Dexie cache
-    const latest = await db.fxRates
-      .where('quote')
-      .equals(upperQuote)
-      .reverse()
-      .sortBy('date')
+    // 2. Fall back to cached rates on or before dateStr (or earliest available if all cached rates are in the future)
+    const allForQuote = (await db.fxRates.where('quote').equals(upperQuote).sortBy('date')).filter(
+      (r) => typeof r.ratePerUsd === 'number' && Number.isFinite(r.ratePerUsd) && r.ratePerUsd > 0,
+    )
 
-    if (latest.length > 0 && latest[0]?.ratePerUsd) {
-      return latest[0].ratePerUsd
+    if (allForQuote.length > 0) {
+      if (dateStr) {
+        const onOrBefore = allForQuote.filter((r) => r.date <= dateStr)
+        if (onOrBefore.length > 0) {
+          return onOrBefore[onOrBefore.length - 1]!.ratePerUsd
+        }
+        return allForQuote[0]!.ratePerUsd
+      }
+      return allForQuote[allForQuote.length - 1]!.ratePerUsd
     }
 
     // 3. Not in local cache: query the server-side fx_rates table via Supabase.
@@ -203,7 +208,6 @@ export const fxService = {
           txCurrency,
           newBaseCurrency,
           tx.occurredOn,
-          tx.fxRate && tx.fxRate !== '1' ? tx.fxRate : undefined,
         )
 
         const now = new Date().toISOString()

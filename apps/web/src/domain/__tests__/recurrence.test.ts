@@ -121,5 +121,46 @@ describe('domain/recurrence — Occurrence Generation Engine', () => {
       const dates = occurrences(baseRule, '2026-01-01', '2026-03-31', overrides)
       expect(dates).toEqual(['2026-01-01', '2026-03-01']) // Feb 1 is skipped
     })
+
+    it('includes moved override originating before window even when finite maxCount is set (S-03)', () => {
+      const limitedRule: RecurringRule = {
+        ...baseRule,
+        startDate: '2026-01-01',
+        maxCount: 3, // Valid scheduled dates: 2026-01-01, 2026-02-01, 2026-03-01
+      }
+      const overrides: RecurringOverride[] = [
+        {
+          id: 'ov-moved-in',
+          ruleId: limitedRule.id,
+          userId: limitedRule.userId,
+          occurrenceDate: '2026-01-01', // Before window, within maxCount=3
+          action: 'moved',
+          newDate: '2026-02-15',
+          newAmountMinor: null,
+          createdAt: '2026-01-01T00:00:00Z',
+          updatedAt: '2026-01-01T00:00:00Z',
+          deletedAt: null,
+          serverSeq: null,
+          version: 1,
+        },
+        {
+          id: 'ov-invalid-beyond-limit',
+          ruleId: limitedRule.id,
+          userId: limitedRule.userId,
+          occurrenceDate: '2026-04-01', // Beyond maxCount=3 — must NOT materialize
+          action: 'moved',
+          newDate: '2026-02-20',
+          newAmountMinor: null,
+          createdAt: '2026-01-01T00:00:00Z',
+          updatedAt: '2026-01-01T00:00:00Z',
+          deletedAt: null,
+          serverSeq: null,
+          version: 1,
+        },
+      ]
+
+      const dates = occurrences(limitedRule, '2026-02-01', '2026-03-31', overrides)
+      expect(dates).toEqual(['2026-02-01', '2026-02-15', '2026-03-01'])
+    })
   })
 })

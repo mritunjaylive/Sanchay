@@ -34,6 +34,7 @@ import {
   CHART_TOOLTIP_ITEM_STYLE,
   CHART_TOOLTIP_LABEL_STYLE,
   CHART_TOOLTIP_STYLE,
+  formatCompactAxisCurrency,
 } from '../../../ui/chartTheme'
 import { ReportHeader } from '../components/ReportHeader'
 import { ChevronLeft, ChevronRight, Table as TableIcon, BarChart2, Target } from 'lucide-react'
@@ -116,7 +117,11 @@ export default function BudgetReportScreen() {
 
       <PageHeader
         title={t('reports.budgetVsActual', 'Budget vs Actual')}
-        subtitle={`Adherence and variance for ${currentMonth}`}
+        subtitle={
+          <span className="hidden sm:inline">
+            Adherence and variance for {currentMonth}
+          </span>
+        }
         action={
           <div className="flex items-center gap-2">
             {/* Month Switcher */}
@@ -181,12 +186,13 @@ export default function BudgetReportScreen() {
                 </div>
               </div>
 
-              <div className="h-80 w-full pt-2">
+              <div className="w-full pt-2" style={{ height: Math.max(150, chartData.length * 64) }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
                     layout="vertical"
                     data={chartData}
-                    margin={{ top: 10, right: 10, left: 20, bottom: 0 }}
+                    margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
+                    barGap={6}
                   >
                     <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.border} opacity={0.35} />
                     <XAxis
@@ -195,7 +201,7 @@ export default function BudgetReportScreen() {
                       tick={{ fill: CHART_COLORS.textMuted }}
                       fontSize={11}
                       tickLine={false}
-                      tickFormatter={(val) => formatMoney(val, baseCurrency, locale)}
+                      tickFormatter={(val) => formatCompactAxisCurrency(Number(val), baseCurrency)}
                     />
                     <YAxis
                       type="category"
@@ -204,7 +210,7 @@ export default function BudgetReportScreen() {
                       tick={{ fill: CHART_COLORS.text }}
                       fontSize={11}
                       tickLine={false}
-                      width={90}
+                      width={68}
                     />
                     <Tooltip
                       formatter={(val: number) => formatMoney(val, baseCurrency, locale)}
@@ -213,8 +219,8 @@ export default function BudgetReportScreen() {
                       itemStyle={CHART_TOOLTIP_ITEM_STYLE}
                       labelStyle={CHART_TOOLTIP_LABEL_STYLE}
                     />
-                    <Bar dataKey="budget" name="Budget" fill="#94A3B8" radius={[0, 4, 4, 0]} maxBarSize={18} />
-                    <Bar dataKey="spent" name="Spent" fill={CHART_COLORS.primary} radius={[0, 4, 4, 0]} maxBarSize={18} />
+                    <Bar dataKey="budget" name="Budget" fill="#94A3B8" radius={[0, 4, 4, 0]} barSize={18} />
+                    <Bar dataKey="spent" name="Spent" fill={CHART_COLORS.primary} radius={[0, 4, 4, 0]} barSize={18} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>

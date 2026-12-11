@@ -183,76 +183,80 @@ export default function CalendarScreen() {
     <Page width="wide" className="space-y-5">
       <PageHeader
         title={t('calendar.title', 'Financial Calendar')}
-        subtitle="Daily cash flow distribution, transactions, and scheduled bills"
-        action={
-          <div className="flex items-center gap-2 flex-wrap">
-            <ActivityViewTabs />
-            <div className="inline-flex p-0.5 bg-surface-overlay border border-border rounded-lg text-xs">
-              <button
-                type="button"
-                onClick={() => setViewMode('month')}
-                className={`px-2.5 py-1 rounded-md font-semibold flex items-center gap-1 transition-colors ${
-                  viewMode === 'month' ? 'bg-primary text-primary-foreground' : 'text-text-muted hover:text-text'
-                }`}
-              >
-                <CalendarIcon size={13} />
-                <span>Month</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('heatmap')}
-                className={`px-2.5 py-1 rounded-md font-semibold flex items-center gap-1 transition-colors ${
-                  viewMode === 'heatmap' ? 'bg-primary text-primary-foreground' : 'text-text-muted hover:text-text'
-                }`}
-              >
-                <Flame size={13} />
-                <span>Year Heatmap</span>
-              </button>
-            </div>
-
-            {viewMode === 'month' ? (
-              <div className="flex items-center gap-1 bg-surface-elevated border border-border rounded-lg p-1">
-                <button
-                  type="button"
-                  onClick={() => setCurrentMonth(subtractOneMonth(currentMonth))}
-                  className="p-1 rounded-md text-text-muted hover:text-text hover:bg-surface-overlay focus:outline-none focus:ring-1 focus:ring-primary min-w-[30px] min-h-[30px] flex items-center justify-center transition-colors"
-                  aria-label="Previous month"
-                >
-                  <ChevronLeft size={16} />
-                </button>
-                <span className="px-2.5 text-xs font-semibold text-text min-w-[70px] text-center">
-                  {currentMonth}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setCurrentMonth(addOneMonth(currentMonth))}
-                  className="p-1 rounded-md text-text-muted hover:text-text hover:bg-surface-overlay focus:outline-none focus:ring-1 focus:ring-primary min-w-[30px] min-h-[30px] flex items-center justify-center transition-colors"
-                  aria-label="Next month"
-                >
-                  <ChevronRight size={16} />
-                </button>
-              </div>
-            ) : (
-              <div className="flex items-center gap-1">
-                {availableYears.map((yr) => (
-                  <button
-                    key={yr}
-                    type="button"
-                    onClick={() => setHeatmapYear(yr)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors ${
-                      heatmapYear === yr
-                        ? 'bg-primary text-primary-foreground border-primary'
-                        : 'bg-surface border-border text-text-muted hover:text-text'
-                    }`}
-                  >
-                    {yr}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+        subtitle={
+          <span className="hidden sm:inline">
+            Daily cash flow distribution, transactions, and scheduled bills
+          </span>
         }
       />
+
+      <ActivityViewTabs />
+
+      <div className="flex items-center justify-between gap-2">
+        <div className="inline-flex shrink-0 p-0.5 bg-surface-overlay border border-border rounded-lg text-xs">
+          <button
+            type="button"
+            onClick={() => setViewMode('month')}
+            className={`px-2.5 py-1 rounded-md font-semibold flex items-center gap-1 transition-colors whitespace-nowrap ${
+              viewMode === 'month' ? 'bg-primary text-primary-foreground' : 'text-text-muted hover:text-text'
+            }`}
+          >
+            <CalendarIcon size={13} />
+            <span>Month</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('heatmap')}
+            className={`px-2.5 py-1 rounded-md font-semibold flex items-center gap-1 transition-colors whitespace-nowrap ${
+              viewMode === 'heatmap' ? 'bg-primary text-primary-foreground' : 'text-text-muted hover:text-text'
+            }`}
+          >
+            <Flame size={13} />
+            <span>Year Heatmap</span>
+          </button>
+        </div>
+
+        {viewMode === 'month' ? (
+          <div className="flex shrink-0 items-center gap-0.5 bg-surface-elevated border border-border rounded-lg p-1">
+            <button
+              type="button"
+              onClick={() => setCurrentMonth(subtractOneMonth(currentMonth))}
+              className="p-1 rounded-md text-text-muted hover:text-text hover:bg-surface-overlay focus:outline-none focus:ring-1 focus:ring-primary min-w-[28px] min-h-[28px] flex items-center justify-center transition-colors"
+              aria-label="Previous month"
+            >
+              <ChevronLeft size={16} />
+            </button>
+            <span className="px-2 text-xs font-semibold text-text min-w-[66px] text-center whitespace-nowrap">
+              {currentMonth}
+            </span>
+            <button
+              type="button"
+              onClick={() => setCurrentMonth(addOneMonth(currentMonth))}
+              className="p-1 rounded-md text-text-muted hover:text-text hover:bg-surface-overlay focus:outline-none focus:ring-1 focus:ring-primary min-w-[28px] min-h-[28px] flex items-center justify-center transition-colors"
+              aria-label="Next month"
+            >
+              <ChevronRight size={16} />
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+            {availableYears.map((yr) => (
+              <button
+                key={yr}
+                type="button"
+                onClick={() => setHeatmapYear(yr)}
+                className={`shrink-0 px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors ${
+                  heatmapYear === yr
+                    ? 'bg-primary text-primary-foreground border-primary'
+                    : 'bg-surface border-border text-text-muted hover:text-text'
+                }`}
+              >
+                {yr}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* Active Month / Year 3-Column Summary Strip */}
       <Card className="p-0 overflow-hidden">

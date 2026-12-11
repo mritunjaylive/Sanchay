@@ -115,7 +115,11 @@ export default function NetWorthScreen() {
 
       <PageHeader
         title={t('reports.netWorthHistory', 'Net Worth History')}
-        subtitle="Assets vs Liabilities trajectory over the last 6 months"
+        subtitle={
+          <span className="hidden sm:inline">
+            Assets vs Liabilities trajectory over the last 6 months
+          </span>
+        }
         action={
           <Button
             variant="outline"
@@ -156,26 +160,24 @@ export default function NetWorthScreen() {
         />
 
         <div className="grid grid-cols-2 gap-4 pt-4 border-t border-border/40 text-xs">
-          <div>
+          <div className="min-w-0">
             <span className="text-text-muted block">Total Assets</span>
             <Amount
               minor={currentNW.assets}
               currency={baseCurrency}
               tone="income"
               showSign={false}
-              size="lg"
-              className="font-bold block mt-0.5"
+              className="block mt-0.5 !text-[clamp(14px,4.2vw,18px)] font-extrabold tabular-nums whitespace-nowrap"
             />
           </div>
-          <div>
+          <div className="min-w-0">
             <span className="text-text-muted block">Total Liabilities</span>
             <Amount
               minor={currentNW.liabilities}
               currency={baseCurrency}
               tone="danger"
               showSign={false}
-              size="lg"
-              className="font-bold block mt-0.5"
+              className="block mt-0.5 !text-[clamp(14px,4.2vw,18px)] font-extrabold tabular-nums whitespace-nowrap"
             />
           </div>
         </div>

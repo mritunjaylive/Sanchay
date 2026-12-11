@@ -117,4 +117,83 @@ describe('fxService', () => {
     expect(res.rateUsed).toBe('1.15')
     expect(res.baseAmountMinor).toBe(1150) // 10.00 USD * 1.15 = 11.50 EUR (1150 minor)
   })
+
+  it('constrains historical FX cache fallback to date <= dateStr (S-02)', async () => {
+    await db.fxRates.bulkPut([
+      { date: '2026-01-10', quote: 'INR', ratePerUsd: 82.0 },
+      { date: '2026-02-15', quote: 'INR', ratePerUsd: 84.0 },
+      { date: '2026-04-20', quote: 'INR', ratePerUsd: 90.0 },
+    ])
+
+    // Exact miss on 2026-03-01 must pick 2026-02-15 (84.0), not future 2026-04-20 (90.0)
+    const marchRate = await fxService.getRate('USD', 'INR', '2026-03-01')
+    expect(marchRate).toBe(84.0)
+
+    // Date earlier than all cached rows falls back to the earliest cached rate (2026-01-10 -> 82.0)
+    const earliestRate = await fxService.getRate('USD', 'INR', '2025-12-01')
+    expect(earliestRate).toBe(82.0)
+  })
+
+  it('recomputes historical FX rates on base currency migration instead of reusing old fxRate (S-01)', async () => {
+    await db.fxRates.bulkPut([
+      { date: '2026-03-01', quote: 'INR', ratePerUsd: 84.0 },
+      { date: '2026-03-01', quote: 'EUR', ratePerUsd: 0.84 },
+    ])
+    await db.accounts.put({
+      id: 'acc-usd',
+      userId: 'u-1',
+      name: 'USD Bank',
+      kind: 'bank',
+      currency: 'USD',
+      openingBalanceMinor: 0,
+      openingDate: '2026-01-01',
+      icon: null,
+      color: null,
+      sortOrder: 0,
+      archivedAt: null,
+      excludeFromNetWorth: false,
+      creditLimitMinor: null,
+      statementDay: null,
+      dueDay: null,
+      note: null,
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+      deletedAt: null,
+      serverSeq: null,
+      version: 1,
+    })
+    await db.transactions.put({
+      id: 'tx-usd-1',
+      userId: 'u-1',
+      type: 'expense',
+      accountId: 'acc-usd',
+      toAccountId: null,
+      amountMinor: 1000, // 10.00 USD
+      toAmountMinor: null,
+      baseAmountMinor: 84000, // old base INR (840.00 INR)
+      fxRate: '84',
+      occurredOn: '2026-03-01',
+      occurredTime: null,
+      categoryId: null,
+      payee: 'Cloud',
+      note: null,
+      paymentMethod: null,
+      recurringRuleId: null,
+      recurringOccurrenceDate: null,
+      adjustmentSign: null,
+      source: 'manual',
+      createdAt: '2026-03-01T00:00:00Z',
+      updatedAt: '2026-03-01T00:00:00Z',
+      deletedAt: null,
+      serverSeq: null,
+      version: 1,
+    })
+
+    const count = await fxService.recomputeAllBaseAmounts('EUR')
+    expect(count).toBe(1)
+
+    const updated = await db.transactions.get('tx-usd-1')
+    expect(updated?.fxRate).toBe('0.84')
+    expect(updated?.baseAmountMinor).toBe(840) // 10.00 USD * 0.84 = 8.40 EUR
+  })
 })

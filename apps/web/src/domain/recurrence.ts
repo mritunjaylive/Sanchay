@@ -43,26 +43,57 @@ export function occurrences(
   let exhausted = false
   /** Original (pre-override) dates that were visited by the main loop. */
   const visited = new Set<string>()
+  /** Original dates confirmed valid within rule.endDate and rule.maxCount. */
+  const validScheduled = new Set<string>()
 
-  // Advance to first occurrence >= effectiveStart
+  const movedIntoWindow = overrides.filter(
+    (o) => o.action === 'moved' && Boolean(o.newDate) && o.newDate! >= from && o.newDate! <= to,
+  )
+  const maxMovedOrigin = movedIntoWindow.reduce(
+    (max, o) => (o.occurrenceDate > max ? o.occurrenceDate : max),
+    '',
+  )
+  const scanCeiling =
+    maxMovedOrigin && maxMovedOrigin > effectiveEnd
+      ? rule.endDate && rule.endDate < maxMovedOrigin
+        ? rule.endDate
+        : maxMovedOrigin
+      : effectiveEnd
+
+  // Advance to first occurrence >= effectiveStart while tracking valid scheduled dates for moved overrides
   while (current < effectiveStart) {
-    current = nextOccurrence(rule, current)
-    count++
     if (limit !== null && count >= limit) {
       exhausted = true
       break
     }
-    if (current > effectiveEnd) {
+    if (current > scanCeiling || (rule.endDate && current > rule.endDate)) {
+      exhausted = true
+      break
+    }
+    validScheduled.add(current)
+    const next = nextOccurrence(rule, current)
+    count++
+    if (next === current) {
+      exhausted = true
+      break
+    }
+    current = next
+    if (limit !== null && count >= limit) {
+      exhausted = true
+      break
+    }
+    if (current > scanCeiling) {
       exhausted = true
       break
     }
   }
 
-  // Generate occurrences
+  // Generate occurrences inside [effectiveStart, effectiveEnd]
   while (!exhausted && current <= effectiveEnd) {
     if (limit !== null && count >= limit) break
 
     visited.add(current)
+    validScheduled.add(current)
     const override = overrideMap.get(current)
     if (override) {
       if (override.action === 'skip') {
@@ -85,16 +116,25 @@ export function occurrences(
     current = next
   }
 
-  // Occurrences moved INTO the window from an original date outside it
-  // (e.g. an occurrence before `from` that was moved to a later date).
-  if (limit === null) {
-    for (const o of overrides) {
-      if (o.action !== 'moved' || !o.newDate) continue
-      if (visited.has(o.occurrenceDate)) continue
-      if (o.occurrenceDate < rule.startDate) continue
-      if (rule.endDate && o.occurrenceDate > rule.endDate) continue
-      if (o.newDate >= from && o.newDate <= to) results.add(o.newDate)
-    }
+  // Continue validating scheduled occurrences past effectiveEnd when moved overrides originate after to
+  while (!exhausted && maxMovedOrigin && current <= scanCeiling) {
+    if (limit !== null && count >= limit) break
+    if (rule.endDate && current > rule.endDate) break
+    validScheduled.add(current)
+    count++
+    const next = nextOccurrence(rule, current)
+    if (next === current) break
+    current = next
+  }
+
+  // Include occurrences moved into [from, to] from any valid scheduled occurrence (including finite maxCount rules)
+  for (const o of movedIntoWindow) {
+    if (!o.newDate) continue
+    if (visited.has(o.occurrenceDate)) continue
+    if (o.occurrenceDate < rule.startDate) continue
+    if (rule.endDate && o.occurrenceDate > rule.endDate) continue
+    if (!validScheduled.has(o.occurrenceDate)) continue
+    results.add(o.newDate)
   }
 
   return [...results].sort()

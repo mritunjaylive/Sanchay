@@ -20,7 +20,7 @@
 import { type Database } from 'sql.js'
 import { loadSqlJs } from './wasmLoader'
 import * as fflate from 'fflate'
-import { CURRENCY_EXPONENTS } from '@sanchay/shared/currency'
+import { parseAmountToMinor } from '../../../lib/money'
 import { uuidv7 } from '../../../lib/ids'
 import { db } from '../../../db/db'
 import { transactionRepo } from '../../../db/repositories/transactionRepo'
@@ -193,19 +193,25 @@ function parseDateToLocalString(val: unknown, isIos = false): string {
   return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
 }
 
-function parseAmountToIntegerMinor(val: unknown, currency: string): number {
+export function parseAmountToIntegerMinor(val: unknown, currency: string): number {
+  let rawStr: string | null = null
   if (typeof val === 'number') {
-    const exp = CURRENCY_EXPONENTS[currency] ?? 2
-    return Math.round(Math.abs(val) * Math.pow(10, exp))
-  }
-  if (typeof val === 'string') {
+    if (!Number.isFinite(val)) return 0
+    const s = String(Math.abs(val))
+    rawStr = /e/i.test(s) ? Math.abs(val).toFixed(10).replace(/0+$/, '').replace(/\.$/, '') : s
+  } else if (typeof val === 'string') {
     const clean = val.replace(/,/g, '').trim()
-    const num = parseFloat(clean)
-    if (isNaN(num)) return 0
-    const exp = CURRENCY_EXPONENTS[currency] ?? 2
-    return Math.round(Math.abs(num) * Math.pow(10, exp))
+    if (!clean || !/^[+-]?\d*(?:\.\d+)?$/.test(clean) || !/\d/.test(clean)) {
+      return 0
+    }
+    rawStr = clean.replace(/^[+-]/, '')
   }
-  return 0
+  if (!rawStr) return 0
+  try {
+    return Math.abs(parseAmountToMinor(rawStr, currency))
+  } catch {
+    return 0
+  }
 }
 
 // ── Main Unpack & Parse Function ──────────────────────────────────────────────

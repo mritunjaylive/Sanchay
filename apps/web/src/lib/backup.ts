@@ -25,6 +25,7 @@ import {
   goalSchema,
   loanTermsSchema,
   personSchema,
+  profileSchema,
   recurringOverrideSchema,
   recurringRuleSchema,
   savedFilterSchema,
@@ -68,6 +69,7 @@ export interface BackupRestoreSummary {
   budgets: number
   goals: number
   totalRows: number
+  skippedCrossAccountAttachments?: number
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -75,6 +77,19 @@ const VALIDATION_PLACEHOLDER_UUID = '00000000-0000-4000-8000-000000000000'
 
 function isLocalOnlyAttachmentPath(path: unknown): boolean {
   return String(path ?? '').startsWith('local-only/')
+}
+
+function isCrossAccountRemoteAttachmentPath(
+  path: unknown,
+  currentUserId: string | undefined,
+): boolean {
+  if (!currentUserId) return false
+  const storagePath = String(path ?? '').trim()
+  if (!storagePath || isLocalOnlyAttachmentPath(storagePath)) return false
+  const slashIdx = storagePath.indexOf('/')
+  if (slashIdx <= 0) return false
+  const ownerPrefix = storagePath.slice(0, slashIdx)
+  return UUID_RE.test(ownerPrefix) && ownerPrefix.toLowerCase() !== currentUserId.toLowerCase()
 }
 
 export async function collectFullBackupPayload(): Promise<SanchayBackupPayload> {
@@ -185,11 +200,17 @@ function validateAndNormalizeRow(
   }
   const resolvedUserId =
     currentUserId || (typeof rawRow['userId'] === 'string' ? rawRow['userId'] : '')
+  const normalizedId =
+    tableName === 'profiles'
+      ? UUID_RE.test(resolvedUserId)
+        ? resolvedUserId
+        : VALIDATION_PLACEHOLDER_UUID
+      : rawRow['id']
 
   // Normalize sync metadata: strip untrusted/stale serverSeq and preserve valid timestamps
   const candidate: Record<string, unknown> = {
     ...rawRow,
-    id: rawRow['id'],
+    id: normalizedId,
     userId: UUID_RE.test(resolvedUserId) ? resolvedUserId : VALIDATION_PLACEHOLDER_UUID,
     createdAt: typeof rawRow['createdAt'] === 'string' ? rawRow['createdAt'] : now,
     updatedAt: now,
@@ -208,9 +229,10 @@ function validateAndNormalizeRow(
     )
   }
 
-  // Re-attach the resolved runtime userId cleanly (supports non-UUID mock user IDs in tests)
+  // Re-attach the resolved runtime userId cleanly (and enforce Profile ID === User ID invariant)
   return {
     ...(parsed.data as SyncableEntity & Record<string, unknown>),
+    ...(tableName === 'profiles' && resolvedUserId ? { id: resolvedUserId } : {}),
     userId: resolvedUserId,
     serverSeq: null,
   }
@@ -228,6 +250,7 @@ export async function restoreBackupPayload(
     tableName: TableName
     schema: ZodTypeAny
   }> = [
+    { rows: payload.profiles, table: db.profiles as unknown as Table<SyncableEntity, string>, tableName: 'profiles', schema: profileSchema },
     { rows: payload.accounts, table: db.accounts as unknown as Table<SyncableEntity, string>, tableName: 'accounts', schema: accountSchema },
     { rows: payload.loanTerms, table: db.loanTerms as unknown as Table<SyncableEntity, string>, tableName: 'loan_terms', schema: loanTermsSchema },
     { rows: payload.categories, table: db.categories as unknown as Table<SyncableEntity, string>, tableName: 'categories', schema: categorySchema },
@@ -272,6 +295,7 @@ export async function restoreBackupPayload(
   ]
 
   let totalRows = 0
+  let skippedCrossAccountAttachments = 0
   await db.transaction('rw', allRestoreTables, async () => {
     for (const batch of prepared) {
       if (batch.tableName === 'attachments') {
@@ -285,6 +309,8 @@ export async function restoreBackupPayload(
             if (hasLocalBlob) {
               localAttachments.push(row as unknown as Attachment)
             }
+          } else if (isCrossAccountRemoteAttachmentPath(row['storagePath'], currentUserId)) {
+            skippedCrossAccountAttachments++
           } else {
             syncedAttachments.push(row)
           }
@@ -317,5 +343,6 @@ export async function restoreBackupPayload(
     budgets: payload.budgets?.length ?? 0,
     goals: payload.goals?.length ?? 0,
     totalRows,
+    ...(skippedCrossAccountAttachments > 0 ? { skippedCrossAccountAttachments } : {}),
   }
 }

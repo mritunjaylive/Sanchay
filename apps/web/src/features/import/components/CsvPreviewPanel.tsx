@@ -2,13 +2,14 @@ import type { Dispatch, SetStateAction } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Account, AccountKind, Category } from '@sanchay/shared'
 import { Badge, Button, Card, CardTitle, Select } from '../../../ui'
-import type {
-  CsvAccountOverride,
-  CsvCategoryOverride,
-  CsvColumnMapping,
-  inspectCsvAccounts,
-  inspectCsvCategories,
-  inspectCsvDuplicates,
+import {
+  normalizeCsvDate,
+  type CsvAccountOverride,
+  type CsvCategoryOverride,
+  type CsvColumnMapping,
+  type inspectCsvAccounts,
+  type inspectCsvCategories,
+  type inspectCsvDuplicates,
 } from '../services/csvImporter'
 
 interface CsvPreviewPanelProps {
@@ -382,35 +383,60 @@ export function CsvPreviewPanel({
         })()}
 
       {/* Preview table (first 5 rows) */}
-      <div className="pt-4 border-t border-border">
-        <span className="text-xs font-bold text-text-muted uppercase tracking-wider block mb-2">
-          Preview (First {Math.min(5, rows.length)} of {rows.length} rows)
-        </span>
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left">
-            <thead className="bg-surface-overlay text-text-muted text-[10px]">
-              <tr>
-                {headers.map((h, idx) => (
-                  <th key={idx} className="p-2 border border-border/50">
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.slice(0, 5).map((r, rIdx) => (
-                <tr key={rIdx}>
-                  {r.map((c, cIdx) => (
-                    <td key={cIdx} className="p-2 border border-border/50 text-text">
-                      {c}
-                    </td>
+      {(() => {
+        const dateColIndex = csvMapping.dateCol !== '' ? parseInt(csvMapping.dateCol, 10) : -1
+        const invalidDateCount =
+          dateColIndex >= 0
+            ? rows.filter((r) => !normalizeCsvDate(r[dateColIndex] ?? '')).length
+            : 0
+        return (
+          <div className="pt-4 border-t border-border space-y-2">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-xs font-bold text-text-muted uppercase tracking-wider">
+                Preview (First {Math.min(5, rows.length)} of {rows.length} rows)
+              </span>
+              {invalidDateCount > 0 && (
+                <Badge variant="danger" size="sm">
+                  {invalidDateCount} row(s) have invalid calendar dates and will be skipped
+                </Badge>
+              )}
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left">
+                <thead className="bg-surface-overlay text-text-muted text-[10px]">
+                  <tr>
+                    {headers.map((h, idx) => (
+                      <th key={idx} className="p-2 border border-border/50">
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.slice(0, 5).map((r, rIdx) => (
+                    <tr key={rIdx}>
+                      {r.map((c, cIdx) => {
+                        const isInvalidDate = cIdx === dateColIndex && !normalizeCsvDate(c ?? '')
+                        return (
+                          <td
+                            key={cIdx}
+                            className={`p-2 border border-border/50 ${
+                              isInvalidDate ? 'text-danger bg-danger/10 font-semibold' : 'text-text'
+                            }`}
+                          >
+                            {c}
+                            {isInvalidDate ? ' (invalid date)' : ''}
+                          </td>
+                        )
+                      })}
+                    </tr>
                   ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )
+      })()}
 
       {/* Duplicate Detection Banner (when matching imported rows already exist in IndexedDB) */}
       {csvDuplicateInfo &&

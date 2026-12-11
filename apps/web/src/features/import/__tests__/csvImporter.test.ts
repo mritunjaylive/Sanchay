@@ -5,6 +5,7 @@ import { accountRepo } from '../../../db/repositories/accountRepo'
 import { cleanEntityName } from '../../../db/repositories/categoryRepo'
 import {
   parseCsvText,
+  normalizeCsvDate,
   inspectCsvAccounts,
   inspectCsvCategories,
   inspectCsvDuplicates,
@@ -280,5 +281,36 @@ describe('Full Multi-Account CSV Importer', () => {
     })
     expect(rerun.createdCount).toBe(0)
     expect(rerun.skippedDuplicates).toBe(4)
+  })
+
+  it('rejects impossible calendar dates and malformed date strings instead of substituting today (S-08)', async () => {
+    expect(normalizeCsvDate('2026-02-30')).toBeNull()
+    expect(normalizeCsvDate('2025-02-29')).toBeNull()
+    expect(normalizeCsvDate('2026-13-01')).toBeNull()
+    expect(normalizeCsvDate('not-a-date')).toBeNull()
+    expect(normalizeCsvDate('2024-02-29')).toBe('2024-02-29')
+    expect(normalizeCsvDate('29/02/2024')).toBe('2024-02-29')
+
+    const csv = [
+      'Date,Time,Type,Amount,Currency,Account,To Account,Category,Payee,Note,Tag',
+      '2026-02-30,09:00,expense,100,INR,Cash,,Food,Bad Date 1,,',
+      '2026-13-01,09:00,expense,200,INR,Cash,,Food,Bad Date 2,,',
+      'garbage,09:00,expense,300,INR,Cash,,Food,Bad Date 3,,',
+      '2026-03-15,09:00,expense,400,INR,Cash,,Food,Valid Date,,',
+    ].join('\n')
+
+    const parsed = parseCsvText(csv)
+    const summary = await importCsvBatch({
+      rows: parsed.rows,
+      mapping: parsed.detectedMapping,
+      userId: USER_ID,
+      baseCurrency: 'INR',
+    })
+
+    expect(summary.createdCount).toBe(1)
+    expect(summary.skippedInvalidDates).toBe(3)
+    const saved = await db.transactions.filter((t) => !t.deletedAt).toArray()
+    expect(saved).toHaveLength(1)
+    expect(saved[0]?.occurredOn).toBe('2026-03-15')
   })
 })

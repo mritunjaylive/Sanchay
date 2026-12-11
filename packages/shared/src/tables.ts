@@ -5,8 +5,8 @@
 export const TABLES = [
   'profiles',
   'accounts',
-  'loan_terms',
   'categories',
+  'loan_terms',
   'tags',
   'categorization_rules',
   'people',

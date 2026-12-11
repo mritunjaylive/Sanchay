@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect, useRef } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Printer } from 'lucide-react'
@@ -13,6 +13,14 @@ export function ReportHeader({ rightElement }: ReportHeaderProps) {
   const { t } = useTranslation()
   const location = useLocation()
   const { isHidden } = useScrollDirection('main-content')
+  const activeTabRef = useRef<HTMLAnchorElement>(null)
+
+  useEffect(() => {
+    const el = activeTabRef.current
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
+    }
+  }, [location.pathname])
 
   const tabs = [
     { path: '/reports/summary', label: t('reports.summaryTab', 'Summary') },
@@ -43,6 +51,7 @@ export function ReportHeader({ rightElement }: ReportHeaderProps) {
               <Link
                 key={tab.path}
                 to={tab.path}
+                ref={isActive ? activeTabRef : undefined}
                 className={`px-3 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap shrink-0 transition-colors ${
                   isActive
                     ? 'bg-primary text-primary-foreground'

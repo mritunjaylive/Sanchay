@@ -424,6 +424,63 @@ describe('SyncEngine', () => {
     expect(store.status).toBe('error')
     expect(store.lastError).toMatch(/has_more is true but cursor did not advance/)
   })
+
+  it('orders categories before loan_terms in TABLES dependency order (S-04)', () => {
+    expect(TABLES.indexOf('categories')).toBeLessThan(TABLES.indexOf('loan_terms'))
+  })
+
+  it('auto-continues syncing when push reaches MAX_PUSH_BATCHES (500 rows) until outbox drains (S-05)', async () => {
+    const mockClient = createMockNetworkClient()
+    mockClient.push = async (changes) => {
+      mockClient.pushedBatches.push(changes)
+      const firstRow = changes[0]?.row as Record<string, unknown> | undefined
+      return {
+        data: {
+          accepted: changes.map((c, idx) => ({
+            table: c.table,
+            id: String((c.row as Record<string, unknown>)['id']),
+            server_seq: idx + 1,
+            version: Number((firstRow?.['version'] as number) ?? 1),
+          })),
+        },
+        error: null,
+      }
+    }
+
+    // Queue 520 outbox accounts (> 10 * 50 = 500 batch cap per sync run)
+    const now = '2026-12-01T00:00:00.000Z'
+    const entries = Array.from({ length: 520 }, (_, i) => ({
+      table: 'accounts' as const,
+      rowId: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+      op: 'upsert' as const,
+      snapshot: createMockAccount({
+        id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+        name: `Acc ${i}`,
+      }) as unknown as Record<string, unknown>,
+      updatedAt: now,
+      status: 'pending' as const,
+    }))
+    await db.outbox.bulkPut(entries)
+
+    const engine = new SyncEngine({
+      networkClient: mockClient,
+      isOnline: () => true,
+    })
+    engine.setLeader(true)
+
+    await engine.sync(true)
+    expect(await db.outbox.count()).toBe(20)
+
+    // Poll briefly for the automatic follow-up sync run scheduled at +250ms
+    const deadline = Date.now() + 3000
+    while (Date.now() < deadline && (await db.outbox.count()) > 0) {
+      await new Promise((r) => setTimeout(r, 50))
+    }
+
+    expect(await db.outbox.count()).toBe(0)
+    expect(mockClient.pushedBatches.length).toBeGreaterThanOrEqual(11)
+    engine.destroy()
+  })
 })
 
 describe('Sync convergence property-based test', () => {

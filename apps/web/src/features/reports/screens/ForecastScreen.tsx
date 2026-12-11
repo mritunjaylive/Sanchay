@@ -120,10 +120,14 @@ export default function ForecastScreen() {
 
       <PageHeader
         title={t('forecast.title', 'Cashflow Forecast')}
-        subtitle={t(
-          'forecast.subtitle',
-          'Liquid cash minus upcoming card dues, scheduled bills, and loan EMIs',
-        )}
+        subtitle={
+          <span className="hidden sm:inline">
+            {t(
+              'forecast.subtitle',
+              'Liquid cash minus upcoming card dues, scheduled bills, and loan EMIs',
+            )}
+          </span>
+        }
         actions={
           <div className="inline-flex flex-nowrap items-center rounded-lg border border-border bg-surface p-0.5 gap-0.5 overflow-x-auto no-scrollbar whitespace-nowrap max-w-full">
             {([7, 14, 30, 60] as const).map((days) => (

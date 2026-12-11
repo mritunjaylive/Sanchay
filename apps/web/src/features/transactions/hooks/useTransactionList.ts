@@ -88,13 +88,28 @@ export function useTransactionList() {
 
   const yearForQuery = (dateFrom || monthCursor).substring(0, 4)
 
+  // Ensure Yearly view reflects the full active year even if a single-month filter was active
+  useEffect(() => {
+    if (activeView !== 'yearly') return
+    const isFullYear =
+      /^\d{4}-01-01$/.test(dateFrom) && dateTo === `${dateFrom.slice(0, 4)}-12-31`
+    if ((dateFrom || dateTo) && !isFullYear) {
+      const targetYear = (dateFrom || dateTo).slice(0, 4) || monthCursor.slice(0, 4)
+      if (targetYear && targetYear !== monthCursor.slice(0, 4)) {
+        setMonthCursor(`${targetYear}-${monthCursor.slice(5)}`)
+      }
+      setDateFrom('')
+      setDateTo('')
+    }
+  }, [activeView, dateFrom, dateTo, monthCursor])
+
   const transactions = useLiveQuery(async () => {
     let collection
     if (dateFrom || dateTo) {
       collection = db.transactions
         .where('occurredOn')
         .between(dateFrom || '0000-01-01', dateTo || '9999-12-31', true, true)
-    } else if (activeView === 'monthly') {
+    } else if (activeView === 'monthly' || activeView === 'yearly') {
       collection = db.transactions
         .where('occurredOn')
         .between(`${yearForQuery}-01-01`, `${yearForQuery}-12-31`, true, true)

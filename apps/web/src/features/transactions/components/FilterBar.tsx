@@ -51,10 +51,19 @@ export function FilterBar({
 
   const thisMonthPrefix = todayStr.substring(0, 7)
   const isThisMonth = dateFrom === `${thisMonthPrefix}-01` && dateTo.startsWith(thisMonthPrefix)
+  const isLast30 = dateFrom !== '' && dateTo === todayStr && !dateFrom.endsWith('-01-01')
+  const isYearPreset = availableYears.some(
+    (yr) => dateFrom === `${yr}-01-01` && dateTo === `${yr}-12-31`,
+  )
+  const isCustomDateRange = Boolean(dateFrom || dateTo) && !isThisMonth && !isLast30 && !isYearPreset
 
-  const dateChipLabel = isThisMonth
-    ? t('reports.thisMonth', 'This month')
-    : `${dateFrom || '…'} → ${dateTo || '…'}`
+  const dateChipLabel = `${dateFrom || '…'} → ${dateTo || '…'}`
+  const showRemovableRow =
+    categoryFilter !== 'all' ||
+    accountFilter !== 'all' ||
+    typeFilter !== 'all' ||
+    isCustomDateRange ||
+    searchQuery.trim() !== ''
 
   return (
     <div className="bg-surface pt-0.5 pb-1 space-y-2">
@@ -98,7 +107,7 @@ export function FilterBar({
           type="button"
           onClick={() => onApplyPreset('last30')}
           className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border whitespace-nowrap transition-colors ${
-            dateFrom !== '' && dateTo === todayStr && !dateFrom.endsWith('-01-01')
+            isLast30
               ? 'bg-primary text-primary-foreground border-primary'
               : 'bg-surface border-border text-text-muted hover:text-text'
           }`}
@@ -121,8 +130,8 @@ export function FilterBar({
         ))}
       </div>
 
-      {/* Removable Active Filter Chips */}
-      {hasActiveFilters && (
+      {/* Removable Active Filter Chips (only show date chip for custom ranges) */}
+      {hasActiveFilters && showRemovableRow && (
         <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
           {categoryFilter !== 'all' && (
             <Chip
@@ -144,7 +153,7 @@ export function FilterBar({
             <Chip label={typeFilter} selected={true} onRemove={onClearType} />
           )}
 
-          {(dateFrom || dateTo) && (
+          {isCustomDateRange && (
             <Chip label={dateChipLabel} selected={true} onRemove={onClearDates} />
           )}
 

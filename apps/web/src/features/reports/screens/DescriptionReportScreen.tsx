@@ -114,7 +114,15 @@ export default function DescriptionReportScreen() {
 
       <PageHeader
         title={t('reports.descriptionReportTitle', 'Description & Notes')}
-        subtitle={`${kind === 'expense' ? 'Spending' : 'Income'} grouped by note & payee (${start} → ${end})`}
+        subtitle={
+          <span className="block truncate">
+            <span className="hidden sm:inline">
+              {kind === 'expense' ? 'Spending' : 'Income'} grouped by note & payee (
+            </span>
+            {start} → {end}
+            <span className="hidden sm:inline">)</span>
+          </span>
+        }
         actions={
           <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap -mx-1 px-1 py-0.5 max-w-full">
             <div className="inline-flex shrink-0 rounded-xl border border-border/60 bg-surface-elevated p-0.5 text-xs">

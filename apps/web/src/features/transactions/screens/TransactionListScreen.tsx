@@ -29,6 +29,15 @@ import { ReminderBanners } from '../../notifications/components/ReminderBanners'
 import { Receipt } from 'lucide-react'
 import { useTransactionList } from '../hooks/useTransactionList'
 
+function formatMonthShort(ym: string, locale: string): string {
+  const [y, m] = ym.split('-').map(Number)
+  if (!y || !m) return ym
+  return new Date(y, m - 1, 1).toLocaleDateString(locale || 'en', {
+    month: 'short',
+    year: '2-digit',
+  })
+}
+
 export default function TransactionListScreen() {
   const { t } = useTranslation()
   const list = useTransactionList()
@@ -157,19 +166,21 @@ export default function TransactionListScreen() {
                         list.applyMonthFilter(m.ym)
                         list.navigate('/transactions?view=daily')
                       }}
-                      className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-surface-overlay/70 active:scale-[0.98] transition-all text-left"
+                      className="w-full px-4 py-3.5 flex items-center justify-between gap-2 hover:bg-surface-overlay/70 active:scale-[0.98] transition-all text-left"
                     >
-                      <div>
-                        <span className="text-[15px] font-bold text-text block">{m.ym}</span>
-                        <span className="text-xs text-text-muted">
+                      <div className="min-w-0">
+                        <span className="text-[15px] font-bold text-text block whitespace-nowrap">
+                          {formatMonthShort(m.ym, list.locale)}
+                        </span>
+                        <span className="text-xs text-text-muted whitespace-nowrap">
                           {m.count} {t('transactions.records', 'records')}
                         </span>
                       </div>
-                      <div className="flex items-center gap-3 text-xs sm:text-sm font-mono tabular-nums">
-                        <span className="text-blue-500 font-semibold">
+                      <div className="flex items-center gap-2 sm:gap-3 text-[clamp(11px,3.2vw,14px)] font-bold font-mono tabular-nums shrink-0">
+                        <span className="text-blue-500 whitespace-nowrap shrink-0">
                           +{formatMoney(m.incomeMinor, list.baseCurrency, list.locale)}
                         </span>
-                        <span className="text-rose-500 font-semibold">
+                        <span className="text-rose-500 whitespace-nowrap shrink-0">
                           -{formatMoney(m.expenseMinor, list.baseCurrency, list.locale)}
                         </span>
                       </div>
@@ -223,14 +234,16 @@ export default function TransactionListScreen() {
                           list.applyMonthFilter(m.ym)
                           list.navigate('/transactions?view=daily')
                         }}
-                        className="w-full py-2.5 flex items-center justify-between gap-3 hover:bg-surface-overlay/50 px-2 rounded-lg transition-colors text-left"
+                        className="w-full py-2.5 flex items-center justify-between gap-2 hover:bg-surface-overlay/50 px-2 rounded-lg transition-colors text-left"
                       >
-                        <span className="text-xs font-bold text-text">{m.ym}</span>
-                        <div className="flex items-center gap-4 text-xs font-mono tabular-nums">
-                          <span className="text-blue-500 font-semibold">
+                        <span className="text-xs font-bold text-text whitespace-nowrap shrink-0">
+                          {formatMonthShort(m.ym, list.locale)}
+                        </span>
+                        <div className="flex items-center gap-2.5 sm:gap-4 text-[clamp(11px,3.2vw,14px)] font-bold font-mono tabular-nums shrink-0">
+                          <span className="text-blue-500 whitespace-nowrap shrink-0">
                             +{formatMoney(m.incomeMinor, list.baseCurrency, list.locale)}
                           </span>
-                          <span className="text-rose-500 font-semibold">
+                          <span className="text-rose-500 whitespace-nowrap shrink-0">
                             -{formatMoney(m.expenseMinor, list.baseCurrency, list.locale)}
                           </span>
                         </div>

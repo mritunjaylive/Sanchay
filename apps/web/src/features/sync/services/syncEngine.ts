@@ -515,10 +515,14 @@ export class SyncEngine {
     try {
       // 1. Push Phase — loop until outbox is empty or MAX_PUSH_BATCHES reached
       let batchesPushed = 0
+      let reachedBatchCap = false
       while (batchesPushed < MAX_PUSH_BATCHES) {
         const hasMore = await this.pushPhase()
         if (!hasMore) break
         batchesPushed++
+      }
+      if (batchesPushed >= MAX_PUSH_BATCHES) {
+        reachedBatchCap = true
       }
 
       // 2. Pull Phase — table by table with isolated failure isolation
@@ -565,6 +569,15 @@ export class SyncEngine {
         lastErrorDetail: null,
         pendingCount,
       })
+
+      // Auto-continue if push hit MAX_PUSH_BATCHES and more pending items remain
+      if (reachedBatchCap && pendingCount > 0 && failedCount === 0 && this.isOnline()) {
+        setTimeout(() => {
+          if (this.isOnline()) {
+            this.triggerSync(false)
+          }
+        }, 250)
+      }
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : String(err)
       const errLower = errorMessage.toLowerCase()
