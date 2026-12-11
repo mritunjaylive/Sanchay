@@ -115,11 +115,8 @@ export default function NetWorthScreen() {
 
       <PageHeader
         title={t('reports.netWorthHistory', 'Net Worth History')}
-        subtitle={
-          <span className="hidden sm:inline">
-            Assets vs Liabilities trajectory over the last 6 months
-          </span>
-        }
+        subtitle="Assets vs Liabilities trajectory over the last 6 months"
+        hideSubtitleOnMobile
         action={
           <Button
             variant="outline"

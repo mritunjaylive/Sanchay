@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { cn } from '../lib/cn'
@@ -34,9 +34,29 @@ export function Page({ width = 'default', children, className, id }: PageProps) 
   )
 }
 
+export function useIsSmUp(): boolean {
+  const [isSmUp, setIsSmUp] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(min-width: 640px)').matches
+      : true,
+  )
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+    const mq = window.matchMedia('(min-width: 640px)')
+    setIsSmUp(mq.matches)
+    const onChange = (e: MediaQueryListEvent) => setIsSmUp(e.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+
+  return isSmUp
+}
+
 export interface PageHeaderProps {
   title: React.ReactNode
   subtitle?: React.ReactNode | undefined
+  hideSubtitleOnMobile?: boolean | undefined
   actions?: React.ReactNode | undefined
   action?: React.ReactNode | undefined
   backTo?: string | (() => void) | undefined
@@ -46,6 +66,7 @@ export interface PageHeaderProps {
 export function PageHeader({
   title,
   subtitle,
+  hideSubtitleOnMobile = false,
   actions,
   action,
   backTo,
@@ -53,7 +74,9 @@ export function PageHeader({
 }: PageHeaderProps) {
   const navigate = useNavigate()
   const location = useLocation()
+  const isSmUp = useIsSmUp()
   const headerActions = actions ?? action
+  const showSubtitle = Boolean(subtitle) && (!hideSubtitleOnMobile || isSmUp)
 
   const handleBack = () => {
     if (typeof backTo === 'function') {
@@ -86,7 +109,7 @@ export function PageHeader({
           <h1 className="text-xl md:text-2xl font-bold tracking-tight text-text leading-tight truncate">
             {title}
           </h1>
-          {subtitle && (
+          {showSubtitle && (
             <p className="text-xs sm:text-sm text-text-muted mt-0.5 leading-snug truncate sm:whitespace-normal">
               {subtitle}
             </p>

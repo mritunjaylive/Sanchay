@@ -328,11 +328,8 @@ export default function LoansScreen() {
       {/* Header */}
       <PageHeader
         title={t('nav.loans', 'Loans & Debt')}
-        subtitle={
-          <span className="hidden sm:inline">
-            Track mortgages, personal loans, EMI schedules, and payoff progress
-          </span>
-        }
+        subtitle="Track mortgages, personal loans, EMI schedules, and payoff progress"
+        hideSubtitleOnMobile
         actions={
           <Button
             variant="primary"

@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react'
+import React, { useState, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
@@ -46,20 +46,6 @@ export default function AccountsScreen() {
   const [showArchived, setShowArchived] = useState(false)
   const [isReorderMode, setIsReorderMode] = useState(false)
   const [isModalOpen, setIsModalOpen] = useState(false)
-  const [isSmUp, setIsSmUp] = useState(() =>
-    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-      ? window.matchMedia('(min-width: 640px)').matches
-      : true,
-  )
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
-    const mq = window.matchMedia('(min-width: 640px)')
-    setIsSmUp(mq.matches)
-    const onChange = (e: MediaQueryListEvent) => setIsSmUp(e.matches)
-    mq.addEventListener('change', onChange)
-    return () => mq.removeEventListener('change', onChange)
-  }, [])
 
   const accounts = useLiveQuery(() => db.accounts.orderBy('sortOrder').toArray(), [])
   const transactions = useLiveQuery(
@@ -236,14 +222,11 @@ export default function AccountsScreen() {
     <Page width="wide" className="space-y-5 pb-16">
       <PageHeader
         title={t('accounts.title', 'Accounts')}
-        subtitle={
-          isSmUp
-            ? t(
-                'accounts.subtitle',
-                'Manage all your bank accounts, cash wallets, cards, and debt',
-              )
-            : undefined
-        }
+        subtitle={t(
+          'accounts.subtitle',
+          'Manage all your bank accounts, cash wallets, cards, and debt',
+        )}
+        hideSubtitleOnMobile
         actions={
           <div className="flex flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar whitespace-nowrap -mx-1 px-1 py-0.5 max-w-full">
             <Button

@@ -183,11 +183,8 @@ export default function CalendarScreen() {
     <Page width="wide" className="space-y-5">
       <PageHeader
         title={t('calendar.title', 'Financial Calendar')}
-        subtitle={
-          <span className="hidden sm:inline">
-            Daily cash flow distribution, transactions, and scheduled bills
-          </span>
-        }
+        subtitle="Daily cash flow distribution, transactions, and scheduled bills"
+        hideSubtitleOnMobile
       />
 
       <ActivityViewTabs />

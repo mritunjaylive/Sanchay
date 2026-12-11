@@ -7,7 +7,7 @@ import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { calculateDescriptionBreakdown } from '../../../domain/reports'
 import { addOneMonth, periodForLabel, subtractOneMonth, todayLocal } from '../../../domain/dates'
-import { Amount, Card, EmptyState, Page, PageHeader, ProgressBar, SkeletonCard } from '../../../ui'
+import { Amount, Card, EmptyState, Page, PageHeader, ProgressBar, SkeletonCard, useIsSmUp } from '../../../ui'
 import { ReportHeader } from '../components/ReportHeader'
 import { TransactionRow } from '../../transactions'
 import { cn } from '../../../lib/cn'
@@ -16,6 +16,7 @@ import type { Account, Category, Transaction } from '@sanchay/shared'
 export default function DescriptionReportScreen() {
   const { t } = useTranslation()
   const { baseCurrency } = useSettingsStore()
+  const isSmUp = useIsSmUp()
   const user = useAuthStore((s) => s.session?.user)
   const monthStartDay = useAuthStore((s) => s.profile?.monthStartDay) ?? 1
 
@@ -115,13 +116,9 @@ export default function DescriptionReportScreen() {
       <PageHeader
         title={t('reports.descriptionReportTitle', 'Description & Notes')}
         subtitle={
-          <span className="block truncate">
-            <span className="hidden sm:inline">
-              {kind === 'expense' ? 'Spending' : 'Income'} grouped by note & payee (
-            </span>
-            {start} → {end}
-            <span className="hidden sm:inline">)</span>
-          </span>
+          isSmUp
+            ? `${kind === 'expense' ? 'Spending' : 'Income'} grouped by note & payee (${start} → ${end})`
+            : `${start} → ${end}`
         }
         actions={
           <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap -mx-1 px-1 py-0.5 max-w-full">

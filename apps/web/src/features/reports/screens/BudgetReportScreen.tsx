@@ -117,11 +117,8 @@ export default function BudgetReportScreen() {
 
       <PageHeader
         title={t('reports.budgetVsActual', 'Budget vs Actual')}
-        subtitle={
-          <span className="hidden sm:inline">
-            Adherence and variance for {currentMonth}
-          </span>
-        }
+        subtitle={`Adherence and variance for ${currentMonth}`}
+        hideSubtitleOnMobile
         action={
           <div className="flex items-center gap-2">
             {/* Month Switcher */}
