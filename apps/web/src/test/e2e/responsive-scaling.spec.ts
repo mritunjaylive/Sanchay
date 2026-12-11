@@ -15,19 +15,31 @@ const ROUTES = [
   '/loans',
   '/home',
   '/reports/summary',
+  '/reports/trends',
+  '/reports/forecast',
+  '/reports/categories',
   '/people',
   '/settings',
 ] as const
 
 const SCENARIOS = [
-  { name: '360x740 compact Android + xlarge', width: 360, height: 740, fontScale: 'xlarge' as const, isMobile: true },
-  { name: '390x844 standard mobile + large', width: 390, height: 844, fontScale: 'large' as const, isMobile: true },
-  { name: '768x1024 tablet + normal', width: 768, height: 1024, fontScale: 'normal' as const, isMobile: false },
-  { name: '1280x800 desktop + normal', width: 1280, height: 800, fontScale: 'normal' as const, isMobile: false },
+  { name: '360x740 compact Android dark + xlarge', width: 360, height: 740, fontScale: 'xlarge' as const, isMobile: true, theme: 'dark' as const },
+  { name: '360x800 compact Android dark + normal', width: 360, height: 800, fontScale: 'normal' as const, isMobile: true, theme: 'dark' as const },
+  { name: '390x844 standard mobile dark + large', width: 390, height: 844, fontScale: 'large' as const, isMobile: true, theme: 'dark' as const },
+  { name: '768x1024 tablet + normal', width: 768, height: 1024, fontScale: 'normal' as const, isMobile: false, theme: 'light' as const },
+  { name: '1280x800 desktop + normal', width: 1280, height: 800, fontScale: 'normal' as const, isMobile: false, theme: 'dark' as const },
 ]
 
 test.describe('Responsive Scaling, Zero Overflow & Hide-on-Scroll', () => {
+  test.setTimeout(300000)
+
   test.beforeEach(async ({ page }) => {
+    await page.goto('/', { waitUntil: 'load', timeout: 60000 })
+    await page.waitForFunction(
+      () => !!(window as unknown as { __SANCHAY_DB__?: unknown }).__SANCHAY_DB__,
+      null,
+      { timeout: 60000 },
+    )
     await clearDatabase(page)
     await seedTestUser(page, { onboarded: true, baseCurrency: 'INR' })
     await seedAccounts(page, [
@@ -139,12 +151,15 @@ test.describe('Responsive Scaling, Zero Overflow & Hide-on-Scroll', () => {
   for (const scenario of SCENARIOS) {
     test(`layout integrity across all primary routes: ${scenario.name}`, async ({ page }) => {
       await page.setViewportSize({ width: scenario.width, height: scenario.height })
-      await page.evaluate((fontScale) => {
-        const raw = localStorage.getItem('sanchay-settings')
-        const parsed = raw ? JSON.parse(raw) : { state: {}, version: 0 }
-        parsed.state = { ...(parsed.state ?? {}), fontScale }
-        localStorage.setItem('sanchay-settings', JSON.stringify(parsed))
-      }, scenario.fontScale)
+      await page.evaluate(
+        ({ fontScale, theme }) => {
+          const raw = localStorage.getItem('sanchay-settings')
+          const parsed = raw ? JSON.parse(raw) : { state: {}, version: 0 }
+          parsed.state = { ...(parsed.state ?? {}), fontScale, theme }
+          localStorage.setItem('sanchay-settings', JSON.stringify(parsed))
+        },
+        { fontScale: scenario.fontScale, theme: scenario.theme },
+      )
 
       for (const route of ROUTES) {
         await page.goto(route, { waitUntil: 'domcontentloaded' })
@@ -156,11 +171,17 @@ test.describe('Responsive Scaling, Zero Overflow & Hide-on-Scroll', () => {
           const brandClipped = brandEl
             ? brandEl.scrollWidth > brandEl.clientWidth + 1
             : false
+          const navEl = document.querySelector('nav[aria-label="Main navigation"]')
+          const navRect = navEl ? navEl.getBoundingClientRect() : null
+          const themeMeta = document.querySelector('meta[name="theme-color"]')
           return {
             scrollWidth: document.documentElement.scrollWidth,
             innerWidth: window.innerWidth,
+            innerHeight: window.innerHeight,
             brandClipped,
             brandText: brandEl?.textContent?.trim() ?? '',
+            navBottomDiff: navRect ? Math.abs(navRect.bottom - window.innerHeight) : 0,
+            themeMetaContent: themeMeta?.getAttribute('content') ?? '',
           }
         })
 
@@ -169,9 +190,72 @@ test.describe('Responsive Scaling, Zero Overflow & Hide-on-Scroll', () => {
         )
         expect(metrics.brandText.length).toBeGreaterThan(0)
         expect(metrics.brandClipped, `brand clipped on ${route} (${scenario.name})`).toBe(false)
+        if (scenario.isMobile) {
+          expect(metrics.navBottomDiff, `bottom nav gap on ${route}`).toBeLessThanOrEqual(1)
+        }
+        if (scenario.theme === 'dark') {
+          expect(metrics.themeMetaContent).toBe('#000000')
+        }
       }
 
       if (scenario.isMobile) {
+        // 1. ReportHeader print button shares one row with report tabs + single-row filter bars + weekday 7-col grid
+        await page.goto('/reports/summary', { waitUntil: 'domcontentloaded' })
+        await page.locator('nav[aria-label="Report navigation"]').waitFor({ state: 'visible' })
+        await page.waitForTimeout(200)
+        const summaryMetrics = await page.evaluate(() => {
+          const nav = document.querySelector('nav[aria-label="Report navigation"]')!.getBoundingClientRect()
+          const printBtn = document.querySelector('button[aria-label="Print Report"]')!.getBoundingClientRect()
+          const sundayBtn = Array.from(document.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Sun')!
+          const saturdayBtn = Array.from(document.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Sat')!
+          const preset7d = Array.from(document.querySelectorAll('button')).find((b) => b.textContent?.trim() === '7D')!
+          return {
+            sameRow: printBtn.top >= nav.top - 6 && printBtn.bottom <= nav.bottom + 6,
+            weekdaySameRow: Math.abs(sundayBtn.getBoundingClientRect().top - saturdayBtn.getBoundingClientRect().top) <= 2,
+            presetParentHeight: preset7d.parentElement!.getBoundingClientRect().height,
+          }
+        })
+        expect(summaryMetrics.sameRow).toBe(true)
+        expect(summaryMetrics.weekdaySameRow).toBe(true)
+        expect(summaryMetrics.presetParentHeight).toBeLessThan(56)
+
+        // 2. Forecast chart axis resolves CSS hsl() colors (zero raw var(--color-...) SVG attrs) and header date doesn't clip/wrap
+        await page.goto('/reports/forecast', { waitUntil: 'domcontentloaded' })
+        await page.locator('text=Projected Liquid Balance Curve').waitFor({ state: 'visible' })
+        await page.waitForTimeout(300)
+        const forecastMetrics = await page.evaluate(() => {
+          const rawVarAttrs = Array.from(document.querySelectorAll('svg *')).filter((el) => {
+            const fill = el.getAttribute('fill') ?? ''
+            const stroke = el.getAttribute('stroke') ?? ''
+            return fill.startsWith('var(') || stroke.startsWith('var(')
+          }).length
+          const dateSpan = Array.from(document.querySelectorAll('span')).find((s) =>
+            /^\d{4}-\d{2}-\d{2}\s*–\s*\d{4}-\d{2}-\d{2}$/.test(s.textContent?.trim() ?? ''),
+          )
+          const dateRect = dateSpan?.getBoundingClientRect()
+          return {
+            rawVarAttrs,
+            dateHeight: dateRect?.height ?? 0,
+            dateRight: dateRect?.right ?? 0,
+            innerWidth: window.innerWidth,
+          }
+        })
+        expect(forecastMetrics.rawVarAttrs).toBe(0)
+        expect(forecastMetrics.dateHeight).toBeGreaterThan(0)
+        expect(forecastMetrics.dateHeight).toBeLessThan(28)
+        expect(forecastMetrics.dateRight).toBeLessThanOrEqual(forecastMetrics.innerWidth)
+
+        // 3. Budget Edit/Delete sit on top-right same header row as title
+        await page.goto('/budgets', { waitUntil: 'domcontentloaded' })
+        await page.locator('button[aria-label="Edit"]').first().waitFor({ state: 'visible' })
+        const budgetTopDiff = await page.evaluate(() => {
+          const title = document.querySelector('h3')!.getBoundingClientRect()
+          const editBtn = document.querySelector('button[aria-label="Edit"]')!.getBoundingClientRect()
+          return Math.abs(editBtn.top - title.top)
+        })
+        expect(budgetTopDiff).toBeLessThan(16)
+
+        // 4. Daily sticky header hide-on-scroll behavior
         await page.goto('/transactions', { waitUntil: 'domcontentloaded' })
         await page.locator('[data-testid="daily-sticky-header"]').waitFor({ state: 'visible' })
 

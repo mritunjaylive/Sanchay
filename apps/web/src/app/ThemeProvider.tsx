@@ -124,6 +124,12 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     const validAccent = VALID_ACCENTS.includes(accent) ? accent : 'teal'
     root.setAttribute('data-accent', validAccent)
 
+    // Keep Android/iOS theme-color meta matched to the resolved app theme so system bars never tint teal in dark mode
+    const themeColor = isDark ? '#000000' : '#F8FAFC'
+    document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
+      meta.setAttribute('content', themeColor)
+    })
+
     if (validAccent === 'custom') {
       const rgb = hexToRgb(customAccentColor)
       if (rgb) {

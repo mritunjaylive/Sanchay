@@ -86,7 +86,7 @@ export default function CashbackRoiScreen() {
           'Track total rewards earned vs spend across your credit cards, PayLater accounts, and wallets',
         )}
         actions={
-          <div className="inline-flex rounded-lg border border-border bg-surface p-0.5 gap-0.5">
+          <div className="inline-flex flex-nowrap items-center rounded-lg border border-border bg-surface p-0.5 gap-0.5 overflow-x-auto no-scrollbar whitespace-nowrap max-w-full">
             {(
               [
                 ['thisMonth', t('reports.thisMonth', 'Month')],
@@ -99,7 +99,7 @@ export default function CashbackRoiScreen() {
                 key={key}
                 type="button"
                 onClick={() => setPreset(key)}
-                className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors ${
+                className={`shrink-0 px-2.5 py-1 text-xs font-semibold rounded-md transition-colors ${
                   preset === key
                     ? 'bg-primary text-primary-foreground'
                     : 'text-text-muted hover:text-text'

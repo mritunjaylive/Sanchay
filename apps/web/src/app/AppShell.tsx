@@ -292,7 +292,7 @@ export function AppShell() {
       {!hideTabBar && (
         <nav
           aria-label="Main navigation"
-          className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-border bg-surface-elevated/95 backdrop-blur-md pb-safe-inset"
+          className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-border bg-surface-elevated pb-safe-inset"
         >
           <div className="flex items-center justify-around h-16 px-1">
             <TabBarItem

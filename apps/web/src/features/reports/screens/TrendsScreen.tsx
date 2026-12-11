@@ -33,6 +33,7 @@ import {
   CHART_TOOLTIP_ITEM_STYLE,
   CHART_TOOLTIP_LABEL_STYLE,
   CHART_TOOLTIP_STYLE,
+  formatCompactAxisCurrency,
 } from '../../../ui/chartTheme'
 import { ReportHeader } from '../components/ReportHeader'
 import { Table as TableIcon, BarChart3, TrendingUp, TrendingDown, LineChart, ArrowUpRight } from 'lucide-react'
@@ -125,43 +126,44 @@ export default function TrendsScreen() {
         <PageHeader
           title={t('reports.monthlyTrends', 'Monthly Cash Flow Trends')}
           subtitle={`Income vs Expense across ${monthList.length} month(s)`}
-          action={
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setViewMode(viewMode === 'visual' ? 'table' : 'visual')}
-              aria-label={viewMode === 'visual' ? 'View as table' : 'View chart'}
-              className="h-9 px-2.5"
-            >
-              {viewMode === 'visual' ? <TableIcon size={16} /> : <BarChart3 size={16} />}
-            </Button>
-          }
         />
 
-        {/* Interactive Horizon Pills */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          {(
-            [
-              { id: '3m', label: '3M' },
-              { id: '6m', label: '6M' },
-              { id: '12m', label: '12M' },
-              { id: '24m', label: '24M' },
-              { id: 'all', label: t('common.all', 'All History') },
-            ] as Array<{ id: Horizon; label: string }>
-          ).map((h) => (
-            <button
-              key={h.id}
-              type="button"
-              onClick={() => setHorizon(h.id)}
-              className={`px-3 py-1 rounded-lg text-xs font-semibold border transition-colors ${
-                horizon === h.id
-                  ? 'bg-primary text-primary-foreground border-primary'
-                  : 'bg-surface border-border text-text-muted hover:text-text hover:bg-surface-overlay'
-              }`}
-            >
-              {h.label}
-            </button>
-          ))}
+        {/* Single-Row Interactive Horizon Pills + View Mode Toggle */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap flex-1 min-w-0 -mx-1 px-1 py-0.5">
+            {(
+              [
+                { id: '3m', label: '3M' },
+                { id: '6m', label: '6M' },
+                { id: '12m', label: '12M' },
+                { id: '24m', label: '24M' },
+                { id: 'all', label: t('common.all', 'All History') },
+              ] as Array<{ id: Horizon; label: string }>
+            ).map((h) => (
+              <button
+                key={h.id}
+                type="button"
+                onClick={() => setHorizon(h.id)}
+                className={`shrink-0 px-3 py-1 rounded-lg text-xs font-semibold border transition-colors ${
+                  horizon === h.id
+                    ? 'bg-primary text-primary-foreground border-primary'
+                    : 'bg-surface border-border text-text-muted hover:text-text hover:bg-surface-overlay'
+                }`}
+              >
+                {h.label}
+              </button>
+            ))}
+          </div>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setViewMode(viewMode === 'visual' ? 'table' : 'visual')}
+            aria-label={viewMode === 'visual' ? 'View as table' : 'View chart'}
+            className="h-9 px-2.5 shrink-0"
+          >
+            {viewMode === 'visual' ? <TableIcon size={16} /> : <BarChart3 size={16} />}
+          </Button>
         </div>
       </div>
 
@@ -281,7 +283,7 @@ export default function TrendsScreen() {
               {/* Recharts ComposedChart: Area (Income) + Bar (Expense) */}
               <div className="h-72 w-full pt-2">
                 <ResponsiveContainer width="100%" height="100%">
-                  <ComposedChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                  <ComposedChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                     <defs>
                       <linearGradient id="incomeTrendGrad" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="5%" stopColor="#10B981" stopOpacity={0.4} />
@@ -301,7 +303,8 @@ export default function TrendsScreen() {
                       tick={{ fill: CHART_COLORS.textMuted }}
                       fontSize={11}
                       tickLine={false}
-                      tickFormatter={(val) => formatMoney(val, baseCurrency, locale)}
+                      width={48}
+                      tickFormatter={(val) => formatCompactAxisCurrency(val, baseCurrency)}
                     />
                     <Tooltip
                       formatter={(val: number) => formatMoney(val, baseCurrency, locale)}

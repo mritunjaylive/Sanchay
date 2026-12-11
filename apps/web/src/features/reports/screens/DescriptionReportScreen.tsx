@@ -116,15 +116,15 @@ export default function DescriptionReportScreen() {
         title={t('reports.descriptionReportTitle', 'Description & Notes')}
         subtitle={`${kind === 'expense' ? 'Spending' : 'Income'} grouped by note & payee (${start} → ${end})`}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-xl border border-border/60 bg-surface-elevated p-0.5 text-xs">
+          <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap -mx-1 px-1 py-0.5 max-w-full">
+            <div className="inline-flex shrink-0 rounded-xl border border-border/60 bg-surface-elevated p-0.5 text-xs">
               {(['weekly', 'monthly', 'annually'] as const).map((pm) => (
                 <button
                   key={pm}
                   type="button"
                   onClick={() => setPeriodMode(pm)}
                   className={cn(
-                    'rounded-lg px-2.5 py-1 font-semibold capitalize transition-colors',
+                    'rounded-lg px-2 py-1 font-semibold capitalize transition-colors shrink-0',
                     periodMode === pm
                       ? 'bg-primary text-primary-foreground'
                       : 'text-text-muted hover:text-text',
@@ -135,22 +135,22 @@ export default function DescriptionReportScreen() {
               ))}
             </div>
 
-            <div className="flex items-center gap-1 bg-surface-elevated border border-border/60 rounded-xl p-1 shadow-xs">
+            <div className="flex shrink-0 items-center gap-0.5 bg-surface-elevated border border-border/60 rounded-xl p-1 shadow-xs">
               <button
                 type="button"
                 onClick={() => stepPeriod(-1)}
-                className="p-1 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay"
+                className="p-1 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay min-w-[28px] min-h-[28px] flex items-center justify-center"
                 aria-label="Previous period"
               >
                 <ChevronLeft size={16} />
               </button>
-              <span className="px-2 text-xs font-bold text-text min-w-[78px] text-center">
+              <span className="px-1.5 text-xs font-bold text-text min-w-[68px] text-center whitespace-nowrap">
                 {periodLabel}
               </span>
               <button
                 type="button"
                 onClick={() => stepPeriod(1)}
-                className="p-1 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay"
+                className="p-1 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay min-w-[28px] min-h-[28px] flex items-center justify-center"
                 aria-label="Next period"
               >
                 <ChevronRight size={16} />

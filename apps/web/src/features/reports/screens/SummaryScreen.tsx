@@ -43,6 +43,7 @@ import {
   CHART_TOOLTIP_ITEM_STYLE,
   CHART_TOOLTIP_LABEL_STYLE,
   CHART_TOOLTIP_STYLE,
+  formatCompactAxisCurrency,
 } from '../../../ui/chartTheme'
 import { ReportHeader } from '../components/ReportHeader'
 import { TrendingUp, TrendingDown, PiggyBank, Receipt, CalendarRange, ArrowUpRight } from 'lucide-react'
@@ -175,13 +176,13 @@ export default function SummaryScreen() {
         />
 
         {/* Interactive Date Range Pills & Custom Picker */}
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap -mx-1 px-1 py-0.5">
           {PRESETS.map((preset) => (
             <button
               key={preset.id}
               type="button"
               onClick={() => setPeriodPreset(preset.id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+              className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
                 periodPreset === preset.id
                   ? 'bg-primary text-primary-foreground border-primary'
                   : 'bg-surface border-border text-text-muted hover:text-text hover:bg-surface-overlay'
@@ -312,7 +313,7 @@ export default function SummaryScreen() {
             ) : (
               <div className="h-56 w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={cumulativeSeries} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+                  <AreaChart data={cumulativeSeries} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                     <defs>
                       <linearGradient id="cumIncGrad" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="5%" stopColor="#10B981" stopOpacity={0.35} />
@@ -334,9 +335,10 @@ export default function SummaryScreen() {
                     <YAxis
                       stroke={CHART_COLORS.textMuted}
                       tick={{ fill: CHART_COLORS.textMuted }}
-                      fontSize={10}
+                      fontSize={11}
                       tickLine={false}
-                      tickFormatter={(val) => formatMoney(val, baseCurrency, locale)}
+                      width={48}
+                      tickFormatter={(val) => formatCompactAxisCurrency(val, baseCurrency)}
                     />
                     <Tooltip
                       labelFormatter={(_label, payload) => payload?.[0]?.payload?.date ?? _label}
@@ -388,7 +390,7 @@ export default function SummaryScreen() {
 
             <div className="h-44 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={weekdayPattern} margin={{ top: 6, right: 6, left: -12, bottom: 0 }}>
+                <BarChart data={weekdayPattern} margin={{ top: 6, right: 6, left: 0, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.border} opacity={0.3} />
                   <XAxis
                     dataKey="label"
@@ -400,9 +402,10 @@ export default function SummaryScreen() {
                   <YAxis
                     stroke={CHART_COLORS.textMuted}
                     tick={{ fill: CHART_COLORS.textMuted }}
-                    fontSize={10}
+                    fontSize={11}
                     tickLine={false}
-                    tickFormatter={(val) => formatMoney(val, baseCurrency, locale)}
+                    width={48}
+                    tickFormatter={(val) => formatCompactAxisCurrency(val, baseCurrency)}
                   />
                   <Tooltip
                     formatter={(val: number) => formatMoney(val, baseCurrency, locale)}
@@ -440,7 +443,7 @@ export default function SummaryScreen() {
               </ResponsiveContainer>
             </div>
 
-            <div className="flex flex-wrap gap-1.5 pt-1">
+            <div className="grid grid-cols-7 gap-1 pt-1">
               {weekdayPattern.map((w) => (
                 <button
                   key={w.weekdayIndex}
@@ -448,7 +451,7 @@ export default function SummaryScreen() {
                   onClick={() =>
                     setSelectedWeekday((prev) => (prev === w.weekdayIndex ? null : w.weekdayIndex))
                   }
-                  className={`px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${
+                  className={`px-1 py-1.5 text-center rounded-md text-xs font-semibold border transition-colors truncate ${
                     selectedWeekday === w.weekdayIndex
                       ? 'bg-primary text-primary-foreground border-primary'
                       : 'bg-surface border-border text-text-muted hover:text-text'

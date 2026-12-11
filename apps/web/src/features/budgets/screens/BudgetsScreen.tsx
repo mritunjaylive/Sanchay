@@ -32,6 +32,8 @@ import {
   RotateCcw,
   PiggyBank,
   PieChart,
+  Pencil,
+  Trash2,
 } from 'lucide-react'
 import type { Budget, Category } from '@sanchay/shared'
 import { PlanHeader } from '../../plan/components/PlanHeader'
@@ -379,7 +381,7 @@ export default function BudgetsScreen() {
 
             return (
               <Card key={item.budget.id} className="p-5 space-y-4 rounded-2xl border-border/60">
-                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 flex-wrap gap-y-1.5">
+                <div className="flex items-start justify-between gap-2">
                   <div className="flex items-start gap-3 min-w-0 flex-1">
                     <div className="shrink-0">
                       {isOverall ? (
@@ -418,22 +420,26 @@ export default function BudgetsScreen() {
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-end gap-1.5 shrink-0 flex-wrap">
+                  <div className="flex items-center gap-1 shrink-0">
                     <Button
                       variant="ghost"
                       size="sm"
                       onClick={() => handleEdit(item.budget)}
-                      className="text-xs text-primary font-semibold px-2.5 h-8"
+                      aria-label={t('common.edit', 'Edit')}
+                      className="text-xs text-primary font-semibold w-8 h-8 p-0 sm:w-auto sm:h-8 sm:px-2"
                     >
-                      {t('common.edit', 'Edit')}
+                      <Pencil size={14} className="sm:hidden" />
+                      <span className="hidden sm:inline">{t('common.edit', 'Edit')}</span>
                     </Button>
                     <Button
                       variant="ghost"
                       size="sm"
                       onClick={() => handleDelete(item.budget.id)}
-                      className="text-xs text-danger font-semibold px-2.5 h-8"
+                      aria-label={t('common.delete', 'Delete')}
+                      className="text-xs text-danger font-semibold w-8 h-8 p-0 sm:w-auto sm:h-8 sm:px-2"
                     >
-                      {t('common.delete', 'Delete')}
+                      <Trash2 size={14} className="sm:hidden" />
+                      <span className="hidden sm:inline">{t('common.delete', 'Delete')}</span>
                     </Button>
                   </div>
                 </div>

@@ -33,6 +33,7 @@ import {
   CHART_TOOLTIP_ITEM_STYLE,
   CHART_TOOLTIP_LABEL_STYLE,
   CHART_TOOLTIP_STYLE,
+  formatCompactAxisCurrency,
 } from '../../../ui/chartTheme'
 import { ReportHeader } from '../components/ReportHeader'
 import { ShieldCheck, CalendarClock, CreditCard, Receipt, Building } from 'lucide-react'
@@ -124,13 +125,13 @@ export default function ForecastScreen() {
           'Liquid cash minus upcoming card dues, scheduled bills, and loan EMIs',
         )}
         actions={
-          <div className="inline-flex rounded-lg border border-border bg-surface p-0.5 gap-0.5">
+          <div className="inline-flex flex-nowrap items-center rounded-lg border border-border bg-surface p-0.5 gap-0.5 overflow-x-auto no-scrollbar whitespace-nowrap max-w-full">
             {([7, 14, 30, 60] as const).map((days) => (
               <button
                 key={days}
                 type="button"
                 onClick={() => setHorizonDays(days)}
-                className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors ${
+                className={`shrink-0 px-2.5 py-1 text-xs font-semibold rounded-md transition-colors ${
                   horizonDays === days
                     ? 'bg-primary text-primary-foreground'
                     : 'text-text-muted hover:text-text'
@@ -197,11 +198,11 @@ export default function ForecastScreen() {
 
       {/* Projected Liquid Balance Chart */}
       <Card className="p-5 sm:p-6 rounded-2xl space-y-4">
-        <div className="flex items-center justify-between pb-2 border-b border-border/40 text-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-2 border-b border-border/40 text-xs">
           <span className="font-semibold text-text">
             {t('forecast.projectedBalanceCurve', 'Projected Liquid Balance Curve')}
           </span>
-          <span className="text-text-muted font-mono">
+          <span className="text-text-muted font-mono whitespace-nowrap">
             {forecast.asOfDate} – {forecast.endDate}
           </span>
         </div>
@@ -215,19 +216,22 @@ export default function ForecastScreen() {
                   <stop offset="95%" stopColor={CHART_COLORS.primary} stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" opacity={0.4} />
+              <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.border} opacity={0.4} />
               <XAxis
                 dataKey="label"
-                tick={{ fontSize: 11, fill: 'var(--color-text-muted)' }}
+                stroke={CHART_COLORS.textMuted}
+                tick={{ fontSize: 11, fill: CHART_COLORS.textMuted }}
                 axisLine={false}
                 tickLine={false}
                 minTickGap={20}
               />
               <YAxis
-                tick={{ fontSize: 11, fill: 'var(--color-text-muted)' }}
+                stroke={CHART_COLORS.textMuted}
+                tick={{ fontSize: 11, fill: CHART_COLORS.textMuted }}
                 axisLine={false}
                 tickLine={false}
-                width={64}
+                width={48}
+                tickFormatter={(val) => formatCompactAxisCurrency(Number(val) * 100, baseCurrency)}
               />
               <ReferenceLine y={0} stroke={CHART_COLORS.danger} strokeDasharray="3 3" />
               <Tooltip

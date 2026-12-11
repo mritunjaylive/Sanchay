@@ -222,18 +222,32 @@ export default function AccountsScreen() {
     <Page width="wide" className="space-y-5 pb-16">
       <PageHeader
         title={t('accounts.title', 'Accounts')}
-        subtitle={t(
-          'accounts.subtitle',
-          'Manage all your bank accounts, cash wallets, cards, and debt',
-        )}
+        subtitle={
+          <span className="hidden sm:inline">
+            {t(
+              'accounts.subtitle',
+              'Manage all your bank accounts, cash wallets, cards, and debt',
+            )}
+          </span>
+        }
         actions={
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar whitespace-nowrap -mx-1 px-1 py-0.5 max-w-full">
+            <Button
+              variant="primary"
+              size="sm"
+              leftIcon={<Plus size={15} />}
+              onClick={() => setIsModalOpen(true)}
+              className="shrink-0"
+            >
+              {t('accounts.newAccount', 'New Account')}
+            </Button>
             {filteredAccounts.length > 0 && (
               <Button
                 variant={isReorderMode ? 'secondary' : 'outline'}
                 size="sm"
                 leftIcon={<ArrowUpDown size={14} />}
                 onClick={() => setIsReorderMode((v) => !v)}
+                className="shrink-0"
               >
                 {isReorderMode
                   ? t('common.done', 'Done')
@@ -244,18 +258,11 @@ export default function AccountsScreen() {
               variant="outline"
               size="sm"
               onClick={() => setShowArchived(!showArchived)}
+              className="shrink-0"
             >
               {showArchived
                 ? t('accounts.hideArchived', 'Hide Archived')
                 : t('accounts.showArchived', 'Show Archived')}
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              leftIcon={<Plus size={15} />}
-              onClick={() => setIsModalOpen(true)}
-            >
-              {t('accounts.newAccount', 'New Account')}
             </Button>
           </div>
         }
