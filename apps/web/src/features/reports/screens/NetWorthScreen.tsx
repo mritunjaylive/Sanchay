@@ -243,8 +243,9 @@ export default function NetWorthScreen() {
             </Card>
           ) : (
             <Card className="p-0 rounded-2xl overflow-hidden">
+              <div className="overflow-x-auto">
               <table className="w-full text-xs text-left">
-                <thead className="bg-surface-overlay text-text-muted uppercase text-[10px] tracking-wider border-b border-border/50">
+                <thead className="bg-surface-overlay text-text-muted uppercase text-xs tracking-wider border-b border-border/50">
                   <tr>
                     <th className="p-3.5">Month</th>
                     <th className="p-3.5">Assets</th>
@@ -269,6 +270,7 @@ export default function NetWorthScreen() {
                   ))}
                 </tbody>
               </table>
+              </div>
             </Card>
           )}
         </div>

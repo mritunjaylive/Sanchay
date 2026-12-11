@@ -370,7 +370,7 @@ export default function HomeScreen() {
         {/* Band 1: Asymmetric Financial Pulse (avoids stretching sparse KPI cards on desktop) */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4">
           {/* 1. Net Worth & 30d Trend */}
-          <Card variant="hero" className="lg:col-span-5 p-4 flex flex-col justify-between">
+          <Card variant="hero" className="lg:col-span-5 p-4 flex flex-col justify-between overflow-hidden">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <span className="text-xs font-semibold uppercase tracking-wider text-text-muted block">
@@ -412,19 +412,19 @@ export default function HomeScreen() {
             </div>
 
             <div className="grid grid-cols-2 gap-3 mt-3 pt-2.5 border-t border-border/60 text-xs">
-              <div>
-                <span className="text-text-muted text-xs block">
+              <div className="min-w-0">
+                <span className="text-text-muted text-xs block truncate">
                   {t('accounts.totalAssets', 'Assets')}
                 </span>
                 <Amount
                   minor={nw.assets}
                   currency={baseCurrency}
                   tone="income"
-                  className="text-sm font-bold block mt-0.5"
+                  className="text-[clamp(11px,3.2vw,14px)] font-bold block mt-0.5 tabular-nums whitespace-nowrap"
                 />
               </div>
-              <div className="text-right">
-                <span className="text-text-muted text-xs block">
+              <div className="min-w-0 text-right">
+                <span className="text-text-muted text-xs block truncate">
                   {t('accounts.totalLiabilities', 'Liabilities')}
                 </span>
                 <Amount
@@ -432,7 +432,7 @@ export default function HomeScreen() {
                   currency={baseCurrency}
                   tone="danger"
                   showSign={false}
-                  className="text-sm font-bold block mt-0.5"
+                  className="text-[clamp(11px,3.2vw,14px)] font-bold block mt-0.5 tabular-nums whitespace-nowrap"
                 />
               </div>
             </div>
@@ -449,7 +449,7 @@ export default function HomeScreen() {
               </Badge>
             </div>
 
-            <div className="flex items-baseline justify-between gap-3">
+            <div className="flex items-baseline justify-between gap-2 flex-wrap">
               <Amount
                 minor={summary.netSavingsMinor}
                 currency={baseCurrency}
@@ -693,7 +693,7 @@ export default function HomeScreen() {
                   {t('transactions.noTransactions', 'No transactions recorded yet.')}
                 </div>
               ) : (
-                <div className="divide-y divide-border/40 -mx-1">
+                <div className="divide-y divide-border/40 -mx-4 sm:mx-0">
                   {recentTransactions.map((tx) => (
                     <TransactionRow
                       key={tx.id}

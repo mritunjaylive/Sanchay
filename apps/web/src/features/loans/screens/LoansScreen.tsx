@@ -395,7 +395,7 @@ export default function LoansScreen() {
                     </span>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2 gap-y-1.5">
                     <Button
                       variant="outline"
                       size="sm"
@@ -561,7 +561,7 @@ export default function LoansScreen() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                     <div className="p-4 rounded-xl bg-surface-overlay/50 border border-border/50 space-y-1.5">
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2 flex-wrap gap-y-1.5">
                         <span className="font-bold text-text">{t('loans.snowball', 'Debt Snowball')}</span>
                         <Badge variant="neutral" size="sm">{t('loans.smallestFirst', 'Smallest Balance First')}</Badge>
                       </div>
@@ -574,7 +574,7 @@ export default function LoansScreen() {
                     </div>
 
                     <div className="p-4 rounded-xl bg-primary/5 border border-primary/30 space-y-1.5">
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2 flex-wrap gap-y-1.5">
                         <span className="font-bold text-primary">{t('loans.avalanche', 'Debt Avalanche')}</span>
                         <Badge variant="primary" size="sm">{t('loans.highestAprFirst', 'Highest APR First')}</Badge>
                       </div>

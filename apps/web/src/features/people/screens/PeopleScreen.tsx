@@ -236,8 +236,8 @@ export default function PeopleScreen() {
       />
 
       {/* Aggregate KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Card className="p-4 space-y-1">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Card className="p-4 space-y-1 overflow-hidden">
           <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
             {t('people.owedToYou', 'Owed to You')}
           </span>
@@ -250,11 +250,11 @@ export default function PeopleScreen() {
               tone="income"
               showSign={false}
               size="lg"
-              className="font-extrabold block"
+              className="text-[clamp(14px,4vw,20px)] font-extrabold block tabular-nums whitespace-nowrap"
             />
           )}
         </Card>
-        <Card className="p-4 space-y-1">
+        <Card className="p-4 space-y-1 overflow-hidden">
           <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
             {t('people.youOwe', 'You Owe')}
           </span>
@@ -267,11 +267,11 @@ export default function PeopleScreen() {
               tone={summary.totalYouOweMinor > 0 ? 'danger' : 'neutral'}
               showSign={false}
               size="lg"
-              className="font-extrabold block"
+              className="text-[clamp(14px,4vw,20px)] font-extrabold block tabular-nums whitespace-nowrap"
             />
           )}
         </Card>
-        <Card className="p-4 space-y-1">
+        <Card className="p-4 space-y-1 overflow-hidden">
           <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
             {t('people.netBalance', 'Net IOU Balance')}
           </span>
@@ -290,7 +290,7 @@ export default function PeopleScreen() {
               }
               showSign={true}
               size="lg"
-              className="font-extrabold block"
+              className="text-[clamp(14px,4vw,20px)] font-extrabold block tabular-nums whitespace-nowrap"
             />
           )}
         </Card>
@@ -323,7 +323,7 @@ export default function PeopleScreen() {
 
             return (
               <Card key={item.person.id} className="p-0 overflow-hidden">
-                <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 flex-wrap gap-y-1.5">
                   <button
                     type="button"
                     onClick={() => setExpandedId(isExpanded ? null : item.person.id)}
@@ -358,7 +358,7 @@ export default function PeopleScreen() {
                     </div>
                   </button>
 
-                  <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 gap-y-1.5 shrink-0">
                     {!hideBalances && (
                       <Amount
                         minor={Math.abs(item.netMinor)}

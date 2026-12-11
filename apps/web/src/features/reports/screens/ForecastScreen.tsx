@@ -144,7 +144,7 @@ export default function ForecastScreen() {
       />
 
       {/* Safe to Spend Hero */}
-      <Card variant="hero" className="p-6 rounded-3xl space-y-4">
+      <Card variant="hero" className="p-6 rounded-3xl space-y-4 overflow-hidden">
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
             {t('forecast.safeToSpendLabel', 'Safe to Spend ({{days}}-Day Horizon)', {
@@ -166,7 +166,7 @@ export default function ForecastScreen() {
         />
 
         <div className="grid grid-cols-2 gap-4 pt-4 border-t border-border/40 text-xs">
-          <div>
+          <div className="min-w-0">
             <span className="text-text-muted block">
               {t('forecast.liquidCash', 'Liquid Cash (Cash + Bank + Wallets)')}
             </span>
@@ -176,10 +176,10 @@ export default function ForecastScreen() {
               tone="income"
               showSign={false}
               size="lg"
-              className="font-bold block mt-0.5"
+              className="text-[clamp(13px,3.8vw,18px)] font-bold block mt-0.5 tabular-nums whitespace-nowrap"
             />
           </div>
-          <div>
+          <div className="min-w-0">
             <span className="text-text-muted block">
               {t('forecast.upcomingObligations', 'Upcoming Obligations')} ({forecast.obligations.length})
             </span>
@@ -189,7 +189,7 @@ export default function ForecastScreen() {
               tone={forecast.upcomingObligationsMinor > 0 ? 'danger' : 'neutral'}
               showSign={false}
               size="lg"
-              className="font-bold block mt-0.5"
+              className="text-[clamp(13px,3.8vw,18px)] font-bold block mt-0.5 tabular-nums whitespace-nowrap"
             />
           </div>
         </div>

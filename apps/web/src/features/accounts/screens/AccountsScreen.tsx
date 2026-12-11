@@ -11,6 +11,7 @@ import { computeAccountBalances, getInvestmentValuation, netWorth } from '../../
 import { getCreditCardSummary } from '../../../domain/creditCards'
 import { useFxRatesMap } from '../../fx/hooks/useFxRatesMap'
 import { formatMoney } from '../../../lib/money'
+import { cn } from '../../../lib/cn'
 import {
   Page,
   PageHeader,
@@ -20,6 +21,7 @@ import {
   ProgressBar,
   EmptyState,
   SkeletonCard,
+  useScrollDirection,
 } from '../../../ui'
 import {
   AccountGroupSection,
@@ -37,6 +39,7 @@ export default function AccountsScreen() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const user = useAuthStore((s) => s.session?.user)
+  const { isHidden } = useScrollDirection('main-content')
   const { baseCurrency, locale, accountGroupOrder, setAccountGroupOrder, useMarketValueInNetWorth } =
     useSettingsStore()
 
@@ -258,10 +261,17 @@ export default function AccountsScreen() {
         }
       />
 
-      {/* Pinned 3-Column Assets | Liabilities | Total Strip */}
-      <Card className="p-0 overflow-hidden sticky top-0 z-20 shadow-xs">
+      {/* Pinned 3-Column Assets | Liabilities | Total Strip (hides on scroll down on mobile) */}
+      <Card
+        className={cn(
+          'p-0 overflow-hidden sticky top-0 z-20 shadow-xs transition-transform duration-200 motion-reduce:transition-none will-change-transform',
+          isHidden
+            ? '-translate-y-full pointer-events-none md:translate-y-0 md:pointer-events-auto'
+            : 'translate-y-0',
+        )}
+      >
         <div className="grid grid-cols-3 divide-x divide-border/60 text-center">
-          <div className="px-2 py-2.5 sm:px-4 min-w-0">
+          <div className="px-1.5 py-2 sm:px-4 min-w-0">
             <span className="text-xs font-medium text-text-muted block truncate">
               {t('accounts.assetsShort', 'Assets')}
             </span>
@@ -270,10 +280,10 @@ export default function AccountsScreen() {
               currency={baseCurrency}
               tone="neutral"
               showSign={false}
-              className="text-sm sm:text-base font-bold text-blue-500 block mt-0.5 tabular-nums truncate"
+              className="text-[clamp(11px,3.2vw,15px)] font-extrabold text-blue-500 block mt-0.5 tabular-nums whitespace-nowrap"
             />
           </div>
-          <div className="px-2 py-2.5 sm:px-4 min-w-0">
+          <div className="px-1.5 py-2 sm:px-4 min-w-0">
             <span className="text-xs font-medium text-text-muted block truncate">
               {t('accounts.liabilitiesShort', 'Liabilities')}
             </span>
@@ -282,10 +292,10 @@ export default function AccountsScreen() {
               currency={baseCurrency}
               tone="neutral"
               showSign={false}
-              className="text-sm sm:text-base font-bold text-rose-500 block mt-0.5 tabular-nums truncate"
+              className="text-[clamp(11px,3.2vw,15px)] font-extrabold text-rose-500 block mt-0.5 tabular-nums whitespace-nowrap"
             />
           </div>
-          <div className="px-2 py-2.5 sm:px-4 min-w-0">
+          <div className="px-1.5 py-2 sm:px-4 min-w-0">
             <span className="text-xs font-medium text-text-muted block truncate">
               {t('accounts.totalShort', 'Total')}
             </span>
@@ -294,7 +304,7 @@ export default function AccountsScreen() {
               currency={baseCurrency}
               tone="neutral"
               showSign={false}
-              className="text-sm sm:text-base font-extrabold text-text block mt-0.5 tabular-nums truncate"
+              className="text-[clamp(11px,3.2vw,15px)] font-extrabold text-text block mt-0.5 tabular-nums whitespace-nowrap"
             />
           </div>
         </div>
@@ -302,9 +312,9 @@ export default function AccountsScreen() {
 
       {/* Balanced Desktop Workbench (Compact Grouped Ledger + Sticky Credit Rail) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Summary & Credit Rail (Top on mobile, sticky right rail on desktop) */}
-        <aside className="lg:col-span-4 lg:order-2 space-y-4 lg:sticky lg:top-4">
-          <Card variant="hero" className="p-4 space-y-3">
+        {/* Summary & Credit Rail (Top on mobile, 2-col on tablet, sticky right rail on desktop) */}
+        <aside className="lg:col-span-4 lg:order-2 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-4 lg:sticky lg:top-4">
+          <Card variant="hero" className="p-4 space-y-3 overflow-hidden">
             <div>
               <span className="text-xs font-semibold uppercase tracking-wider text-text-muted block">
                 {t('home.totalNetWorth', 'Net Worth')}
@@ -313,22 +323,24 @@ export default function AccountsScreen() {
                 minor={netWorthMinor}
                 currency={baseCurrency}
                 showSign={false}
-                className="text-2xl font-extrabold text-text block mt-0.5"
+                className="text-2xl font-extrabold text-text block mt-0.5 tabular-nums whitespace-nowrap"
               />
             </div>
-            <div className="grid grid-cols-2 lg:grid-cols-1 gap-2.5 pt-2.5 border-t border-border/60 text-xs">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-text-muted">{t('accounts.totalAssets', 'Total Assets')}</span>
+            <div className="grid grid-cols-2 gap-3 pt-2.5 border-t border-border/60 text-xs">
+              <div className="min-w-0">
+                <span className="text-text-muted block truncate">
+                  {t('accounts.totalAssets', 'Total Assets')}
+                </span>
                 <Amount
                   minor={totalAssetsMinor}
                   currency={baseCurrency}
                   tone="income"
                   showSign={false}
-                  className="font-bold"
+                  className="text-[clamp(11px,3.2vw,14px)] font-bold block mt-0.5 tabular-nums whitespace-nowrap"
                 />
               </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-text-muted">
+              <div className="min-w-0">
+                <span className="text-text-muted block truncate">
                   {t('accounts.totalLiabilities', 'Total Liabilities')}
                 </span>
                 <Amount
@@ -336,7 +348,7 @@ export default function AccountsScreen() {
                   currency={baseCurrency}
                   tone="danger"
                   showSign={false}
-                  className="font-bold"
+                  className="text-[clamp(11px,3.2vw,14px)] font-bold block mt-0.5 tabular-nums whitespace-nowrap"
                 />
               </div>
             </div>
@@ -417,7 +429,7 @@ export default function AccountsScreen() {
         </aside>
 
         {/* Main Grouped Compact Ledger */}
-        <div className="lg:col-span-8 lg:order-1 space-y-3.5">
+        <div className="lg:col-span-8 lg:order-1">
           {filteredAccounts.length === 0 ? (
             <EmptyState
               icon={<Wallet size={28} />}
@@ -427,7 +439,8 @@ export default function AccountsScreen() {
               onAction={() => setIsModalOpen(true)}
             />
           ) : (
-            groupedLedger.map((group, groupIdx) => (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-3.5 items-start">
+              {groupedLedger.map((group, groupIdx) => (
               <AccountGroupSection
                 key={group.id}
                 group={group}
@@ -441,7 +454,8 @@ export default function AccountsScreen() {
                 onMoveGroup={(dir) => handleMoveGroup(group.id, dir)}
                 onMoveAccount={(accId, dir) => void handleMoveAccount(group.items, accId, dir)}
               />
-            ))
+              ))}
+            </div>
           )}
         </div>
       </div>

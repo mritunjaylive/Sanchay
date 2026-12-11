@@ -58,7 +58,7 @@ describe('Global fontScale setting & ThemeProvider root scaling', () => {
     expect(storedAfter.state?.fontScale).toBe('xlarge')
   })
 
-  it('applies 100%, 112.5%, and 125% root fontSize on documentElement via ThemeProvider', () => {
+  it('applies 100%, 106.25%, and 112.5% root fontSize on documentElement via ThemeProvider', () => {
     const { rerender } = render(
       <ThemeProvider>
         <div>content</div>
@@ -76,7 +76,7 @@ describe('Global fontScale setting & ThemeProvider root scaling', () => {
         <div>content</div>
       </ThemeProvider>,
     )
-    expect(document.documentElement.style.fontSize).toBe('112.5%')
+    expect(document.documentElement.style.fontSize).toBe('106.25%')
 
     act(() => {
       useSettingsStore.getState().setFontScale('xlarge')
@@ -86,7 +86,7 @@ describe('Global fontScale setting & ThemeProvider root scaling', () => {
         <div>content</div>
       </ThemeProvider>,
     )
-    expect(document.documentElement.style.fontSize).toBe('125%')
+    expect(document.documentElement.style.fontSize).toBe('112.5%')
   })
 
   it('renders Text Size selector with live preview in BasicSettings and filters by search query', () => {

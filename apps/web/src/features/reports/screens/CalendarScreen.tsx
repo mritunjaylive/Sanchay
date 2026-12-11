@@ -262,8 +262,8 @@ export default function CalendarScreen() {
             : `${currentMonth} (${t('transactions.viewMonthly', 'Monthly')})`}
         </div>
         <div className="grid grid-cols-3 divide-x divide-border/60 text-center">
-          <div className="px-2 py-2 sm:px-4">
-            <span className="text-[10px] font-medium text-text-muted block">
+          <div className="px-1.5 py-2 sm:px-4 min-w-0">
+            <span className="text-xs font-medium text-text-muted block truncate">
               {t('reports.income', 'Income')}
             </span>
             <Amount
@@ -271,11 +271,11 @@ export default function CalendarScreen() {
               currency={baseCurrency}
               tone="neutral"
               showSign={false}
-              className="text-xs sm:text-sm font-bold text-blue-500 block mt-0.5 tabular-nums"
+              className="text-[clamp(11px,3.2vw,15px)] font-extrabold text-blue-500 block mt-0.5 tabular-nums whitespace-nowrap"
             />
           </div>
-          <div className="px-2 py-2 sm:px-4">
-            <span className="text-[10px] font-medium text-text-muted block">
+          <div className="px-1.5 py-2 sm:px-4 min-w-0">
+            <span className="text-xs font-medium text-text-muted block truncate">
               {t('reports.expenses', 'Expenses')}
             </span>
             <Amount
@@ -283,11 +283,11 @@ export default function CalendarScreen() {
               currency={baseCurrency}
               tone="neutral"
               showSign={false}
-              className="text-xs sm:text-sm font-bold text-rose-500 block mt-0.5 tabular-nums"
+              className="text-[clamp(11px,3.2vw,15px)] font-extrabold text-rose-500 block mt-0.5 tabular-nums whitespace-nowrap"
             />
           </div>
-          <div className="px-2 py-2 sm:px-4">
-            <span className="text-[10px] font-medium text-text-muted block">
+          <div className="px-1.5 py-2 sm:px-4 min-w-0">
+            <span className="text-xs font-medium text-text-muted block truncate">
               {t('accounts.totalShort', 'Total')}
             </span>
             <Amount
@@ -295,7 +295,7 @@ export default function CalendarScreen() {
               currency={baseCurrency}
               tone={periodSummary.netMinor < 0 ? 'expense' : 'neutral'}
               showSign={true}
-              className="text-xs sm:text-sm font-extrabold text-text block mt-0.5 tabular-nums"
+              className="text-[clamp(11px,3.2vw,15px)] font-extrabold text-text block mt-0.5 tabular-nums whitespace-nowrap"
             />
           </div>
         </div>

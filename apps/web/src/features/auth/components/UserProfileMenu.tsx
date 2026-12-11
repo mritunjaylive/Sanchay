@@ -89,9 +89,9 @@ export function UserProfileMenu() {
         aria-haspopup="menu"
         aria-label={t('profile.menuLabel', 'User profile and account options')}
         className={cn(
-          'flex items-center gap-2 p-1 sm:px-2 sm:py-1 rounded-lg transition-colors duration-150',
+          'flex items-center justify-center gap-2 w-8 h-8 sm:w-auto sm:min-h-[36px] p-0.5 sm:px-2 sm:py-1 rounded-lg transition-colors duration-150 shrink-0',
           'hover:bg-surface-overlay border border-transparent hover:border-border',
-          'focus:outline-none focus:ring-2 focus:ring-primary min-h-[38px]',
+          'focus:outline-none focus:ring-2 focus:ring-primary',
           isOpen && 'bg-surface-overlay border-border',
         )}
       >

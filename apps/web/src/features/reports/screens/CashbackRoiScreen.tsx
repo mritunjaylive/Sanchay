@@ -113,8 +113,8 @@ export default function CashbackRoiScreen() {
       />
 
       {/* Aggregate Rewards KPI */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Card className="p-4 space-y-1">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Card className="p-4 space-y-1 overflow-hidden">
           <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
             {t('cashback.totalRewards', 'Total Cashback & Rewards')}
           </span>
@@ -124,10 +124,10 @@ export default function CashbackRoiScreen() {
             tone="income"
             showSign={true}
             size="lg"
-            className="font-extrabold block"
+            className="text-[clamp(14px,4vw,20px)] font-extrabold block tabular-nums whitespace-nowrap"
           />
         </Card>
-        <Card className="p-4 space-y-1">
+        <Card className="p-4 space-y-1 overflow-hidden">
           <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
             {t('cashback.totalSpend', 'Card & Wallet Spend')}
           </span>
@@ -137,10 +137,10 @@ export default function CashbackRoiScreen() {
             tone="neutral"
             showSign={false}
             size="lg"
-            className="font-extrabold block"
+            className="text-[clamp(14px,4vw,20px)] font-extrabold block tabular-nums whitespace-nowrap"
           />
         </Card>
-        <Card className="p-4 space-y-1">
+        <Card className="p-4 space-y-1 overflow-hidden">
           <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
             {t('cashback.effectiveYield', 'Effective Return Rate')}
           </span>
@@ -214,7 +214,7 @@ export default function CashbackRoiScreen() {
                   size="sm"
                 />
 
-                <div className="grid grid-cols-3 gap-2 text-xs pt-1">
+                <div className="grid grid-cols-3 gap-1.5 sm:gap-2 text-xs pt-1">
                   <div className="min-w-0">
                     <span className="text-xs text-text-muted block truncate">
                       {t('cashback.spend', 'Spend')}
@@ -224,7 +224,7 @@ export default function CashbackRoiScreen() {
                       currency={baseCurrency}
                       tone="neutral"
                       showSign={false}
-                      className="font-semibold tabular-nums"
+                      className="text-[clamp(11px,3.2vw,14px)] font-semibold tabular-nums whitespace-nowrap block"
                     />
                   </div>
                   <div className="min-w-0">
@@ -236,7 +236,7 @@ export default function CashbackRoiScreen() {
                       currency={baseCurrency}
                       tone="income"
                       showSign={true}
-                      className="font-semibold tabular-nums"
+                      className="text-[clamp(11px,3.2vw,14px)] font-semibold tabular-nums whitespace-nowrap block"
                     />
                   </div>
                   <div className="min-w-0 text-right">
@@ -248,7 +248,7 @@ export default function CashbackRoiScreen() {
                       currency={baseCurrency}
                       tone="neutral"
                       showSign={false}
-                      className="font-semibold tabular-nums"
+                      className="text-[clamp(11px,3.2vw,14px)] font-semibold tabular-nums whitespace-nowrap block"
                     />
                   </div>
                 </div>

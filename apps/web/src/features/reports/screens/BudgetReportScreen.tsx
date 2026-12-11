@@ -221,8 +221,9 @@ export default function BudgetReportScreen() {
             </Card>
           ) : (
             <Card className="p-0 rounded-2xl overflow-hidden">
+              <div className="overflow-x-auto">
               <table className="w-full text-xs text-left">
-                <thead className="bg-surface-overlay text-text-muted uppercase text-[10px] tracking-wider border-b border-border/50">
+                <thead className="bg-surface-overlay text-text-muted uppercase text-xs tracking-wider border-b border-border/50">
                   <tr>
                     <th className="p-3.5">Category</th>
                     <th className="p-3.5">Budget</th>
@@ -268,6 +269,7 @@ export default function BudgetReportScreen() {
                   })}
                 </tbody>
               </table>
+              </div>
             </Card>
           )}
         </div>

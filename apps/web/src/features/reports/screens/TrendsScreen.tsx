@@ -230,11 +230,11 @@ export default function TrendsScreen() {
             </div>
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div>
-                <span className="text-text-muted block text-[11px]">Income</span>
+                <span className="text-text-muted block text-xs">Income</span>
                 <Amount minor={inspectedMonthItem.incomeMinor} currency={baseCurrency} tone="income" showSign={true} className="font-bold text-xs" />
               </div>
               <div className="text-right">
-                <span className="text-text-muted block text-[11px]">Expense</span>
+                <span className="text-text-muted block text-xs">Expense</span>
                 <Amount minor={inspectedMonthItem.expenseMinor} currency={baseCurrency} tone="expense" showSign={inspectedMonthItem.expenseMinor > 0} className="font-bold text-xs" />
               </div>
             </div>
@@ -332,8 +332,9 @@ export default function TrendsScreen() {
             </Card>
           ) : (
             <Card className="p-0 rounded-2xl overflow-hidden">
+              <div className="overflow-x-auto">
               <table className="w-full text-xs text-left">
-                <thead className="bg-surface-overlay text-text-muted uppercase text-[10px] tracking-wider border-b border-border/50">
+                <thead className="bg-surface-overlay text-text-muted uppercase text-xs tracking-wider border-b border-border/50">
                   <tr>
                     <th className="p-3.5">Month</th>
                     <th className="p-3.5">Income</th>
@@ -367,6 +368,7 @@ export default function TrendsScreen() {
                   })}
                 </tbody>
               </table>
+              </div>
             </Card>
           )}
         </div>

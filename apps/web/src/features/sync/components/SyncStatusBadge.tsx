@@ -38,7 +38,7 @@ export function SyncStatusBadge() {
         onClick={() => setIsModalOpen(true)}
         aria-label={`Sync status: ${label}`}
         className={cn(
-          'flex items-center gap-1.5 text-xs font-medium px-2 py-1 rounded-md hover:bg-surface-overlay transition-colors cursor-pointer',
+          'w-8 h-8 sm:w-auto sm:h-9 flex items-center justify-center gap-1.5 text-xs font-medium sm:px-2 rounded-md hover:bg-surface-overlay transition-colors cursor-pointer shrink-0',
           config.colorClass,
         )}
       >

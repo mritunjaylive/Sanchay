@@ -178,15 +178,15 @@ export function AppShell() {
   return (
     <div className="flex flex-col h-dvh overflow-hidden bg-surface">
       {/* Slim Adaptive Top Utility Header */}
-      <header className="sticky top-0 z-30 flex items-center justify-between gap-2 px-3 sm:px-5 min-h-[calc(3.25rem+env(safe-area-inset-top))] pt-safe border-b border-border bg-surface/90 backdrop-blur-md shrink-0">
+      <header className="sticky top-0 z-30 flex items-center justify-between gap-1.5 sm:gap-2 px-2.5 sm:px-5 h-[calc(3.25rem+env(safe-area-inset-top))] sm:h-[calc(3.5rem+env(safe-area-inset-top))] pt-safe border-b border-border bg-surface/90 backdrop-blur-md shrink-0">
         {/* Left: Slide-over Drawer Trigger + Brand + Lightweight Breadcrumb */}
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+        <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
           <button
             type="button"
             onClick={() => setIsDrawerOpen(true)}
             aria-label={t('nav.openMenu', 'Open navigation menu')}
             aria-expanded={isDrawerOpen}
-            className="p-2 -ml-1 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay transition-colors shrink-0"
+            className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center -ml-0.5 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay transition-colors shrink-0"
           >
             <Menu size={20} />
           </button>
@@ -194,10 +194,10 @@ export function AppShell() {
           <button
             type="button"
             onClick={() => navigate('/')}
-            className="flex items-center gap-2 min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg"
+            className="flex items-center gap-1.5 sm:gap-2 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg"
           >
             <Logo size={24} className="rounded-md shrink-0" />
-            <BrandName className="text-base sm:text-lg text-text truncate" />
+            <BrandName className="whitespace-nowrap shrink-0 text-[15px] sm:text-base font-extrabold text-text" />
           </button>
 
           {pageTitle && (
@@ -209,7 +209,7 @@ export function AppShell() {
         </div>
 
         {/* Right: Quick Search, Privacy Eye, Sync, + New CTA, Profile */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setIsCmdOpen(true)}
@@ -232,7 +232,7 @@ export function AppShell() {
             onClick={() => setHideBalances(!hideBalances)}
             aria-label={hideBalances ? t('settings.showBalances', 'Show balances') : t('settings.hideBalances', 'Hide balances')}
             title={hideBalances ? t('settings.showBalances', 'Show balances') : t('settings.hideBalances', 'Hide balances')}
-            className="p-2 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay transition-colors"
+            className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay transition-colors"
           >
             {hideBalances ? <EyeOff size={17} /> : <Eye size={17} />}
           </button>

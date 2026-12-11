@@ -75,7 +75,7 @@ export function FilterBar({
         <button
           type="button"
           onClick={() => onApplyPreset('all')}
-          className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border whitespace-nowrap transition-colors ${
+          className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border whitespace-nowrap transition-colors ${
             !dateFrom && !dateTo
               ? 'bg-primary text-primary-foreground border-primary'
               : 'bg-surface border-border text-text-muted hover:text-text'
@@ -86,7 +86,7 @@ export function FilterBar({
         <button
           type="button"
           onClick={() => onApplyPreset('thisMonth')}
-          className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border whitespace-nowrap transition-colors ${
+          className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border whitespace-nowrap transition-colors ${
             isThisMonth
               ? 'bg-primary text-primary-foreground border-primary'
               : 'bg-surface border-border text-text-muted hover:text-text'
@@ -97,7 +97,7 @@ export function FilterBar({
         <button
           type="button"
           onClick={() => onApplyPreset('last30')}
-          className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border whitespace-nowrap transition-colors ${
+          className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border whitespace-nowrap transition-colors ${
             dateFrom !== '' && dateTo === todayStr && !dateFrom.endsWith('-01-01')
               ? 'bg-primary text-primary-foreground border-primary'
               : 'bg-surface border-border text-text-muted hover:text-text'
@@ -110,7 +110,7 @@ export function FilterBar({
             key={yr}
             type="button"
             onClick={() => onApplyPreset(yr)}
-            className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border whitespace-nowrap transition-colors ${
+            className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border whitespace-nowrap transition-colors ${
               dateFrom === `${yr}-01-01` && dateTo === `${yr}-12-31`
                 ? 'bg-primary text-primary-foreground border-primary'
                 : 'bg-surface border-border text-text-muted hover:text-text'

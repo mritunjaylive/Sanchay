@@ -121,7 +121,7 @@ export function Modal({
         className={cn(
           'relative z-10 w-full bg-surface-elevated border-t sm:border border-border/80',
           'rounded-t-3xl sm:rounded-2xl shadow-xl flex flex-col',
-          'max-h-[92dvh] sm:max-h-[90vh] overflow-hidden',
+          'max-h-[85dvh] overflow-y-auto',
           'animate-in slide-in-from-bottom sm:zoom-in-95 duration-200 outline-none',
           'pb-[max(env(safe-area-inset-bottom),0.75rem)] sm:pb-0',
           sizeClasses[size],

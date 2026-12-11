@@ -9,8 +9,8 @@ const VALID_ACCENTS: Accent[] = ['teal', 'blue', 'violet', 'rose', 'amber', 'eme
 
 export const FONT_SCALE_PERCENT: Record<FontScale, string> = {
   normal: '100%',
-  large: '112.5%',
-  xlarge: '125%',
+  large: '106.25%',
+  xlarge: '112.5%',
 }
 
 function hexToRgb(hex: string): { r: number; g: number; b: number } | null {

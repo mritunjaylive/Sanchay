@@ -1,0 +1,210 @@
+import { test, expect } from '@playwright/test'
+import {
+  clearDatabase,
+  seedAccounts,
+  seedTestUser,
+  seedTransactions,
+  TEST_USER_ID,
+  waitForDb,
+} from './helpers/seed'
+
+const ROUTES = [
+  '/transactions',
+  '/accounts',
+  '/budgets',
+  '/loans',
+  '/home',
+  '/reports/summary',
+  '/people',
+  '/settings',
+] as const
+
+const SCENARIOS = [
+  { name: '360x740 compact Android + xlarge', width: 360, height: 740, fontScale: 'xlarge' as const, isMobile: true },
+  { name: '390x844 standard mobile + large', width: 390, height: 844, fontScale: 'large' as const, isMobile: true },
+  { name: '768x1024 tablet + normal', width: 768, height: 1024, fontScale: 'normal' as const, isMobile: false },
+  { name: '1280x800 desktop + normal', width: 1280, height: 800, fontScale: 'normal' as const, isMobile: false },
+]
+
+test.describe('Responsive Scaling, Zero Overflow & Hide-on-Scroll', () => {
+  test.beforeEach(async ({ page }) => {
+    await clearDatabase(page)
+    await seedTestUser(page, { onboarded: true, baseCurrency: 'INR' })
+    await seedAccounts(page, [
+      { id: '11111111-1111-4111-8111-111111111111', name: 'HDFC Salary Bank', kind: 'bank', openingBalanceMinor: 13206150 },
+      { id: '22222222-2222-4222-8222-222222222222', name: 'Regalia Credit Card', kind: 'credit_card', openingBalanceMinor: -4523000, creditLimitMinor: 30000000, statementDay: 15, dueDay: 5 },
+      { id: '33333333-3333-4333-8333-333333333333', name: 'Home Loan', kind: 'loan', openingBalanceMinor: -120000000 },
+    ])
+
+    await waitForDb(page)
+    await page.evaluate(async (userId) => {
+      const now = new Date().toISOString()
+      const ym = now.slice(0, 7)
+      const db = (window as unknown as {
+        __SANCHAY_DB__: {
+          categories: { bulkPut: (rows: unknown[]) => Promise<void> }
+          budgets: { put: (row: unknown) => Promise<void> }
+          loanTerms: { put: (row: unknown) => Promise<void> }
+          people: { put: (row: unknown) => Promise<void> }
+        }
+      }).__SANCHAY_DB__
+
+      await db.categories.bulkPut([
+        {
+          id: '44444444-4444-4444-8444-444444444444',
+          userId,
+          name: 'Groceries',
+          kind: 'expense',
+          parentId: null,
+          icon: 'ShoppingCart',
+          color: '#10b981',
+          sortOrder: 0,
+          systemKey: null,
+          archivedAt: null,
+          createdAt: now,
+          updatedAt: now,
+          deletedAt: null,
+          serverSeq: null,
+          version: 1,
+        },
+      ])
+
+      await db.budgets.put({
+        id: '55555555-5555-4555-8555-555555555555',
+        userId,
+        categoryId: '44444444-4444-4444-8444-444444444444',
+        amountMinor: 2500000,
+        effectiveFrom: ym,
+        rollover: true,
+        alertThresholds: [80, 100],
+        createdAt: now,
+        updatedAt: now,
+        deletedAt: null,
+        serverSeq: null,
+        version: 1,
+      })
+
+      await db.loanTerms.put({
+        id: '66666666-6666-4666-8666-666666666666',
+        userId,
+        accountId: '33333333-3333-4333-8333-333333333333',
+        direction: 'borrowed',
+        counterparty: 'SBI Bank',
+        principalMinor: 120000000,
+        annualRateBps: 850,
+        tenureMonths: 120,
+        startDate: '2026-01-01',
+        firstEmiDate: '2026-02-01',
+        emiMinor: 1488000,
+        paymentDay: 5,
+        interestCategoryId: null,
+        rateType: 'reducing',
+        createdAt: now,
+        updatedAt: now,
+        deletedAt: null,
+        serverSeq: null,
+        version: 1,
+      })
+
+      await db.people.put({
+        id: '77777777-7777-4777-8777-777777777777',
+        userId,
+        name: 'Aarav Mehta',
+        phone: '+91 9876543210',
+        note: 'Shared rent & dinner splits',
+        createdAt: now,
+        updatedAt: now,
+        deletedAt: null,
+        serverSeq: null,
+        version: 1,
+      })
+    }, TEST_USER_ID)
+
+    const today = new Date().toISOString().slice(0, 10)
+    await seedTransactions(
+      page,
+      Array.from({ length: 24 }, (_, idx) => ({
+        id: `88888888-8888-4888-8888-8888888888${String(idx).padStart(2, '0')}`,
+        type: idx === 0 ? ('income' as const) : ('expense' as const),
+        accountId: idx % 2 === 0 ? '11111111-1111-4111-8111-111111111111' : '22222222-2222-4222-8222-222222222222',
+        categoryId: '44444444-4444-4444-8444-444444444444',
+        amountMinor: idx === 0 ? 13206150 : 25000 * (idx + 1),
+        occurredOn: today,
+        payee: idx === 0 ? 'Monthly Salary' : `Merchant Transaction #${idx + 1}`,
+        note: 'Routine monthly spending item',
+      })),
+    )
+  })
+
+  for (const scenario of SCENARIOS) {
+    test(`layout integrity across all primary routes: ${scenario.name}`, async ({ page }) => {
+      await page.setViewportSize({ width: scenario.width, height: scenario.height })
+      await page.evaluate((fontScale) => {
+        const raw = localStorage.getItem('sanchay-settings')
+        const parsed = raw ? JSON.parse(raw) : { state: {}, version: 0 }
+        parsed.state = { ...(parsed.state ?? {}), fontScale }
+        localStorage.setItem('sanchay-settings', JSON.stringify(parsed))
+      }, scenario.fontScale)
+
+      for (const route of ROUTES) {
+        await page.goto(route, { waitUntil: 'domcontentloaded' })
+        await page.locator('#main-content').waitFor({ state: 'visible' })
+        await page.waitForTimeout(250)
+
+        const metrics = await page.evaluate(() => {
+          const brandEl = document.querySelector('header button span.font-cinzel, header button span.font-khand')
+          const brandClipped = brandEl
+            ? brandEl.scrollWidth > brandEl.clientWidth + 1
+            : false
+          return {
+            scrollWidth: document.documentElement.scrollWidth,
+            innerWidth: window.innerWidth,
+            brandClipped,
+            brandText: brandEl?.textContent?.trim() ?? '',
+          }
+        })
+
+        expect(metrics.scrollWidth, `overflow on ${route} (${scenario.name})`).toBeLessThanOrEqual(
+          metrics.innerWidth,
+        )
+        expect(metrics.brandText.length).toBeGreaterThan(0)
+        expect(metrics.brandClipped, `brand clipped on ${route} (${scenario.name})`).toBe(false)
+      }
+
+      if (scenario.isMobile) {
+        await page.goto('/transactions', { waitUntil: 'domcontentloaded' })
+        await page.locator('[data-testid="daily-sticky-header"]').waitFor({ state: 'visible' })
+
+        // Verify scrolling down hides the sticky DailyHeader and scrolling up reveals it
+        await page.evaluate(() => {
+          const main = document.getElementById('main-content')!
+          main.scrollTop = 0
+          main.dispatchEvent(new Event('scroll'))
+        })
+        await page.waitForTimeout(100)
+
+        await page.evaluate(() => {
+          const main = document.getElementById('main-content')!
+          main.scrollTop = 180
+          main.dispatchEvent(new Event('scroll'))
+        })
+        await page.waitForTimeout(250)
+        const hiddenClasses = await page
+          .locator('[data-testid="daily-sticky-header"]')
+          .getAttribute('class')
+        expect(hiddenClasses).toContain('-translate-y-full')
+
+        await page.evaluate(() => {
+          const main = document.getElementById('main-content')!
+          main.scrollTop = 120
+          main.dispatchEvent(new Event('scroll'))
+        })
+        await page.waitForTimeout(250)
+        const shownClasses = await page
+          .locator('[data-testid="daily-sticky-header"]')
+          .getAttribute('class')
+        expect(shownClasses).not.toContain('-translate-y-full')
+      }
+    })
+  }
+})

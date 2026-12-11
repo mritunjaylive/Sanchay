@@ -16,6 +16,7 @@ import {
   SkeletonCard,
   SkeletonRow,
   PullToRefresh,
+  useScrollDirection,
 } from '../../../ui'
 import { TransactionRow } from '../components/TransactionRow'
 import { DailyHeader } from '../components/DailyHeader'
@@ -31,6 +32,7 @@ import { useTransactionList } from '../hooks/useTransactionList'
 export default function TransactionListScreen() {
   const { t } = useTranslation()
   const list = useTransactionList()
+  const { isHidden: isHeaderHidden } = useScrollDirection('main-content')
 
   if (list.isLoading) {
     return (
@@ -273,7 +275,11 @@ export default function TransactionListScreen() {
                 {list.activeStickyGroup && (() => {
                   const parts = list.formatDayParts(list.activeStickyGroup.date)
                   return (
-                    <div className="sticky top-[11.5rem] sm:top-[12rem] z-10 px-4 py-2.5 mb-1 bg-surface-elevated/95 backdrop-blur-md border-b border-border flex items-center justify-between gap-2 pointer-events-none">
+                    <div
+                      className={`sticky z-10 px-4 py-2.5 mb-1 bg-surface-elevated/95 backdrop-blur-md border-b border-border flex items-center justify-between gap-2 pointer-events-none transition-[top] duration-200 motion-reduce:transition-none ${
+                        isHeaderHidden ? 'top-0 md:top-[11rem]' : 'top-[10.5rem] sm:top-[11rem]'
+                      }`}
+                    >
                       <div className="flex items-center gap-2 min-w-0">
                         <span className="text-sm font-bold text-text tabular-nums">
                           {parts.dayNum}

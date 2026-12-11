@@ -173,7 +173,7 @@ export default function GoalsScreen() {
           onAction={() => setIsModalOpen(true)}
         />
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
           {goals.map((goal) => {
             const linkedAccount = goal.linkedAccountId ? accountMap.get(goal.linkedAccountId) : undefined
             const linkedBal =
@@ -275,7 +275,7 @@ export default function GoalsScreen() {
                 </div>
 
                 {/* Bottom: Monthly Hint & Add Contribution Action */}
-                <div className="pt-3 border-t border-border/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+                <div className="pt-3 border-t border-border/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 gap-y-1.5 text-xs">
                   <div className="min-w-0">
                     {!isDone && sinkingPlan.requiredMonthlySavingMinor ? (
                       <div className="space-y-0.5">

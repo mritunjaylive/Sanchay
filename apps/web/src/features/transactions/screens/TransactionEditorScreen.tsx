@@ -74,7 +74,7 @@ export default function TransactionEditorScreen() {
                 className={form.bookmarks.length > 0 ? 'text-amber-500 fill-amber-500/20' : ''}
               />
               {form.bookmarks.length > 0 && (
-                <span className="rounded-full bg-surface-overlay px-1.5 text-[10px] tabular-nums">
+                <span className="rounded-full bg-surface-overlay px-1.5 text-xs tabular-nums">
                   {form.bookmarks.length}
                 </span>
               )}

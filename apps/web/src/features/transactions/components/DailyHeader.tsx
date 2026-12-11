@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
   Bookmark,
+  CheckSquare,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -11,8 +12,9 @@ import {
   SlidersHorizontal,
   Trash2,
 } from 'lucide-react'
-import { Amount, Button, Card } from '../../../ui'
+import { Amount, Button, Card, useScrollDirection } from '../../../ui'
 import { ActivityViewTabs } from './ActivityViewTabs'
+import { cn } from '../../../lib/cn'
 import { formatMoney } from '../../../lib/money'
 import { type TransactionBookmark } from '../lib/bookmarks'
 
@@ -81,6 +83,7 @@ export function DailyHeader({
 }: DailyHeaderProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const { isHidden } = useScrollDirection('main-content')
   const [isMonthPickerOpen, setIsMonthPickerOpen] = useState(false)
   const [isBookmarksOpen, setIsBookmarksOpen] = useState(false)
   const [pickerYear, setPickerYear] = useState(() => Number(monthCursor.split('-')[0]) || 2026)
@@ -110,26 +113,31 @@ export function DailyHeader({
   return (
     <div
       data-testid="daily-sticky-header"
-      className="sticky top-0 z-20 -mx-4 sm:-mx-5 lg:-mx-7 px-4 sm:px-5 lg:px-7 pt-2.5 pb-3 bg-surface/95 backdrop-blur-md border-b border-border/70 space-y-2.5"
+      className={cn(
+        'sticky top-0 z-20 -mx-4 sm:-mx-5 lg:-mx-7 px-4 sm:px-5 lg:px-7 pt-2 pb-2.5 bg-surface/95 backdrop-blur-md border-b border-border/70 space-y-2 transition-transform duration-200 motion-reduce:transition-none will-change-transform',
+        isHidden
+          ? '-translate-y-full pointer-events-none md:translate-y-0 md:pointer-events-auto'
+          : 'translate-y-0',
+      )}
     >
       <h1 className="sr-only">{t('transactions.title', 'Transactions')}</h1>
-      {/* Row 1: Month/Year Jump Switcher + Search, Filter, Bookmarks, Actions */}
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div className="relative" ref={pickerRef}>
-          <div className="flex items-center min-h-[44px] gap-0.5 bg-surface-elevated border border-border rounded-xl p-0.5">
+      {/* Row 1: Month/Year Jump Switcher + Search, Filter, Bookmarks, Select */}
+      <div className="flex items-center justify-between gap-1.5 sm:gap-2">
+        <div className="relative shrink-0" ref={pickerRef}>
+          <div className="flex items-center min-h-[40px] bg-surface-elevated border border-border rounded-xl p-0.5">
             <button
               type="button"
               onClick={() => onStepMonth(-1)}
-              className="w-10 h-10 flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay active:scale-95 transition-transform"
+              className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay active:scale-95 transition-transform"
               aria-label={t('common.previousMonth', 'Previous month')}
             >
-              <ChevronLeft size={18} />
+              <ChevronLeft size={17} />
             </button>
             <button
               type="button"
               onClick={() => setIsMonthPickerOpen((v) => !v)}
               aria-expanded={isMonthPickerOpen}
-              className="px-2 min-h-[40px] text-base font-bold text-text hover:text-primary flex items-center gap-1.5 whitespace-nowrap"
+              className="px-1.5 sm:px-2.5 min-h-[36px] text-sm sm:text-base font-bold text-text hover:text-primary flex items-center gap-1 whitespace-nowrap"
               title={
                 isYearlyView
                   ? t('transactions.jumpYear', 'Select year')
@@ -144,10 +152,10 @@ export function DailyHeader({
             <button
               type="button"
               onClick={() => onStepMonth(1)}
-              className="w-10 h-10 flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay active:scale-95 transition-transform"
+              className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay active:scale-95 transition-transform"
               aria-label={t('common.nextMonth', 'Next month')}
             >
-              <ChevronRight size={18} />
+              <ChevronRight size={17} />
             </button>
           </div>
 
@@ -223,24 +231,24 @@ export function DailyHeader({
           )}
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           <Button
             variant={isSearchVisible || searchQuery ? 'secondary' : 'outline'}
             size="sm"
             onClick={onToggleSearch}
             aria-label={t('common.search', 'Search')}
-            className="h-10 px-3 sm:h-9"
+            className="w-8 h-8 sm:w-auto sm:h-9 p-0 sm:px-2.5"
           >
-            <Search size={16} />
+            <Search size={15} />
           </Button>
           <Button
             variant={hasActiveFilters ? 'primary' : 'outline'}
             size="sm"
             onClick={onOpenFilterModal}
             aria-label={t('transactions.filter', 'Filters')}
-            className="h-10 px-3 sm:h-9"
+            className="w-8 h-8 sm:w-auto sm:h-9 p-0 sm:px-2.5"
           >
-            <SlidersHorizontal size={16} />
+            <SlidersHorizontal size={15} />
           </Button>
 
           <div className="relative" ref={bookmarksRef}>
@@ -253,15 +261,15 @@ export function DailyHeader({
               }}
               title={t('transactions.bookmarks', 'Bookmarks')}
               aria-label={t('transactions.bookmarks', 'Bookmarks')}
-              className="h-10 px-3 sm:h-9"
+              className="w-8 h-8 sm:w-auto sm:h-9 p-0 sm:px-2.5"
             >
               <Bookmark
-                size={16}
+                size={15}
                 className={bookmarks.length > 0 ? 'text-amber-500 fill-amber-500/20' : ''}
               />
             </Button>
             {isBookmarksOpen && (
-              <div className="absolute right-0 top-12 z-50 w-64 rounded-xl border border-border bg-surface-elevated p-2 shadow-xl">
+              <div className="absolute right-0 top-11 z-50 w-64 rounded-xl border border-border bg-surface-elevated p-2 shadow-xl">
                 <div className="px-2 py-1 text-xs font-semibold uppercase tracking-wider text-text-muted">
                   {t('transactions.bookmarks', 'Bookmarks')}
                 </div>
@@ -314,7 +322,17 @@ export function DailyHeader({
                 variant={isSelectMode ? 'secondary' : 'outline'}
                 size="sm"
                 onClick={onToggleSelectMode}
-                className="h-9 text-xs px-2.5 hidden sm:inline-flex"
+                aria-label={isSelectMode ? t('common.done', 'Done') : t('common.select', 'Select')}
+                title={isSelectMode ? t('common.done', 'Done') : t('common.select', 'Select')}
+                className="w-8 h-8 p-0 md:hidden"
+              >
+                <CheckSquare size={15} />
+              </Button>
+              <Button
+                variant={isSelectMode ? 'secondary' : 'outline'}
+                size="sm"
+                onClick={onToggleSelectMode}
+                className="h-9 text-xs px-2.5 hidden md:inline-flex"
               >
                 {isSelectMode ? t('common.done', 'Done') : t('common.select', 'Select')}
               </Button>
@@ -324,7 +342,7 @@ export function DailyHeader({
                 onClick={onExportCSV}
                 title={t('transactions.exportCSV', 'Export CSV')}
                 aria-label={t('transactions.exportCSV', 'Export CSV')}
-                className="h-9 px-2.5 hidden sm:inline-flex"
+                className="h-9 px-2.5 hidden md:inline-flex"
               >
                 <Download size={15} />
               </Button>
@@ -336,26 +354,15 @@ export function DailyHeader({
             size="sm"
             leftIcon={<Plus size={16} />}
             onClick={() => navigate('/transactions/new')}
-            className="h-10 px-3 sm:h-9 text-xs"
+            className="h-9 px-2.5 text-xs hidden md:inline-flex"
           >
-            <span className="hidden sm:inline">{t('transactions.addTransaction', 'Add')}</span>
+            <span>{t('transactions.addTransaction', 'Add')}</span>
           </Button>
         </div>
       </div>
 
-      {/* Row 2: Daily | Calendar | Monthly | Yearly Sub-View Tabs */}
-      <div className="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
-        <ActivityViewTabs />
-        {hasTransactions && (
-          <button
-            type="button"
-            onClick={onToggleSelectMode}
-            className="sm:hidden min-h-[40px] text-xs font-semibold text-text-muted hover:text-text px-3 py-1.5 rounded-lg border border-border bg-surface-elevated shrink-0"
-          >
-            {isSelectMode ? t('common.done', 'Done') : t('common.select', 'Select')}
-          </button>
-        )}
-      </div>
+      {/* Row 2: Daily | Calendar | Monthly | Yearly Full-Width Sub-View Tabs */}
+      <ActivityViewTabs />
 
       {/* Row 3: Context-Scoped 3-Column Summary Strip (Income | Expenses | Total) */}
       <Card className="p-0 overflow-hidden">
@@ -378,7 +385,7 @@ export function DailyHeader({
           </div>
         )}
         <div className="grid grid-cols-3 divide-x divide-border/60 text-center">
-          <div className="px-2 py-2.5 sm:px-4 min-w-0">
+          <div className="px-1.5 py-2 sm:px-4 min-w-0">
             <span className="text-xs font-medium text-text-muted block truncate">
               {t('reports.income', 'Income')}
             </span>
@@ -387,10 +394,10 @@ export function DailyHeader({
               currency={baseCurrency}
               tone="neutral"
               showSign={false}
-              className="text-sm sm:text-base font-extrabold text-blue-500 block mt-0.5 tabular-nums truncate"
+              className="text-[clamp(11px,3.2vw,15px)] font-extrabold text-blue-500 block mt-0.5 tabular-nums whitespace-nowrap"
             />
           </div>
-          <div className="px-2 py-2.5 sm:px-4 min-w-0">
+          <div className="px-1.5 py-2 sm:px-4 min-w-0">
             <span className="text-xs font-medium text-text-muted block truncate">
               {t('reports.expenses', 'Expenses')}
             </span>
@@ -399,10 +406,10 @@ export function DailyHeader({
               currency={baseCurrency}
               tone="neutral"
               showSign={false}
-              className="text-sm sm:text-base font-extrabold text-rose-500 block mt-0.5 tabular-nums truncate"
+              className="text-[clamp(11px,3.2vw,15px)] font-extrabold text-rose-500 block mt-0.5 tabular-nums whitespace-nowrap"
             />
           </div>
-          <div className="px-2 py-2.5 sm:px-4 min-w-0">
+          <div className="px-1.5 py-2 sm:px-4 min-w-0">
             <span className="text-xs font-medium text-text-muted block truncate">
               {t('accounts.totalShort', 'Total')}
             </span>
@@ -411,7 +418,7 @@ export function DailyHeader({
               currency={baseCurrency}
               tone={netMinor < 0 ? 'expense' : 'neutral'}
               showSign={true}
-              className="text-sm sm:text-base font-extrabold text-text block mt-0.5 tabular-nums truncate"
+              className="text-[clamp(11px,3.2vw,15px)] font-extrabold text-text block mt-0.5 tabular-nums whitespace-nowrap"
             />
           </div>
         </div>

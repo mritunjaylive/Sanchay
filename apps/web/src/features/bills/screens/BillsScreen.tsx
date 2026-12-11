@@ -336,7 +336,7 @@ export default function BillsScreen() {
                   <span>Overdue ({overdueBills.length})</span>
                 </div>
 
-                <div className="space-y-2.5">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {overdueBills.map(({ rule, occurrenceDate, amountMinor }) => {
                     const category = rule.categoryId ? categoryMap.get(rule.categoryId) : undefined
                     const account = accountMap.get(rule.accountId)
@@ -363,7 +363,7 @@ export default function BillsScreen() {
                           </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3 shrink-0 pt-2.5 sm:pt-0 border-t sm:border-none border-border/40">
+                        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3 gap-y-1.5 shrink-0 pt-2.5 sm:pt-0 border-t sm:border-none border-border/40">
                           <Amount
                             minor={amountMinor}
                             currency={account?.currency ?? baseCurrency}
@@ -405,7 +405,7 @@ export default function BillsScreen() {
                   Upcoming in next 30 days ({dueSoonBills.length})
                 </div>
 
-                <div className="space-y-2.5">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {dueSoonBills.map(({ rule, occurrenceDate, amountMinor }) => {
                     const category = rule.categoryId ? categoryMap.get(rule.categoryId) : undefined
                     const account = accountMap.get(rule.accountId)
@@ -429,7 +429,7 @@ export default function BillsScreen() {
                           </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3 shrink-0 pt-2.5 sm:pt-0 border-t sm:border-none border-border/40">
+                        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3 gap-y-1.5 shrink-0 pt-2.5 sm:pt-0 border-t sm:border-none border-border/40">
                           <Amount
                             minor={amountMinor}
                             currency={account?.currency ?? baseCurrency}
@@ -476,7 +476,7 @@ export default function BillsScreen() {
             onAction={openCreateModal}
           />
         ) : (
-          <div className="space-y-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {rules?.map((rule) => {
               const category = rule.categoryId ? categoryMap.get(rule.categoryId) : undefined
               const account = accountMap.get(rule.accountId)

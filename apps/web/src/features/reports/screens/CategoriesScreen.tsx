@@ -391,6 +391,7 @@ export default function CategoriesScreen() {
             </div>
           ) : (
             <Card className="p-0 rounded-2xl overflow-hidden">
+              <div className="overflow-x-auto">
               <table className="w-full text-xs text-left">
                 <thead className="bg-surface-overlay text-text-muted uppercase text-xs tracking-wider border-b border-border/50">
                   <tr>
@@ -419,6 +420,7 @@ export default function CategoriesScreen() {
                   ))}
                 </tbody>
               </table>
+              </div>
             </Card>
           )}
         </div>

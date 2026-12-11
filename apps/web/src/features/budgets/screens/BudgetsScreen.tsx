@@ -363,7 +363,7 @@ export default function BudgetsScreen() {
           onAction={openCreateModal}
         />
       ) : (
-        <div className="space-y-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-4">
           {activeBudgetStatuses.map((item) => {
             const isOverall = item.budget.categoryId === null
             const category = item.budget.categoryId ? categoryMap.get(item.budget.categoryId) : undefined
@@ -379,7 +379,7 @@ export default function BudgetsScreen() {
 
             return (
               <Card key={item.budget.id} className="p-5 space-y-4 rounded-2xl border-border/60">
-                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 flex-wrap gap-y-1.5">
                   <div className="flex items-start gap-3 min-w-0 flex-1">
                     <div className="shrink-0">
                       {isOverall ? (
@@ -446,7 +446,7 @@ export default function BudgetsScreen() {
                 />
 
                 {/* Spent / Limit & Remaining Info */}
-                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs pt-1 border-t border-border/30">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-xs pt-1 border-t border-border/30">
                   <span className="text-text-muted">
                     {isOver ? (
                       <span className="text-danger font-semibold">

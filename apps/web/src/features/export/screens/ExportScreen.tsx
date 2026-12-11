@@ -272,27 +272,27 @@ export default function ExportScreen() {
 
         {/* Live Filtered Totals Strip */}
         <div className="grid grid-cols-3 divide-x divide-border/60 rounded-xl border border-border bg-surface text-center">
-          <div className="px-2 py-2.5">
-            <span className="text-[11px] text-text-muted block">
+          <div className="px-1.5 py-2 min-w-0">
+            <span className="text-xs text-text-muted block truncate">
               {t('reports.income', 'Income')}
             </span>
-            <span className="text-xs sm:text-sm font-bold text-blue-500 tabular-nums">
+            <span className="text-[clamp(11px,3.2vw,15px)] font-extrabold text-blue-500 tabular-nums whitespace-nowrap block mt-0.5">
               {formatMoney(dataset.totalIncomeBaseMinor, baseCurrency, locale)}
             </span>
           </div>
-          <div className="px-2 py-2.5">
-            <span className="text-[11px] text-text-muted block">
+          <div className="px-1.5 py-2 min-w-0">
+            <span className="text-xs text-text-muted block truncate">
               {t('reports.expenses', 'Expenses')}
             </span>
-            <span className="text-xs sm:text-sm font-bold text-rose-500 tabular-nums">
+            <span className="text-[clamp(11px,3.2vw,15px)] font-extrabold text-rose-500 tabular-nums whitespace-nowrap block mt-0.5">
               {formatMoney(dataset.totalExpenseBaseMinor, baseCurrency, locale)}
             </span>
           </div>
-          <div className="px-2 py-2.5">
-            <span className="text-[11px] text-text-muted block">
+          <div className="px-1.5 py-2 min-w-0">
+            <span className="text-xs text-text-muted block truncate">
               {t('accounts.totalShort', 'Net')}
             </span>
-            <span className="text-xs sm:text-sm font-bold text-text tabular-nums">
+            <span className="text-[clamp(11px,3.2vw,15px)] font-extrabold text-text tabular-nums whitespace-nowrap block mt-0.5">
               {formatMoney(dataset.netBaseMinor, baseCurrency, locale)}
             </span>
           </div>
@@ -300,7 +300,7 @@ export default function ExportScreen() {
       </Card>
 
       {/* Ledger Formats Grid (CSV, Excel XLSX, PDF Statement, TSV) */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         <Card className="p-4 sm:p-5 flex flex-col justify-between gap-4">
           <div className="flex items-start gap-3">
             <div className="w-10 h-10 rounded-xl bg-emerald-500/12 text-emerald-500 flex items-center justify-center shrink-0">
