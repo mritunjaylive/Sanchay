@@ -379,7 +379,10 @@ export default function LoansScreen() {
               {/* Hero Payoff Progress Card */}
               <Card variant="hero" className="p-5 sm:p-6 relative overflow-hidden space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-                  <div>
+                  <div className="min-w-0">
+                    <h2 className="text-base sm:text-lg font-bold text-text truncate mb-1">
+                      {selectedAccount.name}
+                    </h2>
                     <span className="text-xs font-semibold uppercase tracking-wider text-text-muted block">
                       Outstanding Principal
                     </span>
