@@ -254,41 +254,65 @@ test.describe('Responsive Scaling, Zero Overflow & Hide-on-Scroll', () => {
           return Math.abs(editBtn.top - title.top)
         })
         expect(budgetTopDiff).toBeLessThan(16)
-
-        // 4. Daily sticky header hide-on-scroll behavior
-        await page.goto('/transactions', { waitUntil: 'domcontentloaded' })
-        await page.locator('[data-testid="daily-sticky-header"]').waitFor({ state: 'visible' })
-
-        // Verify scrolling down hides the sticky DailyHeader and scrolling up reveals it
-        await page.evaluate(() => {
-          const main = document.getElementById('main-content')!
-          main.scrollTop = 0
-          main.dispatchEvent(new Event('scroll'))
-        })
-        await page.waitForTimeout(100)
-
-        await page.evaluate(() => {
-          const main = document.getElementById('main-content')!
-          main.scrollTop = 180
-          main.dispatchEvent(new Event('scroll'))
-        })
-        await page.waitForTimeout(250)
-        const hiddenClasses = await page
-          .locator('[data-testid="daily-sticky-header"]')
-          .getAttribute('class')
-        expect(hiddenClasses).toContain('-translate-y-full')
-
-        await page.evaluate(() => {
-          const main = document.getElementById('main-content')!
-          main.scrollTop = 120
-          main.dispatchEvent(new Event('scroll'))
-        })
-        await page.waitForTimeout(250)
-        const shownClasses = await page
-          .locator('[data-testid="daily-sticky-header"]')
-          .getAttribute('class')
-        expect(shownClasses).not.toContain('-translate-y-full')
       }
+
+      // Desktop DailyHeader 2-row layout & zero duplicate Add button
+      await page.goto('/transactions', { waitUntil: 'domcontentloaded' })
+      await page.locator('[data-testid="daily-sticky-header"]').waitFor({ state: 'visible' })
+
+      if (!scenario.isMobile && scenario.width >= 1280) {
+        const desktopHeaderMetrics = await page.evaluate(() => {
+          const header = document.querySelector('[data-testid="daily-sticky-header"]')!
+          const activityNav = header.querySelector('nav[aria-label="Activity view"]')!.getBoundingClientRect()
+          const searchBtn = header.querySelector('button[aria-label="Search"]')!.getBoundingClientRect()
+          const addButtons = Array.from(header.querySelectorAll('button')).filter(
+            (b) => b.textContent?.trim() === 'Add',
+          )
+          return {
+            sameToolbarRow: Math.abs(activityNav.top - searchBtn.top) < 12,
+            duplicateAddCount: addButtons.length,
+          }
+        })
+        expect(desktopHeaderMetrics.sameToolbarRow).toBe(true)
+        expect(desktopHeaderMetrics.duplicateAddCount).toBe(0)
+      }
+
+      // Verify scrolling down hides the sticky DailyHeader and scrolling up reveals it on both mobile & desktop
+      await page.evaluate(() => {
+        const main = document.getElementById('main-content')!
+        main.scrollTop = 0
+        main.dispatchEvent(new Event('scroll'))
+      })
+      await page.waitForTimeout(100)
+
+      await page.evaluate(() => {
+        const main = document.getElementById('main-content')!
+        main.scrollTop = 180
+        main.dispatchEvent(new Event('scroll'))
+      })
+      await page.waitForTimeout(250)
+      const hiddenClasses = await page
+        .locator('[data-testid="daily-sticky-header"]')
+        .getAttribute('class')
+      expect(hiddenClasses).toContain('-translate-y-full')
+
+      if (!scenario.isMobile && scenario.width >= 1280) {
+        const railHiddenClasses = await page
+          .locator('#main-content aside')
+          .getAttribute('class')
+        expect(railHiddenClasses).toContain('top-4')
+      }
+
+      await page.evaluate(() => {
+        const main = document.getElementById('main-content')!
+        main.scrollTop = 120
+        main.dispatchEvent(new Event('scroll'))
+      })
+      await page.waitForTimeout(250)
+      const shownClasses = await page
+        .locator('[data-testid="daily-sticky-header"]')
+        .getAttribute('class')
+      expect(shownClasses).not.toContain('-translate-y-full')
     })
   }
 })

@@ -4,6 +4,9 @@
 declare module 'workbox-precaching' {
   export function precacheAndRoute(entries: unknown): void
   export function cleanupOutdatedCaches(): void
+  export function createHandlerBoundToURL(
+    url: string,
+  ): (options: { request: Request }) => Promise<Response>
 }
 
 declare module 'workbox-routing' {

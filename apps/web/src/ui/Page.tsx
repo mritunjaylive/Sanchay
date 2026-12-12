@@ -24,7 +24,7 @@ export function Page({ width = 'default', children, className, id }: PageProps) 
     <div
       id={id}
       className={cn(
-        'mx-auto w-full px-3 sm:px-5 lg:px-7 py-3 sm:py-5 space-y-4 sm:space-y-5',
+        'mx-auto w-full px-3 sm:px-5 lg:px-7 py-3 sm:py-4 space-y-4 sm:space-y-5',
         WIDTH_MAP[width],
         className,
       )}
@@ -93,7 +93,7 @@ export function PageHeader({
   }
 
   return (
-    <header className={cn('flex flex-wrap items-center justify-between gap-2 sm:gap-4', className)}>
+    <header className={cn('flex flex-wrap sm:flex-nowrap items-start sm:items-center justify-between gap-2 sm:gap-4', className)}>
       <div className="flex items-center gap-2.5 min-w-0 flex-1">
         {backTo && (
           <button
@@ -110,15 +110,15 @@ export function PageHeader({
             {title}
           </h1>
           {showSubtitle && (
-            <p className="text-xs sm:text-sm text-text-muted mt-0.5 leading-snug truncate sm:whitespace-normal">
+            <div className="text-xs sm:text-sm text-text-muted mt-0.5 leading-snug truncate sm:whitespace-normal">
               {subtitle}
-            </p>
+            </div>
           )}
         </div>
       </div>
 
       {headerActions && (
-        <div className="flex items-center gap-2 shrink-0 max-w-full">
+        <div className="flex items-center gap-2 shrink-0 max-w-full sm:max-w-none">
           {headerActions}
         </div>
       )}

@@ -94,7 +94,7 @@ export function extractDateFromSms(text: string): string | null {
 
 function cleanPayee(raw: string): string | null {
   const cleaned = raw
-    .replace(/\b(?:via|using|through|by|on|ref|upi|vpa|info|bal|avl|available).*$/i, '')
+    .replace(/\b(?:via|using|through|by|on|ref|upi|vpa|info|bal|avl|available)\b.*$/i, '')
     .replace(/[.;,:-]+$/g, '')
     .replace(/\s+/g, ' ')
     .trim()
@@ -127,9 +127,9 @@ export function parseSmsOrUpiText(
   let amountMinor: number | null = null
   let amountDecimal: string | null = null
   const amountPatterns = [
-    /(?:rs\.?|inr|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i,
+    /(?:\b(?:rs\.?|inr)|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i,
     /\b([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(?:rs\.?|inr)\b/i,
-    /\b(?:debited|credited|spent|paid|received|sent)\s+(?:by\s+|for\s+|of\s+)?(?:rs\.?|inr|₹)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i,
+    /\b(?:debited|credited|spent|paid|received|sent)\s+(?:by\s+|for\s+|of\s+)?(?:(?:\b(?:rs\.?|inr)|₹)\s*)?([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i,
   ]
   for (const pat of amountPatterns) {
     const m = text.match(pat)
@@ -172,11 +172,15 @@ export function parseSmsOrUpiText(
   // 4. Payee / Merchant / VPA
   let payee: string | null = null
   const payeePatterns = [
-    /\bpaid\s+(?:₹|rs\.?|inr)?\s*[0-9,.]+\s+to\s+([A-Za-z0-9@._&\-\s]{2,50}?)(?=\s+(?:via|using|on|from|upi|ref)|[.,]|$)/i,
+    /\bpaid\s+(?:₹|\b(?:rs\.?|inr))?\s*[0-9,.]+\s+to\s+([A-Za-z0-9@._&'\-\s]{2,50}?)(?=\s+(?:via|using|on|from|upi|ref)\b|[.,]|$)/i,
     /\bto\s+VPA\s+([A-Za-z0-9._-]+@[A-Za-z0-9._-]+)/i,
-    /\b(?:at|to|towards|merchant|info[:\s]+UPI\/[^/]+\/)\s*([A-Za-z0-9@._&\-\s]{2,50}?)(?=\s+(?:on|via|using|ref|avl|bal|upi)|[.,;]|$)/i,
-    /\bfrom\s+([A-Za-z0-9@._&\-\s]{2,45}?)(?=\s+(?:via|on|ref|to your)|[.,]|$)/i,
+    /(?:\b(?:at|to|towards|merchant)\s+|\binfo[:\s]+UPI\/[^/]+\/\s*)([A-Za-z0-9@._&'\-\s]{2,50}?)(?=\s+(?:on|via|using|ref|avl|bal|upi)\b|[.,;]|$)/i,
   ]
+  if (type === 'income') {
+    payeePatterns.push(
+      /\bfrom\s+([A-Za-z0-9@._&'\-\s]{2,45}?)(?=\s+(?:via|on|ref|to your)\b|[.,]|$)/i,
+    )
+  }
   for (const pat of payeePatterns) {
     const m = text.match(pat)
     if (m && m[1]) {

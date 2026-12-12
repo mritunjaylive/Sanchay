@@ -1,5 +1,9 @@
 /// <reference lib="webworker" />
-import { cleanupOutdatedCaches, precacheAndRoute } from 'workbox-precaching'
+import {
+  cleanupOutdatedCaches,
+  createHandlerBoundToURL,
+  precacheAndRoute,
+} from 'workbox-precaching'
 import { NavigationRoute, registerRoute } from 'workbox-routing'
 import { CacheFirst } from 'workbox-strategies'
 import { ExpirationPlugin } from 'workbox-expiration'
@@ -51,28 +55,10 @@ self.addEventListener('fetch', (event) => {
   }
 })
 
-// ── Navigation fallback (SPA) ──
+// ── Navigation fallback (SPA via Workbox precache) ──
 registerRoute(
-  new NavigationRoute(
-    async (options: { request: Request }) => {
-      const cache = await caches.open('sanchay-shell')
-      const matched = await cache.match('/index.html')
-      return matched ?? fetch(options.request)
-    },
-  ),
-)
-
-// ── Runtime cache: receipt images (CacheFirst, bounded) ──
-registerRoute(
-  ({ url }: { url: URL }) => url.pathname.includes('/receipts/'),
-  new CacheFirst({
-    cacheName: 'sanchay-receipts',
-    plugins: [
-      new ExpirationPlugin({
-        maxEntries: 200,
-        maxAgeSeconds: 30 * 24 * 60 * 60, // 30 days
-      }),
-    ],
+  new NavigationRoute(createHandlerBoundToURL('/index.html'), {
+    denylist: [/^\/api\//, /^\/auth\/callback/],
   }),
 )
 
@@ -96,49 +82,93 @@ registerRoute(
   async ({ request }: { request: Request }) => fetch(request),
 )
 
+function sanitizeNotificationUrl(rawUrl: unknown): string {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return '/'
+  try {
+    const resolved = new URL(rawUrl, self.location.origin)
+    if (resolved.origin !== self.location.origin) return '/'
+    return resolved.pathname + resolved.search + resolved.hash
+  } catch {
+    return '/'
+  }
+}
+
 // ── Push notification handler ──
 self.addEventListener('push', (event) => {
   if (!event.data) return
 
-  const payload = event.data.json() as {
-    title: string
-    body: string
-    url?: string
-    tag?: string
+  let title = 'Sanchay'
+  let body = ''
+  let rawUrl: unknown = '/'
+  let tag: string | undefined
+
+  try {
+    const parsed = event.data.json() as {
+      title?: unknown
+      body?: unknown
+      url?: unknown
+      tag?: unknown
+    }
+    if (typeof parsed?.title === 'string' && parsed.title.trim()) {
+      title = parsed.title
+    }
+    if (typeof parsed?.body === 'string') {
+      body = parsed.body
+    }
+    rawUrl = parsed?.url
+    if (typeof parsed?.tag === 'string' && parsed.tag.trim()) {
+      tag = parsed.tag
+    }
+  } catch {
+    try {
+      body = event.data.text()
+    } catch {
+      body = ''
+    }
   }
 
   const notificationOptions: NotificationOptions = {
-    body: payload.body,
+    body,
     icon: '/icons/icon-192.png',
     badge: '/icons/badge-72.png',
-    data: { url: payload.url ?? '/' },
+    data: { url: sanitizeNotificationUrl(rawUrl) },
   }
 
-  if (payload.tag) {
-    notificationOptions.tag = payload.tag
+  if (tag) {
+    notificationOptions.tag = tag
   }
 
   event.waitUntil(
-    self.registration.showNotification(payload.title, notificationOptions),
+    self.registration.showNotification(title, notificationOptions),
   )
 })
 
 // ── Notification click — focus or open the right route ──
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const url = (event.notification.data as { url: string }).url
+  const targetUrl = sanitizeNotificationUrl(
+    (event.notification.data as { url?: unknown } | undefined)?.url,
+  )
 
   event.waitUntil(
     self.clients
       .matchAll({ type: 'window', includeUncontrolled: true })
-      .then((clients) => {
-        const existing = clients.find((c) => c.url.includes(self.location.origin))
+      .then(async (clients) => {
+        const existing = clients.find((c) => {
+          try {
+            return new URL(c.url).origin === self.location.origin
+          } catch {
+            return false
+          }
+        })
         if (existing) {
-          void existing.focus()
-          void existing.navigate(url)
-        } else {
-          void self.clients.openWindow(url)
+          await existing.focus()
+          if ('navigate' in existing && typeof existing.navigate === 'function') {
+            await existing.navigate(targetUrl)
+          }
+          return existing
         }
+        return self.clients.openWindow(targetUrl)
       }),
   )
 })

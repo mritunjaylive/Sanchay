@@ -144,6 +144,12 @@ export function occurrences(
  * First valid occurrence date. For weekly rules with explicit weekdays the start date itself
  * is only an occurrence if its weekday is selected.
  */
+function monthTargetDate(year: number, month: number, byMonthDay: number): string {
+  const dim = daysInMonth(year, month)
+  const targetDay = byMonthDay === -1 ? dim : Math.min(byMonthDay, dim)
+  return `${year}-${String(month).padStart(2, '0')}-${String(targetDay).padStart(2, '0')}`
+}
+
 function alignedStart(rule: RecurringRule): string {
   if (rule.freq === 'weekly' && rule.byWeekday && rule.byWeekday.length > 0) {
     const wanted = new Set(rule.byWeekday)
@@ -152,6 +158,19 @@ function alignedStart(rule: RecurringRule): string {
       if (wanted.has(weekdayOf(d))) return d
       d = addOneDay(d)
     }
+  }
+  if (rule.freq === 'monthly' && rule.byMonthDay !== null && rule.byMonthDay !== undefined) {
+    const [sy, sm] = rule.startDate.slice(0, 7).split('-').map(Number) as [number, number]
+    const candidate = monthTargetDate(sy, sm, rule.byMonthDay)
+    if (candidate >= rule.startDate) return candidate
+    const [ny, nm] = addMonths(rule.startDate.slice(0, 7), 1).split('-').map(Number) as [number, number]
+    return monthTargetDate(ny, nm, rule.byMonthDay)
+  }
+  if (rule.freq === 'yearly' && rule.byMonthDay !== null && rule.byMonthDay !== undefined) {
+    const [sy, sm] = rule.startDate.slice(0, 7).split('-').map(Number) as [number, number]
+    const candidate = monthTargetDate(sy, sm, rule.byMonthDay)
+    if (candidate >= rule.startDate) return candidate
+    return monthTargetDate(sy + 1, sm, rule.byMonthDay)
   }
   return rule.startDate
 }
@@ -209,9 +228,11 @@ function nextOccurrence(rule: RecurringRule, currentDate: string): string {
       // Re-anchor on the start date's month/day so Feb 29 returns in the next leap year.
       const y = parseInt(currentDate.slice(0, 4), 10) + rule.interval
       const startMonth = parseInt(rule.startDate.slice(5, 7), 10)
-      const startDay = parseInt(rule.startDate.slice(8, 10), 10)
-      const day = Math.min(startDay, daysInMonth(y, startMonth))
-      return `${y}-${String(startMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+      const anchorDay =
+        rule.byMonthDay !== null && rule.byMonthDay !== undefined
+          ? rule.byMonthDay
+          : parseInt(rule.startDate.slice(8, 10), 10)
+      return monthTargetDate(y, startMonth, anchorDay)
     }
 
     default: {

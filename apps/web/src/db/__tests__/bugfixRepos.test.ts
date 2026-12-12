@@ -54,11 +54,14 @@ describe('repository bug fixes', () => {
     await Promise.all([
       db.transactions.clear(),
       db.transactionTags.clear(),
+      db.transactionSplits.clear(),
       db.tags.clear(),
       db.categories.clear(),
       db.budgets.clear(),
       db.recurringRules.clear(),
       db.recurringOverrides.clear(),
+      db.categorizationRules.clear(),
+      db.loanTerms.clear(),
       db.notifications.clear(),
       db.accounts.clear(),
       db.profiles.clear(),
@@ -225,5 +228,90 @@ describe('repository bug fixes', () => {
 
     expect((await store.getState().removePin('1234')).success).toBe(true)
     expect(store.getState().hasPin).toBe(false)
+  })
+
+  it('transactionRepo.restore() revives splits deleted with the transaction without reviving previously replaced splits', async () => {
+    const tx = await transactionRepo.create({
+      ...baseTx,
+      splits: [
+        { categoryId: 'cat-a', amountMinor: 400, note: 'Old A' },
+        { categoryId: 'cat-b', amountMinor: 600, note: 'Old B' },
+      ],
+    })
+
+    // Replace splits earlier so old splits become tombstoned before tx deletion
+    await new Promise((r) => setTimeout(r, 15))
+    await transactionRepo.replaceSplitsForTransaction(tx.id, U, [
+      { categoryId: 'cat-c', amountMinor: 300, note: 'Current C' },
+      { categoryId: 'cat-d', amountMinor: 700, note: 'Current D' },
+    ])
+
+    await new Promise((r) => setTimeout(r, 15))
+    await transactionRepo.delete(tx.id)
+    expect(await transactionRepo.getSplitsForTransaction(tx.id)).toHaveLength(0)
+
+    await transactionRepo.restore(tx.id)
+    const restoredTx = await db.transactions.get(tx.id)
+    expect(restoredTx?.deletedAt).toBeNull()
+
+    const restoredSplits = await transactionRepo.getSplitsForTransaction(tx.id)
+    expect(restoredSplits).toHaveLength(2)
+    expect(restoredSplits.map((s) => s.categoryId).sort()).toEqual(['cat-c', 'cat-d'])
+  })
+
+  it('categoryRepo.delete() reassigns categorizationRules, loanTerms.interestCategoryId, and guards merging parent into its child', async () => {
+    await db.categories.bulkPut([
+      cat({ id: 'parent-cat', name: 'Parent' }),
+      cat({ id: 'child-target', name: 'Child Target', parentId: 'parent-cat' }),
+      cat({ id: 'sibling-child', name: 'Sibling Child', parentId: 'parent-cat' }),
+    ])
+    await db.categorizationRules.put({
+      id: 'rule-cat-1',
+      userId: U,
+      name: 'Coffee Rule',
+      matchField: 'payee',
+      matchType: 'contains',
+      pattern: 'Cafe',
+      targetType: 'expense',
+      categoryId: 'parent-cat',
+      accountId: null,
+      tagIds: [],
+      priority: 100,
+      enabled: true,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      deletedAt: null,
+      serverSeq: null,
+      version: 1,
+    })
+    await db.loanTerms.put({
+      id: 'loan-term-1',
+      userId: U,
+      accountId: 'acc-loan-1',
+      direction: 'borrowed',
+      counterparty: 'Bank',
+      principalMinor: 100_000,
+      annualRateBps: 900,
+      tenureMonths: 12,
+      startDate: '2026-01-01',
+      firstEmiDate: null,
+      emiMinor: null,
+      paymentDay: 5,
+      interestCategoryId: 'parent-cat',
+      rateType: 'reducing',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      deletedAt: null,
+      serverSeq: null,
+      version: 1,
+    })
+
+    await categoryRepo.delete('parent-cat', 'child-target')
+
+    expect((await db.categories.get('parent-cat'))?.deletedAt).toBeTruthy()
+    expect((await db.categories.get('child-target'))?.parentId).toBeNull()
+    expect((await db.categories.get('sibling-child'))?.parentId).toBe('child-target')
+    expect((await db.categorizationRules.get('rule-cat-1'))?.categoryId).toBe('child-target')
+    expect((await db.loanTerms.get('loan-term-1'))?.interestCategoryId).toBe('child-target')
   })
 })

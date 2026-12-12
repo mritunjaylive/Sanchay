@@ -269,9 +269,7 @@ export default function AccountsScreen() {
       <Card
         className={cn(
           'p-0 overflow-hidden sticky top-0 z-20 shadow-xs transition-transform duration-200 motion-reduce:transition-none will-change-transform',
-          isHidden
-            ? '-translate-y-full pointer-events-none md:translate-y-0 md:pointer-events-auto'
-            : 'translate-y-0',
+          isHidden ? '-translate-y-full pointer-events-none' : 'translate-y-0',
         )}
       >
         <div className="grid grid-cols-3 divide-x divide-border/60 text-center">

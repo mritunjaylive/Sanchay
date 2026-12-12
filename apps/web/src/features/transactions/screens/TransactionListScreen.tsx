@@ -141,6 +141,7 @@ export default function TransactionListScreen() {
                 onSelectAll={list.selectAll}
                 onBulkEdit={() => list.setIsBulkEditOpen(true)}
                 onBulkDelete={() => void list.handleBulkDelete()}
+                isHeaderHidden={isHeaderHidden}
               />
             )}
 
@@ -290,7 +291,7 @@ export default function TransactionListScreen() {
                   return (
                     <div
                       className={`sticky z-10 px-4 py-2.5 mb-1 bg-surface-elevated/95 backdrop-blur-md border-b border-border flex items-center justify-between gap-2 pointer-events-none transition-[top] duration-200 motion-reduce:transition-none ${
-                        isHeaderHidden ? 'top-0 md:top-[11rem]' : 'top-[10.5rem] sm:top-[11rem]'
+                        isHeaderHidden ? 'top-0' : 'top-[10.5rem] md:top-[7.5rem]'
                       }`}
                     >
                       <div className="flex items-center gap-2 min-w-0">
@@ -437,7 +438,11 @@ export default function TransactionListScreen() {
           </div>
 
           {/* Desktop Summary & Quick Filter Rail */}
-          <aside className="hidden xl:block xl:col-span-3 space-y-4 sticky top-[9.25rem]">
+          <aside
+            className={`hidden xl:block xl:col-span-3 space-y-4 sticky transition-[top] duration-200 motion-reduce:transition-none ${
+              isHeaderHidden ? 'top-4' : 'top-[8rem]'
+            }`}
+          >
             <Card className="p-4 space-y-3">
               <div className="flex items-center justify-between pb-2 border-b border-border/60">
                 <span className="text-xs font-semibold uppercase tracking-wider text-text-muted truncate">

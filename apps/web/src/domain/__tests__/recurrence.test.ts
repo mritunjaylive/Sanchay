@@ -162,5 +162,39 @@ describe('domain/recurrence — Occurrence Generation Engine', () => {
       const dates = occurrences(limitedRule, '2026-02-01', '2026-03-31', overrides)
       expect(dates).toEqual(['2026-02-01', '2026-02-15', '2026-03-01'])
     })
+
+    it('aligns monthly rules with byMonthDay to the first valid anchor day without emitting startDate', () => {
+      const ruleFromJan1: RecurringRule = {
+        ...baseRule,
+        startDate: '2026-01-01',
+        byMonthDay: 15,
+      }
+      expect(occurrences(ruleFromJan1, '2026-01-01', '2026-03-31')).toEqual([
+        '2026-01-15',
+        '2026-02-15',
+        '2026-03-15',
+      ])
+
+      const ruleAfterDay: RecurringRule = {
+        ...baseRule,
+        startDate: '2026-01-20',
+        byMonthDay: 15,
+      }
+      expect(occurrences(ruleAfterDay, '2026-01-01', '2026-03-31')).toEqual([
+        '2026-02-15',
+        '2026-03-15',
+      ])
+
+      const ruleEndOfMonth: RecurringRule = {
+        ...baseRule,
+        startDate: '2026-02-20',
+        byMonthDay: -1,
+      }
+      expect(occurrences(ruleEndOfMonth, '2026-02-01', '2026-04-30')).toEqual([
+        '2026-02-28',
+        '2026-03-31',
+        '2026-04-30',
+      ])
+    })
   })
 })

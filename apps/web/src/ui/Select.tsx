@@ -30,7 +30,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
             ref={ref}
             id={selectId}
             className={cn(
-              'w-full min-h-[48px] px-3.5 py-2.5 text-base sm:text-sm bg-surface-elevated text-text border border-border rounded-xl transition-colors appearance-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:border-primary disabled:opacity-50 pr-10',
+              'w-full min-h-[48px] md:min-h-[40px] px-3.5 py-2.5 md:py-2 text-base sm:text-sm bg-surface-elevated text-text border border-border rounded-xl transition-colors appearance-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:border-primary disabled:opacity-50 pr-10',
               error && 'border-danger focus-visible:ring-danger',
               className,
             )}

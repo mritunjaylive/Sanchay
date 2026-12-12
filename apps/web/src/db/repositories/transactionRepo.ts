@@ -71,78 +71,90 @@ export const transactionRepo = {
     userId: string,
     splits: TransactionSplitInput[],
   ): Promise<void> {
-    const existing = await db.transactionSplits
-      .where('transactionId')
-      .equals(transactionId)
-      .and((s) => !s.deletedAt)
-      .toArray()
+    await db.transaction(
+      'rw',
+      [db.transactions, db.transactionTags, db.transactionSplits, db.outbox],
+      async () => {
+        const existing = await db.transactionSplits
+          .where('transactionId')
+          .equals(transactionId)
+          .and((s) => !s.deletedAt)
+          .toArray()
 
-    for (const row of existing) {
-      await softDeleteWithOutbox(db.transactionSplits, 'transaction_splits', row.id)
-    }
+        for (const row of existing) {
+          await softDeleteWithOutbox(db.transactionSplits, 'transaction_splits', row.id)
+        }
 
-    const now = new Date().toISOString()
-    for (const split of splits) {
-      if (split.amountMinor <= 0) continue
-      const row: TransactionSplit = {
-        id: uuidv7(),
-        userId,
-        transactionId,
-        categoryId: split.categoryId,
-        amountMinor: split.amountMinor,
-        note: split.note ?? null,
-        createdAt: now,
-        updatedAt: now,
-        deletedAt: null,
-        serverSeq: null,
-        version: 1,
-      }
-      await upsertWithOutbox(db.transactionSplits, 'transaction_splits', row)
-    }
+        const now = new Date().toISOString()
+        for (const split of splits) {
+          if (split.amountMinor <= 0) continue
+          const row: TransactionSplit = {
+            id: uuidv7(),
+            userId,
+            transactionId,
+            categoryId: split.categoryId,
+            amountMinor: split.amountMinor,
+            note: split.note ?? null,
+            createdAt: now,
+            updatedAt: now,
+            deletedAt: null,
+            serverSeq: null,
+            version: 1,
+          }
+          await upsertWithOutbox(db.transactionSplits, 'transaction_splits', row)
+        }
+      },
+    )
   },
 
   async create(params: CreateTransactionParams): Promise<Transaction> {
-    const { tagIds, splits, id: customId, ...txData } = params
-    const now = new Date().toISOString()
-    const id = customId ?? uuidv7()
+    return db.transaction(
+      'rw',
+      [db.transactions, db.transactionTags, db.transactionSplits, db.outbox],
+      async () => {
+        const { tagIds, splits, id: customId, ...txData } = params
+        const now = new Date().toISOString()
+        const id = customId ?? uuidv7()
 
-    const transaction: Transaction = {
-      ...txData,
-      id,
-      occurredTime: txData.occurredTime ?? null,
-      source: txData.source ?? 'manual',
-      createdAt: now,
-      updatedAt: now,
-      deletedAt: null,
-      serverSeq: null,
-      version: 1,
-    }
-
-    await upsertWithOutbox(db.transactions, 'transactions', transaction)
-
-    // Handle tags
-    if (tagIds && tagIds.length > 0) {
-      for (const tagId of tagIds) {
-        const tagRow: TransactionTag = {
-          id: uuidv7(),
-          userId: transaction.userId,
-          transactionId: id,
-          tagId,
+        const transaction: Transaction = {
+          ...txData,
+          id,
+          occurredTime: txData.occurredTime ?? null,
+          source: txData.source ?? 'manual',
           createdAt: now,
           updatedAt: now,
           deletedAt: null,
           serverSeq: null,
           version: 1,
         }
-        await upsertWithOutbox(db.transactionTags, 'transaction_tags', tagRow)
-      }
-    }
 
-    if (splits && splits.length > 0) {
-      await this.replaceSplitsForTransaction(id, transaction.userId, splits)
-    }
+        await upsertWithOutbox(db.transactions, 'transactions', transaction)
 
-    return transaction
+        // Handle tags
+        if (tagIds && tagIds.length > 0) {
+          for (const tagId of tagIds) {
+            const tagRow: TransactionTag = {
+              id: uuidv7(),
+              userId: transaction.userId,
+              transactionId: id,
+              tagId,
+              createdAt: now,
+              updatedAt: now,
+              deletedAt: null,
+              serverSeq: null,
+              version: 1,
+            }
+            await upsertWithOutbox(db.transactionTags, 'transaction_tags', tagRow)
+          }
+        }
+
+        if (splits && splits.length > 0) {
+          await this.replaceSplitsForTransaction(id, transaction.userId, splits)
+        }
+
+        return transaction
+      },
+    )
   },
 
   async update(
@@ -226,26 +238,69 @@ export const transactionRepo = {
   },
 
   async delete(id: string): Promise<void> {
-    await softDeleteWithOutbox(db.transactions, 'transactions', id)
-    const activeSplits = await this.getSplitsForTransaction(id)
-    for (const s of activeSplits) {
-      await softDeleteWithOutbox(db.transactionSplits, 'transaction_splits', s.id)
-    }
+    await db.transaction(
+      'rw',
+      [db.transactions, db.transactionTags, db.transactionSplits, db.outbox],
+      async () => {
+        await softDeleteWithOutbox(db.transactions, 'transactions', id)
+        const activeSplits = await this.getSplitsForTransaction(id)
+        for (const s of activeSplits) {
+          await softDeleteWithOutbox(db.transactionSplits, 'transaction_splits', s.id)
+        }
+      },
+    )
   },
 
   async restore(id: string): Promise<void> {
-    const existing = await db.transactions.get(id)
-    if (!existing) return
+    await db.transaction(
+      'rw',
+      [db.transactions, db.transactionTags, db.transactionSplits, db.outbox],
+      async () => {
+        const existing = await db.transactions.get(id)
+        if (!existing) return
 
-    const now = new Date().toISOString()
-    const restored: Transaction = {
-      ...existing,
-      deletedAt: null,
-      updatedAt: now,
-      version: (existing.version ?? 1) + 1,
-    }
+        const txDeletedAt = existing.deletedAt
+        const now = new Date().toISOString()
+        const restored: Transaction = {
+          ...existing,
+          deletedAt: null,
+          updatedAt: now,
+          version: (existing.version ?? 1) + 1,
+        }
 
-    await upsertWithOutbox(db.transactions, 'transactions', restored)
+        await upsertWithOutbox(db.transactions, 'transactions', restored)
+
+        if (txDeletedAt) {
+          const deletedSplits = await db.transactionSplits
+            .where('transactionId')
+            .equals(id)
+            .filter((s) => Boolean(s.deletedAt) && s.deletedAt! >= txDeletedAt)
+            .toArray()
+          for (const split of deletedSplits) {
+            await upsertWithOutbox(db.transactionSplits, 'transaction_splits', {
+              ...split,
+              deletedAt: null,
+              updatedAt: now,
+              version: (split.version ?? 1) + 1,
+            })
+          }
+
+          const allTags = await db.transactionTags.where('transactionId').equals(id).toArray()
+          const activeTagIds = new Set(allTags.filter((t) => !t.deletedAt).map((t) => t.tagId))
+          for (const tagRow of allTags) {
+            if (tagRow.deletedAt && tagRow.deletedAt >= txDeletedAt && !activeTagIds.has(tagRow.tagId)) {
+              activeTagIds.add(tagRow.tagId)
+              await upsertWithOutbox(db.transactionTags, 'transaction_tags', {
+                ...tagRow,
+                deletedAt: null,
+                updatedAt: now,
+                version: (tagRow.version ?? 1) + 1,
+              })
+            }
+          }
+        }
+      },
+    )
   },
 
   async duplicate(id: string): Promise<Transaction> {

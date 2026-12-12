@@ -7,7 +7,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
-  Plus,
   Search,
   SlidersHorizontal,
   Trash2,
@@ -115,15 +114,13 @@ export function DailyHeader({
       data-testid="daily-sticky-header"
       className={cn(
         'sticky top-0 z-20 -mx-4 sm:-mx-5 lg:-mx-7 px-4 sm:px-5 lg:px-7 pt-2 pb-2.5 bg-surface/95 backdrop-blur-md border-b border-border/70 space-y-2 transition-transform duration-200 motion-reduce:transition-none will-change-transform',
-        isHidden
-          ? '-translate-y-full pointer-events-none md:translate-y-0 md:pointer-events-auto'
-          : 'translate-y-0',
+        isHidden ? '-translate-y-full pointer-events-none' : 'translate-y-0',
       )}
     >
       <h1 className="sr-only">{t('transactions.title', 'Transactions')}</h1>
-      {/* Row 1: Month/Year Jump Switcher + Search, Filter, Bookmarks, Select */}
-      <div className="flex items-center justify-between gap-1.5 sm:gap-2">
-        <div className="relative shrink-0" ref={pickerRef}>
+      {/* Row 1 on Desktop (Switcher | Tabs | Actions); stacked Row 1 + Row 2 on Mobile */}
+      <div className="flex flex-wrap md:flex-nowrap items-center justify-between gap-x-2 gap-y-2 md:gap-3">
+        <div className="relative shrink-0 order-1" ref={pickerRef}>
           <div className="flex items-center min-h-[40px] bg-surface-elevated border border-border rounded-xl p-0.5">
             <button
               type="button"
@@ -231,7 +228,11 @@ export function DailyHeader({
           )}
         </div>
 
-        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+        <div className="order-3 w-full md:order-2 md:w-auto md:flex-1 md:max-w-md md:flex md:justify-center">
+          <ActivityViewTabs />
+        </div>
+
+        <div className="order-2 md:order-3 flex items-center gap-1 sm:gap-1.5 shrink-0">
           <Button
             variant={isSearchVisible || searchQuery ? 'secondary' : 'outline'}
             size="sm"
@@ -348,23 +349,10 @@ export function DailyHeader({
               </Button>
             </>
           )}
-
-          <Button
-            variant="primary"
-            size="sm"
-            leftIcon={<Plus size={16} />}
-            onClick={() => navigate('/transactions/new')}
-            className="h-9 px-2.5 text-xs hidden md:inline-flex"
-          >
-            <span>{t('transactions.addTransaction', 'Add')}</span>
-          </Button>
         </div>
       </div>
 
-      {/* Row 2: Daily | Calendar | Monthly | Yearly Full-Width Sub-View Tabs */}
-      <ActivityViewTabs />
-
-      {/* Row 3: Context-Scoped 3-Column Summary Strip (Income | Expenses | Total) */}
+      {/* Row 2 on Desktop / Row 3 on Mobile: Context-Scoped 3-Column Summary Strip */}
       <Card className="p-0 overflow-hidden">
         {summaryLabel && (
           <div className="flex items-center justify-between px-3.5 py-1.5 bg-surface-elevated/60 border-b border-border/50 text-xs">

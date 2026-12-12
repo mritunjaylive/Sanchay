@@ -127,68 +127,137 @@ export const categoryRepo = {
    * category are removed (a budget on a deleted category is meaningless).
    */
   async _reassignReferences(id: string, targetId?: string): Promise<void> {
-    const now = new Date().toISOString()
-    const target = targetId ? await db.categories.get(targetId) : undefined
+    await db.transaction(
+      'rw',
+      [
+        db.categories,
+        db.transactions,
+        db.transactionSplits,
+        db.budgets,
+        db.recurringRules,
+        db.categorizationRules,
+        db.loanTerms,
+        db.outbox,
+      ],
+      async () => {
+        const now = new Date().toISOString()
+        const existing = await db.categories.get(id)
+        const target = targetId ? await db.categories.get(targetId) : undefined
 
-    const txs = await db.transactions.filter((tx) => !tx.deletedAt && tx.categoryId === id).toArray()
-    for (const tx of txs) {
-      await upsertWithOutbox(db.transactions, 'transactions', {
-        ...tx,
-        categoryId: targetId ?? null,
-        updatedAt: now,
-        version: (tx.version ?? 1) + 1,
-      })
-    }
+        const txs = await db.transactions.filter((tx) => !tx.deletedAt && tx.categoryId === id).toArray()
+        for (const tx of txs) {
+          await upsertWithOutbox(db.transactions, 'transactions', {
+            ...tx,
+            categoryId: targetId ?? null,
+            updatedAt: now,
+            version: (tx.version ?? 1) + 1,
+          })
+        }
 
-    const splits = await db.transactionSplits.filter((s) => !s.deletedAt && s.categoryId === id).toArray()
-    for (const s of splits) {
-      await upsertWithOutbox(db.transactionSplits, 'transaction_splits', {
-        ...s,
-        categoryId: targetId ?? null,
-        updatedAt: now,
-        version: (s.version ?? 1) + 1,
-      })
-    }
+        const splits = await db.transactionSplits.filter((s) => !s.deletedAt && s.categoryId === id).toArray()
+        for (const s of splits) {
+          await upsertWithOutbox(db.transactionSplits, 'transaction_splits', {
+            ...s,
+            categoryId: targetId ?? null,
+            updatedAt: now,
+            version: (s.version ?? 1) + 1,
+          })
+        }
 
-    const budgets = await db.budgets.filter((b) => !b.deletedAt && b.categoryId === id).toArray()
-    for (const b of budgets) {
-      if (targetId) {
-        await upsertWithOutbox(db.budgets, 'budgets', {
-          ...b,
-          categoryId: targetId,
-          updatedAt: now,
-          version: (b.version ?? 1) + 1,
-        })
-      } else {
-        await softDeleteWithOutbox(db.budgets, 'budgets', b.id)
-      }
-    }
+        const budgets = await db.budgets.filter((b) => !b.deletedAt && b.categoryId === id).toArray()
+        for (const b of budgets) {
+          if (targetId) {
+            await upsertWithOutbox(db.budgets, 'budgets', {
+              ...b,
+              categoryId: targetId,
+              updatedAt: now,
+              version: (b.version ?? 1) + 1,
+            })
+          } else {
+            await softDeleteWithOutbox(db.budgets, 'budgets', b.id)
+          }
+        }
 
-    const rules = await db.recurringRules.filter((r) => !r.deletedAt && r.categoryId === id).toArray()
-    for (const r of rules) {
-      await upsertWithOutbox(db.recurringRules, 'recurring_rules', {
-        ...r,
-        categoryId: targetId ?? null,
-        updatedAt: now,
-        version: (r.version ?? 1) + 1,
-      })
-    }
+        const rules = await db.recurringRules.filter((r) => !r.deletedAt && r.categoryId === id).toArray()
+        for (const r of rules) {
+          await upsertWithOutbox(db.recurringRules, 'recurring_rules', {
+            ...r,
+            categoryId: targetId ?? null,
+            updatedAt: now,
+            version: (r.version ?? 1) + 1,
+          })
+        }
 
-    // Sub-categories: keep the hierarchy at most 2 levels deep.
-    const children = await db.categories.filter((c) => !c.deletedAt && c.parentId === id).toArray()
-    for (const c of children) {
-      await upsertWithOutbox(db.categories, 'categories', {
-        ...c,
-        parentId: target ? (target.parentId ?? target.id) : null,
-        updatedAt: now,
-        version: (c.version ?? 1) + 1,
-      })
-    }
+        const catRules = await db.categorizationRules.filter((r) => !r.deletedAt && r.categoryId === id).toArray()
+        for (const r of catRules) {
+          if (targetId) {
+            await upsertWithOutbox(db.categorizationRules, 'categorization_rules', {
+              ...r,
+              categoryId: targetId,
+              updatedAt: now,
+              version: (r.version ?? 1) + 1,
+            })
+          } else {
+            await softDeleteWithOutbox(db.categorizationRules, 'categorization_rules', r.id)
+          }
+        }
+
+        const loanTerms = await db.loanTerms.filter((lt) => !lt.deletedAt && lt.interestCategoryId === id).toArray()
+        for (const lt of loanTerms) {
+          await upsertWithOutbox(db.loanTerms, 'loan_terms', {
+            ...lt,
+            interestCategoryId: targetId ?? null,
+            updatedAt: now,
+            version: (lt.version ?? 1) + 1,
+          })
+        }
+
+        // Guard against self-parenting when merging a parent category into its own child.
+        let effectiveTargetParentId = target ? (target.parentId ?? target.id) : null
+        if (target && target.parentId === id) {
+          const promotedParentId = existing?.parentId ?? null
+          await upsertWithOutbox(db.categories, 'categories', {
+            ...target,
+            parentId: promotedParentId,
+            updatedAt: now,
+            version: (target.version ?? 1) + 1,
+          })
+          effectiveTargetParentId = promotedParentId ?? target.id
+        }
+
+        // Sub-categories: keep the hierarchy at most 2 levels deep.
+        const children = await db.categories.filter((c) => !c.deletedAt && c.parentId === id).toArray()
+        for (const c of children) {
+          if (c.id === targetId) continue
+          await upsertWithOutbox(db.categories, 'categories', {
+            ...c,
+            parentId: effectiveTargetParentId,
+            updatedAt: now,
+            version: (c.version ?? 1) + 1,
+          })
+        }
+      },
+    )
   },
 
   async delete(id: string, reassignToCategoryId?: string): Promise<void> {
-    await this._reassignReferences(id, reassignToCategoryId)
-    await softDeleteWithOutbox(db.categories, 'categories', id)
+    await db.transaction(
+      'rw',
+      [
+        db.categories,
+        db.transactions,
+        db.transactionSplits,
+        db.budgets,
+        db.recurringRules,
+        db.categorizationRules,
+        db.loanTerms,
+        db.outbox,
+      ],
+      async () => {
+        await this._reassignReferences(id, reassignToCategoryId)
+        await softDeleteWithOutbox(db.categories, 'categories', id)
+      },
+    )
   },
 
   async merge(sourceId: string, targetId: string): Promise<void> {

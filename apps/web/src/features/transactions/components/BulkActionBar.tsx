@@ -1,7 +1,7 @@
 import React from 'react'
 import { useTranslation } from 'react-i18next'
 import { CheckSquare, Pencil, Square, Trash2 } from 'lucide-react'
-import { Button } from '../../../ui'
+import { Button, useScrollDirection } from '../../../ui'
 
 export interface BulkActionBarProps {
   selectedCount: number
@@ -9,6 +9,7 @@ export interface BulkActionBarProps {
   onSelectAll: () => void
   onBulkEdit: () => void
   onBulkDelete: () => void
+  isHeaderHidden?: boolean | undefined
 }
 
 export function BulkActionBar({
@@ -17,11 +18,18 @@ export function BulkActionBar({
   onSelectAll,
   onBulkEdit,
   onBulkDelete,
+  isHeaderHidden,
 }: BulkActionBarProps) {
   const { t } = useTranslation()
+  const { isHidden: scrollHidden } = useScrollDirection('main-content')
+  const hidden = isHeaderHidden ?? scrollHidden
 
   return (
-    <div className="sticky top-[8.75rem] z-20 p-3 bg-primary/10 border border-primary/25 backdrop-blur-md rounded-xl flex items-center justify-between text-sm animate-in fade-in duration-150">
+    <div
+      className={`sticky z-20 p-3 bg-primary/10 border border-primary/25 backdrop-blur-md rounded-xl flex items-center justify-between text-sm animate-in fade-in duration-150 transition-[top] duration-200 motion-reduce:transition-none ${
+        hidden ? 'top-2' : 'top-[10.5rem] md:top-[7.5rem]'
+      }`}
+    >
       <div className="flex items-center gap-2">
         <button
           type="button"

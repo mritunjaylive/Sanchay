@@ -75,4 +75,28 @@ describe('SMS & UPI Transaction Parser', () => {
     expect(parsed.occurredOn).toBe('2026-12-02')
     expect(parsed.amountDecimal).toBe('205.50')
   })
+
+  it('preserves merchant names starting with stop-word prefixes (Online Mart, Balaji Sweets, Infosys Ltd, Byju\'s, Onkar Stores)', () => {
+    expect(parseSmsOrUpiText('Paid Rs.350 to Online Mart on 01-12-26').payee).toBe('Online Mart')
+    expect(parseSmsOrUpiText('Paid Rs.220 to Balaji Sweets on 01-12-26').payee).toBe('Balaji Sweets')
+    expect(parseSmsOrUpiText('Paid Rs.1000 to Infosys Ltd on 01-12-26').payee).toBe('Infosys Ltd')
+    expect(parseSmsOrUpiText("Paid Rs.500 to Byju's on 01-12-26").payee).toBe("Byju's")
+    expect(parseSmsOrUpiText('Paid Rs.150 to Onkar Stores on 01-12-26').payee).toBe('Onkar Stores')
+  })
+
+  it('does not misparse trailing letters like "transfers 2500" as Rs 2500 or capture debit source accounts as payee', () => {
+    const noAmount = parseSmsOrUpiText('Bank transfers 2500 completed today')
+    expect(noAmount.amountMinor).toBeNull()
+
+    const debitAtMerchant = parseSmsOrUpiText(
+      'Rs. 500.00 debited from card XX4321 at Infosys Cafe on 01-12-26',
+    )
+    expect(debitAtMerchant.type).toBe('expense')
+    expect(debitAtMerchant.amountMinor).toBe(50_000)
+    expect(debitAtMerchant.payee).toBe('Infosys Cafe')
+
+    const debitWithoutMerchant = parseSmsOrUpiText('INR 500.00 debited from card XX4321 on 01-12-26')
+    expect(debitWithoutMerchant.type).toBe('expense')
+    expect(debitWithoutMerchant.payee).toBeNull()
+  })
 })

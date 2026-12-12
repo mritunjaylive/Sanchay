@@ -401,13 +401,19 @@ class SanchayDB extends Dexie {
     })
   }
 
-  /** Wipe all local IndexedDB tables cleanly. */
+  /** Wipe all local IndexedDB tables and app-level caches cleanly. */
   async wipeAll(): Promise<void> {
     await this.transaction('rw', this.tables, async () => {
       for (const table of this.tables) {
         await table.clear()
       }
     })
+    if (typeof caches !== 'undefined') {
+      await Promise.all([
+        caches.delete('sanchay-receipts').catch(() => false),
+        caches.delete('sanchay-share-target').catch(() => false),
+      ])
+    }
   }
 }
 
