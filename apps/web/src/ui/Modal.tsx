@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { cn } from '../lib/cn'
 import { X } from 'lucide-react'
-import { useBackClose } from './useBackClose'
+import { useBackClose, hasOpenOverlays, isTopOverlay } from './useBackClose'
 
 export interface ModalProps {
   isOpen: boolean
@@ -26,7 +26,7 @@ export function Modal({
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
 
-  useBackClose(isOpen, () => onCloseRef.current())
+  const { overlayId } = useBackClose(isOpen, () => onCloseRef.current())
   const dialogRef = useRef<HTMLDivElement>(null)
   const previousFocusRef = useRef<HTMLElement | null>(null)
 
@@ -35,6 +35,7 @@ export function Modal({
 
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
+        if (!isTopOverlay(overlayId)) return
         e.stopPropagation()
         onCloseRef.current()
         return
@@ -82,13 +83,13 @@ export function Modal({
 
     return () => {
       window.clearTimeout(focusTimer)
-      document.body.style.overflow = ''
+      document.body.style.overflow = hasOpenOverlays() ? 'hidden' : ''
       window.removeEventListener('keydown', handleKeyDown)
       if (previousFocusRef.current && typeof previousFocusRef.current.focus === 'function') {
         previousFocusRef.current.focus()
       }
     }
-  }, [isOpen])
+  }, [isOpen, overlayId])
 
   if (!isOpen) return null
 
