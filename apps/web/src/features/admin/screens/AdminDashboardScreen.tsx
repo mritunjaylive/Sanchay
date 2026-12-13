@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
     AlertCircle,
     ArrowLeft,
@@ -29,7 +29,7 @@ import {
 } from '../lib/adminApi';
 
 type UserFilter = 'all' | 'verified' | 'unverified' | 'banned' | 'admin';
-type DashboardSection = 'all' | 'users' | 'tickets';
+type DashboardSection = 'users' | 'tickets';
 
 function getInitials(name: string | null | undefined, email: string): string {
     const source = (name || email || 'U').trim();
@@ -42,6 +42,7 @@ function getInitials(name: string | null | undefined, email: string): string {
 
 export function AdminDashboardScreen() {
     const navigate = useNavigate();
+    const [searchParams, setSearchParams] = useSearchParams();
     const currentUser = useAuthStore((s) => s.session?.user);
 
     const [data, setData] = useState<AdminDashboardData | null>(null);
@@ -51,7 +52,16 @@ export function AdminDashboardScreen() {
     const [feedback, setFeedback] = useState<string | null>(null);
     const [userQuery, setUserQuery] = useState('');
     const [userFilter, setUserFilter] = useState<UserFilter>('all');
-    const [activeSection, setActiveSection] = useState<DashboardSection>('all');
+    const activeSection: DashboardSection =
+        searchParams.get('tab') === 'tickets' ? 'tickets' : 'users';
+
+    function setActiveSection(tab: DashboardSection) {
+        if (tab === 'tickets') {
+            setSearchParams({ tab: 'tickets' }, { replace: true });
+        } else {
+            setSearchParams({}, { replace: true });
+        }
+    }
 
     async function loadData() {
         setLoading(true);
@@ -292,11 +302,10 @@ export function AdminDashboardScreen() {
                     })}
                 </section>
 
-                {/* View Switcher */}
+                {/* Section Tabs */}
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
                     <div className="inline-flex rounded-xl border border-border bg-surface-elevated p-1">
                         {([
-                            { id: 'all', label: 'All Overview' },
                             { id: 'users', label: `Users (${users.length})` },
                             { id: 'tickets', label: 'Support & Appeals' },
                         ] as const).map((tab) => (
@@ -304,7 +313,7 @@ export function AdminDashboardScreen() {
                                 key={tab.id}
                                 type="button"
                                 onClick={() => setActiveSection(tab.id)}
-                                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${activeSection === tab.id
+                                className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${activeSection === tab.id
                                         ? 'bg-primary text-white shadow-sm'
                                         : 'text-text-muted hover:text-text'
                                     }`}
@@ -316,7 +325,7 @@ export function AdminDashboardScreen() {
                 </div>
 
                 {/* Users Directory Section */}
-                {(activeSection === 'all' || activeSection === 'users') && (
+                {activeSection === 'users' && (
                     <section className="space-y-4">
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                             <div>
@@ -491,7 +500,7 @@ export function AdminDashboardScreen() {
                 )}
 
                 {/* Support & Ban Appeals */}
-                {(activeSection === 'all' || activeSection === 'tickets') && <AdminTicketsPanel />}
+                {activeSection === 'tickets' && <AdminTicketsPanel />}
             </main>
         </div>
     );

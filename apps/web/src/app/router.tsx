@@ -47,6 +47,11 @@ const AdminDashboardPage = lazy(() =>
     default: m.AdminDashboardScreen,
   })),
 )
+const AdminTicketDetailPage = lazy(() =>
+  import('../features/admin/screens/AdminTicketDetailScreen').then((m) => ({
+    default: m.AdminTicketDetailScreen,
+  })),
+)
 const AdminLoginPage = lazy(() =>
   import('../features/admin/screens/AdminLoginScreen').then((m) => ({
     default: m.AdminLoginScreen,
@@ -213,6 +218,17 @@ const router = createBrowserRouter([
       <AdminRoute>
         <Suspense fallback={fallback}>
           <AdminDashboardPage />
+        </Suspense>
+      </AdminRoute>
+    ),
+  },
+  {
+    path: '/admin/tickets/:ticketId',
+    errorElement: <RouteErrorBoundary />,
+    element: (
+      <AdminRoute>
+        <Suspense fallback={fallback}>
+          <AdminTicketDetailPage />
         </Suspense>
       </AdminRoute>
     ),

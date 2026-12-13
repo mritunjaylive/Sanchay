@@ -4,11 +4,21 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { AdminRoute } from '../components/AdminRoute'
 import { AdminDashboardScreen } from '../screens/AdminDashboardScreen'
+import { AdminTicketDetailScreen } from '../screens/AdminTicketDetailScreen'
 import { UserProfileMenu } from '../../auth/components/UserProfileMenu'
 
-const { mockFetchAdminDashboard, mockFetchSupportTickets } = vi.hoisted(() => ({
+const {
+  mockFetchAdminDashboard,
+  mockFetchSupportTickets,
+  mockFetchSupportTicketById,
+  mockAddTicketComment,
+  mockUpdateTicketStatus,
+} = vi.hoisted(() => ({
   mockFetchAdminDashboard: vi.fn(),
   mockFetchSupportTickets: vi.fn(),
+  mockFetchSupportTicketById: vi.fn(),
+  mockAddTicketComment: vi.fn(),
+  mockUpdateTicketStatus: vi.fn(),
 }))
 
 vi.mock('../../../pwa/register', () => ({
@@ -30,6 +40,9 @@ vi.mock('../../../lib/supabase', () => ({
 vi.mock('../lib/adminApi', () => ({
   fetchAdminDashboard: mockFetchAdminDashboard,
   fetchSupportTickets: mockFetchSupportTickets,
+  fetchSupportTicketById: mockFetchSupportTicketById,
+  addTicketComment: mockAddTicketComment,
+  updateTicketStatus: mockUpdateTicketStatus,
   performAdminAction: vi.fn(),
   replyToTicket: vi.fn(),
 }))
@@ -43,6 +56,22 @@ describe('AdminRoute & AdminDashboardScreen', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockFetchSupportTickets.mockResolvedValue([])
+    mockFetchSupportTicketById.mockResolvedValue({
+      ticket: {
+        id: 'ticket-1',
+        user_id: 'u-2',
+        email: 'banned@example.com',
+        type: 'ban_appeal',
+        subject: 'Account Ban Appeal',
+        message: 'Please review my ban.',
+        status: 'open',
+        admin_reply: null,
+        created_at: '2026-12-13T10:00:00Z',
+      },
+      comments: [],
+    })
+    mockAddTicketComment.mockResolvedValue(undefined)
+    mockUpdateTicketStatus.mockResolvedValue(undefined)
     mockFetchAdminDashboard.mockResolvedValue({
       stats: {
         totalUsers: 12,
@@ -188,6 +217,89 @@ describe('AdminRoute & AdminDashboardScreen', () => {
       expect(mockFetchAdminDashboard).toHaveBeenCalledTimes(1)
     })
     expect(await screen.findByText('admin@example.com')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /all overview/i })).toBeNull()
+    expect(screen.getByRole('button', { name: /support & appeals/i })).toBeTruthy()
+  })
+
+  it('supports commenting, closing, and reopening a ticket on AdminTicketDetailScreen', async () => {
+    useAuthStore.setState({
+      session: {
+        user: {
+          id: 'admin-1',
+          email: 'admin@example.com',
+          app_metadata: { role: 'admin' },
+        },
+      } as never,
+      isLoading: false,
+      hydrationStatus: 'idle',
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/admin/tickets/ticket-1']}>
+        <Routes>
+          <Route path="/admin/tickets/:ticketId" element={<AdminTicketDetailScreen />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByText('Please review my ban.')).toBeTruthy()
+
+    const textarea = screen.getByLabelText(/add reply or comment/i)
+    fireEvent.change(textarea, { target: { value: 'Checking your logs now.' } })
+    fireEvent.click(screen.getByRole('button', { name: /^post comment$/i }))
+
+    await waitFor(() => {
+      expect(mockAddTicketComment).toHaveBeenCalledWith(
+        expect.objectContaining({
+          ticketId: 'ticket-1',
+          body: 'Checking your logs now.',
+          authorRole: 'admin',
+        }),
+      )
+    })
+
+    mockFetchSupportTicketById.mockResolvedValueOnce({
+      ticket: {
+        id: 'ticket-1',
+        user_id: 'u-2',
+        email: 'banned@example.com',
+        type: 'ban_appeal',
+        subject: 'Account Ban Appeal',
+        message: 'Please review my ban.',
+        status: 'closed',
+        admin_reply: 'Appeal reviewed.',
+        created_at: '2026-12-13T10:00:00Z',
+        closed_at: '2026-12-13T12:00:00Z',
+      },
+      comments: [
+        {
+          id: 'c-1',
+          ticket_id: 'ticket-1',
+          author_id: 'admin-1',
+          author_role: 'admin',
+          author_email: 'admin@example.com',
+          body: 'Appeal reviewed.',
+          created_at: '2026-12-13T11:00:00Z',
+        },
+      ],
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: /^close ticket$/i }))
+
+    await waitFor(() => {
+      expect(mockUpdateTicketStatus).toHaveBeenCalledWith('ticket-1', 'closed')
+    })
+
+    expect(await screen.findByText(/this ticket is closed/i)).toBeTruthy()
+    const [reopenBtn] = screen.getAllByRole('button', { name: /reopen ticket/i })
+    expect(reopenBtn).toBeDefined()
+    if (reopenBtn) {
+      fireEvent.click(reopenBtn)
+    }
+
+    await waitFor(() => {
+      expect(mockUpdateTicketStatus).toHaveBeenCalledWith('ticket-1', 'open')
+    })
   })
 
   it('shows Admin Dashboard right below Settings in UserProfileMenu for admins only', () => {
