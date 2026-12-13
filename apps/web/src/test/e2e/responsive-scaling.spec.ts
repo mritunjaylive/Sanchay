@@ -195,7 +195,7 @@ test.describe('Responsive Scaling, Zero Overflow & Hide-on-Scroll', () => {
           expect(metrics.navBottomDiff, `bottom nav gap on ${route}`).toBeLessThanOrEqual(1)
         }
         if (scenario.theme === 'dark') {
-          expect(metrics.themeMetaContent).toBe('#000000')
+          expect(metrics.themeMetaContent).toBe('#09090b')
         }
       }
 
