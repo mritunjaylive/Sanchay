@@ -31,7 +31,13 @@ function constantTimeEqualBytes(a: Uint8Array, b: Uint8Array): boolean {
 }
 
 function decodeBase64(b64: string): Uint8Array {
-  const bin = atob(b64)
+  const normalized = b64
+    .trim()
+    .replace(/^["']|["']$/g, '')
+    .replace(/-/g, '+')
+    .replace(/_/g, '/')
+  const padded = normalized + '='.repeat((4 - (normalized.length % 4)) % 4)
+  const bin = atob(padded)
   const out = new Uint8Array(bin.length)
   for (let i = 0; i < bin.length; i++) {
     out[i] = bin.charCodeAt(i)
@@ -54,8 +60,20 @@ async function verifyStandardWebhook(
     return false
   }
 
-  const secretKeyPart = rawSecret.replace(/^v1,whsec_/, '').replace(/^whsec_/, '')
-  const keyBytes = decodeBase64(secretKeyPart)
+  const secretKeyPart = rawSecret
+    .trim()
+    .replace(/^["']|["']$/g, '')
+    .replace(/^v1,whsec_/, '')
+    .replace(/^whsec_/, '')
+
+  let keyBytes: Uint8Array
+  try {
+    keyBytes = decodeBase64(secretKeyPart)
+  } catch (err) {
+    console.error('Invalid SEND_EMAIL_HOOK_SECRET format:', err)
+    return false
+  }
+
   const cryptoKey = await crypto.subtle.importKey(
     'raw',
     keyBytes,
@@ -154,16 +172,16 @@ Deno.serve(async (req) => {
 
   const html = isSignup
     ? buildVerificationEmailHtml({
-        confirmationUrl,
-        siteUrl,
-        displayName,
-      })
+      confirmationUrl,
+      siteUrl,
+      displayName,
+    })
     : buildAuthActionEmailHtml({
-        actionType,
-        actionUrl: confirmationUrl,
-        siteUrl,
-        displayName,
-      })
+      actionType,
+      actionUrl: confirmationUrl,
+      siteUrl,
+      displayName,
+    })
 
   const sendResult = await sendBrevoEmail({
     apiKey: brevoApiKey,

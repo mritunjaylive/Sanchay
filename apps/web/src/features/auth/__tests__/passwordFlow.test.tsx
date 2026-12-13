@@ -324,32 +324,39 @@ describe('Password reset & in-app password change flows', () => {
         siteUrl: 'https://sanchay.app/',
         displayName: 'Aarav',
       })
-      expect(verifyHtml).toContain('Sanchay')
+      const hasNonAscii = (text: string) => [...text].some((ch) => ch.charCodeAt(0) > 127)
+
+      expect(verifyHtml).toContain('Sanchay (&#2360;&#2306;&#2330;&#2351;)')
+      expect(verifyHtml).toContain('&mdash;')
       expect(verifyHtml).toContain('https://sanchay.app/icons/icon-192.png')
       expect(verifyHtml).toContain('alt="Sanchay Logo"')
       expect(verifyHtml).toContain('https://auth.example.com/verify?token=abc')
       expect(verifyHtml).toContain('Verify Email Address')
+      expect(hasNonAscii(verifyHtml)).toBe(false)
 
       const welcomeHtml = buildWelcomeEmailHtml({
         appUrl: 'https://sanchay.app',
         siteUrl: 'https://sanchay.app',
         displayName: 'Aarav',
       })
-      expect(welcomeHtml).toContain('Sanchay')
+      expect(welcomeHtml).toContain('Sanchay (&#2360;&#2306;&#2330;&#2351;)')
       expect(welcomeHtml).toContain('https://sanchay.app/icons/icon-192.png')
       expect(welcomeHtml).toContain('alt="Sanchay Logo"')
       expect(welcomeHtml).toContain('Welcome to Sanchay!')
+      expect(hasNonAscii(welcomeHtml)).toBe(false)
 
       const templatesDir = path.resolve(process.cwd(), '../../supabase/templates')
       const confirmTpl = readFileSync(path.join(templatesDir, 'confirm-signup.html'), 'utf8')
-      expect(confirmTpl).toContain('Sanchay')
+      expect(confirmTpl).toContain('Sanchay (&#2360;&#2306;&#2330;&#2351;)')
       expect(confirmTpl).toContain('{{ .SiteURL }}/icons/icon-192.png')
       expect(confirmTpl).toContain('{{ .ConfirmationURL }}')
       expect(confirmTpl).toContain('Hello{{ if .Data.full_name }} {{ .Data.full_name }}{{ end }},')
+      expect(hasNonAscii(confirmTpl)).toBe(false)
 
       const welcomeTpl = readFileSync(path.join(templatesDir, 'welcome.html'), 'utf8')
-      expect(welcomeTpl).toContain('Sanchay')
+      expect(welcomeTpl).toContain('Sanchay (&#2360;&#2306;&#2330;&#2351;)')
       expect(welcomeTpl).toContain('{{ .SiteURL }}/icons/icon-192.png')
+      expect(hasNonAscii(welcomeTpl)).toBe(false)
     })
 
     it('triggers send-welcome-email once after verified account confirmation and skips unverified/older users', async () => {
@@ -575,7 +582,7 @@ describe('Password reset & in-app password change flows', () => {
         expect(init?.method).toBe('POST')
         expect(init?.headers).toEqual({
           'api-key': 'brevo-key-123',
-          'Content-Type': 'application/json',
+          'Content-Type': 'application/json; charset=utf-8',
           Accept: 'application/json',
         })
         expect(JSON.parse(String(init?.body))).toEqual({

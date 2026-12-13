@@ -17,7 +17,7 @@ export async function sendBrevoEmail(
     method: 'POST',
     headers: {
       'api-key': payload.apiKey,
-      'Content-Type': 'application/json',
+      'Content-Type': 'application/json; charset=utf-8',
       Accept: 'application/json',
     },
     body: JSON.stringify({

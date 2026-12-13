@@ -5,6 +5,8 @@ function escapeHtml(value: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;')
+    .replace(/\u2014/g, '&mdash;')
+    .replace(/\u2013/g, '&ndash;')
 }
 
 function normalizeBaseUrl(rawUrl: string): string {
@@ -73,7 +75,7 @@ function renderEmailLayout(params: {
           <tr>
             <td style="padding:18px 28px;background-color:#f8fafc;border-top:1px solid #e2e8f0;font-size:12px;line-height:1.6;color:#64748b;">
               <div>${escapeHtml(params.footerNote)}</div>
-              <div style="margin-top:6px;color:#94a3b8;">Sanchay (संचय) &bull; Private, offline-first personal finance manager</div>
+              <div style="margin-top:6px;color:#94a3b8;">Sanchay (&#2360;&#2306;&#2330;&#2351;) &bull; Private, offline-first personal finance manager</div>
             </td>
           </tr>
         </table>
@@ -98,7 +100,7 @@ export function buildVerificationEmailHtml(params: {
     preheader: 'Confirm your email address to activate your Sanchay account.',
     siteUrl: params.siteUrl,
     footerNote:
-      'If you did not create a Sanchay account, you can safely ignore this email — your address will not be activated.',
+      'If you did not create a Sanchay account, you can safely ignore this email \u2014 your address will not be activated.',
     bodyHtml: `
       <h1 style="margin:0 0 12px 0;font-size:22px;font-weight:700;color:#0f172a;line-height:1.3;">Verify your email address</h1>
       <p style="margin:0 0 16px 0;font-size:15px;line-height:1.6;color:#334155;">${greeting}</p>
