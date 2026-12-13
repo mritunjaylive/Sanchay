@@ -21,13 +21,29 @@ export interface AdminUser {
     is_banned: boolean;
 }
 
+export interface AdminDashboardPagination {
+    page: number;
+    perPage: number;
+    total: number;
+    totalPages: number;
+}
+
 export interface AdminDashboardData {
     stats: AdminStats;
     users: AdminUser[];
+    pagination?: AdminDashboardPagination;
 }
 
-export async function fetchAdminDashboard(): Promise<AdminDashboardData> {
-    const { data, error } = await supabase.functions.invoke<AdminDashboardData>('admin-users', {
+export async function fetchAdminDashboard(params?: {
+    page?: number;
+    perPage?: number;
+}): Promise<AdminDashboardData> {
+    const query = new URLSearchParams();
+    if (params?.page && params.page > 1) query.set('page', String(params.page));
+    if (params?.perPage) query.set('perPage', String(params.perPage));
+    const fnPath = query.toString() ? `admin-users?${query.toString()}` : 'admin-users';
+
+    const { data, error } = await supabase.functions.invoke<AdminDashboardData>(fnPath, {
         method: 'GET',
     });
 

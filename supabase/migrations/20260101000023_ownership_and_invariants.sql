@@ -3,20 +3,25 @@
 -- Migration 23 (S-10 / S-11 / SEC-01)
 -- ============================================================================
 
--- 1. Self-transfer invariant (S-11): clean any legacy self-transfers first, then validate safely
+-- 1. Self-transfer invariant (S-11): soft-delete any legacy self-transfers / null-dest transfers
+--    rather than rewriting them to expenses (which would subtract from account balances),
+--    and validate live rows cleanly via NOT VALID -> VALIDATE.
 update public.transactions
 set
-  type = 'expense',
-  to_account_id = null,
-  to_amount_minor = null,
-  updated_at = greatest(updated_at, now())
+  deleted_at = coalesce(deleted_at, now()),
+  updated_at = now(),
+  version = version + 1
 where type = 'transfer'
+  and deleted_at is null
   and (to_account_id is null or to_amount_minor is null or to_account_id = account_id);
 
 alter table public.transactions drop constraint if exists transfer_shape;
 alter table public.transactions add constraint transfer_shape check (
-  (type = 'transfer') = (to_account_id is not null and to_amount_minor is not null)
-  and (type <> 'transfer' or to_account_id <> account_id)
+  deleted_at is not null
+  or (
+    (type = 'transfer') = (to_account_id is not null and to_amount_minor is not null)
+    and (type <> 'transfer' or to_account_id <> account_id)
+  )
 ) not valid;
 alter table public.transactions validate constraint transfer_shape;
 

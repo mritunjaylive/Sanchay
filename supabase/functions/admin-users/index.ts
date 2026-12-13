@@ -1,4 +1,4 @@
-import { createClient, type User } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 
 const corsHeaders = {
     'Access-Control-Allow-Origin': '*',
@@ -11,30 +11,6 @@ function jsonResponse(body: unknown, status = 200) {
         status,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
-}
-
-async function listAllUsers(
-    adminClient: ReturnType<typeof createClient>,
-): Promise<User[]> {
-    const allUsers: User[] = [];
-    const perPage = 1000;
-
-    for (let page = 1; page <= 100; page++) {
-        const { data, error } = await adminClient.auth.admin.listUsers({
-            page,
-            perPage,
-        });
-        if (error) {
-            throw new Error(error.message);
-        }
-        const batch = data?.users ?? [];
-        allUsers.push(...batch);
-        if (batch.length < perPage) {
-            break;
-        }
-    }
-
-    return allUsers;
 }
 
 async function deleteUserReceipts(
@@ -269,12 +245,37 @@ Deno.serve(async (req) => {
             }
         }
 
-        // GET: Paginate through all users and compute accurate dashboard stats
-        const rawUsers = await listAllUsers(adminClient);
-        const now = Date.now();
-        const dayMs = 24 * 60 * 60 * 1000;
+        // GET: Use fast SQL stats RPC + paginated auth.admin.listUsers
+        const url = new URL(req.url);
+        const page = Math.max(1, Number.parseInt(url.searchParams.get('page') ?? '1', 10) || 1);
+        const perPage = Math.min(
+            100,
+            Math.max(1, Number.parseInt(url.searchParams.get('perPage') ?? '50', 10) || 50),
+        );
 
-        const users = rawUsers.map((u) => {
+        const [statsRes, listRes] = await Promise.all([
+            adminClient.rpc('get_admin_user_stats'),
+            adminClient.auth.admin.listUsers({ page, perPage }),
+        ]);
+
+        if (statsRes.error) {
+            return jsonResponse({ error: statsRes.error.message }, 500);
+        }
+        if (listRes.error) {
+            return jsonResponse({ error: listRes.error.message }, 500);
+        }
+
+        const now = Date.now();
+        const rawStats = (statsRes.data ?? {}) as {
+            total?: number;
+            verified?: number;
+            unverified?: number;
+            banned?: number;
+            newLast7Days?: number;
+            newLast30Days?: number;
+        };
+
+        const users = (listRes.data?.users ?? []).map((u) => {
             const isBanned = Boolean(u.banned_until && new Date(u.banned_until).getTime() > now);
             return {
                 id: u.id,
@@ -289,16 +290,26 @@ Deno.serve(async (req) => {
             };
         });
 
+        const totalUsers = Number(rawStats.total ?? users.length);
         const stats = {
-            totalUsers: users.length,
-            verifiedUsers: users.filter((u) => Boolean(u.email_confirmed_at)).length,
-            unverifiedUsers: users.filter((u) => !u.email_confirmed_at).length,
-            bannedUsers: users.filter((u) => u.is_banned).length,
-            newLast7Days: users.filter((u) => now - new Date(u.created_at).getTime() <= 7 * dayMs).length,
-            newLast30Days: users.filter((u) => now - new Date(u.created_at).getTime() <= 30 * dayMs).length,
+            totalUsers,
+            verifiedUsers: Number(rawStats.verified ?? 0),
+            unverifiedUsers: Number(rawStats.unverified ?? 0),
+            bannedUsers: Number(rawStats.banned ?? 0),
+            newLast7Days: Number(rawStats.newLast7Days ?? 0),
+            newLast30Days: Number(rawStats.newLast30Days ?? 0),
         };
 
-        return jsonResponse({ stats, users });
+        return jsonResponse({
+            stats,
+            users,
+            pagination: {
+                page,
+                perPage,
+                total: totalUsers,
+                totalPages: Math.max(1, Math.ceil(totalUsers / perPage)),
+            },
+        });
     } catch (err) {
         return jsonResponse(
             { error: err instanceof Error ? err.message : 'Unexpected error' },

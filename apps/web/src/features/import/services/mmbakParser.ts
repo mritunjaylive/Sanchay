@@ -343,6 +343,7 @@ export async function parseMmbak(
     const parsedTransactions: ParsedMmbakTransaction[] = []
     let deletedCount = 0
     let skippedCount = 0
+    let skippedTransferCount = 0
 
     if (txRes.length > 0 && txRes[0]) {
       const cols = txRes[0].columns
@@ -435,6 +436,17 @@ export async function parseMmbak(
           continue
         }
 
+        if (txType === 'transfer') {
+          if (
+            !toAccountName ||
+            toAccountName.trim().toLowerCase() === accountName.trim().toLowerCase()
+          ) {
+            skippedTransferCount++
+            skippedCount++
+            continue
+          }
+        }
+
         parsedTransactions.push({
           sourceId: rawId,
           occurredOn,
@@ -459,6 +471,11 @@ export async function parseMmbak(
       (c, idx, arr) => arr.findIndex((x) => x.name.toLowerCase() === c.name.toLowerCase()) === idx,
     )
 
+    const skippedFeatures = ['budgets', 'recurring_rules', 'photos', 'loans']
+    if (skippedTransferCount > 0) {
+      skippedFeatures.push(`${skippedTransferCount} invalid/self-transfers`)
+    }
+
     return {
       layout,
       format: detectedFormat,
@@ -467,7 +484,7 @@ export async function parseMmbak(
       categories: uniqueCategories,
       deletedCount,
       skippedCount,
-      skippedFeatures: ['budgets', 'recurring_rules', 'photos', 'loans'],
+      skippedFeatures,
     }
   } finally {
     sqlDb.close()
@@ -565,9 +582,11 @@ export async function importMmbakBatch(
       accountMap.set(tx.accountName.toLowerCase(), created.id)
     }
 
-    let effectiveType = tx.type
     let toAccountId: string | null = null
-    if (effectiveType === 'transfer' && tx.toAccountName) {
+    if (tx.type === 'transfer') {
+      if (!tx.toAccountName) {
+        continue
+      }
       toAccountId = accountMap.get(tx.toAccountName.toLowerCase()) ?? null
       if (!toAccountId) {
         const createdTo = await accountRepo.create({
@@ -590,9 +609,9 @@ export async function importMmbakBatch(
         toAccountId = createdTo.id
         accountMap.set(tx.toAccountName.toLowerCase(), createdTo.id)
       }
-      if (toAccountId === accountId) {
-        effectiveType = 'expense'
-        toAccountId = null
+      if (!toAccountId || toAccountId === accountId) {
+        // Never import self-transfers or convert them into expenses (would corrupt balances)
+        continue
       }
     }
 
@@ -603,7 +622,7 @@ export async function importMmbakBatch(
         const createdCat = await categoryRepo.create({
           userId,
           name: tx.categoryName,
-          kind: effectiveType === 'income' ? 'income' : 'expense',
+          kind: tx.type === 'income' ? 'income' : 'expense',
           icon: null,
           color: null,
           parentId: null,
@@ -618,11 +637,11 @@ export async function importMmbakBatch(
 
     const createdTx = await transactionRepo.create({
       userId,
-      type: effectiveType,
+      type: tx.type,
       accountId,
       toAccountId,
       amountMinor: tx.amountMinor,
-      toAmountMinor: effectiveType === 'transfer' ? tx.toAmountMinor : null,
+      toAmountMinor: tx.type === 'transfer' ? tx.toAmountMinor : null,
       baseAmountMinor: tx.amountMinor,
       fxRate: '1',
       occurredOn: tx.occurredOn,

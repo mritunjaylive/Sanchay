@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
     AlertCircle,
@@ -52,6 +52,7 @@ export function AdminDashboardScreen() {
     const [feedback, setFeedback] = useState<string | null>(null);
     const [userQuery, setUserQuery] = useState('');
     const [userFilter, setUserFilter] = useState<UserFilter>('all');
+    const [page, setPage] = useState(1);
     const activeSection: DashboardSection =
         searchParams.get('tab') === 'tickets' ? 'tickets' : 'users';
 
@@ -63,22 +64,22 @@ export function AdminDashboardScreen() {
         }
     }
 
-    async function loadData() {
+    const loadData = useCallback(async (targetPage = page) => {
         setLoading(true);
         setError(null);
         try {
-            const result = await fetchAdminDashboard();
+            const result = await fetchAdminDashboard(targetPage > 1 ? { page: targetPage } : undefined);
             setData(result);
         } catch (err) {
             setError(err instanceof Error ? err.message : 'Something went wrong');
         } finally {
             setLoading(false);
         }
-    }
+    }, [page]);
 
     useEffect(() => {
-        void loadData();
-    }, []);
+        void loadData(page);
+    }, [loadData, page]);
 
     async function handleAction(action: AdminAction, target: AdminUser) {
         const confirmMessages: Record<AdminAction, string> = {
@@ -494,6 +495,32 @@ export function AdminDashboardScreen() {
                                         </div>
                                     );
                                 })}
+                            </div>
+                        )}
+
+                        {data?.pagination && data.pagination.totalPages > 1 && (
+                            <div className="flex items-center justify-between pt-2 text-xs text-text-muted">
+                                <span>
+                                    Page {data.pagination.page} of {data.pagination.totalPages} ({data.pagination.total} users)
+                                </span>
+                                <div className="flex gap-2">
+                                    <button
+                                        type="button"
+                                        disabled={loading || page <= 1}
+                                        onClick={() => setPage((p) => Math.max(1, p - 1))}
+                                        className="rounded-lg border border-border bg-surface-elevated px-3 py-1.5 font-semibold text-text hover:bg-surface-overlay disabled:opacity-40"
+                                    >
+                                        Previous
+                                    </button>
+                                    <button
+                                        type="button"
+                                        disabled={loading || page >= data.pagination.totalPages}
+                                        onClick={() => setPage((p) => p + 1)}
+                                        className="rounded-lg border border-border bg-surface-elevated px-3 py-1.5 font-semibold text-text hover:bg-surface-overlay disabled:opacity-40"
+                                    >
+                                        Next
+                                    </button>
+                                </div>
                             </div>
                         )}
                     </section>

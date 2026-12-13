@@ -15,8 +15,10 @@ vi.mock('../../../lib/supabase', () => ({
 }))
 
 import 'fake-indexeddb/auto'
+import { db } from '../../../db/db'
 import { addTicketComment } from '../lib/adminApi'
 import { transactionRepo } from '../../../db/repositories/transactionRepo'
+import { importMmbakBatch, type MmbakParseResult } from '../../import/services/mmbakParser'
 
 describe('Admin & Backend Hardening Invariants', () => {
   beforeEach(() => {
@@ -83,7 +85,8 @@ describe('Admin & Backend Hardening Invariants', () => {
     expect(submitAppealSrc).toContain('submit_ban_appeal_by_email')
 
     const adminUsersSrc = readFileSync(path.join(functionsRoot, 'admin-users/index.ts'), 'utf-8')
-    expect(adminUsersSrc).toContain('perPage = 1000')
+    expect(adminUsersSrc).toContain('get_admin_user_stats')
+    expect(adminUsersSrc).not.toContain('listAllUsers')
     expect(adminUsersSrc).toContain('revoke_user_sessions')
     expect(adminUsersSrc).toContain('delete_user_data')
     expect(adminUsersSrc).toContain('admin_audit_logs')
@@ -91,6 +94,54 @@ describe('Admin & Backend Hardening Invariants', () => {
 
     const welcomeSrc = readFileSync(path.join(functionsRoot, 'send-welcome-email/index.ts'), 'utf-8')
     expect(welcomeSrc).toContain('claim_welcome_email_dispatch')
+    expect(welcomeSrc).toContain("status: 'failed'")
     expect(welcomeSrc).not.toContain('welcome_email_sent_at')
+  })
+
+  it('importMmbakBatch skips self-transfers and missing destination transfers instead of turning them into expenses', async () => {
+    await db.wipeAll()
+    const parsed: MmbakParseResult = {
+      layout: 'android',
+      format: 'sqlite',
+      accounts: [{ id: 'a1', name: 'HDFC', currency: 'INR' }],
+      categories: [],
+      deletedCount: 0,
+      skippedCount: 0,
+      skippedFeatures: [],
+      transactions: [
+        {
+          sourceId: 't-self',
+          occurredOn: '2026-12-13',
+          type: 'transfer',
+          amountMinor: 50000,
+          toAmountMinor: 50000,
+          currency: 'INR',
+          accountName: 'HDFC',
+          toAccountName: 'HDFC',
+          categoryName: null,
+          subcategoryName: null,
+          payee: null,
+          note: null,
+        },
+        {
+          sourceId: 't-missing-dest',
+          occurredOn: '2026-12-13',
+          type: 'transfer',
+          amountMinor: 25000,
+          toAmountMinor: 25000,
+          currency: 'INR',
+          accountName: 'HDFC',
+          toAccountName: null,
+          categoryName: null,
+          subcategoryName: null,
+          payee: null,
+          note: null,
+        },
+      ],
+    }
+
+    const res = await importMmbakBatch(parsed, 'user-mmbak', 'INR')
+    expect(res.createdCount).toBe(0)
+    expect(await db.transactions.count()).toBe(0)
   })
 })

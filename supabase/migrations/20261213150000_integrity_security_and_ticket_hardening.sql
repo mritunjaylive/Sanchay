@@ -12,34 +12,40 @@
 -- 5. Add admin_audit_logs, revoke_user_sessions RPC, and atomic welcome email locks.
 -- ============================================================================
 
--- ── 1. Clean self-transfers & enforce transfer invariants safely ───────────────
+-- ── 1. Soft-delete legacy self-transfers & enforce transfer invariants safely ─
 update public.transactions
 set
-  type = 'expense',
-  to_account_id = null,
-  to_amount_minor = null,
-  updated_at = greatest(updated_at, now())
+  deleted_at = coalesce(deleted_at, now()),
+  updated_at = now(),
+  version = version + 1
 where type = 'transfer'
+  and deleted_at is null
   and (to_account_id is null or to_amount_minor is null or to_account_id = account_id);
 
 alter table public.transactions drop constraint if exists transfer_shape;
 alter table public.transactions add constraint transfer_shape check (
-  (type = 'transfer') = (to_account_id is not null and to_amount_minor is not null)
-  and (type <> 'transfer' or to_account_id <> account_id)
+  deleted_at is not null
+  or (
+    (type = 'transfer') = (to_account_id is not null and to_amount_minor is not null)
+    and (type <> 'transfer' or to_account_id <> account_id)
+  )
 ) not valid;
 alter table public.transactions validate constraint transfer_shape;
 
 update public.recurring_rules
 set
-  type = 'expense',
-  to_account_id = null,
-  updated_at = greatest(updated_at, now())
+  deleted_at = coalesce(deleted_at, now()),
+  updated_at = now(),
+  version = version + 1
 where type = 'transfer'
+  and deleted_at is null
   and (to_account_id is null or to_account_id = account_id);
 
 alter table public.recurring_rules drop constraint if exists recurring_rules_transfer_shape;
 alter table public.recurring_rules add constraint recurring_rules_transfer_shape check (
-  type <> 'transfer' or (to_account_id is not null and to_account_id <> account_id)
+  deleted_at is not null
+  or type <> 'transfer'
+  or (to_account_id is not null and to_account_id <> account_id)
 ) not valid;
 alter table public.recurring_rules validate constraint recurring_rules_transfer_shape;
 

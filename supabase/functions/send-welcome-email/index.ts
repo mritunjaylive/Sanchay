@@ -138,25 +138,40 @@ Deno.serve(async (req) => {
     displayName,
   })
 
-  const sendResult = await sendBrevoEmail({
-    apiKey: brevoApiKey,
-    fromEmail,
-    fromName,
-    toEmail: user.email,
-    toName: displayName,
-    subject: 'Welcome to Sanchay — your account is verified',
-    html,
-  })
+  let sendResult: { ok: boolean; error?: string }
+  try {
+    sendResult = await sendBrevoEmail({
+      apiKey: brevoApiKey,
+      fromEmail,
+      fromName,
+      toEmail: user.email,
+      toName: displayName,
+      subject: 'Welcome to Sanchay — your account is verified',
+      html,
+    })
+  } catch (err) {
+    await adminClient
+      .from('welcome_email_dispatches')
+      .update({ status: 'failed', updated_at: new Date().toISOString() })
+      .eq('user_id', user.id)
+    return jsonResponse(
+      { error: `Failed to send welcome email: ${err instanceof Error ? err.message : 'Network error'}` },
+      502,
+    )
+  }
 
   if (!sendResult.ok) {
-    // Release the claim row if Brevo failed so a future login/webhook can retry safely
-    await adminClient.from('welcome_email_dispatches').delete().eq('user_id', user.id)
+    // Mark failed so the next retry or cron reclaims it without getting stuck in 'sending'
+    await adminClient
+      .from('welcome_email_dispatches')
+      .update({ status: 'failed', updated_at: new Date().toISOString() })
+      .eq('user_id', user.id)
     return jsonResponse({ error: `Failed to send welcome email: ${sendResult.error}` }, 502)
   }
 
   await adminClient
     .from('welcome_email_dispatches')
-    .update({ status: 'sent' })
+    .update({ status: 'sent', updated_at: new Date().toISOString() })
     .eq('user_id', user.id)
 
   return jsonResponse({ ok: true, sentAt: new Date().toISOString() })

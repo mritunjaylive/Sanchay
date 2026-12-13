@@ -4,7 +4,7 @@
 -- ============================================================================
 
 begin;
-select plan(10);
+select plan(12);
 
 insert into auth.users (id, email, banned_until)
 values
@@ -128,6 +128,44 @@ select is(
   and not public.claim_welcome_email_dispatch('cccc1111-1111-1111-1111-111111111111'),
   true,
   '10. claim_welcome_email_dispatch claims atomically at most once'
+);
+
+-- 11. User replying to a resolved ticket automatically reopens it to open
+reset role;
+select set_config('request.jwt.claim.sub', 'cccc1111-1111-1111-1111-111111111111', true);
+set local role authenticated;
+
+insert into public.support_tickets (id, user_id, email, type, subject, message, status)
+values (
+  'e2222222-2222-2222-2222-222222222222',
+  'cccc1111-1111-1111-1111-111111111111',
+  'alice_sec@sanchay.local',
+  'help',
+  'Resolved Issue',
+  'Initial msg',
+  'open'
+);
+
+reset role;
+update public.support_tickets set status = 'resolved' where id = 'e2222222-2222-2222-2222-222222222222';
+
+select set_config('request.jwt.claim.sub', 'cccc1111-1111-1111-1111-111111111111', true);
+set local role authenticated;
+select public.add_ticket_comment_atomic('e2222222-2222-2222-2222-222222222222', 'Still broken', null);
+
+select is(
+  (select status from public.support_tickets where id = 'e2222222-2222-2222-2222-222222222222'),
+  'open',
+  '11. User reply on resolved ticket reopens ticket to open'
+);
+
+-- 12. get_admin_user_stats() & is_current_user_banned()
+reset role;
+select set_config('request.jwt.claim.sub', 'cccc2222-2222-2222-2222-222222222222', true);
+select is(
+  public.is_current_user_banned() and ((public.get_admin_user_stats()->>'banned')::int >= 1),
+  true,
+  '12. Banned user detected by is_current_user_banned() and counted by get_admin_user_stats()'
 );
 
 select * from finish();

@@ -133,6 +133,7 @@ export function HelpSupportSection() {
                 authorRole: 'user',
                 authorId: user.id,
                 authorEmail: user.email ?? '',
+                nextStatus: selectedTicket.status === 'resolved' ? 'open' : undefined,
             });
             setCommentBody('');
             await loadSelectedTicket(selectedTicket.id);
