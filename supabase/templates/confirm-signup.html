@@ -42,7 +42,7 @@
                 Verify your email address
               </h1>
               <p style="margin:0 0 16px 0;font-size:15px;line-height:1.6;color:#334155;">
-                Hello,
+                Hello{{ if .Data.full_name }} {{ .Data.full_name }}{{ end }},
               </p>
               <p style="margin:0 0 24px 0;font-size:15px;line-height:1.6;color:#334155;">
                 Thanks for creating an account with <strong>Sanchay</strong>. Please confirm your email address (<strong>{{ .Email }}</strong>) by clicking the button below to activate your account:

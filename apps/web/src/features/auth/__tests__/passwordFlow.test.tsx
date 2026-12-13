@@ -2,10 +2,25 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 
-const { mockSignInWithPassword, mockGetSession, mockUpdateUser, mockInvoke } = vi.hoisted(() => ({
+const {
+  mockSignInWithPassword,
+  mockSignUp,
+  mockSignOut,
+  mockResend,
+  mockGetSession,
+  mockGetUser,
+  mockUpdateUser,
+  mockOnAuthStateChange,
+  mockInvoke,
+} = vi.hoisted(() => ({
   mockSignInWithPassword: vi.fn(),
+  mockSignUp: vi.fn(),
+  mockSignOut: vi.fn(),
+  mockResend: vi.fn(),
   mockGetSession: vi.fn(),
+  mockGetUser: vi.fn(),
   mockUpdateUser: vi.fn(),
+  mockOnAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: vi.fn() } } })),
   mockInvoke: vi.fn(),
 }))
 
@@ -19,8 +34,13 @@ vi.mock('../../../lib/supabase', () => ({
   supabase: {
     auth: {
       signInWithPassword: mockSignInWithPassword,
+      signUp: mockSignUp,
+      signOut: mockSignOut,
+      resend: mockResend,
       getSession: mockGetSession,
+      getUser: mockGetUser,
       updateUser: mockUpdateUser,
+      onAuthStateChange: mockOnAuthStateChange,
     },
     functions: {
       invoke: mockInvoke,
@@ -28,11 +48,18 @@ vi.mock('../../../lib/supabase', () => ({
   },
 }))
 
+import 'fake-indexeddb/auto'
+import { db } from '../../../db/db'
 import { useAuthStore } from '../stores/authStore'
+import { useSyncStore } from '../../sync/stores/syncStore'
 import UpdatePasswordScreen from '../screens/UpdatePasswordScreen'
 import AuthCallbackScreen from '../screens/AuthCallbackScreen'
 import VerifyEmailScreen from '../screens/VerifyEmailScreen'
+import SignUpScreen from '../screens/SignUpScreen'
+import SignInScreen from '../screens/SignInScreen'
+import SettingsScreen from '../../settings/screens/SettingsScreen'
 import { ChangePasswordModal } from '../components/ChangePasswordModal'
+import { extractUserFullName } from '../lib/userDisplayName'
 import {
   maybeSendWelcomeEmail,
   __resetWelcomeEmailDispatchForTests,
@@ -57,6 +84,16 @@ describe('Password reset & in-app password change flows', () => {
     vi.clearAllMocks()
     __resetWelcomeEmailDispatchForTests()
     mockInvoke.mockResolvedValue({ data: { ok: true }, error: null })
+    mockSignOut.mockResolvedValue({ error: null })
+    mockResend.mockResolvedValue({ error: null })
+    mockGetUser.mockResolvedValue({
+      data: { user: { id: 'user-1', email: 'test@example.com' } },
+      error: null,
+    })
+    mockOnAuthStateChange.mockReturnValue({
+      data: { subscription: { unsubscribe: vi.fn() } },
+    })
+    localStorage.clear()
     Object.defineProperty(navigator, 'onLine', { value: true, configurable: true })
     useAuthStore.setState({
       session: {
@@ -303,6 +340,7 @@ describe('Password reset & in-app password change flows', () => {
       expect(confirmTpl).toContain('Sanchay')
       expect(confirmTpl).toContain('{{ .SiteURL }}/icons/icon-192.png')
       expect(confirmTpl).toContain('{{ .ConfirmationURL }}')
+      expect(confirmTpl).toContain('Hello{{ if .Data.full_name }} {{ .Data.full_name }}{{ end }},')
 
       const welcomeTpl = readFileSync(path.join(templatesDir, 'welcome.html'), 'utf8')
       expect(welcomeTpl).toContain('Sanchay')
@@ -344,7 +382,7 @@ describe('Password reset & in-app password change flows', () => {
       })
     })
 
-    it('VerifyEmailScreen dispatches welcome email when verification session succeeds and renders logo', async () => {
+    it('VerifyEmailScreen verifies callback token, dispatches welcome email, signs out, and redirects to Sign In', async () => {
       mockGetSession.mockResolvedValue({
         data: {
           session: {
@@ -353,7 +391,7 @@ describe('Password reset & in-app password change flows', () => {
               email: 'verified@example.com',
               email_confirmed_at: '2026-01-01T00:00:00Z',
               created_at: '2026-01-01T00:00:00Z',
-              user_metadata: {},
+              user_metadata: { full_name: 'Aarav' },
             },
           },
         },
@@ -364,18 +402,149 @@ describe('Password reset & in-app password change flows', () => {
 
       render(
         <MemoryRouter initialEntries={['/auth/verify-email']}>
-          <VerifyEmailScreen />
+          <LocationProbe />
+          <Routes>
+            <Route path="/auth/verify-email" element={<VerifyEmailScreen />} />
+            <Route path="/auth/sign-in" element={<SignInScreen />} />
+          </Routes>
         </MemoryRouter>,
       )
 
-      expect(await screen.findByText(/email verified/i)).toBeInTheDocument()
-      expect(screen.getByRole('img', { name: 'Sanchay Logo' })).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: /continue to sanchay/i })).toBeInTheDocument()
+      expect(await screen.findByText(/email verified! please sign in with your password\./i)).toBeInTheDocument()
+      expect(screen.getByTestId('location-probe').textContent).toBe('/auth/sign-in')
+      expect(mockInvoke).toHaveBeenCalledWith('send-welcome-email', {
+        body: { origin: window.location.origin },
+      })
+      expect(mockSignOut).toHaveBeenCalledTimes(1)
+    })
+
+    it('persists full_name/name metadata on signup without auto-login and requires verification before sign-in', async () => {
+      mockSignUp.mockResolvedValue({
+        data: {
+          user: { id: 'u-new-1' },
+          session: { access_token: 'unexpected-session', user: { id: 'u-new-1' } },
+        },
+        error: null,
+      })
+
+      render(
+        <MemoryRouter initialEntries={['/auth/sign-up']}>
+          <LocationProbe />
+          <Routes>
+            <Route path="/auth/sign-up" element={<SignUpScreen />} />
+            <Route path="/auth/verify-email" element={<VerifyEmailScreen />} />
+            <Route path="/auth/sign-in" element={<SignInScreen />} />
+          </Routes>
+        </MemoryRouter>,
+      )
+
+      fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: '  Aarav Sharma  ' } })
+      fireEvent.change(screen.getByLabelText(/email address/i), { target: { value: 'aarav@example.com' } })
+      fireEvent.change(screen.getByLabelText(/^password$/i), { target: { value: 'StrongPass123!' } })
+      fireEvent.change(screen.getByLabelText(/^confirm password$/i), { target: { value: 'StrongPass123!' } })
+      fireEvent.click(screen.getByRole('button', { name: /create account/i }))
+
       await waitFor(() => {
-        expect(mockInvoke).toHaveBeenCalledWith('send-welcome-email', {
-          body: { origin: window.location.origin },
+        expect(screen.getByTestId('location-probe').textContent).toBe('/auth/verify-email')
+      })
+
+      expect(mockSignUp).toHaveBeenCalledWith({
+        email: 'aarav@example.com',
+        password: 'StrongPass123!',
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
+          data: {
+            full_name: 'Aarav Sharma',
+            name: 'Aarav Sharma',
+            display_name: 'Aarav Sharma',
+          },
+        },
+      })
+      expect(mockSignOut).toHaveBeenCalledTimes(1)
+      expect(useAuthStore.getState().session).toBeNull()
+      expect(await screen.findByText(/check your email/i)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /resend verification email/i })).toBeInTheDocument()
+
+      expect(extractUserFullName({ user_metadata: { full_name: 'Aarav Sharma' } })).toBe('Aarav Sharma')
+      expect(extractUserFullName({ user_metadata: { name: 'Fallback Name' } })).toBe('Fallback Name')
+    })
+
+    it('AuthCallbackScreen handles ?type=signup verification by sending welcome email, signing out, and showing banner on Sign In', async () => {
+      mockGetSession.mockResolvedValue({
+        data: {
+          session: {
+            user: {
+              id: 'u-verify-cb',
+              email: 'aarav@example.com',
+              email_confirmed_at: new Date().toISOString(),
+              created_at: new Date().toISOString(),
+              user_metadata: { full_name: 'Aarav Sharma' },
+            },
+          },
+        },
+        error: null,
+      })
+
+      window.history.pushState(null, '', '/auth/callback?type=signup')
+
+      render(
+        <MemoryRouter initialEntries={['/auth/callback?type=signup']}>
+          <LocationProbe />
+          <Routes>
+            <Route path="/auth/callback" element={<AuthCallbackScreen />} />
+            <Route path="/auth/sign-in" element={<SignInScreen />} />
+          </Routes>
+        </MemoryRouter>,
+      )
+
+      expect(await screen.findByText(/email verified! please sign in with your password\./i)).toBeInTheDocument()
+      expect(screen.getByTestId('location-probe').textContent).toBe('/auth/sign-in')
+      expect(mockInvoke).toHaveBeenCalledWith('send-welcome-email', {
+        body: { origin: window.location.origin },
+      })
+      expect(mockSignOut).toHaveBeenCalledTimes(1)
+      expect(useAuthStore.getState().session).toBeNull()
+    })
+
+    it('blocks sign-in when email is unconfirmed and exposes Resend verification email action', async () => {
+      useAuthStore.setState({ session: null })
+      mockSignInWithPassword.mockResolvedValue({
+        data: {
+          user: { id: 'u-unverified', email: 'unverified@example.com', email_confirmed_at: null },
+          session: { user: { id: 'u-unverified', email: 'unverified@example.com', email_confirmed_at: null } },
+        },
+        error: null,
+      })
+
+      render(
+        <MemoryRouter initialEntries={['/auth/sign-in']}>
+          <SignInScreen />
+        </MemoryRouter>,
+      )
+
+      fireEvent.change(screen.getByLabelText(/email address/i), {
+        target: { value: 'unverified@example.com' },
+      })
+      fireEvent.change(screen.getByLabelText(/^password$/i), {
+        target: { value: 'StrongPass123!' },
+      })
+      fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }))
+
+      expect(await screen.findByText(/your account is not verified yet/i)).toBeInTheDocument()
+      expect(mockSignOut).toHaveBeenCalledTimes(1)
+      expect(useAuthStore.getState().session).toBeNull()
+
+      const resendBtn = screen.getByRole('button', { name: /resend verification email/i })
+      fireEvent.click(resendBtn)
+
+      await waitFor(() => {
+        expect(mockResend).toHaveBeenCalledWith({
+          type: 'signup',
+          email: 'unverified@example.com',
+          options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
         })
       })
+      expect(await screen.findByText(/verification email resent/i)).toBeInTheDocument()
     })
 
     it('sendBrevoEmail posts payload to Brevo v3 transactional endpoint', async () => {
@@ -411,6 +580,247 @@ describe('Password reset & in-app password change flows', () => {
           htmlContent: '<p>Hello</p>',
         })
       } finally {
+        fetchSpy.mockRestore()
+      }
+    })
+  })
+
+  describe('User Block, Delete, Session Validation & Self-Deletion Export', () => {
+    it('blocks signup when Supabase returns empty identities (existing or banned account)', async () => {
+      mockSignUp.mockResolvedValue({
+        data: { user: { id: 'u-existing', identities: [] }, session: null },
+        error: null,
+      })
+
+      render(
+        <MemoryRouter initialEntries={['/auth/sign-up']}>
+          <LocationProbe />
+          <Routes>
+            <Route path="/auth/sign-up" element={<SignUpScreen />} />
+            <Route path="/auth/verify-email" element={<div>Verify Screen</div>} />
+          </Routes>
+        </MemoryRouter>,
+      )
+
+      fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: 'Existing User' } })
+      fireEvent.change(screen.getByLabelText(/email address/i), { target: { value: 'blocked@example.com' } })
+      fireEvent.change(screen.getByLabelText(/^password$/i), { target: { value: 'StrongPass123!' } })
+      fireEvent.change(screen.getByLabelText(/^confirm password$/i), { target: { value: 'StrongPass123!' } })
+      fireEvent.click(screen.getByRole('button', { name: /create account/i }))
+
+      expect(await screen.findByText(/already exists or cannot be registered/i)).toBeInTheDocument()
+      expect(screen.getByTestId('location-probe').textContent).toBe('/auth/sign-up')
+    })
+
+    it('shows blocked-account message on SignInScreen when user_banned is returned', async () => {
+      mockSignInWithPassword.mockResolvedValue({
+        data: { user: null, session: null },
+        error: { message: 'User is banned', code: 'user_banned', status: 400 },
+      })
+
+      render(
+        <MemoryRouter initialEntries={['/auth/sign-in']}>
+          <SignInScreen />
+        </MemoryRouter>,
+      )
+
+      fireEvent.change(screen.getByLabelText(/email address/i), { target: { value: 'banned@example.com' } })
+      fireEvent.change(screen.getByLabelText(/^password$/i), { target: { value: 'StrongPass123!' } })
+      fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }))
+
+      expect(await screen.findByText(/account has been blocked/i)).toBeInTheDocument()
+    })
+
+    it('keeps local session on network/offline errors during getUser() validation, but wipes Dexie and logs out on 401/user_not_found/banned', async () => {
+      await db.accounts.put({
+        id: 'acc-wipe-1',
+        userId: 'user-1',
+        name: 'Wallet',
+        kind: 'cash',
+        currency: 'INR',
+        openingBalanceMinor: 5000,
+        openingDate: '2026-01-01',
+        icon: null,
+        color: null,
+        sortOrder: 0,
+        archivedAt: null,
+        excludeFromNetWorth: false,
+        creditLimitMinor: null,
+        statementDay: null,
+        dueDay: null,
+        note: null,
+        createdAt: '2026-01-01T00:00:00Z',
+        updatedAt: '2026-01-01T00:00:00Z',
+        deletedAt: null,
+        serverSeq: null,
+        version: 1,
+      })
+
+      // 1. Offline / fetch failure -> preserve session & local data
+      mockGetUser.mockResolvedValueOnce({
+        data: { user: null },
+        error: { name: 'AuthRetryableFetchError', status: 0, message: 'Failed to fetch' },
+      })
+      const netRes = await useAuthStore.getState().validateServerSession()
+      expect(netRes).toEqual({ valid: true, offline: true })
+      expect(useAuthStore.getState().session).not.toBeNull()
+      expect(await db.accounts.count()).toBe(1)
+
+      // 2. Deleted user (403 user_not_found) -> local signOut + full Dexie wipe + store reset
+      mockGetUser.mockResolvedValueOnce({
+        data: { user: null },
+        error: { status: 403, code: 'user_not_found', message: 'User from sub claim in JWT does not exist' },
+      })
+      const invalidRes = await useAuthStore.getState().validateServerSession()
+      expect(invalidRes).toEqual({ valid: false, reason: 'session_invalid' })
+      expect(mockSignOut).toHaveBeenCalledWith({ scope: 'local' })
+      expect(useAuthStore.getState().session).toBeNull()
+      expect(useAuthStore.getState().authTerminationReason).toBe('session_invalid')
+      expect(useSyncStore.getState().status).toBe('auth_required')
+      expect(await db.accounts.count()).toBe(0)
+    })
+
+    it('wipes previous user Dexie data when logging in as a different user', async () => {
+      localStorage.setItem('sanchay_last_user_id', 'old-user')
+      await db.accounts.put({
+        id: 'acc-old-user',
+        userId: 'old-user',
+        name: 'Old User Bank',
+        kind: 'bank',
+        currency: 'INR',
+        openingBalanceMinor: 9900,
+        openingDate: '2026-01-01',
+        icon: null,
+        color: null,
+        sortOrder: 0,
+        archivedAt: null,
+        excludeFromNetWorth: false,
+        creditLimitMinor: null,
+        statementDay: null,
+        dueDay: null,
+        note: null,
+        createdAt: '2026-01-01T00:00:00Z',
+        updatedAt: '2026-01-01T00:00:00Z',
+        deletedAt: null,
+        serverSeq: null,
+        version: 1,
+      })
+
+      mockSignInWithPassword.mockResolvedValueOnce({
+        data: {
+          user: {
+            id: 'new-user',
+            email: 'newuser@example.com',
+            email_confirmed_at: new Date().toISOString(),
+            user_metadata: { full_name: 'New User' },
+          },
+          session: {
+            access_token: 'tok-new',
+            user: {
+              id: 'new-user',
+              email: 'newuser@example.com',
+              email_confirmed_at: new Date().toISOString(),
+              user_metadata: { full_name: 'New User' },
+            },
+          },
+        },
+        error: null,
+      })
+
+      Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })
+      const loginRes = await useAuthStore.getState().signIn('newuser@example.com', 'StrongPass123!')
+      expect(loginRes).toEqual({ error: null })
+      expect(await db.accounts.count()).toBe(0)
+      expect(localStorage.getItem('sanchay_last_user_id')).toBe('new-user')
+    })
+
+    it('Delete Account modal warns, supports Download My Data export, wipes local DB on delete, and redirects to Sign In', async () => {
+      await db.accounts.put({
+        id: 'acc-del-1',
+        userId: 'user-1',
+        name: 'Primary Bank',
+        kind: 'bank',
+        currency: 'INR',
+        openingBalanceMinor: 25000,
+        openingDate: '2026-01-01',
+        icon: null,
+        color: null,
+        sortOrder: 0,
+        archivedAt: null,
+        excludeFromNetWorth: false,
+        creditLimitMinor: null,
+        statementDay: null,
+        dueDay: null,
+        note: null,
+        createdAt: '2026-01-01T00:00:00Z',
+        updatedAt: '2026-01-01T00:00:00Z',
+        deletedAt: null,
+        serverSeq: null,
+        version: 1,
+      })
+      useAuthStore.setState({
+        session: {
+          access_token: 'jwt-del-1',
+          user: {
+            id: 'user-1',
+            email: 'test@example.com',
+            app_metadata: { providers: ['email'] },
+            identities: [{ provider: 'email' }],
+            user_metadata: { full_name: 'Test User' },
+          },
+        } as never,
+      })
+
+      const origCreateObjectURL = URL.createObjectURL
+      const origRevokeObjectURL = URL.revokeObjectURL
+      URL.createObjectURL = vi.fn(() => 'blob:export-url')
+      URL.revokeObjectURL = vi.fn()
+      const anchorClickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValue(new Response(JSON.stringify({ success: true }), { status: 200 }))
+
+      try {
+        render(
+          <MemoryRouter initialEntries={['/settings']}>
+            <LocationProbe />
+            <Routes>
+              <Route path="/settings" element={<SettingsScreen />} />
+              <Route path="/auth/sign-in" element={<SignInScreen />} />
+            </Routes>
+          </MemoryRouter>,
+        )
+
+        fireEvent.click(screen.getByRole('button', { name: /security/i }))
+        const openDeleteBtn = await screen.findByRole('button', { name: /delete account/i })
+        fireEvent.click(openDeleteBtn)
+
+        expect(await screen.findByText(/erases all cloud and local financial data/i)).toBeInTheDocument()
+        const downloadBtn = screen.getByRole('button', { name: /download my data/i })
+        fireEvent.click(downloadBtn)
+
+        expect(await screen.findByText(/data export downloaded/i)).toBeInTheDocument()
+        expect(URL.createObjectURL).toHaveBeenCalledTimes(1)
+
+        fireEvent.change(screen.getByLabelText(/type delete/i), { target: { value: 'DELETE' } })
+        const deleteButtons = screen.getAllByRole('button', { name: /delete account/i })
+        const confirmDeleteBtn = deleteButtons[deleteButtons.length - 1]!
+        expect(confirmDeleteBtn).not.toBeDisabled()
+        fireEvent.click(confirmDeleteBtn)
+
+        await waitFor(() => {
+          expect(screen.getByTestId('location-probe').textContent).toBe('/auth/sign-in')
+        })
+        expect(fetchSpy).toHaveBeenCalledWith(
+          expect.stringContaining('/functions/v1/delete-account'),
+          expect.objectContaining({ method: 'POST' }),
+        )
+        expect(await db.accounts.count()).toBe(0)
+        expect(useAuthStore.getState().session).toBeNull()
+      } finally {
+        URL.createObjectURL = origCreateObjectURL
+        URL.revokeObjectURL = origRevokeObjectURL
+        anchorClickSpy.mockRestore()
         fetchSpy.mockRestore()
       }
     })

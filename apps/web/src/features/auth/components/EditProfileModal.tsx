@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Camera, Trash2, Mail, User, AlertCircle, Check } from 'lucide-react'
 import { Modal, Button, Input, Avatar } from '../../../ui'
 import { useAuthStore } from '../stores/authStore'
+import { extractUserFullName } from '../lib/userDisplayName'
 
 export interface EditProfileModalProps {
   isOpen: boolean
@@ -18,8 +19,8 @@ export function EditProfileModal({ isOpen, onClose }: EditProfileModalProps) {
   const updateUserProfile = useAuthStore((s) => s.updateUserProfile)
 
   const initialName =
-    profile?.displayName ||
-    (user?.user_metadata?.full_name as string | undefined) ||
+    profile?.displayName?.trim() ||
+    extractUserFullName(user) ||
     ''
 
   const initialAvatar =

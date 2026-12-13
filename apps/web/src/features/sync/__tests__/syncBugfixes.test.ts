@@ -370,4 +370,30 @@ describe('sync bug fixes', () => {
     expect(store.lastError).toMatch(/transactions/)
     engine.destroy()
   })
+
+  it('aborts sync before push/pull when server session validation fails', async () => {
+    await upsertWithOutbox(db.accounts, 'accounts', account({ id: 'acc-val', name: 'Val' }))
+    let pushCalled = false
+    let pullCalled = false
+    const engine = new SyncEngine({
+      networkClient: client({
+        validateUser: async () => ({ valid: false, reason: 'session_invalid' }),
+        push: async () => {
+          pushCalled = true
+          return { data: { accepted: [], rejected: [] }, error: null }
+        },
+        pull: async () => {
+          pullCalled = true
+          return { data: { rows: [], next_cursor: 0, has_more: false }, error: null }
+        },
+      }),
+    })
+    engine.setLeader(true)
+    await engine.sync()
+
+    expect(pushCalled).toBe(false)
+    expect(pullCalled).toBe(false)
+    expect(useSyncStore.getState().status).toBe('auth_required')
+    engine.destroy()
+  })
 })

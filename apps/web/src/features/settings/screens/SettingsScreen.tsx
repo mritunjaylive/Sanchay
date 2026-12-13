@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useAuthStore } from '../../auth/stores/authStore'
+import { extractUserFullName } from '../../auth/lib/userDisplayName'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useSyncStore } from '../../sync/stores/syncStore'
 import { syncEngine } from '../../sync/services/syncEngine'
@@ -55,6 +56,8 @@ import {
   Search,
   X,
   AlertTriangle,
+  Download,
+  CheckCircle2,
 } from 'lucide-react'
 
 type SettingsTab = 'basic' | 'advanced' | 'security' | 'data' | 'about'
@@ -127,8 +130,8 @@ export default function SettingsScreen() {
   const lastBackupAt = typeof lastBackupKv?.value === 'string' ? lastBackupKv.value : null
 
   const displayName =
-    profile?.displayName ||
-    (user?.user_metadata?.full_name as string | undefined) ||
+    profile?.displayName?.trim() ||
+    extractUserFullName(user) ||
     user?.email?.split('@')[0] ||
     'User'
 
@@ -268,6 +271,9 @@ export default function SettingsScreen() {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
   const [deleteConfirmText, setDeleteConfirmText] = useState('')
   const [deletePassword, setDeletePassword] = useState('')
+  const [hasDownloadedBeforeDelete, setHasDownloadedBeforeDelete] = useState(false)
+  const [skipDeleteExportConfirm, setSkipDeleteExportConfirm] = useState(false)
+  const [isDownloadingDeleteExport, setIsDownloadingDeleteExport] = useState(false)
   const [monthStartDay, setMonthStartDay] = useState(profile?.monthStartDay?.toString() ?? '1')
 
   // Base Currency Change Migration State
@@ -456,9 +462,53 @@ export default function SettingsScreen() {
     navigate('/auth/sign-in')
   }
 
+  const handleDownloadDataBeforeDelete = async () => {
+    setIsDownloadingDeleteExport(true)
+    try {
+      const data = await collectFullBackupPayload()
+      const exportPayload = {
+        ...data,
+        settings: {
+          theme,
+          accent,
+          customAccentColor,
+          fontScale,
+          locale,
+          baseCurrency,
+          hideBalances,
+          startScreen,
+          inputOrder,
+          showDescriptionInList,
+          autocompleteEnabled,
+          swipeActionsEnabled,
+          timeInputMode,
+          subcategoriesEnabled,
+          useMarketValueInNetWorth,
+          syncReceiptPhotos,
+          backupReminderDays,
+          dailyReminderEnabled,
+          dailyReminderTime,
+        },
+      }
+      const jsonStr = JSON.stringify(exportPayload, null, 2)
+      const blob = new Blob([jsonStr], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `sanchay-account-export-${todayLocal()}.json`
+      link.click()
+      URL.revokeObjectURL(url)
+      setHasDownloadedBeforeDelete(true)
+      toast.success(t('settings.backupDownloaded', 'Backup downloaded'))
+    } finally {
+      setIsDownloadingDeleteExport(false)
+    }
+  }
+
   const handleConfirmDeleteAccount = async (e: React.FormEvent) => {
     e.preventDefault()
     if (deleteConfirmText.trim().toUpperCase() !== 'DELETE') return
+    if (!hasDownloadedBeforeDelete && !skipDeleteExportConfirm) return
     setIsDeleting(true)
     try {
       const res = await deleteAccount({
@@ -471,7 +521,7 @@ export default function SettingsScreen() {
       }
       setDeletePassword('')
       setIsDeleteModalOpen(false)
-      navigate('/auth/sign-in')
+      navigate('/auth/sign-in', { replace: true })
     } catch {
       toast.error(t('settings.deleteAccountFailed', 'Failed to delete account. Please try again.'))
     } finally {
@@ -629,6 +679,8 @@ export default function SettingsScreen() {
             onDeleteAccount={() => {
               setDeleteConfirmText('')
               setDeletePassword('')
+              setHasDownloadedBeforeDelete(false)
+              setSkipDeleteExportConfirm(false)
               setIsDeleteModalOpen(true)
             }}
             query={searchQuery}
@@ -989,15 +1041,74 @@ export default function SettingsScreen() {
         isOpen={isDeleteModalOpen}
         onClose={() => setIsDeleteModalOpen(false)}
         title={t('settings.deleteAccount', 'Delete Account')}
-        size="sm"
+        size="md"
       >
         <form onSubmit={(e) => void handleConfirmDeleteAccount(e)} className="space-y-4">
-          <p className="text-xs text-danger leading-relaxed font-medium">
-            {t(
-              'settings.deleteAccountWarning',
-              'This permanently deletes your account, transactions, and cloud data. Type DELETE to confirm.',
+          <div
+            role="alert"
+            className="p-3 bg-danger/10 border border-danger/25 rounded-xl flex items-start gap-2.5 text-danger text-xs leading-relaxed font-medium"
+          >
+            <AlertTriangle size={16} className="shrink-0 mt-0.5" />
+            <span>
+              {t(
+                'settings.deleteAccountPermanentWarning',
+                'This permanently deletes your account and erases all cloud and local financial data (accounts, transactions, categories, budgets, loans, and profile). This cannot be undone.',
+              )}
+            </span>
+          </div>
+
+          <div className="p-3.5 rounded-xl border border-border bg-surface space-y-2.5">
+            <div className="text-xs text-text-muted leading-relaxed">
+              {t(
+                'settings.downloadMyDataDesc',
+                'Download a complete JSON export of your accounts, transactions, categories, budgets, loans, settings, and profile before deleting.',
+              )}
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              isLoading={isDownloadingDeleteExport}
+              onClick={() => void handleDownloadDataBeforeDelete()}
+              className="w-full sm:w-auto"
+            >
+              <Download size={14} className="mr-1.5" />
+              {t('settings.downloadMyData', 'Download My Data')}
+            </Button>
+            {hasDownloadedBeforeDelete && (
+              <div className="flex items-center gap-1.5 text-xs text-success font-medium">
+                <CheckCircle2 size={14} className="shrink-0" />
+                <span>
+                  {t(
+                    'settings.deleteDataDownloadedReady',
+                    'Data export downloaded. You can proceed with permanent deletion below.',
+                  )}
+                </span>
+              </div>
             )}
-          </p>
+          </div>
+
+          {!hasDownloadedBeforeDelete && (
+            <label
+              htmlFor="delete-skip-export"
+              className="flex items-start gap-2.5 text-xs text-text cursor-pointer select-none"
+            >
+              <input
+                id="delete-skip-export"
+                type="checkbox"
+                checked={skipDeleteExportConfirm}
+                onChange={(e) => setSkipDeleteExportConfirm(e.target.checked)}
+                className="mt-0.5 w-4 h-4 rounded border-border text-danger focus:ring-danger"
+              />
+              <span>
+                {t(
+                  'settings.skipDeleteDownloadConfirm',
+                  'Skip downloading my data and permanently erase all cloud and local data without a backup.',
+                )}
+              </span>
+            </label>
+          )}
+
           <Input
             label={t('settings.typeDeleteLabel', 'Type DELETE')}
             value={deleteConfirmText}
@@ -1027,7 +1138,10 @@ export default function SettingsScreen() {
               type="submit"
               variant="danger"
               isLoading={isDeleting}
-              disabled={deleteConfirmText.trim().toUpperCase() !== 'DELETE'}
+              disabled={
+                deleteConfirmText.trim().toUpperCase() !== 'DELETE' ||
+                (!hasDownloadedBeforeDelete && !skipDeleteExportConfirm)
+              }
             >
               {t('settings.deleteAccount', 'Delete Account')}
             </Button>

@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '../../auth/stores/authStore'
+import { extractUserFullName } from '../../auth/lib/userDisplayName'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { Button, Select, Card, Logo, BrandName } from '../../../ui'
 import { accountRepo } from '../../../db/repositories/accountRepo'
@@ -92,7 +93,9 @@ export default function OnboardingScreen() {
       setSettingsCurrency(baseCurrency)
       setSettingsLocale(nextLocale)
 
+      const fallbackName = extractUserFullName(user)
       const updatedProfile = await profileRepo.update(user.id, {
+        ...(fallbackName ? { displayName: fallbackName } : {}),
         baseCurrency,
         locale: nextLocale,
         onboardedAt: new Date().toISOString(),

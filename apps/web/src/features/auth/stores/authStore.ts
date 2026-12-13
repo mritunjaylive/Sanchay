@@ -24,11 +24,164 @@ import type { Session, AuthError } from '@supabase/supabase-js'
 import type { Profile } from '@sanchay/shared'
 import { profileRepo } from '../../../db/repositories/profileRepo'
 import { maybeSendWelcomeEmail } from '../lib/welcomeEmail'
+import { extractUserFullName } from '../lib/userDisplayName'
 
 // Module-level guard so React StrictMode double-invoke can't register two listeners
 let _listenerRegistered = false
 let _unsubscribe: (() => void) | null = null
 let _liveQueryUnsubscribe: (() => void) | null = null
+let _suppressAutoLogin = false
+let _validateInFlight: Promise<{ valid: boolean; offline?: boolean; reason?: string }> | null = null
+
+const LAST_USER_STORAGE_KEY = 'sanchay_last_user_id'
+
+function isSignupCallbackUrl(): boolean {
+  if (typeof window === 'undefined') return false
+  if (window.location.pathname !== '/auth/callback') return false
+  const search = new URLSearchParams(window.location.search)
+  const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+  return search.get('type') === 'signup' || hash.get('type') === 'signup'
+}
+
+function clearUserScopedLocalStorage(): void {
+  if (typeof localStorage === 'undefined') return
+  localStorage.removeItem('sanchay_offline_session')
+  localStorage.removeItem(LAST_USER_STORAGE_KEY)
+  const keysToRemove: string[] = []
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i)
+    if (!k) continue
+    if (
+      k.startsWith('sanchay_onboarded_') ||
+      k.startsWith('sanchay_user_avatar_') ||
+      k.startsWith('sanchay_user_bookmarks_')
+    ) {
+      keysToRemove.push(k)
+    }
+  }
+  for (const k of keysToRemove) {
+    localStorage.removeItem(k)
+  }
+}
+
+async function resetUserStores(): Promise<void> {
+  try {
+    const { useSyncStore } = await import('../../../features/sync/stores/syncStore')
+    useSyncStore.setState({
+      status: 'auth_required',
+      pendingCount: 0,
+      lastSyncAt: null,
+      lastError: null,
+      lastErrorDetail: null,
+    })
+  } catch {
+    // ignore
+  }
+  try {
+    const { useAppLockStore } = await import('./appLockStore')
+    useAppLockStore.setState({
+      isLocked: false,
+      hasPin: false,
+      pinLength: null,
+      failedAttempts: 0,
+      lockoutUntil: null,
+      lockoutMonoUntil: null,
+      hasBiometric: false,
+    })
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * Ensures local IndexedDB contains at most one user's data.
+ * If another user previously owned local Dexie rows, wipes old data before syncing the new user.
+ */
+async function ensureSingleLocalUser(newUserId: string): Promise<void> {
+  if (!newUserId) return
+  const lastUserId =
+    typeof localStorage !== 'undefined' ? localStorage.getItem(LAST_USER_STORAGE_KEY) : null
+
+  let mismatchedLocalUser = Boolean(lastUserId && lastUserId !== newUserId)
+  if (!mismatchedLocalUser) {
+    const [existingProfile, existingAccount, existingTx] = await Promise.all([
+      db.profiles.toCollection().first(),
+      db.accounts.toCollection().first(),
+      db.transactions.toCollection().first(),
+    ])
+    const existingOwner =
+      existingProfile?.userId || existingAccount?.userId || existingTx?.userId
+    if (existingOwner && existingOwner !== newUserId) {
+      mismatchedLocalUser = true
+    }
+  }
+
+  if (mismatchedLocalUser) {
+    clearUserScopedLocalStorage()
+    await db.wipeAll()
+    await resetUserStores()
+  }
+
+  if (typeof localStorage !== 'undefined') {
+    localStorage.setItem(LAST_USER_STORAGE_KEY, newUserId)
+  }
+}
+
+function isNetworkOrFetchError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false
+  const e = err as { name?: unknown; status?: unknown; message?: unknown }
+  if (e.name === 'AuthRetryableFetchError') return true
+  if (typeof e.status === 'number' && e.status === 0) return true
+  const msg = String(e.message ?? '').toLowerCase()
+  return (
+    msg.includes('fetch') ||
+    msg.includes('network') ||
+    msg.includes('timeout') ||
+    msg.includes('abort') ||
+    msg.includes('offline')
+  )
+}
+
+function isInvalidSessionAuthError(err: unknown): 'user_banned' | 'session_invalid' | null {
+  if (!err || typeof err !== 'object') return null
+  if (isNetworkOrFetchError(err)) return null
+  const e = err as { status?: unknown; code?: unknown; message?: unknown }
+  const code = String(e.code ?? '').toLowerCase()
+  const msg = String(e.message ?? '').toLowerCase()
+
+  if (
+    code === 'user_banned' ||
+    msg.includes('user is banned') ||
+    msg.includes('banned') ||
+    msg.includes('blocked')
+  ) {
+    return 'user_banned'
+  }
+
+  if (
+    e.status === 401 ||
+    e.status === 403 ||
+    code === 'user_not_found' ||
+    code === 'session_not_found' ||
+    code === 'bad_jwt' ||
+    msg.includes('user_not_found') ||
+    msg.includes('user from sub claim') ||
+    msg.includes('does not exist') ||
+    msg.includes('invalid jwt') ||
+    msg.includes('session_not_found') ||
+    msg.includes('refresh_token_not_found') ||
+    msg.includes('invalid token')
+  ) {
+    return 'session_invalid'
+  }
+  return null
+}
+
+function isUserCurrentlyBanned(user: { banned_until?: string | null } | null | undefined): boolean {
+  if (!user?.banned_until) return false
+  const untilMs = Date.parse(user.banned_until)
+  return Number.isFinite(untilMs) && untilMs > Date.now()
+}
 
 async function getSupabase() {
   const { supabase } = await import('../../../lib/supabase')
@@ -77,13 +230,23 @@ function urlHasAuthParams(): boolean {
 export type AuthErrorCode =
   | 'invalid_credentials'
   | 'email_not_confirmed'
+  | 'user_banned'
   | 'network'
   | 'rate_limited'
   | 'unknown'
 
 function classifyAuthError(err: AuthError | null): AuthErrorCode {
   if (!err) return 'unknown'
+  const code = ((err as unknown as { code?: string }).code ?? '').toLowerCase()
   const msg = err.message.toLowerCase()
+  if (
+    code === 'user_banned' ||
+    msg.includes('user is banned') ||
+    msg.includes('banned') ||
+    msg.includes('blocked')
+  ) {
+    return 'user_banned'
+  }
   if (msg.includes('invalid login credentials') || msg.includes('invalid credentials')) return 'invalid_credentials'
   if (msg.includes('email not confirmed') || msg.includes('confirm')) return 'email_not_confirmed'
   if (msg.includes('too many') || err.status === 429) return 'rate_limited'
@@ -123,9 +286,12 @@ interface AuthState {
   isSubmitting: boolean
   hydrationStatus: 'idle' | 'loading' | 'ready'
   error: string | null
+  authTerminationReason: 'user_banned' | 'session_invalid' | null
 
   // Actions
   initialize: () => Promise<void>
+  validateServerSession: () => Promise<{ valid: boolean; offline?: boolean; reason?: string }>
+  ensureLocalUser: (userId: string) => Promise<void>
   hydrateProfile: (userId: string) => Promise<void>
   signIn: (email: string, password: string) => Promise<AuthSignInResult>
   signInWithEmail: (email: string, password: string) => Promise<AuthSignInResult>
@@ -152,6 +318,112 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   isSubmitting: false,
   hydrationStatus: 'idle',
   error: null,
+  authTerminationReason: null,
+
+  ensureLocalUser: async (userId: string) => {
+    await ensureSingleLocalUser(userId)
+  },
+
+  validateServerSession: async () => {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return { valid: true, offline: true }
+    }
+    if (_validateInFlight) return _validateInFlight
+
+    _validateInFlight = (async () => {
+      try {
+        const currentSession = get().session
+        const hasOfflineDemo =
+          !import.meta.env.PROD &&
+          currentSession?.access_token === 'offline_token' &&
+          typeof localStorage !== 'undefined' &&
+          Boolean(localStorage.getItem('sanchay_offline_session'))
+        if (hasOfflineDemo) {
+          return { valid: true }
+        }
+
+        const supabase = await getSupabase()
+        if (typeof supabase.auth.getUser !== 'function') {
+          return { valid: true }
+        }
+
+        const { data, error } = await supabase.auth.getUser()
+
+        let invalidReason: 'user_banned' | 'session_invalid' | null = null
+        if (error) {
+          invalidReason = isInvalidSessionAuthError(error)
+          if (!invalidReason) {
+            // Network/fetch/transient error -> preserve offline session
+            return { valid: true, offline: true }
+          }
+        } else if (isUserCurrentlyBanned(data?.user as { banned_until?: string | null } | null)) {
+          invalidReason = 'user_banned'
+        } else if (currentSession && !data?.user) {
+          invalidReason = 'session_invalid'
+        }
+
+        if (invalidReason) {
+          if (_unsubscribe) {
+            _unsubscribe()
+            _unsubscribe = null
+          }
+          if (_liveQueryUnsubscribe) {
+            _liveQueryUnsubscribe()
+            _liveQueryUnsubscribe = null
+          }
+          _listenerRegistered = false
+
+          await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
+          clearUserScopedLocalStorage()
+          await db.wipeAll()
+          await resetUserStores()
+          set({
+            session: null,
+            profile: null,
+            isLoading: false,
+            isSubmitting: false,
+            hydrationStatus: 'ready',
+            authTerminationReason: invalidReason,
+            error: null,
+          })
+          return { valid: false, reason: invalidReason }
+        }
+
+        return { valid: true }
+      } catch (err: unknown) {
+        if (isNetworkOrFetchError(err)) {
+          return { valid: true, offline: true }
+        }
+        const invalidReason = isInvalidSessionAuthError(err)
+        if (invalidReason) {
+          try {
+            const supabase = await getSupabase()
+            await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
+          } catch {
+            // ignore
+          }
+          clearUserScopedLocalStorage()
+          await db.wipeAll()
+          await resetUserStores()
+          set({
+            session: null,
+            profile: null,
+            isLoading: false,
+            isSubmitting: false,
+            hydrationStatus: 'ready',
+            authTerminationReason: invalidReason,
+            error: null,
+          })
+          return { valid: false, reason: invalidReason }
+        }
+        return { valid: true, offline: true }
+      } finally {
+        _validateInFlight = null
+      }
+    })()
+
+    return _validateInFlight
+  },
 
   initialize: async () => {
     // Guard against double-invoke (React StrictMode)
@@ -204,6 +476,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           return
         }
 
+        if (_suppressAutoLogin || isSignupCallbackUrl()) {
+          return
+        }
+
         if (event === 'PASSWORD_RECOVERY') {
           set({ session, isLoading: false, hydrationStatus: 'ready' })
           return
@@ -247,10 +523,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       })
       _unsubscribe = () => subscription.unsubscribe()
 
+      if (isSignupCallbackUrl()) {
+        set({ session: null, profile: null, isLoading: false, hydrationStatus: 'ready' })
+        return
+      }
+
       // Now read the current session
       const { data: { session } } = await supabase.auth.getSession()
 
       if (session?.user) {
+        await ensureSingleLocalUser(session.user.id)
         set({ session })
         await scrubOversizedAvatarFromMetadata(supabase, session)
         await get().hydrateProfile(session.user.id)
@@ -268,6 +550,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           },
         })
         _liveQueryUnsubscribe = () => sub.unsubscribe()
+
+        // Validate against server when online (does not clear session if offline/network error)
+        if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+          void get().validateServerSession()
+        }
       } else {
         set({ session: null, profile: null, isLoading: false, hydrationStatus: 'ready' })
       }
@@ -279,18 +566,23 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   hydrateProfile: async (userId: string) => {
     set({ hydrationStatus: 'loading' })
+    const metaDisplayName = extractUserFullName(get().session?.user)
     try {
       // Step 1: check local DB first
       const local = await profileRepo.getByUserId(userId)
       if (local) {
+        const syncedLocal =
+          !local.displayName?.trim() && metaDisplayName
+            ? await profileRepo.update(userId, { displayName: metaDisplayName })
+            : local
         // Apply locale from profile
-        if (local.locale) {
-          const lang = local.locale.startsWith('hi') ? 'hi' : 'en'
+        if (syncedLocal.locale) {
+          const lang = syncedLocal.locale.startsWith('hi') ? 'hi' : 'en'
           const { default: i18n } = await import('../../../i18n/i18n')
           await i18n.changeLanguage(lang)
           document.documentElement.lang = lang
         }
-        set({ profile: local, isLoading: false, hydrationStatus: 'ready' })
+        set({ profile: syncedLocal, isLoading: false, hydrationStatus: 'ready' })
         localStorage.setItem(`sanchay_onboarded_${userId}`, '1')
         return
       }
@@ -330,14 +622,18 @@ export const useAuthStore = create<AuthState>((set, get) => ({
             }
             // Put WITHOUT outbox entry — this is a read from server
             await db.profiles.put(mapped)
-            if (mapped.locale) {
-              const lang = mapped.locale.startsWith('hi') ? 'hi' : 'en'
+            const finalProfile =
+              !mapped.displayName?.trim() && metaDisplayName
+                ? await profileRepo.update(userId, { displayName: metaDisplayName })
+                : mapped
+            if (finalProfile.locale) {
+              const lang = finalProfile.locale.startsWith('hi') ? 'hi' : 'en'
               const { default: i18n } = await import('../../../i18n/i18n')
               await i18n.changeLanguage(lang)
               document.documentElement.lang = lang
             }
-            set({ profile: mapped, isLoading: false, hydrationStatus: 'ready' })
-            if (mapped.onboardedAt) {
+            set({ profile: finalProfile, isLoading: false, hydrationStatus: 'ready' })
+            if (finalProfile.onboardedAt) {
               localStorage.setItem(`sanchay_onboarded_${userId}`, '1')
             }
             return
@@ -407,7 +703,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   signIn: async (email, password) => {
-    set({ error: null, isSubmitting: true })
+    set({ error: null, authTerminationReason: null, isSubmitting: true })
     try {
       const supabase = await getSupabase()
       const { data, error } = await supabase.auth.signInWithPassword({ email, password })
@@ -416,6 +712,23 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         const code = classifyAuthError(error)
         set({ error: error.message, isSubmitting: false })
         return { error: code }
+      }
+
+      if (isUserCurrentlyBanned(data.user as { banned_until?: string | null } | undefined)) {
+        await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
+        set({ session: null, profile: null, error: 'User is banned', isSubmitting: false })
+        return { error: 'user_banned' }
+      }
+
+      if (data.user && !data.user.email_confirmed_at) {
+        await supabase.auth.signOut().catch(() => {})
+        set({ session: null, profile: null, error: 'Email not confirmed', isSubmitting: false })
+        return { error: 'email_not_confirmed' }
+      }
+
+      // Wipe prior user's local IndexedDB data if switching accounts
+      if (data.session?.user?.id) {
+        await ensureSingleLocalUser(data.session.user.id)
       }
 
       // Synchronously set session and clear offline session
@@ -430,7 +743,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
 
       // Ensure auth state listener is active (initialize() skips importing Supabase when booted signed-out)
-      if (!_listenerRegistered) {
+      if (!_listenerRegistered && typeof supabase.auth.onAuthStateChange === 'function') {
         _listenerRegistered = true
         const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
           if (event === 'SIGNED_OUT') {
@@ -439,6 +752,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
               _liveQueryUnsubscribe()
               _liveQueryUnsubscribe = null
             }
+            return
+          }
+          if (_suppressAutoLogin || isSignupCallbackUrl()) {
             return
           }
           if (event === 'PASSWORD_RECOVERY') {
@@ -481,26 +797,53 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   signUp: async (email, password, displayName) => {
     set({ error: null, isSubmitting: true })
+    _suppressAutoLogin = true
     try {
       const supabase = await getSupabase()
-      const { error } = await supabase.auth.signUp({
+      const trimmedName = displayName?.trim() ?? ''
+      const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
-          emailRedirectTo: `${window.location.origin}/auth/verify-email`,
-          ...(displayName ? { data: { display_name: displayName } } : {}),
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
+          ...(trimmedName
+            ? {
+                data: {
+                  full_name: trimmedName,
+                  name: trimmedName,
+                  display_name: trimmedName,
+                },
+              }
+            : {}),
         },
       })
       if (error) {
         set({ error: error.message, isSubmitting: false })
         return { error: error.message }
       }
-      set({ isSubmitting: false })
+      // Supabase returns empty identities array when email already exists (including banned accounts)
+      if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        await supabase.auth.signOut().catch(() => {})
+        set({
+          session: null,
+          profile: null,
+          error: 'email_already_registered',
+          isSubmitting: false,
+        })
+        return { error: 'email_already_registered' }
+      }
+      // Never auto-login after signup; require email verification + password login
+      if (data?.session) {
+        await supabase.auth.signOut().catch(() => {})
+      }
+      set({ session: null, profile: null, isSubmitting: false })
       return { error: null }
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : 'Failed to sign up'
       set({ error: msg, isSubmitting: false })
       return { error: msg }
+    } finally {
+      _suppressAutoLogin = false
     }
   },
 
@@ -511,7 +854,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   resendConfirmation: async (email) => {
     try {
       const supabase = await getSupabase()
-      const { error } = await supabase.auth.resend({ type: 'signup', email })
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email,
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
+        },
+      })
       if (error) return { error: error.message }
       return { error: null }
     } catch (e: unknown) {
@@ -520,7 +869,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   clearError: () => {
-    set({ error: null })
+    set({ error: null, authTerminationReason: null })
   },
 
   signInWithGoogle: async () => {
@@ -617,7 +966,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     if (!session?.access_token) return { error: 'Not authenticated' }
 
     try {
-      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
+      const supabaseUrl =
+        (import.meta.env['VITE_SUPABASE_URL'] as string | undefined) || 'http://127.0.0.1:54321'
       const response = await fetch(`${supabaseUrl}/functions/v1/delete-account`, {
         method: 'POST',
         headers: {
@@ -637,9 +987,26 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
 
       await db.wipeAll()
+      clearUserScopedLocalStorage()
+      await resetUserStores()
       const supabase = await getSupabase()
-      await supabase.auth.signOut()
-      set({ session: null, profile: null, hydrationStatus: 'ready' })
+      await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
+      if (_unsubscribe) {
+        _unsubscribe()
+        _unsubscribe = null
+      }
+      if (_liveQueryUnsubscribe) {
+        _liveQueryUnsubscribe()
+        _liveQueryUnsubscribe = null
+      }
+      _listenerRegistered = false
+      set({
+        session: null,
+        profile: null,
+        hydrationStatus: 'ready',
+        authTerminationReason: null,
+        error: null,
+      })
       return { error: null }
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err)

@@ -113,11 +113,13 @@ Deno.serve(async (req) => {
 
   const siteUrl = sanitizeOrigin(body.origin) || defaultSiteUrl
   const displayName =
-    typeof metadata.display_name === 'string'
-      ? metadata.display_name
-      : typeof metadata.full_name === 'string'
-        ? metadata.full_name
-        : null
+    typeof metadata.full_name === 'string'
+      ? metadata.full_name
+      : typeof metadata.name === 'string'
+        ? metadata.name
+        : typeof metadata.display_name === 'string'
+          ? metadata.display_name
+          : null
 
   const html = buildWelcomeEmailHtml({
     appUrl: siteUrl,

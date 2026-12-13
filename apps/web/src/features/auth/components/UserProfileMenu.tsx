@@ -9,6 +9,7 @@ import {
   UserCheck,
 } from 'lucide-react'
 import { useAuthStore } from '../stores/authStore'
+import { extractUserFullName } from '../lib/userDisplayName'
 import { EditProfileModal } from './EditProfileModal'
 import { Avatar, Badge, confirmDialog } from '../../../ui'
 import { cn } from '../../../lib/cn'
@@ -50,7 +51,7 @@ export function UserProfileMenu() {
 
   const displayName =
     profile?.displayName?.trim() ||
-    (user?.user_metadata?.full_name as string | undefined)?.trim() ||
+    extractUserFullName(user) ||
     user?.email?.split('@')[0] ||
     t('profile.defaultName', 'My Profile')
 

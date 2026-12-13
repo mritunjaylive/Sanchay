@@ -136,11 +136,13 @@ Deno.serve(async (req) => {
     ''
   const meta = payload.user?.user_metadata ?? {}
   const displayName =
-    typeof meta.display_name === 'string'
-      ? meta.display_name
-      : typeof meta.full_name === 'string'
-        ? meta.full_name
-        : null
+    typeof meta.full_name === 'string'
+      ? meta.full_name
+      : typeof meta.name === 'string'
+        ? meta.name
+        : typeof meta.display_name === 'string'
+          ? meta.display_name
+          : null
 
   const actionType = emailData.email_action_type
   const isSignup = actionType === 'signup' || actionType === 'signup_confirmation'

@@ -36,6 +36,17 @@ export default function App() {
     void import('../features/sync/services/syncEngine').then(({ syncEngine }) => {
       syncEngine.init()
     })
+
+    const handleOnline = () => {
+      const state = useAuthStore.getState()
+      if (state.session) {
+        void state.validateServerSession()
+      }
+    }
+    window.addEventListener('online', handleOnline)
+    return () => {
+      window.removeEventListener('online', handleOnline)
+    }
   }, [initialize])
 
   // Memory & screenshot hygiene: unmount sensitive routes when locked, and blur while hidden

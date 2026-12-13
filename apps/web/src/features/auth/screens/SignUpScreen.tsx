@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '../stores/authStore'
 import { Button, Input, LanguageSwitcher, Logo } from '../../../ui'
-import { Mail, Lock, User, AlertCircle, CheckCircle } from 'lucide-react'
+import { Mail, Lock, User, AlertCircle } from 'lucide-react'
 import { PASSWORD_MIN_LENGTH, validatePassword } from '../lib/passwordPolicy'
 
 export default function SignUpScreen() {
@@ -16,12 +16,19 @@ export default function SignUpScreen() {
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
-  const [isSuccess, setIsSuccess] = useState(false)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     clearError()
     setFormError(null)
+
+    const trimmedName = displayName.trim()
+    const trimmedEmail = email.trim()
+
+    if (!trimmedName) {
+      setFormError(t('auth.nameRequired', 'Please enter your full name'))
+      return
+    }
 
     if (!validatePassword(password).isValid) {
       setFormError(
@@ -38,33 +45,13 @@ export default function SignUpScreen() {
       return
     }
 
-    try {
-      await signUpWithEmail(email, password, displayName)
-      setIsSuccess(true)
-    } catch {
-      // Handled in store
+    const res = await signUpWithEmail(trimmedEmail, password, trimmedName)
+    if (!res.error) {
+      navigate('/auth/verify-email', {
+        replace: true,
+        state: { email: trimmedEmail },
+      })
     }
-  }
-
-  if (isSuccess) {
-    return (
-      <div className="w-full max-w-md mx-auto p-6 bg-surface-elevated border border-border rounded-2xl shadow-xl text-center">
-        <div className="w-12 h-12 bg-success/10 text-success rounded-full flex items-center justify-center mx-auto mb-4">
-          <CheckCircle size={28} />
-        </div>
-        <h2 className="text-xl font-bold text-text">{t('auth.checkEmail', 'Check your email')}</h2>
-        <p className="text-sm text-text-muted mt-2">
-          {t('auth.verificationLinkSent', 'We have sent a verification link to')} <span className="font-semibold text-text">{email}</span>.
-        </p>
-        <Button
-          variant="primary"
-          className="w-full mt-6"
-          onClick={() => navigate('/auth/sign-in')}
-        >
-          {t('auth.backToSignIn', 'Back to Sign In')}
-        </Button>
-      </div>
-    )
   }
 
   return (
@@ -85,7 +72,15 @@ export default function SignUpScreen() {
       {(error || formError) && (
         <div className="mb-4 p-3 bg-danger/10 border border-danger/20 rounded-xl flex items-center gap-2.5 text-danger text-sm">
           <AlertCircle size={18} className="shrink-0" />
-          <span>{formError || error}</span>
+          <span>
+            {formError ||
+              (error === 'email_already_registered'
+                ? t(
+                    'auth.errors.emailAlreadyRegistered',
+                    'An account with this email already exists or cannot be registered. Try signing in instead.',
+                  )
+                : error)}
+          </span>
         </div>
       )}
 

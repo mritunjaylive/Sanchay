@@ -4,17 +4,31 @@ import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '../stores/authStore'
 import type { AuthErrorCode } from '../stores/authStore'
 import { Button, Input, LanguageSwitcher, Logo, BrandName } from '../../../ui'
-import { Mail, Lock, AlertCircle } from 'lucide-react'
+import { Mail, Lock, AlertCircle, CheckCircle } from 'lucide-react'
 
 export default function SignInScreen() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const location = useLocation()
-  const { signInWithEmail, signInWithGoogle, signInOffline, isSubmitting, resendConfirmation, error, clearError } =
-    useAuthStore()
+  const {
+    signInWithEmail,
+    signInWithGoogle,
+    signInOffline,
+    isSubmitting,
+    resendConfirmation,
+    error,
+    authTerminationReason,
+    clearError,
+  } = useAuthStore()
 
+  const locationState = location.state as {
+    from?: { pathname: string }
+    verifiedMessage?: boolean
+    email?: string
+  } | null
   // Redirect to intended destination after login
-  const from = (location.state as { from?: { pathname: string } } | null)?.from?.pathname ?? '/'
+  const from = locationState?.from?.pathname ?? '/'
+  const verifiedBanner = Boolean(locationState?.verifiedMessage)
 
   // Only show offline demo mode button in local dev when not using a deployed/cloud Supabase instance
   const isDeployedOrCloudSupabase =
@@ -25,11 +39,12 @@ export default function SignInScreen() {
 
   const showOfflineMode = !isDeployedOrCloudSupabase
 
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(locationState?.email ?? '')
   const [password, setPassword] = useState('')
   const [errorCode, setErrorCode] = useState<AuthErrorCode | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [resendCooldown, setResendCooldown] = useState(0)
+  const [resendSentNotice, setResendSentNotice] = useState(false)
 
   /** Map typed error code to a translated user-facing message */
   function getErrorMessage(code: AuthErrorCode | null): string | null {
@@ -38,7 +53,15 @@ export default function SignInScreen() {
       case 'invalid_credentials':
         return t('auth.errors.invalidCredentials', 'Incorrect email or password. Please try again.')
       case 'email_not_confirmed':
-        return t('auth.errors.emailNotConfirmed', 'Please confirm your email address before signing in.')
+        return t(
+          'auth.errors.emailNotConfirmed',
+          'Your account is not verified yet. Please check your inbox and verify your email before signing in.',
+        )
+      case 'user_banned':
+        return t(
+          'auth.errors.userBanned',
+          'Your account has been blocked. Please contact support.',
+        )
       case 'network':
         return t('auth.errors.network', 'You appear to be offline. Check your connection and try again.')
       case 'rate_limited':
@@ -87,8 +110,10 @@ export default function SignInScreen() {
 
   const handleResend = async () => {
     if (resendCooldown > 0 || !email) return
+    setResendSentNotice(false)
     const { error: resendError } = await resendConfirmation(email)
     if (!resendError) {
+      setResendSentNotice(true)
       setResendCooldown(30)
       const interval = setInterval(() => {
         setResendCooldown((prev) => {
@@ -102,7 +127,21 @@ export default function SignInScreen() {
     }
   }
 
-  const displayedError = formError ?? getErrorMessage(errorCode) ?? (error ? t('auth.errors.unknown', 'Something went wrong. Please try again.') : null)
+  const terminationError =
+    authTerminationReason === 'user_banned'
+      ? t('auth.errors.userBanned', 'Your account has been blocked. Please contact support.')
+      : authTerminationReason === 'session_invalid'
+        ? t(
+            'auth.errors.sessionInvalidated',
+            'Your session expired or your account is no longer active. Please sign in again.',
+          )
+        : null
+
+  const displayedError =
+    formError ??
+    getErrorMessage(errorCode) ??
+    terminationError ??
+    (error ? t('auth.errors.unknown', 'Something went wrong. Please try again.') : null)
 
   return (
     <div className="w-full max-w-md mx-auto p-2 sm:p-6 lg:p-0 space-y-6">
@@ -119,6 +158,21 @@ export default function SignInScreen() {
         </div>
       </div>
 
+      {verifiedBanner && !displayedError && (
+        <div
+          role="status"
+          className="mb-4 p-3 bg-success/10 border border-success/25 rounded-xl flex items-center gap-2.5 text-success text-sm font-medium"
+        >
+          <CheckCircle size={18} className="shrink-0" />
+          <span>
+            {t(
+              'auth.emailVerifiedSignInPrompt',
+              'Email verified! Please sign in with your password.',
+            )}
+          </span>
+        </div>
+      )}
+
       {displayedError && (
         <div
           id="signin-error-alert"
@@ -131,16 +185,23 @@ export default function SignInScreen() {
             <span>{displayedError}</span>
           </div>
           {errorCode === 'email_not_confirmed' && email && (
-            <button
-              type="button"
-              onClick={() => void handleResend()}
-              disabled={resendCooldown > 0}
-              className="text-xs underline self-start disabled:opacity-50"
-            >
-              {resendCooldown > 0
-                ? t('auth.resendCooldown', 'Resend in {{seconds}}s', { seconds: resendCooldown })
-                : t('auth.resendConfirmation', 'Resend confirmation email')}
-            </button>
+            <div className="flex flex-col gap-1 items-start">
+              <button
+                type="button"
+                onClick={() => void handleResend()}
+                disabled={resendCooldown > 0}
+                className="text-xs font-semibold underline self-start disabled:opacity-50"
+              >
+                {resendCooldown > 0
+                  ? t('auth.resendCooldown', 'Resend in {{seconds}}s', { seconds: resendCooldown })
+                  : t('auth.resendVerificationEmail', 'Resend verification email')}
+              </button>
+              {resendSentNotice && (
+                <span className="text-xs text-success font-medium">
+                  {t('auth.verificationEmailResent', 'Verification email resent. Please check your inbox.')}
+                </span>
+              )}
+            </div>
           )}
         </div>
       )}

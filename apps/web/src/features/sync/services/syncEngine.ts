@@ -149,6 +149,7 @@ export interface SyncPullResult {
 
 export interface SyncNetworkClient {
   getSession: () => Promise<{ data: { session: { user: { id: string } } | null } }>
+  validateUser?: () => Promise<{ valid: boolean; offline?: boolean; reason?: string }>
   push: (changes: Array<{ table: string; row: unknown }>) => Promise<{
     data?: SyncPushResult | null
     error?: Error | null
@@ -205,6 +206,10 @@ export class SyncEngine {
       getSession: async () => {
         const { supabase } = await import('../../../lib/supabase')
         return supabase.auth.getSession()
+      },
+      validateUser: async () => {
+        const { useAuthStore } = await import('../../auth/stores/authStore')
+        return useAuthStore.getState().validateServerSession()
       },
       push: async (changes) => {
         const { supabase } = await import('../../../lib/supabase')
@@ -505,6 +510,15 @@ export class SyncEngine {
       useSyncStore.getState().setStatus('auth_required')
       this.broadcastState({ status: 'auth_required' })
       return
+    }
+
+    if (this.networkClient.validateUser) {
+      const validation = await this.networkClient.validateUser()
+      if (!validation.valid) {
+        useSyncStore.getState().setStatus('auth_required')
+        this.broadcastState({ status: 'auth_required' })
+        return
+      }
     }
 
     this.isSyncing = true
