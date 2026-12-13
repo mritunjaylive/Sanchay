@@ -1,9 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { AdminRoute } from '../components/AdminRoute'
 import { AdminDashboardScreen } from '../screens/AdminDashboardScreen'
+import { UserProfileMenu } from '../../auth/components/UserProfileMenu'
 
 const { mockFetchAdminDashboard, mockFetchSupportTickets } = vi.hoisted(() => ({
   mockFetchAdminDashboard: vi.fn(),
@@ -187,5 +188,60 @@ describe('AdminRoute & AdminDashboardScreen', () => {
       expect(mockFetchAdminDashboard).toHaveBeenCalledTimes(1)
     })
     expect(await screen.findByText('admin@example.com')).toBeTruthy()
+  })
+
+  it('shows Admin Dashboard right below Settings in UserProfileMenu for admins only', () => {
+    useAuthStore.setState({
+      session: {
+        user: {
+          id: 'user-1',
+          email: 'user@example.com',
+          app_metadata: {},
+        },
+      } as never,
+      isLoading: false,
+      hydrationStatus: 'idle',
+    })
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/']}>
+        <UserProfileMenu />
+      </MemoryRouter>
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /profile/i }))
+    expect(screen.queryByRole('menuitem', { name: /admin dashboard/i })).toBeNull()
+    unmount()
+
+    useAuthStore.setState({
+      session: {
+        user: {
+          id: 'admin-1',
+          email: 'admin@example.com',
+          app_metadata: { role: 'admin' },
+        },
+      } as never,
+      isLoading: false,
+      hydrationStatus: 'idle',
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <Routes>
+          <Route path="/" element={<UserProfileMenu />} />
+          <Route path="/admin" element={<LocationProbe />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /profile/i }))
+    const items = screen.getAllByRole('menuitem').map((el) => el.textContent?.trim())
+    const settingsIdx = items.findIndex((txt) => txt?.includes('Settings'))
+    const adminIdx = items.findIndex((txt) => txt?.includes('Admin Dashboard'))
+    expect(settingsIdx).toBeGreaterThanOrEqual(0)
+    expect(adminIdx).toBe(settingsIdx + 1)
+
+    fireEvent.click(screen.getByRole('menuitem', { name: /admin dashboard/i }))
+    expect(screen.getByTestId('location-probe').textContent).toBe('/admin')
   })
 })

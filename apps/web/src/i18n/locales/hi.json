@@ -1154,5 +1154,8 @@
     "dirLent": "मैंने उधार दिया",
     "dirBorrowed": "मैंने उधार लिया",
     "dirSettled": "निपटान"
+  },
+  "admin": {
+    "dashboard": "एडमिन डैशबोर्ड"
   }
 }

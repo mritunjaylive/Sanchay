@@ -1,5 +1,23 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import {
+    AlertCircle,
+    ArrowLeft,
+    Ban,
+    CalendarDays,
+    CheckCircle2,
+    Clock,
+    KeyRound,
+    RefreshCw,
+    Search,
+    ShieldAlert,
+    ShieldCheck,
+    Trash2,
+    TrendingUp,
+    UserCheck,
+    Users,
+    X,
+} from 'lucide-react';
 import { useAuthStore } from '../../auth/stores/authStore';
 import { AdminTicketsPanel } from '../components/AdminTicketsPanel';
 import {
@@ -10,6 +28,18 @@ import {
     type AdminUser,
 } from '../lib/adminApi';
 
+type UserFilter = 'all' | 'verified' | 'unverified' | 'banned' | 'admin';
+type DashboardSection = 'all' | 'users' | 'tickets';
+
+function getInitials(name: string | null | undefined, email: string): string {
+    const source = (name || email || 'U').trim();
+    const parts = source.split(/\s+/);
+    if (parts.length >= 2) {
+        return `${parts[0]?.[0] ?? ''}${parts[1]?.[0] ?? ''}`.toUpperCase();
+    }
+    return source.slice(0, 2).toUpperCase();
+}
+
 export function AdminDashboardScreen() {
     const navigate = useNavigate();
     const currentUser = useAuthStore((s) => s.session?.user);
@@ -19,6 +49,9 @@ export function AdminDashboardScreen() {
     const [error, setError] = useState<string | null>(null);
     const [busyUserId, setBusyUserId] = useState<string | null>(null);
     const [feedback, setFeedback] = useState<string | null>(null);
+    const [userQuery, setUserQuery] = useState('');
+    const [userFilter, setUserFilter] = useState<UserFilter>('all');
+    const [activeSection, setActiveSection] = useState<DashboardSection>('all');
 
     async function loadData() {
         setLoading(true);
@@ -34,7 +67,7 @@ export function AdminDashboardScreen() {
     }
 
     useEffect(() => {
-        loadData();
+        void loadData();
     }, []);
 
     async function handleAction(action: AdminAction, target: AdminUser) {
@@ -62,169 +95,404 @@ export function AdminDashboardScreen() {
         }
     }
 
+    const stats = data?.stats;
+    const users = useMemo(() => data?.users ?? [], [data?.users]);
+
+    const filteredUsers = useMemo(() => {
+        const q = userQuery.trim().toLowerCase();
+        return users.filter((u) => {
+            if (userFilter === 'verified' && (!u.email_confirmed_at || u.is_banned)) return false;
+            if (userFilter === 'unverified' && (u.email_confirmed_at || u.is_banned)) return false;
+            if (userFilter === 'banned' && !u.is_banned) return false;
+            if (userFilter === 'admin' && u.role !== 'admin') return false;
+            if (!q) return true;
+            return (
+                u.email.toLowerCase().includes(q) ||
+                (u.full_name ?? '').toLowerCase().includes(q)
+            );
+        });
+    }, [users, userQuery, userFilter]);
+
     if (loading && !data) {
         return (
-            <div className="min-h-screen bg-zinc-950 p-6 text-base text-zinc-400">
-                Loading admin dashboard...
+            <div className="min-h-screen bg-surface text-text">
+                <div className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
+                    <div className="h-14 w-64 animate-pulse rounded-2xl bg-surface-elevated" />
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                        {Array.from({ length: 6 }).map((_, idx) => (
+                            <div
+                                key={idx}
+                                className="h-24 animate-pulse rounded-2xl border border-border bg-surface-elevated"
+                            />
+                        ))}
+                    </div>
+                    <div className="space-y-3">
+                        {Array.from({ length: 3 }).map((_, idx) => (
+                            <div
+                                key={idx}
+                                className="h-28 animate-pulse rounded-2xl border border-border bg-surface-elevated"
+                            />
+                        ))}
+                    </div>
+                </div>
             </div>
         );
     }
 
-    const stats = data?.stats;
-    const users = data?.users ?? [];
-
     const statCards = stats
         ? [
-            { label: 'Total Users', value: stats.totalUsers },
-            { label: 'Verified', value: stats.verifiedUsers },
-            { label: 'Unverified', value: stats.unverifiedUsers },
-            { label: 'Banned', value: stats.bannedUsers },
-            { label: 'New (7 Days)', value: stats.newLast7Days },
-            { label: 'New (30 Days)', value: stats.newLast30Days },
+            {
+                label: 'Total Users',
+                value: stats.totalUsers,
+                icon: Users,
+                tone: 'text-primary bg-primary/10 border-primary/20',
+            },
+            {
+                label: 'Verified',
+                value: stats.verifiedUsers,
+                icon: UserCheck,
+                tone: 'text-success bg-success/10 border-success/20',
+            },
+            {
+                label: 'Unverified',
+                value: stats.unverifiedUsers,
+                icon: Clock,
+                tone: 'text-warning bg-warning/10 border-warning/20',
+            },
+            {
+                label: 'Banned',
+                value: stats.bannedUsers,
+                icon: ShieldAlert,
+                tone: 'text-danger bg-danger/10 border-danger/20',
+            },
+            {
+                label: 'New (7 Days)',
+                value: stats.newLast7Days,
+                icon: TrendingUp,
+                tone: 'text-primary bg-primary/10 border-primary/20',
+            },
+            {
+                label: 'New (30 Days)',
+                value: stats.newLast30Days,
+                icon: CalendarDays,
+                tone: 'text-text bg-surface-overlay border-border',
+            },
         ]
         : [];
 
+    const filterOptions: { id: UserFilter; label: string }[] = [
+        { id: 'all', label: `All (${users.length})` },
+        { id: 'verified', label: 'Verified' },
+        { id: 'unverified', label: 'Unverified' },
+        { id: 'banned', label: 'Banned' },
+        { id: 'admin', label: 'Admins' },
+    ];
+
     return (
-        <div className="min-h-screen bg-zinc-950 text-zinc-100">
-            <div className="mx-auto max-w-4xl space-y-6 p-4 sm:p-6">
-                {/* Header */}
-                <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3">
+        <div className="min-h-screen bg-surface text-text">
+            {/* Sticky Top Bar */}
+            <header className="sticky top-0 z-20 border-b border-border bg-surface/90 backdrop-blur-md">
+                <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+                    <div className="flex min-w-0 items-center gap-3">
                         <button
+                            type="button"
                             onClick={() => navigate(-1)}
-                            className="rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2 text-sm font-medium text-zinc-200 hover:bg-zinc-800"
+                            aria-label="Back to Sanchay"
+                            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-surface-elevated text-text hover:bg-surface-overlay transition-colors"
                         >
-                            ← Back
+                            <ArrowLeft size={16} />
                         </button>
-                        <div>
-                            <h1 className="text-xl font-bold text-zinc-50 sm:text-2xl">Admin Dashboard</h1>
-                            <p className="text-xs text-zinc-400 sm:text-sm">
-                                User statistics &amp; account controls
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary">
+                            <ShieldCheck size={18} />
+                        </div>
+                        <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                                <h1 className="truncate text-base font-bold tracking-tight text-text sm:text-lg">
+                                    Admin Console
+                                </h1>
+                                <span className="hidden sm:inline-flex rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
+                                    Sanchay
+                                </span>
+                            </div>
+                            <p className="truncate text-xs text-text-muted">
+                                {currentUser?.email
+                                    ? `Signed in as ${currentUser.email}`
+                                    : 'User statistics, access controls & support'}
                             </p>
                         </div>
                     </div>
 
                     <button
-                        onClick={loadData}
+                        type="button"
+                        onClick={() => void loadData()}
                         disabled={loading}
-                        className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-500 disabled:opacity-50"
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:opacity-95 disabled:opacity-50 transition-opacity sm:text-sm"
                     >
-                        {loading ? 'Refreshing...' : 'Refresh'}
+                        <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+                        <span>{loading ? 'Refreshing...' : 'Refresh'}</span>
                     </button>
                 </div>
+            </header>
 
+            <main className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
                 {/* Banners */}
                 {feedback && (
-                    <div className="rounded-xl border border-teal-800 bg-teal-950/60 px-4 py-3 text-sm text-teal-200">
-                        {feedback}
+                    <div className="flex items-center justify-between gap-3 rounded-2xl border border-success/30 bg-success/10 px-4 py-3 text-sm text-success">
+                        <div className="flex items-center gap-2.5">
+                            <CheckCircle2 size={17} className="shrink-0" />
+                            <span>{feedback}</span>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setFeedback(null)}
+                            aria-label="Dismiss message"
+                            className="rounded-lg p-1 hover:bg-success/15"
+                        >
+                            <X size={14} />
+                        </button>
                     </div>
                 )}
                 {error && (
-                    <div className="rounded-xl border border-red-800 bg-red-950/60 px-4 py-3 text-sm text-red-200">
-                        {error}
+                    <div className="flex items-center justify-between gap-3 rounded-2xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
+                        <div className="flex items-center gap-2.5">
+                            <AlertCircle size={17} className="shrink-0" />
+                            <span>{error}</span>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setError(null)}
+                            aria-label="Dismiss error"
+                            className="rounded-lg p-1 hover:bg-danger/15"
+                        >
+                            <X size={14} />
+                        </button>
                     </div>
                 )}
 
-                {/* Stats Grid */}
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
-                    {statCards.map((card) => (
-                        <div
-                            key={card.label}
-                            className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 sm:p-5"
-                        >
-                            <div className="text-xs font-medium text-zinc-400 sm:text-sm">{card.label}</div>
-                            <div className="mt-2 text-2xl font-bold text-zinc-50 sm:text-3xl">{card.value}</div>
-                        </div>
-                    ))}
-                </div>
-
-                {/* Users List */}
-                <div className="space-y-3">
-                    <h2 className="text-base font-semibold text-zinc-200 sm:text-lg">
-                        Users ({users.length})
-                    </h2>
-
-                    {users.map((u) => {
-                        const isSelf = u.id === currentUser?.id;
-                        const isBusy = busyUserId === u.id;
-
+                {/* KPI Bento Grid */}
+                <section aria-label="Platform metrics" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                    {statCards.map((card) => {
+                        const Icon = card.icon;
                         return (
                             <div
-                                key={u.id}
-                                className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 sm:p-5 space-y-4"
+                                key={card.label}
+                                className="rounded-2xl border border-border bg-surface-elevated p-4 shadow-sm transition-colors hover:border-primary/30"
                             >
-                                <div className="flex flex-wrap items-start justify-between gap-2">
-                                    <div>
-                                        <div className="text-base font-semibold text-zinc-50">
-                                            {u.full_name || 'No name'}
-                                        </div>
-                                        <div className="text-sm text-zinc-400">{u.email}</div>
-                                        <div className="mt-1 text-xs text-zinc-500">
-                                            Joined: {new Date(u.created_at).toLocaleDateString()}
-                                            {u.last_sign_in_at &&
-                                                ` • Last login: ${new Date(u.last_sign_in_at).toLocaleDateString()}`}
-                                        </div>
-                                    </div>
-
-                                    <div className="flex flex-wrap gap-2">
-                                        {u.role === 'admin' && (
-                                            <span className="rounded-full bg-purple-500/15 px-3 py-1 text-xs font-semibold text-purple-300 border border-purple-500/30">
-                                                Admin
-                                            </span>
-                                        )}
-                                        {u.is_banned ? (
-                                            <span className="rounded-full bg-red-500/15 px-3 py-1 text-xs font-semibold text-red-300 border border-red-500/30">
-                                                Banned
-                                            </span>
-                                        ) : u.email_confirmed_at ? (
-                                            <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-300 border border-emerald-500/30">
-                                                Verified
-                                            </span>
-                                        ) : (
-                                            <span className="rounded-full bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-300 border border-amber-500/30">
-                                                Unverified
-                                            </span>
-                                        )}
-                                    </div>
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="text-xs font-medium text-text-muted">{card.label}</span>
+                                    <span className={`inline-flex h-7 w-7 items-center justify-center rounded-lg border ${card.tone}`}>
+                                        <Icon size={14} />
+                                    </span>
                                 </div>
-
-                                {/* Action Row */}
-                                <div className="flex flex-wrap gap-2 border-t border-zinc-800 pt-3">
-                                    <button
-                                        disabled={isBusy}
-                                        onClick={() => handleAction('reset_password', u)}
-                                        className="rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-700 disabled:opacity-40"
-                                    >
-                                        Send Reset
-                                    </button>
-
-                                    {!isSelf && (
-                                        <>
-                                            <button
-                                                disabled={isBusy}
-                                                onClick={() => handleAction(u.is_banned ? 'unban' : 'ban', u)}
-                                                className="rounded-lg border border-amber-700/50 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-300 hover:bg-amber-500/20 disabled:opacity-40"
-                                            >
-                                                {u.is_banned ? 'Unban' : 'Ban'}
-                                            </button>
-
-                                            <button
-                                                disabled={isBusy}
-                                                onClick={() => handleAction('delete', u)}
-                                                className="rounded-lg border border-red-700/50 bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-300 hover:bg-red-500/20 disabled:opacity-40"
-                                            >
-                                                Delete
-                                            </button>
-                                        </>
-                                    )}
+                                <div className="mt-2.5 text-2xl font-extrabold tabular-nums tracking-tight text-text">
+                                    {card.value}
                                 </div>
                             </div>
                         );
                     })}
+                </section>
+
+                {/* View Switcher */}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+                    <div className="inline-flex rounded-xl border border-border bg-surface-elevated p-1">
+                        {([
+                            { id: 'all', label: 'All Overview' },
+                            { id: 'users', label: `Users (${users.length})` },
+                            { id: 'tickets', label: 'Support & Appeals' },
+                        ] as const).map((tab) => (
+                            <button
+                                key={tab.id}
+                                type="button"
+                                onClick={() => setActiveSection(tab.id)}
+                                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${activeSection === tab.id
+                                        ? 'bg-primary text-white shadow-sm'
+                                        : 'text-text-muted hover:text-text'
+                                    }`}
+                            >
+                                {tab.label}
+                            </button>
+                        ))}
+                    </div>
                 </div>
 
-                <AdminTicketsPanel />
-            </div>
+                {/* Users Directory Section */}
+                {(activeSection === 'all' || activeSection === 'users') && (
+                    <section className="space-y-4">
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                            <div>
+                                <h2 className="text-base font-bold text-text sm:text-lg">
+                                    User Accounts ({filteredUsers.length}
+                                    {filteredUsers.length !== users.length ? ` of ${users.length}` : ''})
+                                </h2>
+                                <p className="text-xs text-text-muted">
+                                    Search accounts, inspect verification status, or run moderation actions
+                                </p>
+                            </div>
+
+                            <div className="relative w-full sm:w-72">
+                                <Search
+                                    size={15}
+                                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-muted"
+                                />
+                                <input
+                                    type="search"
+                                    value={userQuery}
+                                    onChange={(e) => setUserQuery(e.target.value)}
+                                    placeholder="Search name or email..."
+                                    aria-label="Search users"
+                                    className="h-9 w-full rounded-xl border border-border bg-surface-elevated pl-9 pr-8 text-xs text-text placeholder:text-text-muted focus:border-primary focus:outline-none sm:text-sm"
+                                />
+                                {userQuery && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setUserQuery('')}
+                                        aria-label="Clear user search"
+                                        className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-text-muted hover:text-text"
+                                    >
+                                        <X size={13} />
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* Filter Chips */}
+                        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                            {filterOptions.map((opt) => (
+                                <button
+                                    key={opt.id}
+                                    type="button"
+                                    onClick={() => setUserFilter(opt.id)}
+                                    className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${userFilter === opt.id
+                                            ? 'border-primary bg-primary/15 text-primary'
+                                            : 'border-border bg-surface-elevated text-text-muted hover:text-text'
+                                        }`}
+                                >
+                                    {opt.label}
+                                </button>
+                            ))}
+                        </div>
+
+                        {filteredUsers.length === 0 ? (
+                            <div className="rounded-2xl border border-border bg-surface-elevated p-8 text-center text-sm text-text-muted">
+                                No matching user accounts found.
+                            </div>
+                        ) : (
+                            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                                {filteredUsers.map((u) => {
+                                    const isSelf = u.id === currentUser?.id;
+                                    const isBusy = busyUserId === u.id;
+
+                                    return (
+                                        <div
+                                            key={u.id}
+                                            className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-surface-elevated p-4 shadow-sm transition-colors hover:border-border sm:p-5"
+                                        >
+                                            <div className="flex items-start justify-between gap-3">
+                                                <div className="flex min-w-0 items-start gap-3">
+                                                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-xs font-bold text-text">
+                                                        {getInitials(u.full_name, u.email)}
+                                                    </div>
+                                                    <div className="min-w-0">
+                                                        <div className="flex flex-wrap items-center gap-1.5">
+                                                            <span className="truncate text-sm font-bold text-text sm:text-base">
+                                                                {u.full_name || 'No name'}
+                                                            </span>
+                                                            {isSelf && (
+                                                                <span className="rounded-md bg-surface-overlay px-1.5 py-0.5 text-[10px] font-semibold text-text-muted">
+                                                                    You
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                        <div className="truncate text-xs text-text-muted sm:text-sm">
+                                                            {u.email}
+                                                        </div>
+                                                        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-text-muted">
+                                                            <span>
+                                                                Joined {new Date(u.created_at).toLocaleDateString()}
+                                                            </span>
+                                                            {u.last_sign_in_at && (
+                                                                <span>
+                                                                    • Last login {new Date(u.last_sign_in_at).toLocaleDateString()}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
+                                                    {u.role === 'admin' && (
+                                                        <span className="rounded-full border border-primary/30 bg-primary/15 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+                                                            Admin
+                                                        </span>
+                                                    )}
+                                                    {u.is_banned ? (
+                                                        <span className="rounded-full border border-danger/30 bg-danger/15 px-2.5 py-0.5 text-[11px] font-semibold text-danger">
+                                                            Banned
+                                                        </span>
+                                                    ) : u.email_confirmed_at ? (
+                                                        <span className="rounded-full border border-success/30 bg-success/15 px-2.5 py-0.5 text-[11px] font-semibold text-success">
+                                                            Verified
+                                                        </span>
+                                                    ) : (
+                                                        <span className="rounded-full border border-warning/30 bg-warning/15 px-2.5 py-0.5 text-[11px] font-semibold text-warning">
+                                                            Unverified
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            </div>
+
+                                            {/* Action Row */}
+                                            <div className="flex flex-wrap items-center gap-2 border-t border-border/70 pt-3">
+                                                <button
+                                                    type="button"
+                                                    disabled={isBusy}
+                                                    onClick={() => void handleAction('reset_password', u)}
+                                                    className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-text hover:bg-surface-overlay disabled:opacity-40 transition-colors"
+                                                >
+                                                    <KeyRound size={12} />
+                                                    <span>Send Reset</span>
+                                                </button>
+
+                                                {!isSelf && (
+                                                    <>
+                                                        <button
+                                                            type="button"
+                                                            disabled={isBusy}
+                                                            onClick={() =>
+                                                                void handleAction(u.is_banned ? 'unban' : 'ban', u)
+                                                            }
+                                                            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium disabled:opacity-40 transition-colors ${u.is_banned
+                                                                    ? 'border-success/30 bg-success/10 text-success hover:bg-success/20'
+                                                                    : 'border-warning/30 bg-warning/10 text-warning hover:bg-warning/20'
+                                                                }`}
+                                                        >
+                                                            <Ban size={12} />
+                                                            <span>{u.is_banned ? 'Unban' : 'Ban'}</span>
+                                                        </button>
+
+                                                        <button
+                                                            type="button"
+                                                            disabled={isBusy}
+                                                            onClick={() => void handleAction('delete', u)}
+                                                            className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-danger/30 bg-danger/10 px-2.5 py-1.5 text-xs font-medium text-danger hover:bg-danger/20 disabled:opacity-40 transition-colors"
+                                                        >
+                                                            <Trash2 size={12} />
+                                                            <span>Delete</span>
+                                                        </button>
+                                                    </>
+                                                )}
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </section>
+                )}
+
+                {/* Support & Ban Appeals */}
+                {(activeSection === 'all' || activeSection === 'tickets') && <AdminTicketsPanel />}
+            </main>
         </div>
     );
 }

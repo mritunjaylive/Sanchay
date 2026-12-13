@@ -1154,5 +1154,8 @@
     "dirLent": "I Lent",
     "dirBorrowed": "I Borrowed",
     "dirSettled": "Settlement"
+  },
+  "admin": {
+    "dashboard": "Admin Dashboard"
   }
 }

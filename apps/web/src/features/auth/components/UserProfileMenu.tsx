@@ -7,6 +7,7 @@ import {
   HelpCircle,
   LogOut,
   UserCheck,
+  ShieldCheck,
 } from 'lucide-react'
 import { useAuthStore } from '../stores/authStore'
 import { extractUserFullName } from '../lib/userDisplayName'
@@ -22,6 +23,7 @@ export function UserProfileMenu() {
   const menuRef = useRef<HTMLDivElement>(null)
 
   const user = useAuthStore((s) => s.session?.user)
+  const isAdmin = user?.app_metadata?.['role'] === 'admin'
   const profile = useAuthStore((s) => s.profile)
   const signOut = useAuthStore((s) => s.signOut)
 
@@ -175,6 +177,18 @@ export function UserProfileMenu() {
               <Settings size={15} className="text-text-muted shrink-0" />
               <span className="font-medium">{t('nav.settings', 'Settings')}</span>
             </button>
+
+            {isAdmin && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => handleNavigate('/admin')}
+                className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left text-xs text-primary hover:bg-primary/10 transition-colors"
+              >
+                <ShieldCheck size={15} className="text-primary shrink-0" />
+                <span className="font-semibold">{t('admin.dashboard', 'Admin Dashboard')}</span>
+              </button>
+            )}
 
             <button
               type="button"
