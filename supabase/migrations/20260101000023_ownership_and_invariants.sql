@@ -3,12 +3,22 @@
 -- Migration 23 (S-10 / S-11 / SEC-01)
 -- ============================================================================
 
--- 1. Self-transfer invariant (S-11): prevent transfers from an account to itself
+-- 1. Self-transfer invariant (S-11): clean any legacy self-transfers first, then validate safely
+update public.transactions
+set
+  type = 'expense',
+  to_account_id = null,
+  to_amount_minor = null,
+  updated_at = greatest(updated_at, now())
+where type = 'transfer'
+  and (to_account_id is null or to_amount_minor is null or to_account_id = account_id);
+
 alter table public.transactions drop constraint if exists transfer_shape;
 alter table public.transactions add constraint transfer_shape check (
   (type = 'transfer') = (to_account_id is not null and to_amount_minor is not null)
   and (type <> 'transfer' or to_account_id <> account_id)
-);
+) not valid;
+alter table public.transactions validate constraint transfer_shape;
 
 -- 2. Same-user relational ownership triggers across remaining synced tables (S-10 / SEC-01)
 

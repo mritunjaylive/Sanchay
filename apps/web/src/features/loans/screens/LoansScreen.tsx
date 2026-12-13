@@ -42,6 +42,14 @@ import type { Account } from '@sanchay/shared'
 import { PlanHeader } from '../../plan/components/PlanHeader'
 import { cn } from '../../../lib/cn'
 
+function parseInterestRatePercent(raw: string): number | null {
+  const trimmed = raw.trim()
+  if (!/^\d+(?:\.\d{1,4})?$/.test(trimmed)) return null
+  const num = Number(trimmed)
+  if (!Number.isFinite(num) || num < 0 || num > 1000) return null
+  return num
+}
+
 export default function LoansScreen() {
   const { t } = useTranslation()
   const user = useAuthStore((s) => s.session?.user)
@@ -59,6 +67,7 @@ export default function LoansScreen() {
   const [direction, setDirection] = useState<'borrowed' | 'lent'>('borrowed')
   const [principalStr, setPrincipalStr] = useState('')
   const [rateStr, setRateStr] = useState('8.5')
+  const [rateError, setRateError] = useState<string | null>(null)
   const [tenureMonths, setTenureMonths] = useState('36')
   const [issueDate, setIssueDate] = useState(() => todayLocal())
   const [firstEmiDate, setFirstEmiDate] = useState(() => {
@@ -198,6 +207,7 @@ export default function LoansScreen() {
     setDirection('borrowed')
     setPrincipalStr('')
     setRateStr('8.5')
+    setRateError(null)
     setTenureMonths('36')
     setIssueDate(today)
     setFirstEmiDate(defaultFirst)
@@ -214,6 +224,7 @@ export default function LoansScreen() {
     setDirection(selectedTerms.direction)
     setPrincipalStr(minorToDecimalString(selectedTerms.principalMinor, selectedAccount.currency))
     setRateStr(String(selectedTerms.annualRateBps / 100))
+    setRateError(null)
     setTenureMonths(String(selectedTerms.tenureMonths))
     setIssueDate(selectedAccount.openingDate)
     setFirstEmiDate(selectedTerms.firstEmiDate ?? firstRowDue)
@@ -231,7 +242,12 @@ export default function LoansScreen() {
     if (!user || !loanName.trim() || !principalStr.trim()) return
 
     const principalMinor = parseAmountToMinor(principalStr, selectedAccount?.currency ?? baseCurrency)
-    const ratePercent = parseFloat(rateStr) || 0
+    const ratePercent = parseInterestRatePercent(rateStr)
+    if (ratePercent === null) {
+      setRateError(t('loans.invalidRate', 'Enter a valid non-negative annual rate (e.g. 8.5)'))
+      return
+    }
+    setRateError(null)
     const rateBps = percentToBps(ratePercent)
     const tenure = Math.max(1, parseInt(tenureMonths, 10) || 12)
     const parsedDayFromFirst = firstEmiDate ? parseInt(firstEmiDate.split('-')[2] ?? '', 10) : NaN
@@ -738,10 +754,15 @@ export default function LoansScreen() {
           <div className="grid grid-cols-3 gap-3">
             <Input
               type="number"
+              min="0"
               step="0.01"
               label={t('loans.interestRate', 'Interest % p.a.')}
               value={rateStr}
-              onChange={(e) => setRateStr(e.target.value)}
+              onChange={(e) => {
+                setRateStr(e.target.value)
+                if (rateError) setRateError(null)
+              }}
+              {...(rateError ? { error: rateError } : {})}
               required
             />
 

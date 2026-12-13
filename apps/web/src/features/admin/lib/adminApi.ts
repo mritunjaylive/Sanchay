@@ -167,45 +167,19 @@ export interface AddTicketCommentParams {
 export async function addTicketComment({
     ticketId,
     body,
-    authorRole,
-    authorId,
-    authorEmail,
     nextStatus,
 }: AddTicketCommentParams): Promise<void> {
     const trimmed = body.trim();
     if (!trimmed) return;
 
-    const { error: commentError } = await supabase.from('support_ticket_comments').insert({
-        ticket_id: ticketId,
-        author_id: authorId ?? null,
-        author_role: authorRole,
-        author_email: authorEmail ?? '',
-        body: trimmed,
+    const { error: rpcError } = await supabase.rpc('add_ticket_comment_atomic', {
+        p_ticket_id: ticketId,
+        p_body: trimmed,
+        p_next_status: nextStatus ?? null,
     });
 
-    if (commentError) {
-        throw new Error(commentError.message || 'Failed to post comment');
-    }
-
-    if (authorRole === 'admin' || nextStatus) {
-        const patch: Record<string, unknown> = {
-            updated_at: new Date().toISOString(),
-        };
-        if (authorRole === 'admin') {
-            patch.admin_reply = trimmed;
-        }
-        if (nextStatus) {
-            patch.status = nextStatus;
-        }
-
-        const { error: updateError } = await supabase
-            .from('support_tickets')
-            .update(patch)
-            .eq('id', ticketId);
-
-        if (updateError) {
-            throw new Error(updateError.message || 'Failed to update ticket');
-        }
+    if (rpcError) {
+        throw new Error(rpcError.message || 'Failed to post comment');
     }
 }
 

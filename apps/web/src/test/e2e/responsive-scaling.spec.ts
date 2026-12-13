@@ -132,7 +132,8 @@ test.describe('Responsive Scaling, Zero Overflow & Hide-on-Scroll', () => {
       })
     }, TEST_USER_ID)
 
-    const today = new Date().toISOString().slice(0, 10)
+    const nowDate = new Date()
+    const today = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, '0')}-${String(nowDate.getDate()).padStart(2, '0')}`
     await seedTransactions(
       page,
       Array.from({ length: 24 }, (_, idx) => ({

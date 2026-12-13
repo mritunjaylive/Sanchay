@@ -1,4 +1,4 @@
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient, type User } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 
 const corsHeaders = {
     'Access-Control-Allow-Origin': '*',
@@ -13,6 +13,79 @@ function jsonResponse(body: unknown, status = 200) {
     });
 }
 
+async function listAllUsers(
+    adminClient: ReturnType<typeof createClient>,
+): Promise<User[]> {
+    const allUsers: User[] = [];
+    const perPage = 1000;
+
+    for (let page = 1; page <= 100; page++) {
+        const { data, error } = await adminClient.auth.admin.listUsers({
+            page,
+            perPage,
+        });
+        if (error) {
+            throw new Error(error.message);
+        }
+        const batch = data?.users ?? [];
+        allUsers.push(...batch);
+        if (batch.length < perPage) {
+            break;
+        }
+    }
+
+    return allUsers;
+}
+
+async function deleteUserReceipts(
+    adminClient: ReturnType<typeof createClient>,
+    userId: string,
+): Promise<void> {
+    const pageSize = 100;
+    for (let guard = 0; guard < 1000; guard++) {
+        const { data: files, error: listError } = await adminClient.storage
+            .from('receipts')
+            .list(userId, { limit: pageSize });
+        if (listError) {
+            throw new Error(`Receipt cleanup failed: ${listError.message}`);
+        }
+        if (!files || files.length === 0) break;
+
+        const filePaths = files.map((f) => `${userId}/${f.name}`);
+        const { error: removeError } = await adminClient.storage
+            .from('receipts')
+            .remove(filePaths);
+        if (removeError) {
+            throw new Error(`Receipt cleanup failed: ${removeError.message}`);
+        }
+        if (files.length < pageSize) break;
+    }
+}
+
+async function recordAuditLog(
+    adminClient: ReturnType<typeof createClient>,
+    entry: {
+        actorId: string;
+        actorEmail: string;
+        action: string;
+        targetUserId: string;
+        targetEmail: string;
+        details?: Record<string, unknown>;
+    },
+): Promise<void> {
+    const { error } = await adminClient.from('admin_audit_logs').insert({
+        actor_id: entry.actorId,
+        actor_email: entry.actorEmail,
+        action: entry.action,
+        target_user_id: entry.targetUserId,
+        target_email: entry.targetEmail,
+        details: entry.details ?? {},
+    });
+    if (error) {
+        console.error('Failed to write admin audit log:', error.message);
+    }
+}
+
 Deno.serve(async (req) => {
     if (req.method === 'OPTIONS') {
         return new Response('ok', { headers: corsHeaders });
@@ -24,16 +97,23 @@ Deno.serve(async (req) => {
             return jsonResponse({ error: 'Missing Authorization header' }, 401);
         }
 
-        const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-        const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
-        const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+        const supabaseUrl = Deno.env.get('SUPABASE_URL');
+        const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY');
+        const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+        if (!supabaseUrl || !supabaseAnonKey || !supabaseServiceKey) {
+            return jsonResponse({ error: 'Server configuration error' }, 500);
+        }
+
         const appUrl = Deno.env.get('APP_URL') || 'https://sanchay.mritunjaylive.in';
 
         const userClient = createClient(supabaseUrl, supabaseAnonKey, {
             global: { headers: { Authorization: authHeader } },
         });
 
-        const { data: { user }, error: userError } = await userClient.auth.getUser();
+        const {
+            data: { user },
+            error: userError,
+        } = await userClient.auth.getUser();
         if (userError || !user) {
             return jsonResponse({ error: 'Invalid or expired session' }, 401);
         }
@@ -48,22 +128,74 @@ Deno.serve(async (req) => {
 
         // POST: Perform admin action on a target user
         if (req.method === 'POST') {
-            const { action, targetUserId, email } = await req.json();
+            const body = (await req.json().catch(() => ({}))) as {
+                action?: string;
+                targetUserId?: string;
+            };
+            const action = body.action;
+            const targetUserId = body.targetUserId;
 
             if (!action || !targetUserId) {
                 return jsonResponse({ error: 'Missing action or targetUserId' }, 400);
             }
 
+            if (!['ban', 'unban', 'delete', 'reset_password'].includes(action)) {
+                return jsonResponse({ error: `Unknown action: ${action}` }, 400);
+            }
+
             if ((action === 'ban' || action === 'delete') && targetUserId === user.id) {
-                return jsonResponse({ error: 'You cannot ban or delete your own admin account' }, 400);
+                return jsonResponse(
+                    { error: 'You cannot ban or delete your own admin account' },
+                    400,
+                );
+            }
+
+            // Always fetch the authoritative target user record from auth.users
+            const { data: targetData, error: targetErr } =
+                await adminClient.auth.admin.getUserById(targetUserId);
+            if (targetErr || !targetData?.user) {
+                return jsonResponse({ error: 'Target user not found' }, 404);
+            }
+
+            const targetUser = targetData.user;
+            const targetEmail = targetUser.email ?? '';
+
+            if (
+                (action === 'ban' || action === 'delete') &&
+                targetUser.app_metadata?.role === 'admin'
+            ) {
+                return jsonResponse(
+                    { error: 'Cannot ban or delete another administrator account' },
+                    403,
+                );
             }
 
             if (action === 'ban') {
                 const { error } = await adminClient.auth.admin.updateUserById(targetUserId, {
-                    ban_duration: '876000h', // ~100 years (permanent until unbanned)
+                    ban_duration: '876000h', // ~100 years
                 });
                 if (error) return jsonResponse({ error: error.message }, 500);
-                return jsonResponse({ success: true, message: 'User banned' });
+
+                // Invalidate all currently active sessions & refresh tokens immediately
+                const { error: revokeErr } = await adminClient.rpc('revoke_user_sessions', {
+                    p_user_id: targetUserId,
+                });
+                if (revokeErr) {
+                    return jsonResponse(
+                        { error: `User banned, but session revocation failed: ${revokeErr.message}` },
+                        500,
+                    );
+                }
+
+                await recordAuditLog(adminClient, {
+                    actorId: user.id,
+                    actorEmail: user.email ?? '',
+                    action: 'ban',
+                    targetUserId,
+                    targetEmail,
+                });
+
+                return jsonResponse({ success: true, message: 'User banned and sessions revoked' });
             }
 
             if (action === 'unban') {
@@ -71,41 +203,78 @@ Deno.serve(async (req) => {
                     ban_duration: 'none',
                 });
                 if (error) return jsonResponse({ error: error.message }, 500);
+
+                await recordAuditLog(adminClient, {
+                    actorId: user.id,
+                    actorEmail: user.email ?? '',
+                    action: 'unban',
+                    targetUserId,
+                    targetEmail,
+                });
+
                 return jsonResponse({ success: true, message: 'User unbanned' });
             }
 
             if (action === 'delete') {
+                // 1. Delete database rows atomically
+                const { error: wipeError } = await adminClient.rpc('delete_user_data', {
+                    p_user_id: targetUserId,
+                });
+                if (wipeError) {
+                    return jsonResponse(
+                        { error: `User data wipe failed: ${wipeError.message}` },
+                        500,
+                    );
+                }
+
+                // 2. Delete receipt files from storage before deleting auth user
+                await deleteUserReceipts(adminClient, targetUserId);
+
+                // 3. Delete auth user
                 const { error } = await adminClient.auth.admin.deleteUser(targetUserId);
                 if (error) return jsonResponse({ error: error.message }, 500);
-                return jsonResponse({ success: true, message: 'User deleted' });
+
+                await recordAuditLog(adminClient, {
+                    actorId: user.id,
+                    actorEmail: user.email ?? '',
+                    action: 'delete',
+                    targetUserId,
+                    targetEmail,
+                });
+
+                return jsonResponse({ success: true, message: 'User and receipt files deleted' });
             }
 
             if (action === 'reset_password') {
-                if (!email) return jsonResponse({ error: 'Missing user email' }, 400);
-                const { error } = await adminClient.auth.resetPasswordForEmail(email, {
+                if (!targetEmail) {
+                    return jsonResponse({ error: 'Target user does not have an email address' }, 400);
+                }
+                const { error } = await adminClient.auth.resetPasswordForEmail(targetEmail, {
                     redirectTo: `${appUrl}/auth/callback`,
                 });
                 if (error) return jsonResponse({ error: error.message }, 500);
-                return jsonResponse({ success: true, message: `Password reset email sent to ${email}` });
+
+                await recordAuditLog(adminClient, {
+                    actorId: user.id,
+                    actorEmail: user.email ?? '',
+                    action: 'reset_password',
+                    targetUserId,
+                    targetEmail,
+                });
+
+                return jsonResponse({
+                    success: true,
+                    message: `Password reset email sent to ${targetEmail}`,
+                });
             }
-
-            return jsonResponse({ error: `Unknown action: ${action}` }, 400);
         }
 
-        // GET: List users and compute dashboard stats
-        const { data, error: listError } = await adminClient.auth.admin.listUsers({
-            page: 1,
-            perPage: 100,
-        });
-
-        if (listError) {
-            return jsonResponse({ error: listError.message }, 500);
-        }
-
+        // GET: Paginate through all users and compute accurate dashboard stats
+        const rawUsers = await listAllUsers(adminClient);
         const now = Date.now();
         const dayMs = 24 * 60 * 60 * 1000;
 
-        const users = data.users.map((u) => {
+        const users = rawUsers.map((u) => {
             const isBanned = Boolean(u.banned_until && new Date(u.banned_until).getTime() > now);
             return {
                 id: u.id,

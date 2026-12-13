@@ -565,8 +565,9 @@ export async function importMmbakBatch(
       accountMap.set(tx.accountName.toLowerCase(), created.id)
     }
 
+    let effectiveType = tx.type
     let toAccountId: string | null = null
-    if (tx.type === 'transfer' && tx.toAccountName) {
+    if (effectiveType === 'transfer' && tx.toAccountName) {
       toAccountId = accountMap.get(tx.toAccountName.toLowerCase()) ?? null
       if (!toAccountId) {
         const createdTo = await accountRepo.create({
@@ -589,6 +590,10 @@ export async function importMmbakBatch(
         toAccountId = createdTo.id
         accountMap.set(tx.toAccountName.toLowerCase(), createdTo.id)
       }
+      if (toAccountId === accountId) {
+        effectiveType = 'expense'
+        toAccountId = null
+      }
     }
 
     let categoryId: string | null = null
@@ -598,7 +603,7 @@ export async function importMmbakBatch(
         const createdCat = await categoryRepo.create({
           userId,
           name: tx.categoryName,
-          kind: tx.type === 'income' ? 'income' : 'expense',
+          kind: effectiveType === 'income' ? 'income' : 'expense',
           icon: null,
           color: null,
           parentId: null,
@@ -613,11 +618,11 @@ export async function importMmbakBatch(
 
     const createdTx = await transactionRepo.create({
       userId,
-      type: tx.type,
+      type: effectiveType,
       accountId,
       toAccountId,
       amountMinor: tx.amountMinor,
-      toAmountMinor: tx.toAmountMinor,
+      toAmountMinor: effectiveType === 'transfer' ? tx.toAmountMinor : null,
       baseAmountMinor: tx.amountMinor,
       fxRate: '1',
       occurredOn: tx.occurredOn,

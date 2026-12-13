@@ -23,8 +23,8 @@ export default defineConfig({
         display: 'standalone',
         start_url: '/?source=pwa',
         scope: '/',
-        theme_color: '#10b981',
-        background_color: '#000000',
+        theme_color: '#09090b',
+        background_color: '#09090b',
         lang: 'en',
         categories: ['finance'],
         icons: [

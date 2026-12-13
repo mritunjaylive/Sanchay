@@ -113,6 +113,9 @@ export const transactionRepo = {
       [db.transactions, db.transactionTags, db.transactionSplits, db.outbox],
       async () => {
         const { tagIds, splits, id: customId, ...txData } = params
+        if (txData.type === 'transfer' && txData.toAccountId === txData.accountId) {
+          throw new Error('Transfer source and destination accounts must be different')
+        }
         const now = new Date().toISOString()
         const id = customId ?? uuidv7()
 
@@ -172,6 +175,9 @@ export const transactionRepo = {
       ...patch,
       updatedAt: now,
       version: (existing.version ?? 1) + 1,
+    }
+    if (updated.type === 'transfer' && updated.toAccountId === updated.accountId) {
+      throw new Error('Transfer source and destination accounts must be different')
     }
 
     await upsertWithOutbox(db.transactions, 'transactions', updated)

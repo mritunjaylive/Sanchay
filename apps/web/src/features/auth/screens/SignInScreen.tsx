@@ -205,6 +205,15 @@ export default function SignInScreen() {
               )}
             </div>
           )}
+          {(errorCode === 'user_banned' || authTerminationReason === 'user_banned') && (
+            <button
+              type="button"
+              onClick={() => setShowAppealModal(true)}
+              className="text-xs font-semibold underline self-start hover:opacity-80"
+            >
+              Account banned? Submit an appeal
+            </button>
+          )}
         </div>
       )}
 
@@ -255,13 +264,12 @@ export default function SignInScreen() {
       </form>
 
       <div className="mt-4 text-center">
-        <button
-          type="button"
-          onClick={() => setShowAppealModal(true)}
-          className="text-xs text-zinc-400 underline hover:text-teal-400"
+        <Link
+          to="/auth/help"
+          className="text-xs text-text-muted underline hover:text-primary font-medium"
         >
-          Account banned? Submit an appeal
-        </button>
+          Help me — Need assistance signing in?
+        </Link>
       </div>
 
       {showAppealModal && (

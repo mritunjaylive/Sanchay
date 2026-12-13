@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../../lib/supabase';
+import { useAuthStore } from '../../auth/stores/authStore';
 
 export function AdminLoginScreen() {
     const navigate = useNavigate();
@@ -14,25 +15,40 @@ export function AdminLoginScreen() {
         setLoading(true);
         setError(null);
 
-        const { data, error: signInError } = await supabase.auth.signInWithPassword({
-            email: email.trim(),
-            password,
-        });
+        try {
+            const { data, error: signInError } = await supabase.auth.signInWithPassword({
+                email: email.trim(),
+                password,
+            });
 
-        if (signInError || !data.user) {
-            setError(signInError?.message || 'Invalid credentials');
+            if (signInError || !data.user || !data.session) {
+                setError(signInError?.message || 'Invalid credentials');
+                return;
+            }
+
+            if (data.user.app_metadata?.['role'] !== 'admin') {
+                await supabase.auth.signOut({ scope: 'local' });
+                setError('Access denied: This account does not have admin privileges.');
+                return;
+            }
+
+            await useAuthStore.getState().ensureLocalUser(data.user.id);
+            useAuthStore.setState({
+                session: data.session,
+                isLoading: false,
+                hydrationStatus: 'ready',
+                error: null,
+                authTerminationReason: null,
+            });
+            await useAuthStore.getState().hydrateProfile(data.user.id).catch(() => {});
+            void useAuthStore.getState().initialize();
+
+            navigate('/admin', { replace: true });
+        } catch (err) {
+            setError(err instanceof Error ? err.message : 'Unable to sign in');
+        } finally {
             setLoading(false);
-            return;
         }
-
-        if (data.user.app_metadata?.role !== 'admin') {
-            await supabase.auth.signOut({ scope: 'local' });
-            setError('Access denied: This account does not have admin privileges.');
-            setLoading(false);
-            return;
-        }
-
-        navigate('/admin', { replace: true });
     }
 
     return (
@@ -61,6 +77,7 @@ export function AdminLoginScreen() {
                             id="admin-login-email"
                             type="email"
                             required
+                            autoComplete="email"
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
                             placeholder="admin@example.com"
@@ -74,6 +91,7 @@ export function AdminLoginScreen() {
                             id="admin-login-password"
                             type="password"
                             required
+                            autoComplete="current-password"
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
                             placeholder="••••••••"

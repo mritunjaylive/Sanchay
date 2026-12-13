@@ -960,6 +960,7 @@
     "editLoan": "Edit Loan",
     "firstEmiDate": "First EMI Date",
     "interestRate": "Interest % p.a.",
+    "invalidRate": "Enter a valid non-negative annual rate (e.g. 8.5)",
     "issueDate": "Loan Issue Date",
     "loanName": "Loan / Debt Name",
     "monthlyEmi": "Monthly EMI (optional auto-compute if blank)",

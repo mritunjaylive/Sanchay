@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { AdminRoute } from '../components/AdminRoute'
 import { AdminDashboardScreen } from '../screens/AdminDashboardScreen'
+import { AdminLoginScreen } from '../screens/AdminLoginScreen'
 import { AdminTicketDetailScreen } from '../screens/AdminTicketDetailScreen'
 import { UserProfileMenu } from '../../auth/components/UserProfileMenu'
 
@@ -13,12 +14,16 @@ const {
   mockFetchSupportTicketById,
   mockAddTicketComment,
   mockUpdateTicketStatus,
+  mockSignInWithPassword,
+  mockSignOut,
 } = vi.hoisted(() => ({
   mockFetchAdminDashboard: vi.fn(),
   mockFetchSupportTickets: vi.fn(),
   mockFetchSupportTicketById: vi.fn(),
   mockAddTicketComment: vi.fn(),
   mockUpdateTicketStatus: vi.fn(),
+  mockSignInWithPassword: vi.fn(),
+  mockSignOut: vi.fn(),
 }))
 
 vi.mock('../../../pwa/register', () => ({
@@ -30,6 +35,8 @@ vi.mock('../../../pwa/register', () => ({
 vi.mock('../../../lib/supabase', () => ({
   supabase: {
     auth: {
+      signInWithPassword: mockSignInWithPassword,
+      signOut: mockSignOut,
       getSession: vi.fn().mockResolvedValue({ data: { session: null }, error: null }),
       getUser: vi.fn().mockResolvedValue({ data: { user: null }, error: null }),
       onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: vi.fn() } } })),
@@ -355,5 +362,57 @@ describe('AdminRoute & AdminDashboardScreen', () => {
 
     fireEvent.click(screen.getByRole('menuitem', { name: /admin dashboard/i }))
     expect(screen.getByTestId('location-probe').textContent).toBe('/admin')
+  })
+
+  it('AdminLoginScreen updates authStore synchronously and navigates to /admin for admins', async () => {
+    useAuthStore.setState({
+      session: null,
+      profile: null,
+      isLoading: false,
+      hydrationStatus: 'ready',
+    })
+    vi.spyOn(useAuthStore.getState(), 'ensureLocalUser').mockResolvedValue(undefined)
+    vi.spyOn(useAuthStore.getState(), 'hydrateProfile').mockResolvedValue(undefined)
+    vi.spyOn(useAuthStore.getState(), 'initialize').mockResolvedValue(undefined)
+
+    const adminSession = {
+      access_token: 'adm-jwt',
+      user: {
+        id: 'admin-1',
+        email: 'admin@example.com',
+        app_metadata: { role: 'admin' },
+      },
+    }
+    mockSignInWithPassword.mockResolvedValue({
+      data: { user: adminSession.user, session: adminSession },
+      error: null,
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/admin/login']}>
+        <Routes>
+          <Route path="/admin/login" element={<AdminLoginScreen />} />
+          <Route
+            path="/admin"
+            element={
+              <AdminRoute>
+                <AdminDashboardScreen />
+              </AdminRoute>
+            }
+          />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    fireEvent.change(screen.getByLabelText(/admin email/i), {
+      target: { value: 'admin@example.com' },
+    })
+    fireEvent.change(screen.getByLabelText(/password/i), {
+      target: { value: 'AdminSecret123!' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /sign in to admin dashboard/i }))
+
+    expect(await screen.findByText('admin@example.com')).toBeTruthy()
+    expect(useAuthStore.getState().session?.user?.id).toBe('admin-1')
   })
 })

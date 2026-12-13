@@ -1,10 +1,13 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { useAuthStore } from '../../auth/stores/authStore'
 import { Page, PageHeader, Card, CardHeader, CardTitle, CardContent, Button, Logo, BrandName, Avatar } from '../../../ui'
-import { HelpCircle, Shield, FileText, Info, ChevronDown, ChevronUp, Github, Globe, Mail } from 'lucide-react'
+import { HelpCircle, Shield, FileText, Info, ChevronDown, ChevronUp, Github, Globe, Mail, ArrowLeft } from 'lucide-react'
 
 export default function HelpScreen() {
   const { t } = useTranslation()
+  const session = useAuthStore((s) => s.session)
   const [activeTab, setActiveTab] = useState<'faq' | 'privacy' | 'terms' | 'about'>('faq')
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0)
 
@@ -33,6 +36,17 @@ export default function HelpScreen() {
 
   return (
     <Page width="narrow" className="space-y-6">
+      {!session && (
+        <div>
+          <Link
+            to="/auth/sign-in"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+          >
+            <ArrowLeft size={14} />
+            <span>Back to Sign In</span>
+          </Link>
+        </div>
+      )}
       <PageHeader
         title={t('help.title', 'Help & Information')}
         subtitle="Guides, privacy commitment, and legal terms"

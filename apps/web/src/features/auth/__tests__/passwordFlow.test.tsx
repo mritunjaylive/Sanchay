@@ -829,5 +829,44 @@ describe('Password reset & in-app password change flows', () => {
         fetchSpy.mockRestore()
       }
     })
+
+    it('SignInScreen shows Help me link to all users and Ban Appeal only on banned account errors', async () => {
+      mockSignInWithPassword.mockResolvedValueOnce({
+        data: { user: null, session: null },
+        error: { message: 'Invalid login credentials', status: 400 },
+      })
+
+      render(
+        <MemoryRouter initialEntries={['/auth/sign-in']}>
+          <Routes>
+            <Route path="/auth/sign-in" element={<SignInScreen />} />
+            <Route path="/auth/help" element={<LocationProbe />} />
+          </Routes>
+        </MemoryRouter>,
+      )
+
+      // Public Help link visible immediately; Ban Appeal hidden initially
+      const helpLink = screen.getByRole('link', { name: /help me/i })
+      expect(helpLink.getAttribute('href')).toBe('/auth/help')
+      expect(screen.queryByRole('button', { name: /account banned\? submit an appeal/i })).toBeNull()
+
+      // Non-ban credential failure keeps Ban Appeal hidden
+      fireEvent.change(screen.getByLabelText(/email/i), { target: { value: 'user@example.com' } })
+      fireEvent.change(screen.getByLabelText(/password/i), { target: { value: 'WrongPassword1!' } })
+      fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }))
+      expect(await screen.findByText(/incorrect email or password/i)).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /account banned\? submit an appeal/i })).toBeNull()
+
+      // Banned user error reveals the appeal trigger
+      mockSignInWithPassword.mockResolvedValueOnce({
+        data: { user: null, session: null },
+        error: { message: 'User is banned', code: 'user_banned', status: 400 },
+      })
+      fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }))
+      expect(await screen.findByText(/your account has been blocked/i)).toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: /account banned\? submit an appeal/i }),
+      ).toBeInTheDocument()
+    })
   })
 })

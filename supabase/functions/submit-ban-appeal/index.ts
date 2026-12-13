@@ -1,4 +1,4 @@
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 
 const corsHeaders = {
     'Access-Control-Allow-Origin': '*',
@@ -6,11 +6,23 @@ const corsHeaders = {
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
+const MAX_MESSAGE_LEN = 2000;
+const GENERIC_APPEAL_MESSAGE =
+    'If a banned account matches that email address, your appeal has been recorded for review.';
+
 function jsonResponse(body: unknown, status = 200) {
     return new Response(JSON.stringify(body), {
         status,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
+}
+
+function getClientIp(req: Request): string {
+    const cfIp = req.headers.get('cf-connecting-ip')?.trim();
+    if (cfIp) return cfIp;
+    const xff = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
+    if (xff) return xff;
+    return req.headers.get('x-real-ip')?.trim() || 'unknown';
 }
 
 Deno.serve(async (req) => {
@@ -23,62 +35,60 @@ Deno.serve(async (req) => {
     }
 
     try {
-        const { email, message } = await req.json();
-        const trimmedEmail = String(email ?? '').trim().toLowerCase();
-        const trimmedMessage = String(message ?? '').trim();
+        const body = (await req.json().catch(() => ({}))) as {
+            email?: unknown;
+            message?: unknown;
+        };
+        const trimmedEmail = String(body.email ?? '').trim().toLowerCase();
+        const trimmedMessage = String(body.message ?? '').trim();
 
-        if (!trimmedEmail || !trimmedMessage) {
-            return jsonResponse({ error: 'Email and appeal message are required' }, 400);
+        if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail) || trimmedEmail.length > 320) {
+            return jsonResponse({ error: 'Please provide a valid email address' }, 400);
         }
 
-        const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-        const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+        if (!trimmedMessage) {
+            return jsonResponse({ error: 'Appeal message is required' }, 400);
+        }
+
+        if (trimmedMessage.length > MAX_MESSAGE_LEN) {
+            return jsonResponse(
+                { error: `Appeal message must be ${MAX_MESSAGE_LEN} characters or fewer` },
+                400,
+            );
+        }
+
+        const supabaseUrl = Deno.env.get('SUPABASE_URL');
+        const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+        if (!supabaseUrl || !supabaseServiceKey) {
+            return jsonResponse({ error: 'Server configuration error' }, 500);
+        }
 
         const adminClient = createClient(supabaseUrl, supabaseServiceKey, {
             auth: { autoRefreshToken: false, persistSession: false },
         });
 
-        // Verify the email belongs to an actually banned user
-        const { data: listData, error: listError } = await adminClient.auth.admin.listUsers({
-            page: 1,
-            perPage: 1000,
+        const { data, error } = await adminClient.rpc('submit_ban_appeal_by_email', {
+            p_email: trimmedEmail,
+            p_message: trimmedMessage,
+            p_client_ip: getClientIp(req),
         });
 
-        if (listError) {
-            return jsonResponse({ error: listError.message }, 500);
+        if (error) {
+            return jsonResponse({ error: 'Unable to submit ban appeal right now' }, 500);
         }
 
-        const now = Date.now();
-        const targetUser = listData.users.find(
-            (u) =>
-                u.email?.toLowerCase() === trimmedEmail &&
-                u.banned_until &&
-                new Date(u.banned_until).getTime() > now,
-        );
-
-        if (!targetUser) {
+        const result = data as { rate_limited?: boolean } | null;
+        if (result?.rate_limited) {
             return jsonResponse(
-                { error: 'No banned account found for this email address' },
-                404,
+                { error: 'Too many requests. Please wait before submitting again.' },
+                429,
             );
         }
 
-        const { error: insertError } = await adminClient.from('support_tickets').insert({
-            user_id: targetUser.id,
-            email: trimmedEmail,
-            type: 'ban_appeal',
-            subject: 'Account Ban Appeal',
-            message: trimmedMessage,
-            status: 'open',
-        });
-
-        if (insertError) {
-            return jsonResponse({ error: insertError.message }, 500);
-        }
-
+        // Always return the same generic message regardless of account existence or ban state
         return jsonResponse({
             success: true,
-            message: 'Your ban appeal has been submitted. An admin will review it shortly.',
+            message: GENERIC_APPEAL_MESSAGE,
         });
     } catch (err) {
         return jsonResponse(

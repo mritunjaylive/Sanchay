@@ -103,25 +103,23 @@ Deno.serve(async (req) => {
   }
 
   const metadata = user.user_metadata ?? {}
-  if (metadata.welcome_email_sent_at) {
-    return jsonResponse({ ok: true, alreadySent: true })
-  }
 
   if (!brevoApiKey) {
     return jsonResponse({ ok: false, skipped: 'BREVO_API_KEY not configured' })
   }
 
-  // Stamp BEFORE calling Brevo so concurrent requests are blocked immediately
-  const sentAt = new Date().toISOString()
-  const { error: lockError } = await adminClient.auth.admin.updateUserById(user.id, {
-    user_metadata: {
-      ...metadata,
-      welcome_email_sent_at: sentAt,
-    },
-  })
+  // Atomically claim the one-time welcome send slot without touching user_metadata
+  const { data: claimed, error: claimError } = await adminClient.rpc(
+    'claim_welcome_email_dispatch',
+    { p_user_id: user.id },
+  )
 
-  if (lockError) {
-    return jsonResponse({ error: `Failed to lock welcome email state: ${lockError.message}` }, 500)
+  if (claimError) {
+    return jsonResponse({ error: `Failed to lock welcome email state: ${claimError.message}` }, 500)
+  }
+
+  if (!claimed) {
+    return jsonResponse({ ok: true, alreadySent: true })
   }
 
   const siteUrl = sanitizeOrigin(body.origin) || defaultSiteUrl
@@ -151,15 +149,15 @@ Deno.serve(async (req) => {
   })
 
   if (!sendResult.ok) {
-    // Roll back the flag if Brevo failed so it can be retried later
-    await adminClient.auth.admin.updateUserById(user.id, {
-      user_metadata: {
-        ...metadata,
-        welcome_email_sent_at: null,
-      },
-    })
+    // Release the claim row if Brevo failed so a future login/webhook can retry safely
+    await adminClient.from('welcome_email_dispatches').delete().eq('user_id', user.id)
     return jsonResponse({ error: `Failed to send welcome email: ${sendResult.error}` }, 502)
   }
 
-  return jsonResponse({ ok: true, sentAt })
+  await adminClient
+    .from('welcome_email_dispatches')
+    .update({ status: 'sent' })
+    .eq('user_id', user.id)
+
+  return jsonResponse({ ok: true, sentAt: new Date().toISOString() })
 })

@@ -208,6 +208,10 @@ const router = createBrowserRouter([
         path: 'callback',
         element: <Suspense fallback={fallback}><AuthCallbackPage /></Suspense>,
       },
+      {
+        path: 'help',
+        element: <Suspense fallback={fallback}><HelpPage /></Suspense>,
+      },
     ],
   },
   // Admin dashboard (role-gated; redirects unauthenticated users to /admin/login)

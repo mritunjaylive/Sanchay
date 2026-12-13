@@ -89,6 +89,17 @@ function hslToRgb(h: number, s: number, l: number): { r: number; g: number; b: n
   }
 }
 
+function hslTripletToHex(triplet: string): string | null {
+  const parts = triplet
+    .trim()
+    .replace(/%/g, '')
+    .split(/\s+/)
+    .map(Number)
+  if (parts.length < 3 || parts.some((n) => !Number.isFinite(n))) return null
+  const { r, g, b } = hslToRgb(parts[0]!, parts[1]!, parts[2]!)
+  return `#${[r, g, b].map((c) => Math.max(0, Math.min(255, c)).toString(16).padStart(2, '0')).join('')}`
+}
+
 function relativeLuminance(r: number, g: number, b: number): number {
   const [rs, gs, bs] = [r, g, b].map((c) => {
     const s = c / 255
@@ -124,8 +135,9 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     const validAccent = VALID_ACCENTS.includes(accent) ? accent : 'teal'
     root.setAttribute('data-accent', validAccent)
 
-    // Keep Android/iOS theme-color meta matched to the resolved app theme so system bars never tint teal in dark mode
-    const themeColor = isDark ? '#000000' : '#F8FAFC'
+    // Keep Android/iOS theme-color meta matched to the resolved CSS --color-surface token
+    const computedSurface = getComputedStyle(root).getPropertyValue('--color-surface')
+    const themeColor = hslTripletToHex(computedSurface) ?? (isDark ? '#09090b' : '#fafafa')
     document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
       meta.setAttribute('content', themeColor)
     })
