@@ -148,9 +148,9 @@ Deno.serve(async (req) => {
   )}`
 
   const siteUrl =
-    emailData.site_url ??
-    Deno.env.get('APP_URL') ??
-    Deno.env.get('SITE_URL') ??
+    Deno.env.get('APP_URL') ||
+    Deno.env.get('SITE_URL') ||
+    emailData.site_url ||
     ''
   const meta = payload.user?.user_metadata ?? {}
   const displayName =

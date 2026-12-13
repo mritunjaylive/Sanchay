@@ -247,6 +247,12 @@
     "invalidAmount": "Invalid amount expression",
     "amountGreaterThanZero": "Amount must be greater than zero",
     "deleteConfirm": "Delete this transaction?",
+    "deleteConfirmItem": "Delete \"{{title}}\" ({{currency}} {{amount}}) on {{date}}?",
+    "deleteDuplicateConfirm": "Delete duplicate \"{{title}}\" ({{amount}}) from {{date}}?",
+    "deleteBookmarkTitle": "Delete Saved Template",
+    "deleteBookmarkConfirm": "Delete saved template \"{{label}}\"?",
+    "removeReceiptTitle": "Remove Receipt",
+    "removeReceiptConfirm": "Remove the attached receipt photo from this transaction?",
     "fromAccount": "From Account",
     "toAccount": "To Account",
     "payer": "Payer / Source",
@@ -539,6 +545,10 @@
     "offline": "Offline",
     "error": "Sync error (retrying)",
     "authRequired": "Sign in required",
+    "suspended": "Account suspended",
+    "suspendedTitle": "Account Suspended",
+    "suspendedDesc": "Your account is currently suspended, so cloud sync and server access are disabled. Submit a ban appeal if you believe this was a mistake.",
+    "submitAppeal": "Submit Ban Appeal",
     "syncNow": "Sync now",
     "lastSync": "Last synced {{time}}",
     "diagnostics": {
@@ -1018,7 +1028,10 @@
     "newTagPlaceholder": "New tag name…",
     "noTags": "No tags yet",
     "noTagsDesc": "Create tags to label trips, projects, or shared bills.",
-    "tagSaved": "Tag added"
+    "tagSaved": "Tag added",
+    "tagDeleted": "Tag deleted",
+    "deleteTagTitle": "Delete Tag",
+    "deleteTagConfirm": "Delete tag \"#{{name}}\"?"
   },
   "calendar": {
     "title": "Financial Calendar"
@@ -1084,7 +1097,9 @@
     "enable": "Enable rule",
     "disable": "Disable rule",
     "created": "Rule created",
-    "updated": "Rule updated"
+    "updated": "Rule updated",
+    "deleteTitle": "Delete Categorization Rule",
+    "deleteConfirm": "Delete rule \"{{name}}\"?"
   },
   "forecast": {
     "title": "Cashflow Forecast",

@@ -1,6 +1,6 @@
 {
   "name": "sanchay",
-  "version": "0.0.1",
+  "version": "1.1.0",
   "private": true,
   "description": "Sanchay — offline-first personal finance PWA",
   "packageManager": "pnpm@9.15.4",

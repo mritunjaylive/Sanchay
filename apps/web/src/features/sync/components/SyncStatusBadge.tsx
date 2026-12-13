@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSyncStore } from '../stores/syncStore'
-import { Wifi, WifiOff, RefreshCw, AlertCircle, CheckCircle2, Clock } from 'lucide-react'
+import { Wifi, WifiOff, RefreshCw, AlertCircle, CheckCircle2, Clock, ShieldAlert } from 'lucide-react'
 import { cn } from '../../../lib/cn'
 import type { SyncStatus } from '@sanchay/shared'
 import { SyncDiagnosticsModal } from './SyncDiagnosticsModal'
@@ -17,6 +17,7 @@ const statusConfig: Record<SyncStatus, {
   offline: { icon: WifiOff, labelKey: 'sync.offline', colorClass: 'text-text-muted' },
   error: { icon: AlertCircle, labelKey: 'sync.error', colorClass: 'text-danger' },
   auth_required: { icon: Wifi, labelKey: 'sync.authRequired', colorClass: 'text-danger' },
+  suspended: { icon: ShieldAlert, labelKey: 'sync.suspended', colorClass: 'text-danger' },
 }
 
 export function SyncStatusBadge() {

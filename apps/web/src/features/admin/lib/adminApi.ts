@@ -5,9 +5,12 @@ export interface AdminStats {
     verifiedUsers: number;
     unverifiedUsers: number;
     bannedUsers: number;
+    adminUsers?: number;
     newLast7Days: number;
     newLast30Days: number;
 }
+
+export type AdminUserFilter = 'all' | 'verified' | 'unverified' | 'banned' | 'admin';
 
 export interface AdminUser {
     id: string;
@@ -23,24 +26,34 @@ export interface AdminUser {
 
 export interface AdminDashboardPagination {
     page: number;
+    pageSize?: number;
     perPage: number;
     total: number;
+    total_count?: number;
     totalPages: number;
 }
 
 export interface AdminDashboardData {
     stats: AdminStats;
     users: AdminUser[];
+    total_count?: number;
     pagination?: AdminDashboardPagination;
 }
 
 export async function fetchAdminDashboard(params?: {
+    search?: string;
+    filter?: AdminUserFilter;
     page?: number;
+    pageSize?: number;
     perPage?: number;
 }): Promise<AdminDashboardData> {
     const query = new URLSearchParams();
+    const trimmedSearch = params?.search?.trim();
+    if (trimmedSearch) query.set('search', trimmedSearch);
+    if (params?.filter && params.filter !== 'all') query.set('filter', params.filter);
     if (params?.page && params.page > 1) query.set('page', String(params.page));
-    if (params?.perPage) query.set('perPage', String(params.perPage));
+    const effectivePageSize = params?.pageSize ?? params?.perPage;
+    if (effectivePageSize) query.set('pageSize', String(effectivePageSize));
     const fnPath = query.toString() ? `admin-users?${query.toString()}` : 'admin-users';
 
     const { data, error } = await supabase.functions.invoke<AdminDashboardData>(fnPath, {
@@ -126,12 +139,18 @@ export async function fetchSupportTickets(): Promise<SupportTicket[]> {
 
 export async function fetchSupportTicketById(
     ticketId: string,
+    options?: { userId?: string },
 ): Promise<{ ticket: SupportTicket; comments: TicketComment[] }> {
-    const { data: ticketData, error: ticketError } = await supabase
+    let ticketQuery = supabase
         .from('support_tickets')
         .select('*')
-        .eq('id', ticketId)
-        .single();
+        .eq('id', ticketId);
+
+    if (options?.userId) {
+        ticketQuery = ticketQuery.eq('user_id', options.userId);
+    }
+
+    const { data: ticketData, error: ticketError } = await ticketQuery.single();
 
     if (ticketError || !ticketData) {
         throw new Error(ticketError?.message || 'Ticket not found');
@@ -157,14 +176,21 @@ export async function fetchSupportTicketById(
 export async function updateTicketStatus(
     ticketId: string,
     status: SupportTicketStatus,
+    options?: { userId?: string },
 ): Promise<void> {
-    const { error } = await supabase
+    let query = supabase
         .from('support_tickets')
         .update({
             status,
             updated_at: new Date().toISOString(),
         })
         .eq('id', ticketId);
+
+    if (options?.userId) {
+        query = query.eq('user_id', options.userId);
+    }
+
+    const { error } = await query;
 
     if (error) {
         throw new Error(error.message || 'Failed to update ticket status');

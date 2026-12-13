@@ -723,13 +723,23 @@ export function useTransactionForm(id: string | undefined) {
   }
 
   const handleClearReceipt = async () => {
-    setReceiptSuggestions(null)
-    setPendingReceiptFile(null)
-    setReceiptPreviewUrl(null)
     if (isEditing && id) {
+      const confirmed = await confirmDialog({
+        title: t('transactions.removeReceiptTitle', 'Remove Receipt'),
+        message: t(
+          'transactions.removeReceiptConfirm',
+          'Remove the attached receipt photo from this transaction?',
+        ),
+        confirmLabel: t('common.delete', 'Delete'),
+        variant: 'danger',
+      })
+      if (!confirmed) return
       const { deleteReceiptForTransaction } = await import('../lib/receiptAttachments')
       await deleteReceiptForTransaction(id)
     }
+    setReceiptSuggestions(null)
+    setPendingReceiptFile(null)
+    setReceiptPreviewUrl(null)
   }
 
   const handleSaveRef = useRef(handleSave)

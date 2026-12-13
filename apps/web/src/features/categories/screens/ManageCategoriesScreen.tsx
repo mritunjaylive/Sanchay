@@ -18,6 +18,7 @@ import {
   CategoryIcon,
   EmptyState,
   SkeletonRow,
+  confirmDialog,
   toast,
 } from '../../../ui'
 import { CategoryFormModal } from '../components/CategoryFormModal'
@@ -289,7 +290,20 @@ export default function ManageCategoriesScreen() {
                   <button
                     type="button"
                     aria-label={t('common.delete', 'Delete')}
-                    onClick={() => void tagRepo.delete(tg.id)}
+                    onClick={async () => {
+                      const confirmed = await confirmDialog({
+                        title: t('categories.deleteTagTitle', 'Delete Tag'),
+                        message: t('categories.deleteTagConfirm', {
+                          name: tg.name,
+                          defaultValue: `Delete tag "#${tg.name}"?`,
+                        }),
+                        confirmLabel: t('common.delete', 'Delete'),
+                        variant: 'danger',
+                      })
+                      if (!confirmed) return
+                      await tagRepo.delete(tg.id)
+                      toast.success(t('categories.tagDeleted', 'Tag deleted'))
+                    }}
                     className="p-1.5 text-text-muted hover:text-danger rounded-md"
                   >
                     <Trash2 size={14} />

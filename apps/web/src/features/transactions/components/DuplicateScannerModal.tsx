@@ -8,7 +8,7 @@ import { findDuplicateCandidates, type DuplicateCandidate } from '../../../domai
 import { formatMoney } from '../../../lib/money'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { useToastStore } from '../../../ui/Toast'
-import { Badge, Button, Modal } from '../../../ui'
+import { Badge, Button, Modal, confirmDialog } from '../../../ui'
 
 const IGNORED_PAIRS_KV_KEY = 'ignoredDuplicatePairs'
 
@@ -55,6 +55,28 @@ export function DuplicateScannerModal({ isOpen, onClose }: DuplicateScannerModal
   )
 
   const handleDeleteDuplicate = async (candidate: DuplicateCandidate, deleteId: string) => {
+    const targetTx = candidate.left.id === deleteId ? candidate.left : candidate.right
+    const acc = accountMap.get(targetTx.accountId)
+    const curr = acc?.currency ?? baseCurrency
+    const targetLabel =
+      targetTx.payee?.trim() ||
+      (targetTx.categoryId ? categoryMap.get(targetTx.categoryId)?.name : undefined) ||
+      acc?.name ||
+      targetTx.type
+
+    const confirmed = await confirmDialog({
+      title: t('transactions.delete', 'Delete transaction'),
+      message: t('transactions.deleteDuplicateConfirm', {
+        title: targetLabel,
+        amount: formatMoney(targetTx.amountMinor, curr, locale),
+        date: targetTx.occurredOn,
+        defaultValue: `Delete duplicate "${targetLabel}" (${formatMoney(targetTx.amountMinor, curr, locale)}) from ${targetTx.occurredOn}?`,
+      }),
+      confirmLabel: t('common.delete', 'Delete'),
+      variant: 'danger',
+    })
+    if (!confirmed) return
+
     setBusyKey(candidate.key)
     try {
       await transactionRepo.delete(deleteId)

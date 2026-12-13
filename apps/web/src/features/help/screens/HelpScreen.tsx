@@ -8,6 +8,7 @@ import { HelpCircle, Shield, FileText, Info, ChevronDown, ChevronUp, Github, Glo
 export default function HelpScreen() {
   const { t } = useTranslation()
   const session = useAuthStore((s) => s.session)
+  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.1.0'
   const [activeTab, setActiveTab] = useState<'faq' | 'privacy' | 'terms' | 'about'>('faq')
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0)
 
@@ -81,28 +82,46 @@ export default function HelpScreen() {
       </div>
 
       {activeTab === 'faq' && (
-        <Card className="divide-y divide-border/50 p-2">
-          {faqs.map((faq, idx) => {
-            const isOpen = openFaqIndex === idx
-            return (
-              <div key={idx} className="p-3">
-                <button
-                  type="button"
-                  onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
-                  className="w-full flex items-center justify-between text-left font-semibold text-sm text-text"
-                >
-                  <span>{faq.q}</span>
-                  {isOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-                </button>
-                {isOpen && (
-                  <p className="mt-2 text-xs text-text-muted leading-relaxed animate-in fade-in duration-150">
-                    {faq.a}
-                  </p>
-                )}
-              </div>
-            )
-          })}
-        </Card>
+        <div className="space-y-4">
+          <Card className="divide-y divide-border/50 p-2">
+            {faqs.map((faq, idx) => {
+              const isOpen = openFaqIndex === idx
+              return (
+                <div key={idx} className="p-3">
+                  <button
+                    type="button"
+                    onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
+                    className="w-full flex items-center justify-between text-left font-semibold text-sm text-text"
+                  >
+                    <span>{faq.q}</span>
+                    {isOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                  </button>
+                  {isOpen && (
+                    <p className="mt-2 text-xs text-text-muted leading-relaxed animate-in fade-in duration-150">
+                      {faq.a}
+                    </p>
+                  )}
+                </div>
+              )
+            })}
+          </Card>
+
+          <Card className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h4 className="text-sm font-semibold text-text">Contact Sanchay</h4>
+              <p className="text-xs text-text-muted">
+                Questions, feedback, or support for Sanchay? Email our project team directly.
+              </p>
+            </div>
+            <a
+              href="mailto:sanchay@mritunjaylive.in"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface-elevated hover:bg-surface-overlay border border-border text-xs font-semibold text-text transition-colors shrink-0"
+            >
+              <Mail size={14} className="text-primary" />
+              <span>sanchay@mritunjaylive.in</span>
+            </a>
+          </Card>
+        </div>
       )}
 
       {activeTab === 'privacy' && (
@@ -155,7 +174,27 @@ export default function HelpScreen() {
             An offline-first, open-standard personal finance PWA designed for lightning-fast money tracking, smart budget rollover, and clean privacy.
           </p>
           <div className="pt-4 text-[11px] text-text-muted border-t border-border/50">
-            Version 1.0.0 • Built with React, TypeScript, Dexie & Supabase
+            Version {appVersion} • Built with React, TypeScript, Dexie & Supabase
+          </div>
+
+          {/* Project Contact */}
+          <div className="pt-5 border-t border-border text-left">
+            <h4 className="text-xs font-semibold text-text-muted uppercase tracking-wider mb-3">
+              Project Contact
+            </h4>
+            <div className="p-4 rounded-2xl bg-surface border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h5 className="font-semibold text-sm text-text">Sanchay Support &amp; Inquiries</h5>
+                <p className="text-xs text-text-muted">Official project email for Sanchay help and feedback</p>
+              </div>
+              <a
+                href="mailto:sanchay@mritunjaylive.in"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-elevated hover:bg-surface-overlay border border-border text-xs text-text font-medium transition-colors shrink-0"
+              >
+                <Mail size={14} className="text-primary" />
+                <span>sanchay@mritunjaylive.in</span>
+              </a>
+            </div>
           </div>
 
           {/* Developer & Creator Details */}

@@ -23,7 +23,7 @@ export interface TransactionRowProps {
   isSelectMode?: boolean | undefined
   onSelect?: ((id: string, selected: boolean) => void) | undefined
   onClick?: (() => void) | undefined
-  onDelete?: ((transaction: Transaction) => void) | undefined
+  onDelete?: ((transaction: Transaction) => void | Promise<unknown>) | undefined
   onDuplicate?: ((transaction: Transaction) => void) | undefined
   showDate?: boolean | undefined
   className?: string | undefined
@@ -31,6 +31,7 @@ export interface TransactionRowProps {
 
 const LEFT_ACTIONS_WIDTH = 132
 const RIGHT_ACTION_WIDTH = 88
+const SWIPE_FULL_DELETE_THRESHOLD = -(RIGHT_ACTION_WIDTH + 36)
 
 export function TransactionRow({
   transaction,
@@ -234,12 +235,17 @@ export function TransactionRow({
 
     if (swipeAxisRef.current === 'horizontal') {
       const nextRaw = start.startOffset + dx
-      const minBound = onDelete ? -RIGHT_ACTION_WIDTH - 24 : 0
+      const minBound = onDelete ? -(RIGHT_ACTION_WIDTH + 60) : 0
       const maxBound = LEFT_ACTIONS_WIDTH + 16
       const clamped = Math.max(minBound, Math.min(maxBound, nextRaw))
       swipeOffsetRef.current = clamped
       setSwipeOffset(clamped)
     }
+  }
+
+  const resetSwipePosition = () => {
+    swipeOffsetRef.current = 0
+    setSwipeOffset(0)
   }
 
   const handleTouchEnd = () => {
@@ -252,7 +258,10 @@ export function TransactionRow({
 
     if (axis !== 'horizontal') return
 
-    if (onDelete && latestOffset <= -(RIGHT_ACTION_WIDTH * 0.55)) {
+    if (onDelete && latestOffset <= SWIPE_FULL_DELETE_THRESHOLD) {
+      mediumTap()
+      void Promise.resolve(onDelete(transaction)).finally(resetSwipePosition)
+    } else if (onDelete && latestOffset <= -(RIGHT_ACTION_WIDTH * 0.55)) {
       lightTap()
       swipeOffsetRef.current = -RIGHT_ACTION_WIDTH
       setSwipeOffset(-RIGHT_ACTION_WIDTH)
@@ -261,30 +270,28 @@ export function TransactionRow({
       swipeOffsetRef.current = LEFT_ACTIONS_WIDTH
       setSwipeOffset(LEFT_ACTIONS_WIDTH)
     } else {
-      swipeOffsetRef.current = 0
-      setSwipeOffset(0)
+      resetSwipePosition()
     }
   }
 
   const triggerEdit = (e: React.MouseEvent) => {
     e.stopPropagation()
     lightTap()
-    setSwipeOffset(0)
+    resetSwipePosition()
     navigate(`/transactions/${transaction.id}`)
   }
 
   const triggerDuplicate = (e: React.MouseEvent) => {
     e.stopPropagation()
     lightTap()
-    setSwipeOffset(0)
+    resetSwipePosition()
     onDuplicate?.(transaction)
   }
 
   const triggerDelete = (e: React.MouseEvent) => {
     e.stopPropagation()
     mediumTap()
-    setSwipeOffset(0)
-    onDelete?.(transaction)
+    void Promise.resolve(onDelete?.(transaction)).finally(resetSwipePosition)
   }
 
   return (

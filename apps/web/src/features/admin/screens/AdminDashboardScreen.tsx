@@ -26,10 +26,11 @@ import {
     type AdminAction,
     type AdminDashboardData,
     type AdminUser,
+    type AdminUserFilter,
 } from '../lib/adminApi';
 
-type UserFilter = 'all' | 'verified' | 'unverified' | 'banned' | 'admin';
 type DashboardSection = 'users' | 'tickets';
+const ADMIN_PAGE_SIZE = 50;
 
 function getInitials(name: string | null | undefined, email: string): string {
     const source = (name || email || 'U').trim();
@@ -51,7 +52,8 @@ export function AdminDashboardScreen() {
     const [busyUserId, setBusyUserId] = useState<string | null>(null);
     const [feedback, setFeedback] = useState<string | null>(null);
     const [userQuery, setUserQuery] = useState('');
-    const [userFilter, setUserFilter] = useState<UserFilter>('all');
+    const [debouncedQuery, setDebouncedQuery] = useState('');
+    const [userFilter, setUserFilter] = useState<AdminUserFilter>('all');
     const [page, setPage] = useState(1);
     const activeSection: DashboardSection =
         searchParams.get('tab') === 'tickets' ? 'tickets' : 'users';
@@ -64,22 +66,37 @@ export function AdminDashboardScreen() {
         }
     }
 
-    const loadData = useCallback(async (targetPage = page) => {
+    useEffect(() => {
+        const trimmed = userQuery.trim();
+        if (trimmed === debouncedQuery) return;
+        const timer = window.setTimeout(() => {
+            setDebouncedQuery(trimmed);
+            setPage(1);
+        }, 300);
+        return () => window.clearTimeout(timer);
+    }, [userQuery, debouncedQuery]);
+
+    const loadData = useCallback(async () => {
         setLoading(true);
         setError(null);
         try {
-            const result = await fetchAdminDashboard(targetPage > 1 ? { page: targetPage } : undefined);
+            const result = await fetchAdminDashboard({
+                ...(debouncedQuery ? { search: debouncedQuery } : {}),
+                filter: userFilter,
+                page,
+                pageSize: ADMIN_PAGE_SIZE,
+            });
             setData(result);
         } catch (err) {
             setError(err instanceof Error ? err.message : 'Something went wrong');
         } finally {
             setLoading(false);
         }
-    }, [page]);
+    }, [debouncedQuery, userFilter, page]);
 
     useEffect(() => {
-        void loadData(page);
-    }, [loadData, page]);
+        void loadData();
+    }, [loadData]);
 
     async function handleAction(action: AdminAction, target: AdminUser) {
         const confirmMessages: Record<AdminAction, string> = {
@@ -108,21 +125,8 @@ export function AdminDashboardScreen() {
 
     const stats = data?.stats;
     const users = useMemo(() => data?.users ?? [], [data?.users]);
-
-    const filteredUsers = useMemo(() => {
-        const q = userQuery.trim().toLowerCase();
-        return users.filter((u) => {
-            if (userFilter === 'verified' && (!u.email_confirmed_at || u.is_banned)) return false;
-            if (userFilter === 'unverified' && (u.email_confirmed_at || u.is_banned)) return false;
-            if (userFilter === 'banned' && !u.is_banned) return false;
-            if (userFilter === 'admin' && u.role !== 'admin') return false;
-            if (!q) return true;
-            return (
-                u.email.toLowerCase().includes(q) ||
-                (u.full_name ?? '').toLowerCase().includes(q)
-            );
-        });
-    }, [users, userQuery, userFilter]);
+    const totalCount = data?.total_count ?? data?.pagination?.total_count ?? data?.pagination?.total ?? users.length;
+    const totalPages = Math.max(1, data?.pagination?.totalPages ?? Math.ceil(totalCount / ADMIN_PAGE_SIZE));
 
     if (loading && !data) {
         return (
@@ -191,12 +195,15 @@ export function AdminDashboardScreen() {
         ]
         : [];
 
-    const filterOptions: { id: UserFilter; label: string }[] = [
-        { id: 'all', label: `All (${users.length})` },
-        { id: 'verified', label: 'Verified' },
-        { id: 'unverified', label: 'Unverified' },
-        { id: 'banned', label: 'Banned' },
-        { id: 'admin', label: 'Admins' },
+    const filterOptions: { id: AdminUserFilter; label: string }[] = [
+        { id: 'all', label: `All (${stats?.totalUsers ?? totalCount})` },
+        { id: 'verified', label: `Verified (${stats?.verifiedUsers ?? 0})` },
+        { id: 'unverified', label: `Unverified (${stats?.unverifiedUsers ?? 0})` },
+        { id: 'banned', label: `Banned (${stats?.bannedUsers ?? 0})` },
+        {
+            id: 'admin',
+            label: stats?.adminUsers !== undefined ? `Admins (${stats.adminUsers})` : 'Admins',
+        },
     ];
 
     return (
@@ -307,7 +314,7 @@ export function AdminDashboardScreen() {
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
                     <div className="inline-flex rounded-xl border border-border bg-surface-elevated p-1">
                         {([
-                            { id: 'users', label: `Users (${users.length})` },
+                            { id: 'users', label: `Users (${stats?.totalUsers ?? totalCount})` },
                             { id: 'tickets', label: 'Support & Appeals' },
                         ] as const).map((tab) => (
                             <button
@@ -331,8 +338,7 @@ export function AdminDashboardScreen() {
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                             <div>
                                 <h2 className="text-base font-bold text-text sm:text-lg">
-                                    User Accounts ({filteredUsers.length}
-                                    {filteredUsers.length !== users.length ? ` of ${users.length}` : ''})
+                                    User Accounts ({totalCount})
                                 </h2>
                                 <p className="text-xs text-text-muted">
                                     Search accounts, inspect verification status, or run moderation actions
@@ -355,7 +361,11 @@ export function AdminDashboardScreen() {
                                 {userQuery && (
                                     <button
                                         type="button"
-                                        onClick={() => setUserQuery('')}
+                                        onClick={() => {
+                                            setUserQuery('');
+                                            setDebouncedQuery('');
+                                            setPage(1);
+                                        }}
                                         aria-label="Clear user search"
                                         className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-text-muted hover:text-text"
                                     >
@@ -371,7 +381,10 @@ export function AdminDashboardScreen() {
                                 <button
                                     key={opt.id}
                                     type="button"
-                                    onClick={() => setUserFilter(opt.id)}
+                                    onClick={() => {
+                                        setUserFilter(opt.id);
+                                        setPage(1);
+                                    }}
                                     className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${userFilter === opt.id
                                             ? 'border-primary bg-primary/15 text-primary'
                                             : 'border-border bg-surface-elevated text-text-muted hover:text-text'
@@ -382,13 +395,13 @@ export function AdminDashboardScreen() {
                             ))}
                         </div>
 
-                        {filteredUsers.length === 0 ? (
+                        {users.length === 0 ? (
                             <div className="rounded-2xl border border-border bg-surface-elevated p-8 text-center text-sm text-text-muted">
                                 No matching user accounts found.
                             </div>
                         ) : (
                             <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-                                {filteredUsers.map((u) => {
+                                {users.map((u) => {
                                     const isSelf = u.id === currentUser?.id;
                                     const isBusy = busyUserId === u.id;
 
@@ -498,10 +511,10 @@ export function AdminDashboardScreen() {
                             </div>
                         )}
 
-                        {data?.pagination && data.pagination.totalPages > 1 && (
+                        {totalPages > 1 && (
                             <div className="flex items-center justify-between pt-2 text-xs text-text-muted">
                                 <span>
-                                    Page {data.pagination.page} of {data.pagination.totalPages} ({data.pagination.total} users)
+                                    Page {page} of {totalPages} ({totalCount} matching users)
                                 </span>
                                 <div className="flex gap-2">
                                     <button
@@ -514,8 +527,8 @@ export function AdminDashboardScreen() {
                                     </button>
                                     <button
                                         type="button"
-                                        disabled={loading || page >= data.pagination.totalPages}
-                                        onClick={() => setPage((p) => p + 1)}
+                                        disabled={loading || page >= totalPages}
+                                        onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                                         className="rounded-lg border border-border bg-surface-elevated px-3 py-1.5 font-semibold text-text hover:bg-surface-overlay disabled:opacity-40"
                                     >
                                         Next

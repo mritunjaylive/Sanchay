@@ -351,6 +351,36 @@ describe('sync bug fixes', () => {
     expect(useSyncStore.getState().status).toBe('auth_required')
   })
 
+  it('distinguishes 42501 Account is suspended errors from auth_required on push and pull', async () => {
+    await upsertWithOutbox(db.accounts, 'accounts', account({ id: 'acc-ban', name: 'Banned' }))
+    const suspendedErr = Object.assign(new Error('Account is suspended'), { code: '42501' })
+    const engine = new SyncEngine({
+      networkClient: client({
+        push: async () => ({ data: null, error: suspendedErr }),
+      }),
+    })
+    engine.setLeader(true)
+    await engine.sync()
+
+    expect(useSyncStore.getState().status).toBe('suspended')
+    expect(useSyncStore.getState().lastError).toBe('Account is suspended')
+    engine.destroy()
+
+    // Also verify sync_pull suspension errors wrapped without err.code resolve to suspended
+    await db.outbox.clear()
+    const enginePull = new SyncEngine({
+      networkClient: client({
+        pull: async () => ({ data: null, error: new Error('Account is suspended') }),
+      }),
+    })
+    enginePull.setLeader(true)
+    await enginePull.sync()
+
+    expect(useSyncStore.getState().status).toBe('suspended')
+    expect(useSyncStore.getState().lastError).toBe('Account is suspended')
+    enginePull.destroy()
+  })
+
   it('surfaces error status when a single table fails during pull', async () => {
     const engine = new SyncEngine({
       networkClient: client({

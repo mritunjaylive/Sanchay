@@ -52,11 +52,15 @@ export function HelpSupportSection() {
     const [error, setError] = useState<string | null>(null);
 
     const loadMyTickets = useCallback(async () => {
-        if (!user || typeof supabase?.from !== 'function') return;
+        if (!user?.id || typeof supabase?.from !== 'function') {
+            setTickets([]);
+            return;
+        }
         try {
             const { data, error: fetchErr } = await supabase
                 .from('support_tickets')
                 .select('id, subject, message, status, admin_reply, created_at, updated_at, closed_at')
+                .eq('user_id', user.id)
                 .order('created_at', { ascending: false });
 
             if (!fetchErr && data) {
@@ -65,13 +69,14 @@ export function HelpSupportSection() {
         } catch {
             // Silently ignore background ticket fetch failures when offline
         }
-    }, [user]);
+    }, [user?.id]);
 
     const loadSelectedTicket = useCallback(async (ticketId: string) => {
+        if (!user?.id) return;
         setDetailBusy(true);
         setError(null);
         try {
-            const res = await fetchSupportTicketById(ticketId);
+            const res = await fetchSupportTicketById(ticketId, { userId: user.id });
             setSelectedTicket(res.ticket);
             setComments(res.comments);
         } catch (err) {
@@ -79,7 +84,7 @@ export function HelpSupportSection() {
         } finally {
             setDetailBusy(false);
         }
-    }, []);
+    }, [user?.id]);
 
     useEffect(() => {
         void loadMyTickets();
@@ -145,11 +150,11 @@ export function HelpSupportSection() {
     }
 
     async function handleUserStatusChange(nextStatus: 'open' | 'closed') {
-        if (!selectedTicket) return;
+        if (!selectedTicket || !user?.id) return;
         setDetailBusy(true);
         setError(null);
         try {
-            await updateTicketStatus(selectedTicket.id, nextStatus);
+            await updateTicketStatus(selectedTicket.id, nextStatus, { userId: user.id });
             await Promise.all([
                 loadSelectedTicket(selectedTicket.id),
                 loadMyTickets(),
@@ -308,7 +313,14 @@ export function HelpSupportSection() {
             <div>
                 <h2 className="text-base font-semibold text-text">Help &amp; Support</h2>
                 <p className="text-xs text-text-muted">
-                    Need assistance or found a bug? Send a message to the admin.
+                    Need assistance or found a bug? Send a message below or email{' '}
+                    <a
+                        href="mailto:sanchay@mritunjaylive.in"
+                        className="font-medium text-primary hover:underline"
+                    >
+                        sanchay@mritunjaylive.in
+                    </a>
+                    .
                 </p>
             </div>
 

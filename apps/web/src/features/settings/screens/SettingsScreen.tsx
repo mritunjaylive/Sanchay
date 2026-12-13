@@ -53,6 +53,7 @@ import {
   Sliders,
   Shield,
   Database,
+  HelpCircle,
   Info,
   Search,
   X,
@@ -61,7 +62,7 @@ import {
   CheckCircle2,
 } from 'lucide-react'
 
-type SettingsTab = 'basic' | 'advanced' | 'security' | 'data' | 'about'
+type SettingsTab = 'basic' | 'advanced' | 'security' | 'data' | 'help' | 'about'
 
 export default function SettingsScreen() {
   const { t, i18n } = useTranslation()
@@ -535,16 +536,18 @@ export default function SettingsScreen() {
     { id: 'advanced' as const, label: t('settings.advancedTab', 'Advanced'), icon: Sliders },
     { id: 'security' as const, label: t('settings.privacy', 'Security'), icon: Shield },
     { id: 'data' as const, label: t('settings.syncAndData', 'Data & Sync'), icon: Database },
+    { id: 'help' as const, label: t('settings.help', 'Help & Support'), icon: HelpCircle },
     { id: 'about' as const, label: t('settings.about', 'About'), icon: Info },
   ]
 
   const isSearching = searchQuery.trim().length > 0
+  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.1.0'
   const showAboutSearch =
     !isSearching ||
-    'about version developer sanchay contact github email'.includes(searchQuery.trim().toLowerCase())
-  const showHelpSupport =
+    'about version developer sanchay contact support github email'.includes(searchQuery.trim().toLowerCase())
+  const showHelpSearch =
     !isSearching ||
-    'help support ticket bug message contact admin'.includes(searchQuery.trim().toLowerCase())
+    'help support ticket bug message contact admin email'.includes(searchQuery.trim().toLowerCase())
 
   return (
     <Page width="default" className="space-y-5 pb-12">
@@ -739,8 +742,19 @@ export default function SettingsScreen() {
                 Offline-first personal finance with Dexie.js local storage and Supabase cloud sync.
               </p>
               <Badge variant="neutral" size="sm" className="font-mono text-xs">
-                Version 1.0.0
+                Version {appVersion}
               </Badge>
+            </div>
+
+            <div className="p-4 rounded-lg bg-surface border border-border text-xs space-y-1.5">
+              <p className="font-semibold text-text">Project Contact</p>
+              <p className="text-text-muted">Support, feedback, and inquiries for Sanchay:</p>
+              <a
+                href="mailto:sanchay@mritunjaylive.in"
+                className="inline-block font-medium text-primary hover:underline"
+              >
+                sanchay@mritunjaylive.in
+              </a>
             </div>
 
             <div className="p-4 rounded-lg bg-surface border border-border text-xs space-y-1">
@@ -753,7 +767,7 @@ export default function SettingsScreen() {
           </Card>
         )}
 
-        {showHelpSupport && <HelpSupportSection />}
+        {(isSearching ? showHelpSearch : activeTab === 'help') && <HelpSupportSection />}
       </div>
 
       {/* Modals */}

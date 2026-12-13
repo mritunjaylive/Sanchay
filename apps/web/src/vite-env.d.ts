@@ -38,3 +38,5 @@ declare module 'workbox-expiration' {
 interface ServiceWorkerGlobalScope {
   __WB_MANIFEST: Array<{ revision: string | null; url: string }>
 }
+
+declare const __APP_VERSION__: string

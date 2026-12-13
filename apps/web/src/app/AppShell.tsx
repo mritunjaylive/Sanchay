@@ -20,9 +20,17 @@ import {
   Sun,
   Moon,
   Monitor,
+  ShieldAlert,
 } from 'lucide-react'
 import type { Theme } from '@sanchay/shared'
 import { SyncStatusBadge } from '../features/sync/components/SyncStatusBadge'
+import { useSyncStore } from '../features/sync/stores/syncStore'
+import { useAuthStore } from '../features/auth/stores/authStore'
+const BanAppealModal = React.lazy(() =>
+  import('../features/auth/components/BanAppealModal').then((m) => ({
+    default: m.BanAppealModal,
+  })),
+)
 import { NotificationCenter } from '../features/notifications/components/NotificationCenter'
 import { UserProfileMenu } from '../features/auth'
 import { Logo, BrandName } from '../ui/Logo'
@@ -66,11 +74,15 @@ export function AppShell() {
   const matches = useMatches()
   const navigate = useNavigate()
   const { hideBalances, setHideBalances, theme, setTheme, startScreen } = useSettingsStore()
+  const syncStatus = useSyncStore((s) => s.status)
+  const userEmail = useAuthStore((s) => s.session?.user?.email ?? '')
+  const signOut = useAuthStore((s) => s.signOut)
   const primaryTabs = startScreen === 'daily' ? PRIMARY_TABS_DAILY : PRIMARY_TABS_HOME
 
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
   const [isCmdOpen, setIsCmdOpen] = useState(false)
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false)
+  const [isAppealOpen, setIsAppealOpen] = useState(false)
   const tabSwipeStartRef = useRef<{ x: number; y: number } | null>(null)
   const mainRef = useRef<HTMLElement>(null)
 
@@ -284,6 +296,45 @@ export function AppShell() {
             </div>
           }
         >
+          {syncStatus === 'suspended' && (
+            <div
+              role="alert"
+              className="mx-auto max-w-[1360px] px-3 sm:px-5 lg:px-7 pt-3"
+            >
+              <div className="rounded-2xl border border-danger/30 bg-danger/10 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-2.5 text-danger">
+                  <ShieldAlert size={18} className="shrink-0 mt-0.5" />
+                  <div className="space-y-0.5">
+                    <p className="text-sm font-bold text-text">
+                      {t('sync.suspendedTitle', 'Account Suspended')}
+                    </p>
+                    <p className="text-xs text-text-muted leading-relaxed">
+                      {t(
+                        'sync.suspendedDesc',
+                        'Your account is currently suspended, so cloud sync and server access are disabled. Submit a ban appeal if you believe this was a mistake.',
+                      )}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setIsAppealOpen(true)}
+                    className="rounded-xl bg-danger px-3.5 py-2 text-xs font-semibold text-white hover:opacity-95 transition-opacity"
+                  >
+                    {t('sync.submitAppeal', 'Submit Ban Appeal')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void signOut()}
+                    className="rounded-xl border border-border bg-surface-elevated px-3 py-2 text-xs font-semibold text-text hover:bg-surface-overlay transition-colors"
+                  >
+                    {t('auth.signOut', 'Sign Out')}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
           <Outlet />
         </Suspense>
       </main>
@@ -368,6 +419,13 @@ export function AppShell() {
       {isQuickAddOpen && (
         <Suspense fallback={null}>
           <QuickAddModal isOpen={isQuickAddOpen} onClose={() => setIsQuickAddOpen(false)} />
+        </Suspense>
+      )}
+
+      {/* Ban Appeal Modal */}
+      {isAppealOpen && (
+        <Suspense fallback={null}>
+          <BanAppealModal initialEmail={userEmail} onClose={() => setIsAppealOpen(false)} />
         </Suspense>
       )}
     </div>

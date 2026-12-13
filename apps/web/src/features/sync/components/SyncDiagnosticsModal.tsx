@@ -1,8 +1,14 @@
-import React, { useState } from 'react'
+import React, { Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../../db/db'
 import { useSyncStore } from '../stores/syncStore'
+import { useAuthStore } from '../../auth/stores/authStore'
+const BanAppealModal = React.lazy(() =>
+  import('../../auth/components/BanAppealModal').then((m) => ({
+    default: m.BanAppealModal,
+  })),
+)
 import { syncEngine } from '../services/syncEngine'
 import { Modal, Button, Badge } from '../../../ui'
 import {
@@ -16,6 +22,7 @@ import {
   ChevronDown,
   ChevronUp,
   Trash2,
+  ShieldAlert,
 } from 'lucide-react'
 import type { OutboxEntry } from '@sanchay/shared'
 
@@ -27,9 +34,11 @@ interface SyncDiagnosticsModalProps {
 export function SyncDiagnosticsModal({ isOpen, onClose }: SyncDiagnosticsModalProps) {
   const { t } = useTranslation()
   const { status, pendingCount, lastSyncAt, lastError, lastErrorDetail } = useSyncStore()
+  const userEmail = useAuthStore((s) => s.session?.user?.email ?? '')
   const [showTechDetails, setShowTechDetails] = useState(false)
   const [copied, setCopied] = useState(false)
   const [confirmDiscardId, setConfirmDiscardId] = useState<number | null>(null)
+  const [isAppealOpen, setIsAppealOpen] = useState(false)
 
   const failedItems = useLiveQuery(
     () => db.outbox.where('status').equals('failed').toArray(),
@@ -126,9 +135,12 @@ export function SyncDiagnosticsModal({ isOpen, onClose }: SyncDiagnosticsModalPr
             {(status === 'error' || status === 'auth_required') && (
               <AlertTriangle className="w-5 h-5 text-danger" />
             )}
+            {status === 'suspended' && (
+              <ShieldAlert className="w-5 h-5 text-danger" />
+            )}
             <div>
               <p className="text-sm font-semibold capitalize">
-                {t(`sync.${status}`, status)}
+                {t(`sync.${status === 'auth_required' ? 'authRequired' : status}`, status)}
               </p>
               <p className="text-xs text-text-muted">
                 {lastSyncAt
@@ -142,8 +154,33 @@ export function SyncDiagnosticsModal({ isOpen, onClose }: SyncDiagnosticsModalPr
           </Badge>
         </div>
 
+        {/* Dedicated Account Suspended banner */}
+        {status === 'suspended' && (
+          <div className="p-3.5 bg-danger/10 border border-danger/30 rounded-xl text-danger text-xs space-y-2.5">
+            <div className="flex items-start gap-2">
+              <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="font-bold text-sm">{t('sync.suspendedTitle', 'Account Suspended')}</p>
+                <p className="text-text-muted leading-relaxed">
+                  {t(
+                    'sync.suspendedDesc',
+                    'Your account is currently suspended, so cloud sync and server access are disabled. Submit a ban appeal if you believe this was a mistake.',
+                  )}
+                </p>
+              </div>
+            </div>
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={() => setIsAppealOpen(true)}
+            >
+              {t('sync.submitAppeal', 'Submit Ban Appeal')}
+            </Button>
+          </div>
+        )}
+
         {/* Error notice if present */}
-        {lastError && (
+        {lastError && status !== 'suspended' && (
           <div className="p-3 bg-danger/10 border border-danger/20 rounded-xl text-danger text-xs space-y-1">
             <p className="font-semibold">{t('sync.diagnostics.errorTitle', 'Sync Error')}</p>
             <p className="font-mono text-[11px] break-words">{lastError}</p>
@@ -152,16 +189,18 @@ export function SyncDiagnosticsModal({ isOpen, onClose }: SyncDiagnosticsModalPr
 
         {/* Actions row */}
         <div className="flex gap-2">
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={handleRetryNow}
-            disabled={isSyncing}
-            className="flex-1"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${isSyncing ? 'animate-spin' : ''}`} />
-            {t('sync.diagnostics.retryNow', 'Retry now')}
-          </Button>
+          {status !== 'suspended' && (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={handleRetryNow}
+              disabled={isSyncing}
+              className="flex-1"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${isSyncing ? 'animate-spin' : ''}`} />
+              {t('sync.diagnostics.retryNow', 'Retry now')}
+            </Button>
+          )}
           <Button
             variant="secondary"
             size="sm"
@@ -252,6 +291,11 @@ export function SyncDiagnosticsModal({ isOpen, onClose }: SyncDiagnosticsModalPr
         )}
 
         {/* Technical details toggle */}
+        {isAppealOpen && (
+          <Suspense fallback={null}>
+            <BanAppealModal initialEmail={userEmail} onClose={() => setIsAppealOpen(false)} />
+          </Suspense>
+        )}
         <div className="pt-2 border-t border-border">
           <button
             type="button"

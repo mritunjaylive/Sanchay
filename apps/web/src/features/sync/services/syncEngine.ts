@@ -515,6 +515,22 @@ export class SyncEngine {
     if (this.networkClient.validateUser) {
       const validation = await this.networkClient.validateUser()
       if (!validation.valid) {
+        if (validation.reason === 'user_banned') {
+          const suspendedDetail: SyncErrorDetail = {
+            userMessage:
+              'Your account has been suspended. Cloud sync is disabled. You can submit a ban appeal for review.',
+            code: '42501',
+          }
+          useSyncStore.getState().setStatus('suspended')
+          useSyncStore.getState().setLastError('Account is suspended')
+          useSyncStore.getState().setLastErrorDetail(suspendedDetail)
+          this.broadcastState({
+            status: 'suspended',
+            lastError: 'Account is suspended',
+            lastErrorDetail: suspendedDetail,
+          })
+          return
+        }
         useSyncStore.getState().setStatus('auth_required')
         this.broadcastState({ status: 'auth_required' })
         return
@@ -614,6 +630,30 @@ export class SyncEngine {
         store.setStatus('offline')
         store.setLastError(null)
         this.broadcastState({ status: 'offline', lastError: null })
+        return
+      }
+
+      const isSuspendedError =
+        errLower.includes('account is suspended') ||
+        errLower.includes('user_banned') ||
+        errLower.includes('user is banned') ||
+        (errCode === '42501' && (errLower.includes('suspend') || errLower.includes('banned')))
+
+      if (isSuspendedError) {
+        const suspendedDetail: SyncErrorDetail = {
+          userMessage:
+            'Your account has been suspended. Cloud sync is disabled. You can submit a ban appeal for review.',
+          detail: errorMessage,
+          code: errCode || '42501',
+        }
+        store.setStatus('suspended')
+        store.setLastError('Account is suspended')
+        store.setLastErrorDetail(suspendedDetail)
+        this.broadcastState({
+          status: 'suspended',
+          lastError: 'Account is suspended',
+          lastErrorDetail: suspendedDetail,
+        })
         return
       }
 
@@ -863,6 +903,17 @@ export class SyncEngine {
         await this.pullTable(table)
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : String(err)
+        const errLower = message.toLowerCase()
+        const errCode = String((err as { code?: unknown } | null)?.code ?? '')
+        if (
+          errCode === '42501' ||
+          errCode === 'PGRST301' ||
+          errCode === '401' ||
+          errLower.includes('account is suspended') ||
+          errLower.includes('not authenticated')
+        ) {
+          throw err
+        }
         console.warn(`Pull failed for table ${table}:`, message)
         tableErrors.push({ table, message })
       }

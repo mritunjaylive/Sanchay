@@ -262,6 +262,12 @@
     "invalidAmount": "अमान्य राशि व्यंजक",
     "amountGreaterThanZero": "राशि शून्य से अधिक होनी चाहिए",
     "deleteConfirm": "यह लेनदेन हटाएं?",
+    "deleteConfirmItem": "क्या आप {{date}} का \"{{title}}\" ({{currency}} {{amount}}) लेन-देन हटाना चाहते हैं?",
+    "deleteDuplicateConfirm": "क्या आप {{date}} का डुप्लिकेट \"{{title}}\" ({{amount}}) हटाना चाहते हैं?",
+    "deleteBookmarkTitle": "सहेजा गया टेम्पलेट हटाएं",
+    "deleteBookmarkConfirm": "क्या आप सहेजा गया टेम्पलेट \"{{label}}\" हटाना चाहते हैं?",
+    "removeReceiptTitle": "रसीद हटाएं",
+    "removeReceiptConfirm": "क्या आप इस लेन-देन से संलग्न रसीद की फ़ोटो हटाना चाहते हैं?",
     "fromAccount": "किस खाते से",
     "toAccount": "किस खाते में",
     "payer": "भुगतानकर्ता / स्रोत",
@@ -539,6 +545,10 @@
     "offline": "ऑफ़लाइन",
     "error": "समन्वय त्रुटि (पुनः प्रयास)",
     "authRequired": "साइन इन आवश्यक",
+    "suspended": "खाता निलंबित",
+    "suspendedTitle": "खाता निलंबित है",
+    "suspendedDesc": "आपका खाता वर्तमान में निलंबित है, इसलिए क्लाउड सिंक और सर्वर एक्सेस अक्षम हैं। यदि आपको लगता है कि यह गलती से हुआ है, तो प्रतिबंध अपील सबमिट करें।",
+    "submitAppeal": "प्रतिबंध अपील भेजें",
     "syncNow": "अभी समन्वय करें",
     "lastSync": "{{time}} को समन्वयित",
     "diagnostics": {
@@ -1018,7 +1028,10 @@
     "newTagPlaceholder": "नया टैग नाम…",
     "noTags": "अभी कोई टैग नहीं",
     "noTagsDesc": "यात्रा, प्रोजेक्ट या बिल लेबल करने के लिए टैग बनाएं।",
-    "tagSaved": "टैग जोड़ा गया"
+    "tagSaved": "टैग जोड़ा गया",
+    "tagDeleted": "टैग हटाया गया",
+    "deleteTagTitle": "टैग हटाएं",
+    "deleteTagConfirm": "क्या आप टैग \"#{{name}}\" हटाना चाहते हैं?"
   },
   "calendar": {
     "title": "वित्तीय कैलेंडर"
@@ -1084,7 +1097,9 @@
     "enable": "नियम सक्रिय करें",
     "disable": "नियम रोकें",
     "created": "नियम बनाया गया",
-    "updated": "नियम अपडेट किया गया"
+    "updated": "नियम अपडेट किया गया",
+    "deleteTitle": "वर्गीकरण नियम हटाएं",
+    "deleteConfirm": "क्या आप नियम \"{{name}}\" हटाना चाहते हैं?"
   },
   "forecast": {
     "title": "नकदी प्रवाह पूर्वानुमान",

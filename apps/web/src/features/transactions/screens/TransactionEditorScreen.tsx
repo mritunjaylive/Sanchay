@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { CategoryFormModal } from '../../categories/components/CategoryFormModal'
 import { formatMoney } from '../../../lib/money'
 import { removeBookmark } from '../lib/bookmarks'
-import { Page, PageHeader, Button, Input, Card, Modal } from '../../../ui'
+import { Page, PageHeader, Button, Input, Card, Modal, confirmDialog } from '../../../ui'
 import { AmountSection } from '../components/AmountSection'
 import { BookmarkPillsBar } from '../components/BookmarkPillsBar'
 import { CategoryGridPicker } from '../components/CategoryGridPicker'
@@ -153,7 +153,19 @@ export default function TransactionEditorScreen() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => form.setBookmarks(removeBookmark(bm.id, form.user?.id))}
+                          onClick={async () => {
+                            const confirmed = await confirmDialog({
+                              title: t('transactions.deleteBookmarkTitle', 'Delete Saved Template'),
+                              message: t('transactions.deleteBookmarkConfirm', {
+                                label: bm.label,
+                                defaultValue: `Delete saved template "${bm.label}"?`,
+                              }),
+                              confirmLabel: t('common.delete', 'Delete'),
+                              variant: 'danger',
+                            })
+                            if (!confirmed) return
+                            form.setBookmarks(removeBookmark(bm.id, form.user?.id))
+                          }}
                           className="p-1 text-text-muted hover:text-danger"
                           aria-label={t('common.delete', 'Delete')}
                         >

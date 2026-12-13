@@ -519,7 +519,28 @@ export function useTransactionList() {
     }
   }
 
-  const handleRowDelete = async (tx: Transaction) => {
+  const handleRowDelete = async (tx: Transaction): Promise<boolean> => {
+    const label =
+      tx.payee?.trim() ||
+      (tx.categoryId ? categoryMap.get(tx.categoryId)?.name : undefined) ||
+      t(`transaction.${tx.type}`, tx.type)
+    const txCurr = accountMap.get(tx.accountId)?.currency ?? baseCurrency
+    const amountStr = minorToDecimalString(tx.amountMinor, txCurr)
+
+    const confirmed = await confirmDialog({
+      title: t('transactions.delete', 'Delete transaction'),
+      message: t('transactions.deleteConfirmItem', {
+        title: label,
+        currency: txCurr,
+        amount: amountStr,
+        date: tx.occurredOn,
+        defaultValue: `Delete "${label}" (${txCurr} ${amountStr}) on ${tx.occurredOn}?`,
+      }),
+      confirmLabel: t('common.delete', 'Delete'),
+      variant: 'danger',
+    })
+    if (!confirmed) return false
+
     await transactionRepo.delete(tx.id)
     showToast({
       message: t('transactions.deleted', 'Transaction deleted'),
@@ -532,6 +553,7 @@ export function useTransactionList() {
         },
       },
     })
+    return true
   }
 
   const handleRowDuplicate = async (tx: Transaction) => {
@@ -631,7 +653,20 @@ export function useTransactionList() {
   }
 
   const refreshBookmarks = () => setBookmarks(loadBookmarks(user?.id))
-  const handleRemoveBookmark = (id: string) => setBookmarks(removeBookmark(id, user?.id))
+  const handleRemoveBookmark = async (id: string) => {
+    const target = bookmarks.find((b) => b.id === id)
+    const confirmed = await confirmDialog({
+      title: t('transactions.deleteBookmarkTitle', 'Delete Saved Template'),
+      message: t('transactions.deleteBookmarkConfirm', {
+        label: target?.label ?? t('transactions.bookmark', 'template'),
+        defaultValue: `Delete saved template "${target?.label ?? 'template'}"?`,
+      }),
+      confirmLabel: t('common.delete', 'Delete'),
+      variant: 'danger',
+    })
+    if (!confirmed) return
+    setBookmarks(removeBookmark(id, user?.id))
+  }
 
   return {
     navigate,

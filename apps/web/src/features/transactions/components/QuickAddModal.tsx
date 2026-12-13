@@ -38,6 +38,7 @@ import {
   Modal,
   SearchableSelect,
   TimeInput,
+  confirmDialog,
   toast,
   type SearchableSelectOption,
 } from '../../../ui'
@@ -641,7 +642,19 @@ export function QuickAddModal({
                         </button>
                         <button
                           type="button"
-                          onClick={() => setBookmarks(removeBookmark(bm.id, user?.id))}
+                          onClick={async () => {
+                            const confirmed = await confirmDialog({
+                              title: t('transactions.deleteBookmarkTitle', 'Delete Saved Template'),
+                              message: t('transactions.deleteBookmarkConfirm', {
+                                label: bm.label,
+                                defaultValue: `Delete saved template "${bm.label}"?`,
+                              }),
+                              confirmLabel: t('common.delete', 'Delete'),
+                              variant: 'danger',
+                            })
+                            if (!confirmed) return
+                            setBookmarks(removeBookmark(bm.id, user?.id))
+                          }}
                           className="p-1 text-text-muted hover:text-danger"
                           aria-label={t('common.delete', 'Delete')}
                         >

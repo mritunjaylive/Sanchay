@@ -6,7 +6,7 @@ import { db } from '../../../db/db'
 import { ruleRepo } from '../../../db/repositories/ruleRepo'
 import { matchesRule } from '../../../domain/rules'
 import { useAuthStore } from '../../auth/stores/authStore'
-import { Badge, Button, Input, Modal, Select, toast } from '../../../ui'
+import { Badge, Button, Input, Modal, Select, confirmDialog, toast } from '../../../ui'
 import { cn } from '../../../lib/cn'
 import type { CategorizationRule } from '@sanchay/shared'
 
@@ -404,7 +404,19 @@ export function CategorizationRulesModal({ isOpen, onClose }: CategorizationRule
                         </button>
                         <button
                           type="button"
-                          onClick={() => void ruleRepo.delete(rule.id)}
+                          onClick={async () => {
+                            const confirmed = await confirmDialog({
+                              title: t('rules.deleteTitle', 'Delete Categorization Rule'),
+                              message: t('rules.deleteConfirm', {
+                                name: rule.name,
+                                defaultValue: `Delete rule "${rule.name}"?`,
+                              }),
+                              confirmLabel: t('common.delete', 'Delete'),
+                              variant: 'danger',
+                            })
+                            if (!confirmed) return
+                            await ruleRepo.delete(rule.id)
+                          }}
                           aria-label={t('common.delete', 'Delete')}
                           className="p-1.5 rounded-lg text-text-muted hover:text-danger hover:bg-danger/10"
                         >

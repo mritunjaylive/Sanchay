@@ -106,5 +106,6 @@ export const SyncStatus = {
   OFFLINE: 'offline',
   ERROR: 'error',
   AUTH_REQUIRED: 'auth_required',
+  SUSPENDED: 'suspended',
 } as const
 export type SyncStatus = (typeof SyncStatus)[keyof typeof SyncStatus]

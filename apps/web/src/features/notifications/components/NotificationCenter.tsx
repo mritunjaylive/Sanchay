@@ -11,7 +11,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate } from 'react-router-dom'
 import { Bell, Check, CheckCheck, Clock, Calendar, AlertCircle, Trash2, X } from 'lucide-react'
 import { notificationRepo } from '../../../db/repositories/notificationRepo'
-import { Button, Badge } from '../../../ui'
+import { Button, Badge, confirmDialog } from '../../../ui'
 import type { Notification } from '@sanchay/shared'
 
 export function NotificationCenter() {
@@ -57,9 +57,16 @@ export function NotificationCenter() {
     await notificationRepo.markAllAsRead()
   }
 
-  const handleDelete = async (e: React.MouseEvent, id: string) => {
+  const handleDelete = async (e: React.MouseEvent, notification: Notification) => {
     e.stopPropagation()
-    await notificationRepo.delete(id)
+    const confirmed = await confirmDialog({
+      title: 'Delete Notification',
+      message: `Delete notification "${notification.title}"?`,
+      confirmLabel: 'Delete',
+      variant: 'danger',
+    })
+    if (!confirmed) return
+    await notificationRepo.delete(notification.id)
   }
 
   const getIcon = (kind: string) => {
@@ -173,7 +180,7 @@ export function NotificationCenter() {
 
                   <button
                     type="button"
-                    onClick={(e) => handleDelete(e, n.id)}
+                    onClick={(e) => void handleDelete(e, n)}
                     className="opacity-0 group-hover:opacity-100 hover:text-danger p-1.5 rounded transition-opacity min-w-[32px] min-h-[32px] flex items-center justify-center text-text-muted shrink-0"
                     title="Delete notification"
                     aria-label="Delete notification"

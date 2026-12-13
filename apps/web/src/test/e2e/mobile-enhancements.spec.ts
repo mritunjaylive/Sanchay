@@ -129,8 +129,11 @@ test.describe('Mobile Enhancements & Split / SMS Flows', () => {
       el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [], targetTouches: [], changedTouches: [tMove2] }))
     })
 
-    // Click revealed Delete action button inside the row, verify Undo restores it
+    // Click revealed Delete action button inside the row, confirm Delete in dialog, verify Undo restores it
     await row.getByRole('button', { name: /delete/i }).click()
+    const confirmDialog = page.getByRole('dialog')
+    await expect(confirmDialog).toBeVisible()
+    await confirmDialog.getByRole('button', { name: /^delete$/i }).click()
     const undoBtn = page.getByRole('button', { name: /undo/i })
     await expect(undoBtn).toBeVisible()
     await undoBtn.click()

@@ -2,21 +2,22 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { readFileSync, readdirSync, existsSync } from 'node:fs'
 import path from 'node:path'
 
-const { mockRpc } = vi.hoisted(() => ({
+const { mockRpc, mockInvoke } = vi.hoisted(() => ({
   mockRpc: vi.fn(),
+  mockInvoke: vi.fn(),
 }))
 
 vi.mock('../../../lib/supabase', () => ({
   supabase: {
     rpc: mockRpc,
     from: vi.fn(),
-    functions: { invoke: vi.fn() },
+    functions: { invoke: mockInvoke },
   },
 }))
 
 import 'fake-indexeddb/auto'
 import { db } from '../../../db/db'
-import { addTicketComment } from '../lib/adminApi'
+import { addTicketComment, fetchAdminDashboard } from '../lib/adminApi'
 import { transactionRepo } from '../../../db/repositories/transactionRepo'
 import { importMmbakBatch, type MmbakParseResult } from '../../import/services/mmbakParser'
 
@@ -86,7 +87,9 @@ describe('Admin & Backend Hardening Invariants', () => {
 
     const adminUsersSrc = readFileSync(path.join(functionsRoot, 'admin-users/index.ts'), 'utf-8')
     expect(adminUsersSrc).toContain('get_admin_user_stats')
+    expect(adminUsersSrc).toContain('list_admin_users')
     expect(adminUsersSrc).not.toContain('listAllUsers')
+    expect(adminUsersSrc).not.toContain('auth.admin.listUsers')
     expect(adminUsersSrc).toContain('revoke_user_sessions')
     expect(adminUsersSrc).toContain('delete_user_data')
     expect(adminUsersSrc).toContain('admin_audit_logs')
@@ -96,6 +99,38 @@ describe('Admin & Backend Hardening Invariants', () => {
     expect(welcomeSrc).toContain('claim_welcome_email_dispatch')
     expect(welcomeSrc).toContain("status: 'failed'")
     expect(welcomeSrc).not.toContain('welcome_email_sent_at')
+  })
+
+  it('fetchAdminDashboard forwards server-side search, filter, page, and pageSize params', async () => {
+    mockInvoke.mockResolvedValueOnce({
+      data: {
+        stats: {
+          totalUsers: 120,
+          verifiedUsers: 100,
+          unverifiedUsers: 18,
+          bannedUsers: 2,
+          newLast7Days: 5,
+          newLast30Days: 20,
+        },
+        users: [],
+        total_count: 2,
+        pagination: { page: 2, pageSize: 25, perPage: 25, total: 2, total_count: 2, totalPages: 1 },
+      },
+      error: null,
+    })
+
+    const res = await fetchAdminDashboard({
+      search: 'alice',
+      filter: 'banned',
+      page: 2,
+      pageSize: 25,
+    })
+
+    expect(mockInvoke).toHaveBeenCalledWith(
+      'admin-users?search=alice&filter=banned&page=2&pageSize=25',
+      { method: 'GET' },
+    )
+    expect(res.total_count).toBe(2)
   })
 
   it('importMmbakBatch skips self-transfers and missing destination transfers instead of turning them into expenses', async () => {
