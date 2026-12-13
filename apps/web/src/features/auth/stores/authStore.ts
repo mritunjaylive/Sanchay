@@ -23,6 +23,7 @@ import { db } from '../../../db/db'
 import type { Session, AuthError } from '@supabase/supabase-js'
 import type { Profile } from '@sanchay/shared'
 import { profileRepo } from '../../../db/repositories/profileRepo'
+import { maybeSendWelcomeEmail } from '../lib/welcomeEmail'
 
 // Module-level guard so React StrictMode double-invoke can't register two listeners
 let _listenerRegistered = false
@@ -235,6 +236,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
           // Trigger sync on sign-in/token refresh
           if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+            if (event === 'SIGNED_IN') {
+              void maybeSendWelcomeEmail(supabase, session)
+            }
             import('../../../features/sync/services/syncEngine').then(({ syncEngine }) => {
               void syncEngine.triggerSync(true)
             }).catch(() => { /* sync is optional */ })
@@ -422,6 +426,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       // Hydrate profile before resolving
       if (data.session?.user?.id) {
         await get().hydrateProfile(data.session.user.id)
+        void maybeSendWelcomeEmail(supabase, data.session)
       }
 
       // Ensure auth state listener is active (initialize() skips importing Supabase when booted signed-out)
@@ -443,6 +448,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           if (session?.user) {
             set({ session })
             if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+              if (event === 'SIGNED_IN') {
+                void maybeSendWelcomeEmail(supabase, session)
+              }
               import('../../../features/sync/services/syncEngine')
                 .then(({ syncEngine }) => void syncEngine.triggerSync(true))
                 .catch(() => {})

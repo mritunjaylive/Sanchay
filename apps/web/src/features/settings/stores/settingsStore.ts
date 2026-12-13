@@ -37,6 +37,7 @@ interface SettingsState {
   inputOrder: InputOrder
   showDescriptionInList: boolean
   autocompleteEnabled: boolean
+  swipeActionsEnabled: boolean
   timeInputMode: TimeInputMode
   subcategoriesEnabled: boolean
   useMarketValueInNetWorth: boolean
@@ -60,6 +61,7 @@ interface SettingsState {
   setInputOrder: (order: InputOrder) => void
   setShowDescriptionInList: (show: boolean) => void
   setAutocompleteEnabled: (enabled: boolean) => void
+  setSwipeActionsEnabled: (enabled: boolean) => void
   setTimeInputMode: (mode: TimeInputMode) => void
   setSubcategoriesEnabled: (enabled: boolean) => void
   setUseMarketValueInNetWorth: (enabled: boolean) => void
@@ -93,6 +95,7 @@ export const useSettingsStore = create<SettingsState>()(
       inputOrder: 'amount_first',
       showDescriptionInList: true,
       autocompleteEnabled: true,
+      swipeActionsEnabled: true,
       timeInputMode: 'input_only_desc',
       subcategoriesEnabled: true,
       useMarketValueInNetWorth: true,
@@ -118,6 +121,7 @@ export const useSettingsStore = create<SettingsState>()(
       setInputOrder: (inputOrder) => set({ inputOrder }),
       setShowDescriptionInList: (showDescriptionInList) => set({ showDescriptionInList }),
       setAutocompleteEnabled: (autocompleteEnabled) => set({ autocompleteEnabled }),
+      setSwipeActionsEnabled: (swipeActionsEnabled) => set({ swipeActionsEnabled }),
       setTimeInputMode: (timeInputMode) => set({ timeInputMode }),
       setSubcategoriesEnabled: (subcategoriesEnabled) => set({ subcategoriesEnabled }),
       setUseMarketValueInNetWorth: (useMarketValueInNetWorth) => set({ useMarketValueInNetWorth }),
@@ -143,6 +147,7 @@ export const useSettingsStore = create<SettingsState>()(
         inputOrder: state.inputOrder,
         showDescriptionInList: state.showDescriptionInList,
         autocompleteEnabled: state.autocompleteEnabled,
+        swipeActionsEnabled: state.swipeActionsEnabled,
         timeInputMode: state.timeInputMode,
         subcategoriesEnabled: state.subcategoriesEnabled,
         useMarketValueInNetWorth: state.useMarketValueInNetWorth,

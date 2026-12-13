@@ -91,6 +91,8 @@ export default function SettingsScreen() {
     setShowDescriptionInList,
     autocompleteEnabled,
     setAutocompleteEnabled,
+    swipeActionsEnabled,
+    setSwipeActionsEnabled,
     timeInputMode,
     setTimeInputMode,
     subcategoriesEnabled,
@@ -591,6 +593,8 @@ export default function SettingsScreen() {
             setShowDescriptionInList={setShowDescriptionInList}
             autocompleteEnabled={autocompleteEnabled}
             setAutocompleteEnabled={setAutocompleteEnabled}
+            swipeActionsEnabled={swipeActionsEnabled}
+            setSwipeActionsEnabled={setSwipeActionsEnabled}
             useMarketValueInNetWorth={useMarketValueInNetWorth}
             setUseMarketValueInNetWorth={setUseMarketValueInNetWorth}
             onOpenDiagnostics={() => setIsDiagnosticsOpen(true)}

@@ -53,7 +53,7 @@ export function TransactionRow({
   const detailNavOptions = perspectiveAccountId
     ? { state: { returnTo: location.pathname + location.search } }
     : undefined
-  const { showDescriptionInList, timeInputMode } = useSettingsStore()
+  const { showDescriptionInList, timeInputMode, swipeActionsEnabled } = useSettingsStore()
   const [swipeOffset, setSwipeOffset] = useState(0)
   const [isSwiping, setIsSwiping] = useState(false)
   const [lightboxState, setLightboxState] = useState<{ url: string; isObjectUrl: boolean } | null>(null)
@@ -189,7 +189,16 @@ export function TransactionRow({
     }
   }
 
-  const swipeEnabled = !isSelectMode && (Boolean(onDelete) || Boolean(onDuplicate))
+  const swipeEnabled =
+    swipeActionsEnabled && !isSelectMode && (Boolean(onDelete) || Boolean(onDuplicate))
+
+  useEffect(() => {
+    if (!swipeEnabled && swipeOffsetRef.current !== 0) {
+      swipeOffsetRef.current = 0
+      setSwipeOffset(0)
+      setIsSwiping(false)
+    }
+  }, [swipeEnabled])
 
   const handleTouchStart = (e: React.TouchEvent) => {
     if (!swipeEnabled || e.touches.length !== 1) return
@@ -288,7 +297,7 @@ export function TransactionRow({
       onTouchCancel={handleTouchEnd}
     >
       {/* Revealed Left Actions (on swipe right): Edit & Duplicate */}
-      {swipeOffset > 0 && (
+      {swipeEnabled && swipeOffset > 0 && (
         <div
           className="absolute inset-y-0 left-0 flex items-stretch"
           style={{ width: `${LEFT_ACTIONS_WIDTH}px` }}
@@ -317,7 +326,7 @@ export function TransactionRow({
       )}
 
       {/* Revealed Right Action (on swipe left): Delete */}
-      {swipeOffset < 0 && onDelete && (
+      {swipeEnabled && swipeOffset < 0 && onDelete && (
         <div
           className="absolute inset-y-0 right-0 flex items-stretch"
           style={{ width: `${RIGHT_ACTION_WIDTH}px` }}
@@ -345,7 +354,7 @@ export function TransactionRow({
           }
         }}
         style={{
-          transform: swipeOffset !== 0 ? `translateX(${swipeOffset}px)` : undefined,
+          transform: swipeEnabled && swipeOffset !== 0 ? `translateX(${swipeOffset}px)` : undefined,
         }}
         className={cn(
           'relative group flex items-center justify-between gap-3.5 px-4 py-3.5 min-h-[72px] bg-surface',

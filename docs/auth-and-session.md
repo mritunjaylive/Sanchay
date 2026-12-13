@@ -104,3 +104,16 @@ Before signing out, the application checks `db.outbox`:
   - `sanchay_offline_session` is cleared.
   - Active session is invalidated via `supabase.auth.signOut()`.
   - Local Dexie data is preserved (offline-first design principle: never wipe local user data without explicit user request).
+
+---
+
+## 6. Verification & Welcome Emails (Brevo)
+
+- **Supabase Auth Template:** Branded HTML verification template at `supabase/templates/confirm-signup.html` (and `supabase/templates/welcome.html`) displays the **Sanchay** name and logo (`{{ .SiteURL }}/icons/icon-192.png`).
+- **Transactional Transport (`Brevo`):** Both `supabase/functions/send-welcome-email/index.ts` and `supabase/functions/auth-email-hook/index.ts` send via Brevo's REST API (`https://api.brevo.com/v3/smtp/email`) using `supabase/functions/_shared/brevo.ts`.
+- **Required Edge Function Secrets (`supabase/.env.example`):**
+  - `BREVO_API_KEY`: Brevo transactional API key (`api-key` header)
+  - `BREVO_FROM_EMAIL`: Verified sender address (defaults to `noreply@sanchay.mritunjaylive.in`)
+  - `BREVO_FROM_NAME`: Sender display name (defaults to `Sanchay`)
+  - `APP_URL`: Canonical frontend origin for email CTA and logo links
+  - `SEND_EMAIL_HOOK_SECRET`: Optional Standard Webhooks secret when enabling the Auth Send Email Hook

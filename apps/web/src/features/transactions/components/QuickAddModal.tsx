@@ -840,49 +840,63 @@ export function QuickAddModal({
         )}
 
         {/* Date, Time & Payee */}
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          <div className="flex gap-2">
-            <div className="flex-1">
-              <label className="mb-1 block text-xs font-medium text-text-muted">
-                {t('transactions.date', 'Date')}
-              </label>
-              <input
-                type="date"
-                value={occurredOn}
-                onChange={(e) => setOccurredOn(e.target.value)}
-                className="h-9 w-full rounded-xl border border-border bg-surface px-2.5 text-xs text-text focus:border-primary focus:outline-none"
-              />
-            </div>
-            {timeInputMode !== 'off' && (
-              <div className="w-32 shrink-0">
-                <label
-                  htmlFor="quick-add-time"
-                  className="mb-1 block text-xs font-medium text-text-muted"
-                >
-                  {t('transactions.time', 'Time')}
-                </label>
-                <TimeInput
-                  id="quick-add-time"
-                  aria-label={t('transactions.time', 'Time')}
-                  value={occurredTime}
-                  onChange={setOccurredTime}
-                  className="h-9 rounded-xl bg-surface px-2.5 text-xs"
-                />
-              </div>
-            )}
+        <div
+          className={cn(
+            'grid grid-cols-1 gap-2.5',
+            timeInputMode !== 'off'
+              ? 'sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1.05fr)_minmax(0,1.55fr)]'
+              : 'sm:grid-cols-2',
+          )}
+        >
+          <div className="min-w-0">
+            <label
+              htmlFor="quick-add-date"
+              className="mb-1 block text-xs font-medium text-text-muted"
+            >
+              {t('transactions.date', 'Date')}
+            </label>
+            <input
+              id="quick-add-date"
+              type="date"
+              value={occurredOn}
+              onChange={(e) => setOccurredOn(e.target.value)}
+              className="h-9 w-full min-w-0 rounded-xl border border-border bg-surface px-2.5 text-xs text-text focus:border-primary focus:outline-none"
+            />
           </div>
 
-          <div>
-            <label className="mb-1 block text-xs font-medium text-text-muted">
+          {timeInputMode !== 'off' && (
+            <div className="min-w-0">
+              <label
+                htmlFor="quick-add-time"
+                className="mb-1 block text-xs font-medium text-text-muted"
+              >
+                {t('transactions.time', 'Time')}
+              </label>
+              <TimeInput
+                id="quick-add-time"
+                aria-label={t('transactions.time', 'Time')}
+                value={occurredTime}
+                onChange={setOccurredTime}
+                className="h-9 w-full rounded-xl bg-surface px-2.5 text-xs"
+              />
+            </div>
+          )}
+
+          <div className="min-w-0">
+            <label
+              htmlFor="quick-add-payee"
+              className="mb-1 block text-xs font-medium text-text-muted"
+            >
               {t('transactions.payee', 'Payee / Merchant')}
             </label>
             <input
+              id="quick-add-payee"
               type="text"
               list="quick-add-payees"
               value={payee}
               onChange={(e) => setPayee(e.target.value)}
               placeholder={t('transactions.payeePlaceholder', 'Merchant or person')}
-              className="h-9 w-full rounded-xl border border-border bg-surface px-2.5 text-xs text-text placeholder:text-text-muted focus:border-primary focus:outline-none"
+              className="h-9 w-full min-w-0 rounded-xl border border-border bg-surface px-2.5 text-xs text-text placeholder:text-text-muted focus:border-primary focus:outline-none"
             />
             {payeeSuggestions.length > 0 && (
               <datalist id="quick-add-payees">

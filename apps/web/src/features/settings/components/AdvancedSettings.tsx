@@ -18,6 +18,8 @@ export interface AdvancedSettingsProps {
   setShowDescriptionInList: (show: boolean) => void
   autocompleteEnabled: boolean
   setAutocompleteEnabled: (enabled: boolean) => void
+  swipeActionsEnabled?: boolean
+  setSwipeActionsEnabled?: (enabled: boolean) => void
   useMarketValueInNetWorth: boolean
   setUseMarketValueInNetWorth: (enabled: boolean) => void
   onOpenDiagnostics: () => void
@@ -43,6 +45,8 @@ export function AdvancedSettings({
   setShowDescriptionInList,
   autocompleteEnabled,
   setAutocompleteEnabled,
+  swipeActionsEnabled = true,
+  setSwipeActionsEnabled,
   useMarketValueInNetWorth,
   setUseMarketValueInNetWorth,
   onOpenDiagnostics,
@@ -61,7 +65,7 @@ export function AdvancedSettings({
     q,
     'category categories income expense transfer subcategory tags rules auto categorization pattern matching',
   )
-  const showWorkflow = matchesQuery(q, 'input order time picker description ledger payee autocomplete entry')
+  const showWorkflow = matchesQuery(q, 'input order time picker description ledger payee autocomplete entry swipe gesture row')
   const showDiagnostics = matchesQuery(q, 'sync diagnostics queue outbox error debug troubleshoot')
 
   if (!showCalendarDay && !showCategories && !showWorkflow && !showDiagnostics) {
@@ -272,6 +276,28 @@ export function AdvancedSettings({
                   className="w-4 h-4 rounded border-border text-primary focus:ring-primary"
                 />
               </div>
+              {setSwipeActionsEnabled && (
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/50">
+                  <label htmlFor="adv-swipe-actions" className="cursor-pointer flex-1">
+                    <span className="font-medium text-text block">
+                      {t('settings.swipeActionsEnabled', 'Transaction Swipe Gestures')}
+                    </span>
+                    <span className="text-[11px] text-text-muted">
+                      {t(
+                        'settings.swipeActionsHelper',
+                        'Swipe left to delete or swipe right to edit/duplicate rows in the ledger',
+                      )}
+                    </span>
+                  </label>
+                  <input
+                    id="adv-swipe-actions"
+                    type="checkbox"
+                    checked={swipeActionsEnabled}
+                    onChange={(e) => setSwipeActionsEnabled(e.target.checked)}
+                    className="w-4 h-4 rounded border-border text-primary focus:ring-primary"
+                  />
+                </div>
+              )}
             </div>
           </div>
         </div>

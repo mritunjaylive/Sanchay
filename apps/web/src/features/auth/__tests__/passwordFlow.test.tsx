@@ -2,10 +2,11 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 
-const { mockSignInWithPassword, mockGetSession, mockUpdateUser } = vi.hoisted(() => ({
+const { mockSignInWithPassword, mockGetSession, mockUpdateUser, mockInvoke } = vi.hoisted(() => ({
   mockSignInWithPassword: vi.fn(),
   mockGetSession: vi.fn(),
   mockUpdateUser: vi.fn(),
+  mockInvoke: vi.fn(),
 }))
 
 vi.mock('../../../pwa/register', () => ({
@@ -21,13 +22,28 @@ vi.mock('../../../lib/supabase', () => ({
       getSession: mockGetSession,
       updateUser: mockUpdateUser,
     },
+    functions: {
+      invoke: mockInvoke,
+    },
   },
 }))
 
 import { useAuthStore } from '../stores/authStore'
 import UpdatePasswordScreen from '../screens/UpdatePasswordScreen'
 import AuthCallbackScreen from '../screens/AuthCallbackScreen'
+import VerifyEmailScreen from '../screens/VerifyEmailScreen'
 import { ChangePasswordModal } from '../components/ChangePasswordModal'
+import {
+  maybeSendWelcomeEmail,
+  __resetWelcomeEmailDispatchForTests,
+} from '../lib/welcomeEmail'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import {
+  buildVerificationEmailHtml,
+  buildWelcomeEmailHtml,
+} from '../../../../../../supabase/functions/_shared/emailTemplates'
+import { sendBrevoEmail } from '../../../../../../supabase/functions/_shared/brevo'
 
 function LocationProbe() {
   const loc = useLocation()
@@ -39,6 +55,8 @@ describe('Password reset & in-app password change flows', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    __resetWelcomeEmailDispatchForTests()
+    mockInvoke.mockResolvedValue({ data: { ok: true }, error: null })
     Object.defineProperty(navigator, 'onLine', { value: true, configurable: true })
     useAuthStore.setState({
       session: {
@@ -254,6 +272,147 @@ describe('Password reset & in-app password change flows', () => {
       await waitFor(() => {
         expect(screen.getByTestId('location-probe').textContent).toBe('/auth/update-password')
       })
+    })
+  })
+
+  describe('Verification & Welcome Email flows', () => {
+    it('formats verification and welcome HTML emails with Sanchay name, logo, and verification link', () => {
+      const verifyHtml = buildVerificationEmailHtml({
+        confirmationUrl: 'https://auth.example.com/verify?token=abc',
+        siteUrl: 'https://sanchay.app/',
+        displayName: 'Aarav',
+      })
+      expect(verifyHtml).toContain('Sanchay')
+      expect(verifyHtml).toContain('https://sanchay.app/icons/icon-192.png')
+      expect(verifyHtml).toContain('alt="Sanchay Logo"')
+      expect(verifyHtml).toContain('https://auth.example.com/verify?token=abc')
+      expect(verifyHtml).toContain('Verify Email Address')
+
+      const welcomeHtml = buildWelcomeEmailHtml({
+        appUrl: 'https://sanchay.app',
+        siteUrl: 'https://sanchay.app',
+        displayName: 'Aarav',
+      })
+      expect(welcomeHtml).toContain('Sanchay')
+      expect(welcomeHtml).toContain('https://sanchay.app/icons/icon-192.png')
+      expect(welcomeHtml).toContain('alt="Sanchay Logo"')
+      expect(welcomeHtml).toContain('Welcome to Sanchay!')
+
+      const templatesDir = path.resolve(process.cwd(), '../../supabase/templates')
+      const confirmTpl = readFileSync(path.join(templatesDir, 'confirm-signup.html'), 'utf8')
+      expect(confirmTpl).toContain('Sanchay')
+      expect(confirmTpl).toContain('{{ .SiteURL }}/icons/icon-192.png')
+      expect(confirmTpl).toContain('{{ .ConfirmationURL }}')
+
+      const welcomeTpl = readFileSync(path.join(templatesDir, 'welcome.html'), 'utf8')
+      expect(welcomeTpl).toContain('Sanchay')
+      expect(welcomeTpl).toContain('{{ .SiteURL }}/icons/icon-192.png')
+    })
+
+    it('triggers send-welcome-email once after verified account confirmation and skips unverified/older users', async () => {
+      const unverified = {
+        user: { id: 'u-unverified', email: 'a@b.com', email_confirmed_at: null },
+      }
+      expect(await maybeSendWelcomeEmail({ functions: { invoke: mockInvoke } } as never, unverified as never)).toBe(false)
+      expect(mockInvoke).not.toHaveBeenCalled()
+
+      const staleUser = {
+        user: {
+          id: 'u-old',
+          email: 'old@b.com',
+          email_confirmed_at: '2026-01-01T00:00:00Z',
+          created_at: '2026-01-01T00:00:00Z',
+        },
+      }
+      expect(await maybeSendWelcomeEmail({ functions: { invoke: mockInvoke } } as never, staleUser as never)).toBe(false)
+      expect(mockInvoke).not.toHaveBeenCalled()
+
+      const freshUser = {
+        user: {
+          id: 'u-new',
+          email: 'new@b.com',
+          email_confirmed_at: new Date().toISOString(),
+          created_at: new Date().toISOString(),
+          user_metadata: {},
+        },
+      }
+      expect(await maybeSendWelcomeEmail({ functions: { invoke: mockInvoke } } as never, freshUser as never)).toBe(true)
+      expect(await maybeSendWelcomeEmail({ functions: { invoke: mockInvoke } } as never, freshUser as never)).toBe(false)
+      expect(mockInvoke).toHaveBeenCalledTimes(1)
+      expect(mockInvoke).toHaveBeenCalledWith('send-welcome-email', {
+        body: { origin: window.location.origin },
+      })
+    })
+
+    it('VerifyEmailScreen dispatches welcome email when verification session succeeds and renders logo', async () => {
+      mockGetSession.mockResolvedValue({
+        data: {
+          session: {
+            user: {
+              id: 'u-verify-1',
+              email: 'verified@example.com',
+              email_confirmed_at: '2026-01-01T00:00:00Z',
+              created_at: '2026-01-01T00:00:00Z',
+              user_metadata: {},
+            },
+          },
+        },
+        error: null,
+      })
+
+      window.history.pushState(null, '', '/auth/verify-email#access_token=tok&type=signup')
+
+      render(
+        <MemoryRouter initialEntries={['/auth/verify-email']}>
+          <VerifyEmailScreen />
+        </MemoryRouter>,
+      )
+
+      expect(await screen.findByText(/email verified/i)).toBeInTheDocument()
+      expect(screen.getByRole('img', { name: 'Sanchay Logo' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /continue to sanchay/i })).toBeInTheDocument()
+      await waitFor(() => {
+        expect(mockInvoke).toHaveBeenCalledWith('send-welcome-email', {
+          body: { origin: window.location.origin },
+        })
+      })
+    })
+
+    it('sendBrevoEmail posts payload to Brevo v3 transactional endpoint', async () => {
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValue(new Response(JSON.stringify({ messageId: 'msg-1' }), { status: 201 }))
+
+      try {
+        const res = await sendBrevoEmail({
+          apiKey: 'brevo-key-123',
+          fromEmail: 'noreply@sanchay.mritunjaylive.in',
+          fromName: 'Sanchay',
+          toEmail: 'user@example.com',
+          toName: 'Aarav',
+          subject: 'Welcome to Sanchay',
+          html: '<p>Hello</p>',
+        })
+
+        expect(res).toEqual({ ok: true })
+        expect(fetchSpy).toHaveBeenCalledTimes(1)
+        const [url, init] = fetchSpy.mock.calls[0]!
+        expect(url).toBe('https://api.brevo.com/v3/smtp/email')
+        expect(init?.method).toBe('POST')
+        expect(init?.headers).toEqual({
+          'api-key': 'brevo-key-123',
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        })
+        expect(JSON.parse(String(init?.body))).toEqual({
+          sender: { name: 'Sanchay', email: 'noreply@sanchay.mritunjaylive.in' },
+          to: [{ email: 'user@example.com', name: 'Aarav' }],
+          subject: 'Welcome to Sanchay',
+          htmlContent: '<p>Hello</p>',
+        })
+      } finally {
+        fetchSpy.mockRestore()
+      }
     })
   })
 })

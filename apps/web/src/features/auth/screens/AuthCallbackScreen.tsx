@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next'
 import { LoadingSpinner } from '../../../ui/LoadingSpinner'
 import { Button } from '../../../ui'
 import { AlertCircle } from 'lucide-react'
+import { maybeSendWelcomeEmail } from '../lib/welcomeEmail'
 
 const TIMEOUT_MS = 10_000
 
@@ -69,6 +70,9 @@ export default function AuthCallbackScreen() {
         if (type === 'recovery') {
           navigate('/auth/update-password', { replace: true })
         } else {
+          void maybeSendWelcomeEmail(supabase, session, {
+            fromVerificationCallback: type === 'signup',
+          })
           navigate('/', { replace: true })
         }
       } catch (e: unknown) {

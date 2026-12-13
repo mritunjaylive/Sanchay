@@ -1,0 +1,187 @@
+import {
+  buildAuthActionEmailHtml,
+  buildVerificationEmailHtml,
+} from '../_shared/emailTemplates.ts'
+import { sendBrevoEmail } from '../_shared/brevo.ts'
+
+interface SendEmailHookPayload {
+  user?: {
+    id?: string
+    email?: string
+    user_metadata?: Record<string, unknown>
+  }
+  email_data?: {
+    token?: string
+    token_hash?: string
+    redirect_to?: string
+    email_action_type?: string
+    site_url?: string
+  }
+}
+
+function constantTimeEqualBytes(a: Uint8Array, b: Uint8Array): boolean {
+  const maxLen = Math.max(a.length, b.length)
+  let diff = a.length ^ b.length
+  for (let i = 0; i < maxLen; i++) {
+    const ba = i < a.length ? a[i]! : 0
+    const bb = i < b.length ? b[i]! : 0
+    diff |= ba ^ bb
+  }
+  return diff === 0
+}
+
+function decodeBase64(b64: string): Uint8Array {
+  const bin = atob(b64)
+  const out = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) {
+    out[i] = bin.charCodeAt(i)
+  }
+  return out
+}
+
+async function verifyStandardWebhook(
+  rawBody: string,
+  headers: Headers,
+  rawSecret: string,
+): Promise<boolean> {
+  const msgId = headers.get('webhook-id') ?? ''
+  const timestamp = headers.get('webhook-timestamp') ?? ''
+  const sigHeader = headers.get('webhook-signature') ?? ''
+  if (!msgId || !timestamp || !sigHeader || !rawSecret) return false
+
+  const tsNum = Number(timestamp)
+  if (!Number.isFinite(tsNum) || Math.abs(Date.now() / 1000 - tsNum) > 300) {
+    return false
+  }
+
+  const secretKeyPart = rawSecret.replace(/^v1,whsec_/, '').replace(/^whsec_/, '')
+  const keyBytes = decodeBase64(secretKeyPart)
+  const cryptoKey = await crypto.subtle.importKey(
+    'raw',
+    keyBytes,
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  )
+
+  const signedContent = new TextEncoder().encode(`${msgId}.${timestamp}.${rawBody}`)
+  const expectedMac = new Uint8Array(await crypto.subtle.sign('HMAC', cryptoKey, signedContent))
+
+  for (const token of sigHeader.split(' ')) {
+    const [version, sigB64] = token.split(',', 2)
+    if (version !== 'v1' || !sigB64) continue
+    try {
+      const providedMac = decodeBase64(sigB64)
+      if (constantTimeEqualBytes(expectedMac, providedMac)) {
+        return true
+      }
+    } catch {
+      // Ignore malformed signature entry
+    }
+  }
+  return false
+}
+
+Deno.serve(async (req) => {
+  if (req.method !== 'POST') {
+    return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+      status: 405,
+      headers: { 'Content-Type': 'application/json' },
+    })
+  }
+
+  const hookSecret = Deno.env.get('SEND_EMAIL_HOOK_SECRET') ?? ''
+  const brevoApiKey = Deno.env.get('BREVO_API_KEY') ?? ''
+  const fromEmail = Deno.env.get('BREVO_FROM_EMAIL') || 'noreply@sanchay.mritunjaylive.in'
+  const fromName = Deno.env.get('BREVO_FROM_NAME') || 'Sanchay'
+  const supabaseUrl = (Deno.env.get('SUPABASE_URL') ?? '').replace(/\/+$/, '')
+
+  if (!hookSecret || !brevoApiKey || !supabaseUrl) {
+    return new Response(JSON.stringify({ error: 'Hook email secrets are not configured' }), {
+      status: 500,
+      headers: { 'Content-Type': 'application/json' },
+    })
+  }
+
+  const rawBody = await req.text()
+  const isValid = await verifyStandardWebhook(rawBody, req.headers, hookSecret)
+  if (!isValid) {
+    return new Response(JSON.stringify({ error: 'Invalid webhook signature' }), {
+      status: 401,
+      headers: { 'Content-Type': 'application/json' },
+    })
+  }
+
+  const payload = JSON.parse(rawBody) as SendEmailHookPayload
+  const email = payload.user?.email
+  const emailData = payload.email_data
+  if (!email || !emailData?.token_hash || !emailData?.email_action_type) {
+    return new Response(JSON.stringify({ error: 'Malformed hook payload' }), {
+      status: 400,
+      headers: { 'Content-Type': 'application/json' },
+    })
+  }
+
+  const redirectTo = emailData.redirect_to ?? ''
+  const confirmationUrl = `${supabaseUrl}/auth/v1/verify?token=${encodeURIComponent(
+    emailData.token_hash,
+  )}&type=${encodeURIComponent(emailData.email_action_type)}&redirect_to=${encodeURIComponent(
+    redirectTo,
+  )}`
+
+  const siteUrl =
+    emailData.site_url ??
+    Deno.env.get('APP_URL') ??
+    Deno.env.get('SITE_URL') ??
+    ''
+  const meta = payload.user?.user_metadata ?? {}
+  const displayName =
+    typeof meta.display_name === 'string'
+      ? meta.display_name
+      : typeof meta.full_name === 'string'
+        ? meta.full_name
+        : null
+
+  const actionType = emailData.email_action_type
+  const isSignup = actionType === 'signup' || actionType === 'signup_confirmation'
+  const subject = isSignup
+    ? 'Verify your Sanchay account'
+    : actionType === 'recovery'
+      ? 'Reset your Sanchay password'
+      : 'Your Sanchay sign-in link'
+
+  const html = isSignup
+    ? buildVerificationEmailHtml({
+        confirmationUrl,
+        siteUrl,
+        displayName,
+      })
+    : buildAuthActionEmailHtml({
+        actionType,
+        actionUrl: confirmationUrl,
+        siteUrl,
+        displayName,
+      })
+
+  const sendResult = await sendBrevoEmail({
+    apiKey: brevoApiKey,
+    fromEmail,
+    fromName,
+    toEmail: email,
+    toName: displayName,
+    subject,
+    html,
+  })
+
+  if (!sendResult.ok) {
+    return new Response(JSON.stringify({ error: sendResult.error }), {
+      status: 502,
+      headers: { 'Content-Type': 'application/json' },
+    })
+  }
+
+  return new Response(JSON.stringify({}), {
+    status: 200,
+    headers: { 'Content-Type': 'application/json' },
+  })
+})

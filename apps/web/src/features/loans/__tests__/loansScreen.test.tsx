@@ -14,6 +14,7 @@ import { useSettingsStore } from '../../settings/stores/settingsStore'
 import LoansScreen from '../screens/LoansScreen'
 import { TransactionRow } from '../../transactions/components/TransactionRow'
 import { BookmarkPillsBar } from '../../transactions/components/BookmarkPillsBar'
+import { QuickAddModal } from '../../transactions/components/QuickAddModal'
 import type { Transaction } from '@sanchay/shared'
 
 describe('LoansScreen simulator overpayment & TransactionRow/BookmarkPills guards', () => {
@@ -213,5 +214,71 @@ describe('LoansScreen simulator overpayment & TransactionRow/BookmarkPills guard
     expect(screen.queryByText(/Template 6/)).not.toBeInTheDocument()
     fireEvent.click(buttons[0]!)
     expect(onSelect).toHaveBeenCalledWith(bookmarks[0])
+  })
+
+  it('respects swipeActionsEnabled setting on TransactionRow', async () => {
+    useSettingsStore.setState({ swipeActionsEnabled: true })
+    const tx: Transaction = {
+      id: 'tx-swipe-toggle',
+      userId: 'user-1',
+      type: 'expense',
+      accountId: 'acc-1',
+      toAccountId: null,
+      amountMinor: 5000,
+      toAmountMinor: null,
+      baseAmountMinor: 5000,
+      fxRate: '1',
+      occurredOn: '2026-12-01',
+      occurredTime: null,
+      categoryId: null,
+      payee: 'Tea Stall',
+      note: null,
+      paymentMethod: null,
+      adjustmentSign: null,
+      recurringRuleId: null,
+      recurringOccurrenceDate: null,
+      personId: null,
+      source: 'manual',
+      createdAt: '2026-12-01T00:00:00Z',
+      updatedAt: '2026-12-01T00:00:00Z',
+      deletedAt: null,
+      serverSeq: null,
+      version: 1,
+    }
+
+    const { container, rerender } = render(
+      <MemoryRouter>
+        <TransactionRow transaction={tx} onDelete={vi.fn()} onDuplicate={vi.fn()} />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('Tea Stall')).toBeInTheDocument()
+    expect(container.querySelector('[data-swipe-row="true"]')).not.toBeNull()
+
+    useSettingsStore.setState({ swipeActionsEnabled: false })
+    rerender(
+      <MemoryRouter>
+        <TransactionRow transaction={tx} onDelete={vi.fn()} onDuplicate={vi.fn()} />
+      </MemoryRouter>,
+    )
+
+    expect(container.querySelector('[data-swipe-row="true"]')).toBeNull()
+  })
+
+  it('renders QuickAddModal date, time, and payee in non-overlapping grid tracks', async () => {
+    useSettingsStore.setState({ timeInputMode: 'always_show' })
+    render(
+      <MemoryRouter>
+        <QuickAddModal isOpen={true} onClose={vi.fn()} />
+      </MemoryRouter>,
+    )
+
+    const dateInput = await screen.findByLabelText(/date/i)
+    const timeButton = screen.getByRole('button', { name: /^time$/i })
+    const payeeInput = screen.getByPlaceholderText(/merchant or person/i)
+
+    expect(dateInput).toHaveClass('min-w-0')
+    expect(timeButton).toHaveClass('min-w-0')
+    expect(payeeInput).toHaveClass('min-w-0')
   })
 })
