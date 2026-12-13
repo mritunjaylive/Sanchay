@@ -111,6 +111,19 @@ Deno.serve(async (req) => {
     return jsonResponse({ ok: false, skipped: 'BREVO_API_KEY not configured' })
   }
 
+  // Stamp BEFORE calling Brevo so concurrent requests are blocked immediately
+  const sentAt = new Date().toISOString()
+  const { error: lockError } = await adminClient.auth.admin.updateUserById(user.id, {
+    user_metadata: {
+      ...metadata,
+      welcome_email_sent_at: sentAt,
+    },
+  })
+
+  if (lockError) {
+    return jsonResponse({ error: `Failed to lock welcome email state: ${lockError.message}` }, 500)
+  }
+
   const siteUrl = sanitizeOrigin(body.origin) || defaultSiteUrl
   const displayName =
     typeof metadata.full_name === 'string'
@@ -138,16 +151,15 @@ Deno.serve(async (req) => {
   })
 
   if (!sendResult.ok) {
+    // Roll back the flag if Brevo failed so it can be retried later
+    await adminClient.auth.admin.updateUserById(user.id, {
+      user_metadata: {
+        ...metadata,
+        welcome_email_sent_at: null,
+      },
+    })
     return jsonResponse({ error: `Failed to send welcome email: ${sendResult.error}` }, 502)
   }
-
-  const sentAt = new Date().toISOString()
-  await adminClient.auth.admin.updateUserById(user.id, {
-    user_metadata: {
-      ...metadata,
-      welcome_email_sent_at: sentAt,
-    },
-  })
 
   return jsonResponse({ ok: true, sentAt })
 })

@@ -45,6 +45,11 @@ vi.mock('../../../lib/supabase', () => ({
     functions: {
       invoke: mockInvoke,
     },
+    from: () => ({
+      select: () => ({
+        order: async () => ({ data: [], error: null }),
+      }),
+    }),
   },
 }))
 

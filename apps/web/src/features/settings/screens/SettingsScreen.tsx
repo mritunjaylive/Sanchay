@@ -38,6 +38,7 @@ import { BasicSettings } from '../components/BasicSettings'
 import { AdvancedSettings } from '../components/AdvancedSettings'
 import { SecuritySettings } from '../components/SecuritySettings'
 import { DataBackupSettings } from '../components/DataBackupSettings'
+import { HelpSupportSection } from '../components/HelpSupportSection'
 import { DecryptBackupModal } from '../components/DecryptBackupModal'
 import { useBackupRestore } from '../hooks/useBackupRestore'
 import {
@@ -66,6 +67,7 @@ export default function SettingsScreen() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const user = useAuthStore((s) => s.session?.user)
+  const isAdmin = user?.app_metadata?.['role'] === 'admin'
   const profile = useAuthStore((s) => s.profile)
   const signOut = useAuthStore((s) => s.signOut)
   const signOutAll = useAuthStore((s) => s.signOutAll)
@@ -541,6 +543,13 @@ export default function SettingsScreen() {
   const showAboutSearch =
     !isSearching ||
     'about version developer sanchay contact github email'.includes(searchQuery.trim().toLowerCase())
+  const showAdminCard =
+    isAdmin &&
+    (!isSearching ||
+      'admin dashboard users bans support tickets'.includes(searchQuery.trim().toLowerCase()))
+  const showHelpSupport =
+    !isSearching ||
+    'help support ticket bug message contact admin'.includes(searchQuery.trim().toLowerCase())
 
   return (
     <Page width="default" className="space-y-5 pb-12">
@@ -748,6 +757,24 @@ export default function SettingsScreen() {
             </div>
           </Card>
         )}
+
+        {showAdminCard && (
+          <div className="rounded-2xl border border-purple-500/30 bg-purple-950/20 p-4 flex items-center justify-between gap-4">
+            <div>
+              <div className="text-sm font-semibold text-purple-200">Admin Dashboard</div>
+              <div className="text-xs text-zinc-400">Manage users, bans, and support tickets</div>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/admin')}
+              className="rounded-xl bg-purple-600 px-4 py-2 text-xs font-semibold text-white hover:bg-purple-500"
+            >
+              Open Admin →
+            </button>
+          </div>
+        )}
+
+        {showHelpSupport && <HelpSupportSection />}
       </div>
 
       {/* Modals */}

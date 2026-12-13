@@ -5,6 +5,7 @@ import { useAuthStore } from '../stores/authStore'
 import type { AuthErrorCode } from '../stores/authStore'
 import { Button, Input, LanguageSwitcher, Logo, BrandName } from '../../../ui'
 import { Mail, Lock, AlertCircle, CheckCircle } from 'lucide-react'
+import { BanAppealModal } from '../components/BanAppealModal'
 
 export default function SignInScreen() {
   const { t } = useTranslation()
@@ -45,6 +46,7 @@ export default function SignInScreen() {
   const [formError, setFormError] = useState<string | null>(null)
   const [resendCooldown, setResendCooldown] = useState(0)
   const [resendSentNotice, setResendSentNotice] = useState(false)
+  const [showAppealModal, setShowAppealModal] = useState(false)
 
   /** Map typed error code to a translated user-facing message */
   function getErrorMessage(code: AuthErrorCode | null): string | null {
@@ -251,6 +253,23 @@ export default function SignInScreen() {
           {t('auth.signIn', 'Sign In')}
         </Button>
       </form>
+
+      <div className="mt-4 text-center">
+        <button
+          type="button"
+          onClick={() => setShowAppealModal(true)}
+          className="text-xs text-zinc-400 underline hover:text-teal-400"
+        >
+          Account banned? Submit an appeal
+        </button>
+      </div>
+
+      {showAppealModal && (
+        <BanAppealModal
+          initialEmail={email}
+          onClose={() => setShowAppealModal(false)}
+        />
+      )}
 
       <div className="relative my-6 text-center">
         <div className="absolute inset-0 flex items-center">

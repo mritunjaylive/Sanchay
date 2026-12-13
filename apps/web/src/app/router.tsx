@@ -6,6 +6,7 @@ import { AppShell } from './AppShell'
 import { AuthShell } from './AuthShell'
 import { CardSkeleton, TransactionRowSkeleton } from '../ui/Skeleton'
 import { RouteErrorBoundary } from './RouteErrorBoundary'
+import { AdminRoute } from '../features/admin/components/AdminRoute'
 
 // Lazy-loaded routes
 const HomePage = lazy(() => import('../features/home/screens/HomeScreen'))
@@ -41,6 +42,16 @@ const MagicLinkPage = lazy(() => import('../features/auth/screens/MagicLinkScree
 const VerifyEmailPage = lazy(() => import('../features/auth/screens/VerifyEmailScreen'))
 const AuthCallbackPage = lazy(() => import('../features/auth/screens/AuthCallbackScreen'))
 const HelpPage = lazy(() => import('../features/help/screens/HelpScreen'))
+const AdminDashboardPage = lazy(() =>
+  import('../features/admin/screens/AdminDashboardScreen').then((m) => ({
+    default: m.AdminDashboardScreen,
+  })),
+)
+const AdminLoginPage = lazy(() =>
+  import('../features/admin/screens/AdminLoginScreen').then((m) => ({
+    default: m.AdminLoginScreen,
+  })),
+)
 
 const fallback = (
   <div className="min-h-dvh p-6 max-w-3xl mx-auto space-y-4">
@@ -193,6 +204,27 @@ const router = createBrowserRouter([
         element: <Suspense fallback={fallback}><AuthCallbackPage /></Suspense>,
       },
     ],
+  },
+  // Admin dashboard (role-gated; redirects unauthenticated users to /admin/login)
+  {
+    path: '/admin',
+    errorElement: <RouteErrorBoundary />,
+    element: (
+      <AdminRoute>
+        <Suspense fallback={fallback}>
+          <AdminDashboardPage />
+        </Suspense>
+      </AdminRoute>
+    ),
+  },
+  {
+    path: '/admin/login',
+    errorElement: <RouteErrorBoundary />,
+    element: (
+      <Suspense fallback={fallback}>
+        <AdminLoginPage />
+      </Suspense>
+    ),
   },
   // Onboarding (P0-B: wrapped in RequireNotOnboarded to prevent re-visiting)
   {
