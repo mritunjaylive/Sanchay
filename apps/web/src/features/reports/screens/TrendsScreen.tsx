@@ -13,6 +13,7 @@ import {
   CartesianGrid,
 } from 'recharts'
 import { db } from '../../../db/db'
+import { CurrencyMigrationGate } from '../../fx/components/CurrencyMigrationGate'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { calculateMonthlyTrends } from '../../../domain/reports'
 import { subtractOneMonth, todayLocal } from '../../../domain/dates'
@@ -168,6 +169,7 @@ export default function TrendsScreen() {
       </div>
 
       {/* Desktop Split: Left 6-Month Summary Rail + Right Trajectory Chart/Table */}
+      <CurrencyMigrationGate>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
       <div className="lg:col-span-4 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-3.5 stagger-in">
         <Card className="p-4 rounded-2xl space-y-2">
@@ -378,6 +380,7 @@ export default function TrendsScreen() {
       )}
       </div>
       </div>
+      </CurrencyMigrationGate>
     </Page>
   )
 }

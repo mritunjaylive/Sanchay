@@ -18,7 +18,6 @@ import { transactionRepo } from '../../../db/repositories/transactionRepo'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { fxService } from '../../fx/services/fxService'
-import { useFxRatesMap } from '../../fx/hooks/useFxRatesMap'
 import { accountBalance } from '../../../domain/balance'
 import { getCreditCardSummary } from '../../../domain/creditCards'
 import { todayLocal } from '../../../domain/dates'
@@ -84,7 +83,6 @@ export function QuickAddModal({
   const location = useLocation()
   const user = useAuthStore((s) => s.session?.user)
   const { baseCurrency, locale, autocompleteEnabled, timeInputMode } = useSettingsStore()
-  const { convertToSync } = useFxRatesMap()
 
   const amountInputRef = useRef<HTMLInputElement>(null)
   const skipAutoAccountRef = useRef(false)
@@ -106,6 +104,9 @@ export function QuickAddModal({
   const [isBookmarksOpen, setIsBookmarksOpen] = useState(false)
   const [bookmarks, setBookmarks] = useState<TransactionBookmark[]>(() => loadBookmarks(user?.id))
   const [isSaving, setIsSaving] = useState(false)
+  const [fxStatus, setFxStatus] = useState<'same_currency' | 'ok' | 'unavailable'>('same_currency')
+  const [manualFxRate, setManualFxRate] = useState('')
+  const [manualFxTouched, setManualFxTouched] = useState(false)
 
   const accounts = useLiveQuery(
     () =>
@@ -138,6 +139,8 @@ export function QuickAddModal({
     )
     setIsCalcOpen(false)
     setIsBookmarksOpen(false)
+    setManualFxRate('')
+    setManualFxTouched(false)
     skipAutoAccountRef.current = false
     userTouchedCategoryRef.current = false
     const timer = window.setTimeout(() => {
@@ -152,6 +155,21 @@ export function QuickAddModal({
     [accounts, accountId],
   )
   const txCurrency = activeAccount?.currency || baseCurrency
+
+  useEffect(() => {
+    if (!isOpen) return
+    let active = true
+    if (txCurrency.toUpperCase() === baseCurrency.toUpperCase()) {
+      setFxStatus('same_currency')
+      return
+    }
+    void fxService.lookupRate(txCurrency, baseCurrency, occurredOn).then((res) => {
+      if (active) setFxStatus(res.status)
+    })
+    return () => {
+      active = false
+    }
+  }, [isOpen, txCurrency, baseCurrency, occurredOn])
 
   // Smart default account: current account route takes priority over last-used memory
   useEffect(() => {
@@ -399,21 +417,45 @@ export function QuickAddModal({
       const fromCurrency = fromAccount?.currency ?? baseCurrency
 
       let baseAmountMinor = amountMinor
-      let fxRate: string | null = null
-      if (fromCurrency !== baseCurrency) {
-        const res = await fxService.convert(amountMinor, fromCurrency, baseCurrency, occurredOn)
+      let fxRate: string | null = '1'
+      if (fromCurrency.toUpperCase() !== baseCurrency.toUpperCase()) {
+        const res = await fxService.convert(
+          amountMinor,
+          fromCurrency,
+          baseCurrency,
+          occurredOn,
+          manualFxTouched && manualFxRate.trim() !== '' ? manualFxRate.trim() : undefined,
+        )
+        if (res.status === 'unavailable' || res.baseAmountMinor === null || res.rate === null) {
+          toast.error(
+            t('transactions.fxRateUnavailable', {
+              from: fromCurrency,
+              to: baseCurrency,
+              defaultValue: `Exchange rate unavailable for ${fromCurrency} → ${baseCurrency} on ${occurredOn}. Enter a manual rate below before saving.`,
+            }),
+          )
+          return
+        }
         baseAmountMinor = res.baseAmountMinor
-        fxRate = res.rateUsed
-      } else {
-        baseAmountMinor = convertToSync(amountMinor, fromCurrency, baseCurrency)
+        fxRate = res.rate
       }
 
       let toAmountMinor: number | null = null
       if (type === 'transfer' && toAccount) {
-        if (toAccount.currency === fromCurrency) {
+        if (toAccount.currency.toUpperCase() === fromCurrency.toUpperCase()) {
           toAmountMinor = amountMinor
         } else {
           const res = await fxService.convert(amountMinor, fromCurrency, toAccount.currency, occurredOn)
+          if (res.status === 'unavailable' || res.baseAmountMinor === null) {
+            toast.error(
+              t('transactions.fxRateUnavailable', {
+                from: fromCurrency,
+                to: toAccount.currency,
+                defaultValue: `Exchange rate unavailable for ${fromCurrency} → ${toAccount.currency} on ${occurredOn}. Use the full editor to enter destination amount.`,
+              }),
+            )
+            return
+          }
           toAmountMinor = res.baseAmountMinor
         }
       }
@@ -920,6 +962,49 @@ export function QuickAddModal({
             )}
           </div>
         </div>
+
+        {/* Inline FX Rate Prompt when rate unavailable for foreign currency */}
+        {txCurrency.toUpperCase() !== baseCurrency.toUpperCase() && (fxStatus === 'unavailable' || manualFxTouched) && (
+          <div className="rounded-xl border border-warning/30 bg-warning/10 p-2.5 space-y-2">
+            <div className="flex items-center justify-between gap-2 text-xs text-warning">
+              <span>
+                {fxStatus === 'unavailable'
+                  ? t('transactions.fxMissingInline', {
+                      from: txCurrency,
+                      to: baseCurrency,
+                      defaultValue: `No FX rate found for ${txCurrency} → ${baseCurrency}. Enter rate to save:`,
+                    })
+                  : t('transactions.customFxRate', {
+                      from: txCurrency,
+                      to: baseCurrency,
+                      defaultValue: `Custom FX Rate (${txCurrency} → ${baseCurrency})`,
+                    })}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setManualFxTouched(true)
+                  setManualFxRate('1')
+                }}
+                className="px-2 py-0.5 rounded bg-warning/20 font-semibold hover:bg-warning/30 shrink-0"
+              >
+                {t('transactions.approveOneToOne', 'Use 1:1')}
+              </button>
+            </div>
+            <input
+              type="text"
+              inputMode="decimal"
+              aria-label={`FX rate ${txCurrency} to ${baseCurrency}`}
+              value={manualFxRate}
+              onChange={(e) => {
+                setManualFxTouched(true)
+                setManualFxRate(e.target.value)
+              }}
+              placeholder="e.g. 84.50"
+              className="h-8 w-full rounded-lg border border-border bg-surface px-2.5 text-xs text-text focus:border-primary focus:outline-none"
+            />
+          </div>
+        )}
 
         {/* Inline Note */}
         <div>

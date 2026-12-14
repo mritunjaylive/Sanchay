@@ -36,6 +36,7 @@ import {
   formatCompactAxisCurrency,
 } from '../../../ui/chartTheme'
 import { ReportHeader } from '../components/ReportHeader'
+import { CurrencyMigrationGate, FxUnavailableNotice } from '../../fx/components/CurrencyMigrationGate'
 import { ShieldCheck, CalendarClock, CreditCard, Receipt, Building } from 'lucide-react'
 
 export default function ForecastScreen() {
@@ -53,7 +54,18 @@ export default function ForecastScreen() {
   )
   const loanTerms = useLiveQuery(() => db.loanTerms.filter((l) => !l.deletedAt).toArray(), [])
 
-  const { convertToSync } = useFxRatesMap()
+  const { convertToSync, getMissingCurrencies } = useFxRatesMap()
+
+  const missingFxCurrencies = useMemo(
+    () =>
+      getMissingCurrencies(
+        (accounts ?? [])
+          .filter((a) => !a.archivedAt && !a.excludeFromNetWorth)
+          .map((a) => a.currency),
+        baseCurrency,
+      ),
+    [accounts, getMissingCurrencies, baseCurrency],
+  )
 
   const isLoading =
     accounts === undefined ||
@@ -72,7 +84,7 @@ export default function ForecastScreen() {
       loanTerms,
       asOfDate: todayStr,
       horizonDays,
-      getBaseAmount: (minor, curr) => convertToSync(minor, curr, baseCurrency),
+      getBaseAmount: (minor, curr) => convertToSync(minor, curr, baseCurrency) ?? 0,
     })
   }, [
     isLoading,
@@ -146,6 +158,8 @@ export default function ForecastScreen() {
       />
 
       {/* Safe to Spend Hero */}
+      <CurrencyMigrationGate>
+      <FxUnavailableNotice missingCurrencies={missingFxCurrencies} baseCurrency={baseCurrency} />
       <Card variant="hero" className="p-6 rounded-3xl space-y-4 overflow-hidden">
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
@@ -326,6 +340,7 @@ export default function ForecastScreen() {
           </div>
         )}
       </Card>
+      </CurrencyMigrationGate>
     </Page>
   )
 }

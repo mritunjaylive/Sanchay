@@ -224,6 +224,10 @@
   },
   "transactions": {
     "title": "Transactions",
+    "approveOneToOne": "Use 1:1",
+    "fxMissingInline": "No FX rate found for {{from}} → {{to}} on this date. Enter a rate below before saving.",
+    "fxRateUnavailable": "Exchange rate unavailable for {{from}} → {{to}}. Sync online or adjust rates before posting.",
+    "toAmountRequiredForFx": "Exchange rate unavailable for {{from}} → {{to}}. Enter the destination amount directly.",
     "records": "records",
     "allTypes": "All Types",
     "allAccounts": "All Accounts",
@@ -698,6 +702,8 @@
   },
   "settings": {
     "title": "Settings",
+    "currencyMigrationResumed": "Currency migration to {{currency}} completed.",
+    "currencyMigrationFailed": "Currency migration could not complete. Verify FX rates and retry.",
     "subtitle": "Manage preferences, appearance, currency, and data",
     "useMarketValueInNetWorth": "Use Current Value in Net Worth",
     "useMarketValueInNetWorthDesc": "Count recorded market valuations for investment accounts instead of invested cost basis",
@@ -893,6 +899,7 @@
   },
   "reports": {
     "trends": "Trends",
+    "fxMissingForCurrencies": "Exchange rates unavailable for {{currencies}} → {{base}}. Balances in those currencies are excluded from base totals until rates are available.",
     "netWorth": "Net Worth",
     "budgetVsActual": "Budget vs Actual",
     "income": "Income",
@@ -1173,5 +1180,13 @@
   },
   "admin": {
     "dashboard": "Admin Dashboard"
+  },
+  "fx": {
+    "migrationIncompleteTitle": "Currency migration incomplete ({{from}} → {{to}})",
+    "migrationProgressSuffix": "transactions converted.",
+    "migrationMissingRates": "transactions are missing historical FX rates.",
+    "resumeMigration": "Resume Currency Migration",
+    "migrationGateNotice": "Currency migration incomplete — resume to view updated totals",
+    "transactionsConverted": "converted"
   }
 }

@@ -93,8 +93,15 @@ export function PageHeader({
   }
 
   return (
-    <header className={cn('flex flex-wrap sm:flex-nowrap items-start sm:items-center justify-between gap-2 sm:gap-4', className)}>
-      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+    <header
+      className={cn(
+        headerActions
+          ? 'flex flex-col items-stretch gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4'
+          : 'flex items-center justify-between gap-2 sm:gap-4',
+        className,
+      )}
+    >
+      <div className="flex items-center gap-2.5 min-w-0 sm:flex-1">
         {backTo && (
           <button
             type="button"
@@ -106,7 +113,7 @@ export function PageHeader({
           </button>
         )}
         <div className="min-w-0">
-          <h1 className="text-xl md:text-2xl font-bold tracking-tight text-text leading-tight truncate">
+          <h1 className="text-xl md:text-2xl font-bold tracking-tight text-text leading-tight sm:truncate">
             {title}
           </h1>
           {showSubtitle && (
@@ -118,7 +125,7 @@ export function PageHeader({
       </div>
 
       {headerActions && (
-        <div className="flex items-center gap-2 shrink-0 max-w-full sm:max-w-none">
+        <div className="flex flex-wrap items-center gap-2 shrink-0 max-w-full sm:max-w-none">
           {headerActions}
         </div>
       )}

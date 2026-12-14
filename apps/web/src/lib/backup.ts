@@ -63,6 +63,7 @@ export interface SanchayBackupPayload {
 
 export interface BackupRestoreSummary {
   exportedAt: string
+  profiles: number
   accounts: number
   categories: number
   transactions: number
@@ -129,6 +130,7 @@ export async function createEncryptedBackup(passphrase: string): Promise<string>
 
 export function summarizeBackupPayload(payload: SanchayBackupPayload): BackupRestoreSummary {
   const tables = [
+    payload.profiles,
     payload.accounts,
     payload.loanTerms,
     payload.categories,
@@ -152,6 +154,7 @@ export function summarizeBackupPayload(payload: SanchayBackupPayload): BackupRes
   )
   return {
     exportedAt: payload.exportedAt || '',
+    profiles: Array.isArray(payload.profiles) ? payload.profiles.length : 0,
     accounts: Array.isArray(payload.accounts) ? payload.accounts.length : 0,
     categories: Array.isArray(payload.categories) ? payload.categories.length : 0,
     transactions: Array.isArray(payload.transactions) ? payload.transactions.length : 0,
@@ -337,6 +340,7 @@ export async function restoreBackupPayload(
 
   return {
     exportedAt: payload.exportedAt,
+    profiles: payload.profiles?.length ?? 0,
     accounts: payload.accounts?.length ?? 0,
     categories: payload.categories?.length ?? 0,
     transactions: payload.transactions?.length ?? 0,

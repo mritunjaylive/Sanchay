@@ -133,19 +133,24 @@ test.describe('Responsive Scaling, Zero Overflow & Hide-on-Scroll', () => {
     }, TEST_USER_ID)
 
     const nowDate = new Date()
-    const today = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, '0')}-${String(nowDate.getDate()).padStart(2, '0')}`
+    const ymPrefix = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, '0')}`
+    const baseDay = Math.max(4, nowDate.getDate())
     await seedTransactions(
       page,
-      Array.from({ length: 24 }, (_, idx) => ({
-        id: `88888888-8888-4888-8888-8888888888${String(idx).padStart(2, '0')}`,
-        type: idx === 0 ? ('income' as const) : ('expense' as const),
-        accountId: idx % 2 === 0 ? '11111111-1111-4111-8111-111111111111' : '22222222-2222-4222-8222-222222222222',
-        categoryId: '44444444-4444-4444-8444-444444444444',
-        amountMinor: idx === 0 ? 13206150 : 25000 * (idx + 1),
-        occurredOn: today,
-        payee: idx === 0 ? 'Monthly Salary' : `Merchant Transaction #${idx + 1}`,
-        note: 'Routine monthly spending item',
-      })),
+      Array.from({ length: 24 }, (_, idx) => {
+        const dayOffset = Math.floor(idx / 6) // 4 distinct days of 6 transactions each
+        const txDay = String(Math.max(1, baseDay - dayOffset)).padStart(2, '0')
+        return {
+          id: `88888888-8888-4888-8888-8888888888${String(idx).padStart(2, '0')}`,
+          type: idx === 0 ? ('income' as const) : ('expense' as const),
+          accountId: idx % 2 === 0 ? '11111111-1111-4111-8111-111111111111' : '22222222-2222-4222-8222-222222222222',
+          categoryId: '44444444-4444-4444-8444-444444444444',
+          amountMinor: idx === 0 ? 13206150 : 25000 * (idx + 1),
+          occurredOn: `${ymPrefix}-${txDay}`,
+          payee: idx === 0 ? 'Monthly Salary' : `Merchant Transaction #${idx + 1}`,
+          note: 'Routine monthly spending item',
+        }
+      }),
     )
   })
 
@@ -257,6 +262,54 @@ test.describe('Responsive Scaling, Zero Overflow & Hide-on-Scroll', () => {
           return Math.abs(editBtn.top - title.top)
         })
         expect(budgetTopDiff).toBeLessThan(16)
+
+        // 4. Zero truncated PageHeader h1 titles & clean bottom-nav spacing around '+' button
+        for (const [route, activeLabel] of [
+          ['/budgets', 'Budget'],
+          ['/reports/budget', 'Stats'],
+          ['/reports/forecast', 'Stats'],
+          ['/reports/summary', 'Stats'],
+        ] as const) {
+          await page.goto(route, { waitUntil: 'domcontentloaded' })
+          await page.locator('h1:not(.sr-only)').first().waitFor({ state: 'visible' })
+          const layoutChecks = await page.evaluate((tabLabel) => {
+            const h1 = document.querySelector('h1:not(.sr-only)')!
+            const nav = document.querySelector('nav[aria-label="Main navigation"]')!
+            const addBtn = nav.querySelector('button[aria-label="Add Transaction"]')!
+            const activeLink = Array.from(nav.querySelectorAll('a')).find(
+              (a) => a.textContent?.trim() === tabLabel,
+            )!
+            const pillSpan = activeLink.querySelector('span')!
+            const addRect = addBtn.getBoundingClientRect()
+            const pillRect = pillSpan.getBoundingClientRect()
+            const horizontalOverlap =
+              Math.min(addRect.right, pillRect.right) - Math.max(addRect.left, pillRect.left)
+            return {
+              titleClipped: h1.scrollWidth > h1.clientWidth + 1,
+              pillOverlapsAdd: horizontalOverlap > 0,
+            }
+          }, activeLabel)
+          expect(layoutChecks.titleClipped, `h1 clipped on ${route}`).toBe(false)
+          expect(layoutChecks.pillOverlapsAdd, `nav pill overlaps '+' on ${route}`).toBe(false)
+        }
+
+        // 5. Home greeting & date sit cleanly above Net Worth card
+        await page.goto('/home', { waitUntil: 'domcontentloaded' })
+        await page.locator('h1:not(.sr-only)').first().waitFor({ state: 'visible' })
+        const homeHeaderChecks = await page.evaluate(() => {
+          const h1 = document.querySelector('h1:not(.sr-only)')!
+          const netWorthCard = Array.from(document.querySelectorAll('span')).find(
+            (s) => s.textContent?.toUpperCase().includes('NET WORTH'),
+          )?.closest('div[class*="rounded"]')
+          const h1Rect = h1.getBoundingClientRect()
+          const cardRect = netWorthCard?.getBoundingClientRect()
+          return {
+            titleClipped: h1.scrollWidth > h1.clientWidth + 1,
+            clearsNetWorthCard: cardRect ? h1Rect.bottom < cardRect.top : true,
+          }
+        })
+        expect(homeHeaderChecks.titleClipped).toBe(false)
+        expect(homeHeaderChecks.clearsNetWorthCard).toBe(true)
       }
 
       // Desktop DailyHeader 2-row layout & zero duplicate Add button
@@ -304,6 +357,40 @@ test.describe('Responsive Scaling, Zero Overflow & Hide-on-Scroll', () => {
           .locator('#main-content aside')
           .getAttribute('class')
         expect(railHiddenClasses).toContain('top-4')
+      }
+
+      // Scroll further down on mobile Daily list and verify per-day <section> sticky handoff & zero overlap
+      if (scenario.isMobile) {
+        await page.evaluate(() => {
+          const main = document.getElementById('main-content')!
+          main.scrollTop = 650
+          main.dispatchEvent(new Event('scroll'))
+        })
+        await page.waitForTimeout(250)
+        const stickyCheck = await page.evaluate(() => {
+          const sections = Array.from(document.querySelectorAll('section[data-index]'))
+          const stickyHeaders = sections
+            .map((sec) => {
+              const hdr = sec.firstElementChild as HTMLElement | null
+              if (!hdr) return null
+              const r = hdr.getBoundingClientRect()
+              return { index: Number(sec.getAttribute('data-index')), top: r.top, bottom: r.bottom }
+            })
+            .filter((x): x is { index: number; top: number; bottom: number } => x !== null)
+
+          let overlaps = false
+          for (let i = 1; i < stickyHeaders.length; i++) {
+            if (stickyHeaders[i]!.top < stickyHeaders[i - 1]!.bottom - 1) {
+              overlaps = true
+            }
+          }
+          return {
+            sectionCount: sections.length,
+            overlaps,
+          }
+        })
+        expect(stickyCheck.sectionCount).toBeGreaterThanOrEqual(2)
+        expect(stickyCheck.overlaps).toBe(false)
       }
 
       await page.evaluate(() => {

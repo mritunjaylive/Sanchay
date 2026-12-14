@@ -239,6 +239,10 @@
   },
   "transactions": {
     "title": "लेन-देन",
+    "approveOneToOne": "1:1 उपयोग करें",
+    "fxMissingInline": "इस तिथि के लिए {{from}} → {{to}} विनिमय दर नहीं मिली। सहेजने से पहले नीचे दर दर्ज करें।",
+    "fxRateUnavailable": "{{from}} → {{to}} के लिए विनिमय दर उपलब्ध नहीं है। दर्ज करने से पहले ऑनलाइन सिंक करें या दरें समायोजित करें।",
+    "toAmountRequiredForFx": "{{from}} → {{to}} के लिए विनिमय दर उपलब्ध नहीं है। कृपया सीधे गंतव्य राशि दर्ज करें।",
     "records": "रिकॉर्ड",
     "allTypes": "सभी प्रकार",
     "allAccounts": "सभी खाते",
@@ -698,6 +702,8 @@
   },
   "settings": {
     "title": "सेटिंग्स",
+    "currencyMigrationResumed": "{{currency}} में मुद्रा माइग्रेशन पूरा हुआ।",
+    "currencyMigrationFailed": "मुद्रा माइग्रेशन पूरा नहीं हो सका। FX दरें जांचें और पुनः प्रयास करें।",
     "subtitle": "प्राथमिकताएं, रंग-रूप, मुद्रा और डेटा प्रबंधित करें",
     "useMarketValueInNetWorth": "कुल संपत्ति में वर्तमान मूल्य उपयोग करें",
     "useMarketValueInNetWorthDesc": "निवेश खातों के लिए लागत आधार के बजाय दर्ज बाज़ार मूल्यांकन जोड़ें",
@@ -893,6 +899,7 @@
   },
   "reports": {
     "trends": "रुझान",
+    "fxMissingForCurrencies": "{{currencies}} → {{base}} के लिए विनिमय दरें उपलब्ध नहीं हैं। दरें उपलब्ध होने तक इन मुद्राओं की शेष राशि मुख्य कुल योग से बाहर रखी गई है।",
     "netWorth": "कुल संपत्ति",
     "budgetVsActual": "बजट बनाम वास्तविक",
     "income": "आय",
@@ -1173,5 +1180,13 @@
   },
   "admin": {
     "dashboard": "एडमिन डैशबोर्ड"
+  },
+  "fx": {
+    "migrationIncompleteTitle": "मुद्रा माइग्रेशन अधूरा है ({{from}} → {{to}})",
+    "migrationProgressSuffix": "लेन-देन परिवर्तित।",
+    "migrationMissingRates": "लेन-देन में ऐतिहासिक FX दरें अनुपलब्ध हैं।",
+    "resumeMigration": "मुद्रा माइग्रेशन पुनः आरंभ करें",
+    "migrationGateNotice": "मुद्रा माइग्रेशन अधूरा है — अद्यतन कुल देखने के लिए पुनः आरंभ करें",
+    "transactionsConverted": "परिवर्तित"
   }
 }

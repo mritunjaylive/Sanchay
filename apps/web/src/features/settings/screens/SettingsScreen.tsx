@@ -293,18 +293,16 @@ export default function SettingsScreen() {
       const oldCurrency = baseCurrency
       const newCurrency = pendingCurrency
 
-      await fxService.recomputeAllBaseAmounts(newCurrency, (processed, total) => {
-        setConversionProgress({ processed, total })
+      await fxService.migrateBaseCurrency({
+        fromCurrency: oldCurrency,
+        toCurrency: newCurrency,
+        convertBudgets: shouldConvertBudgets,
+        userId: user?.id,
+        applyBaseCurrency: setBaseCurrency,
+        onProgress: (processed, total) => {
+          setConversionProgress({ processed, total })
+        },
       })
-
-      if (shouldConvertBudgets) {
-        await fxService.convertAllBudgets(oldCurrency, newCurrency)
-      }
-
-      setBaseCurrency(newCurrency)
-      if (user) {
-        await profileRepo.update(user.id, { baseCurrency: newCurrency })
-      }
 
       setPendingCurrency(null)
     } catch (err) {

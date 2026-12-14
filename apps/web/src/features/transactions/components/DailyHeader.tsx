@@ -113,7 +113,7 @@ export function DailyHeader({
     <div
       data-testid="daily-sticky-header"
       className={cn(
-        'sticky top-0 z-20 -mx-4 sm:-mx-5 lg:-mx-7 px-4 sm:px-5 lg:px-7 pt-2 pb-2.5 bg-surface/95 backdrop-blur-md border-b border-border/70 space-y-2 transition-transform duration-200 motion-reduce:transition-none will-change-transform',
+        'sticky top-0 z-20 -mx-4 sm:-mx-5 lg:-mx-7 px-4 sm:px-5 lg:px-7 pt-2 pb-2.5 bg-surface border-b border-border/70 space-y-2 transition-transform duration-200 motion-reduce:transition-none will-change-transform',
         isHidden ? '-translate-y-full pointer-events-none' : 'translate-y-0',
       )}
     >

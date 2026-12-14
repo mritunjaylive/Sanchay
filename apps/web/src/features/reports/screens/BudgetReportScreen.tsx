@@ -37,6 +37,7 @@ import {
   formatCompactAxisCurrency,
 } from '../../../ui/chartTheme'
 import { ReportHeader } from '../components/ReportHeader'
+import { CurrencyMigrationGate } from '../../fx/components/CurrencyMigrationGate'
 import { ChevronLeft, ChevronRight, Table as TableIcon, BarChart2, Target } from 'lucide-react'
 
 export default function BudgetReportScreen() {
@@ -157,6 +158,7 @@ export default function BudgetReportScreen() {
         }
       />
 
+      <CurrencyMigrationGate>
       {reports.length === 0 ? (
         <EmptyState
           icon={<Target size={32} />}
@@ -277,6 +279,7 @@ export default function BudgetReportScreen() {
           )}
         </div>
       )}
+      </CurrencyMigrationGate>
     </Page>
   )
 }

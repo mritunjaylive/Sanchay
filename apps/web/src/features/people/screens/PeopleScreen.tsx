@@ -172,12 +172,22 @@ export default function PeopleScreen() {
     const amountMinor = Math.abs(parseAmountToMinor(settleAmountStr || '0', acc.currency))
     if (amountMinor <= 0) return
 
-    const { baseAmountMinor, rateUsed } = await fxService.convert(
+    const fxRes = await fxService.convert(
       amountMinor,
       acc.currency,
       baseCurrency,
       settleDate,
     )
+    if (fxRes.status === 'unavailable' || fxRes.baseAmountMinor === null || fxRes.rate === null) {
+      toast.error(
+        t('transactions.fxRateUnavailable', {
+          from: acc.currency,
+          to: baseCurrency,
+          defaultValue: `Exchange rate unavailable for ${acc.currency} → ${baseCurrency}. Sync rates online first.`,
+        }),
+      )
+      return
+    }
 
     // Positive net = they owe you -> settling means you receive income back.
     // Negative net = you owe them -> settling means you pay expense out.
@@ -190,8 +200,8 @@ export default function PeopleScreen() {
       toAccountId: null,
       amountMinor,
       toAmountMinor: null,
-      baseAmountMinor,
-      fxRate: rateUsed,
+      baseAmountMinor: fxRes.baseAmountMinor,
+      fxRate: fxRes.rate,
       occurredOn: settleDate,
       occurredTime: null,
       categoryId: null,

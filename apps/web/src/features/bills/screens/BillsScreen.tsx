@@ -28,6 +28,7 @@ import {
   SkeletonCard,
   SkeletonRow,
   confirmDialog,
+  toast,
 } from '../../../ui'
 import {
   Plus,
@@ -161,18 +162,39 @@ export default function BillsScreen() {
     const deterministicId = await uuidv5(rule.id, occurrenceDate)
     const ruleAccount = accountMap.get(rule.accountId)
     const ruleCurrency = ruleAccount?.currency ?? baseCurrency
-    const { baseAmountMinor, rateUsed } = await fxService.convert(
+    const fxRes = await fxService.convert(
       amountMinor,
       ruleCurrency,
       baseCurrency,
       occurrenceDate,
     )
+    if (fxRes.status === 'unavailable' || fxRes.baseAmountMinor === null || fxRes.rate === null) {
+      toast.error(
+        t('transactions.fxRateUnavailable', {
+          from: ruleCurrency,
+          to: baseCurrency,
+          defaultValue: `Exchange rate unavailable for ${ruleCurrency} → ${baseCurrency} on ${occurrenceDate}.`,
+        }),
+      )
+      return
+    }
+    const { baseAmountMinor, rate: rateUsed } = fxRes
 
     let toAmountMinor: number | null = null
     if (rule.type === 'transfer') {
       const destAccount = rule.toAccountId ? accountMap.get(rule.toAccountId) : undefined
       if (destAccount && destAccount.currency !== ruleCurrency) {
         const conv = await fxService.convert(amountMinor, ruleCurrency, destAccount.currency, occurrenceDate)
+        if (conv.status === 'unavailable' || conv.baseAmountMinor === null) {
+          toast.error(
+            t('transactions.fxRateUnavailable', {
+              from: ruleCurrency,
+              to: destAccount.currency,
+              defaultValue: `Exchange rate unavailable for ${ruleCurrency} → ${destAccount.currency} on ${occurrenceDate}.`,
+            }),
+          )
+          return
+        }
         toAmountMinor = conv.baseAmountMinor
       } else {
         toAmountMinor = amountMinor

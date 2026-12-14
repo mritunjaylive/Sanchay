@@ -5,6 +5,7 @@ import { db } from '../../../db/db'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { useFxRatesMap } from '../../fx/hooks/useFxRatesMap'
+import { CurrencyMigrationGate, FxUnavailableNotice } from '../../fx/components/CurrencyMigrationGate'
 import { calculateCashbackRoi } from '../../../domain/reports'
 import { periodFor, periodForLabel, subtractOneMonth, todayLocal } from '../../../domain/dates'
 import {
@@ -34,7 +35,16 @@ export default function CashbackRoiScreen() {
   const transactions = useLiveQuery(() => db.transactions.filter((tx) => !tx.deletedAt).toArray(), [])
   const categories = useLiveQuery(() => db.categories.filter((c) => !c.deletedAt).toArray(), [])
 
-  const { convertToSync } = useFxRatesMap()
+  const { convertToSync, getMissingCurrencies } = useFxRatesMap()
+
+  const missingFxCurrencies = useMemo(
+    () =>
+      getMissingCurrencies(
+        (accounts ?? []).filter((a) => !a.archivedAt).map((a) => a.currency),
+        baseCurrency,
+      ),
+    [accounts, getMissingCurrencies, baseCurrency],
+  )
 
   const { start, end } = useMemo(() => {
     if (preset === 'thisMonth') return periodFor(todayStr, monthStartDay)
@@ -54,7 +64,7 @@ export default function CashbackRoiScreen() {
   const rows = useMemo(() => {
     if (isLoading) return []
     return calculateCashbackRoi(accounts, transactions, categories, start, end, (minor, curr) =>
-      convertToSync(minor, curr, baseCurrency),
+      convertToSync(minor, curr, baseCurrency) ?? 0,
     )
   }, [isLoading, accounts, transactions, categories, start, end, convertToSync, baseCurrency])
 
@@ -113,6 +123,8 @@ export default function CashbackRoiScreen() {
       />
 
       {/* Aggregate Rewards KPI */}
+      <CurrencyMigrationGate>
+      <FxUnavailableNotice missingCurrencies={missingFxCurrencies} baseCurrency={baseCurrency} />
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 stagger-in">
         <Card className="p-4 space-y-1 overflow-hidden">
           <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
@@ -257,6 +269,7 @@ export default function CashbackRoiScreen() {
           </div>
         )}
       </Card>
+      </CurrencyMigrationGate>
     </Page>
   )
 }

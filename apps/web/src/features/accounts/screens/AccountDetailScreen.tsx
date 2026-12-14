@@ -27,6 +27,7 @@ import {
   EmptyState,
   SkeletonCard,
   SkeletonRow,
+  toast,
 } from '../../../ui'
 import { TransactionRow } from '../../transactions'
 import { confirmDialog } from '../../../ui/ConfirmDialog'
@@ -265,12 +266,22 @@ export default function AccountDetailScreen() {
     }
 
     if (amountMinor > 0) {
-      const { baseAmountMinor, rateUsed } = await fxService.convert(
+      const fxRes = await fxService.convert(
         amountMinor,
         account.currency,
         baseCurrency,
         todayStr,
       )
+      if (fxRes.status === 'unavailable' || fxRes.baseAmountMinor === null || fxRes.rate === null) {
+        toast.error(
+          t('transactions.fxRateUnavailable', {
+            from: account.currency,
+            to: baseCurrency,
+            defaultValue: `Exchange rate unavailable for ${account.currency} → ${baseCurrency}. Sync online or adjust rates before posting.`,
+          }),
+        )
+        return
+      }
 
       await transactionRepo.create({
         userId: account.userId,
@@ -279,8 +290,8 @@ export default function AccountDetailScreen() {
         toAccountId: null,
         amountMinor,
         toAmountMinor: null,
-        baseAmountMinor,
-        fxRate: rateUsed,
+        baseAmountMinor: fxRes.baseAmountMinor,
+        fxRate: fxRes.rate,
         occurredOn: todayStr,
         occurredTime: null,
         categoryId: null,

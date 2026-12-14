@@ -155,8 +155,12 @@ export const recurringRepo = {
           try {
             const { fxService } = await import('../../features/fx/services/fxService')
             const converted = await fxService.convert(amountMinor, account.currency, baseCurrency, occurrenceDate)
+            if (converted.status === 'unavailable' || converted.baseAmountMinor === null || converted.rate === null) {
+              console.warn('[Recurring] FX rate unavailable; deferring occurrence', occurrenceDate)
+              continue
+            }
             baseAmountMinor = converted.baseAmountMinor
-            fxRate = converted.rateUsed
+            fxRate = converted.rate
           } catch (err) {
             // No usable rate right now: leave this occurrence for the next sync instead of
             // posting a transaction with a wrong base amount.

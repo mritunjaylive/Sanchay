@@ -9,6 +9,7 @@ import { calculateDescriptionBreakdown } from '../../../domain/reports'
 import { addOneMonth, periodForLabel, subtractOneMonth, todayLocal } from '../../../domain/dates'
 import { Amount, Card, EmptyState, Page, PageHeader, ProgressBar, SkeletonCard, useIsSmUp } from '../../../ui'
 import { ReportHeader } from '../components/ReportHeader'
+import { CurrencyMigrationGate } from '../../fx/components/CurrencyMigrationGate'
 import { TransactionRow } from '../../transactions'
 import { cn } from '../../../lib/cn'
 import type { Account, Category, Transaction } from '@sanchay/shared'
@@ -166,6 +167,7 @@ export default function DescriptionReportScreen() {
       />
 
       {/* Expense / Income Tab Switcher */}
+      <CurrencyMigrationGate>
       <div
         role="tablist"
         className="grid grid-cols-2 rounded-xl border border-border bg-surface-elevated overflow-hidden"
@@ -306,6 +308,7 @@ export default function DescriptionReportScreen() {
           })}
         </Card>
       )}
+      </CurrencyMigrationGate>
     </Page>
   )
 }

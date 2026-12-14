@@ -14,22 +14,6 @@ import { loadBookmarks, removeBookmark, type TransactionBookmark } from '../lib/
 import { confirmDialog } from '../../../ui'
 import type { Transaction, Account, Category } from '@sanchay/shared'
 
-export type VirtualTxItem =
-  | {
-      kind: 'header'
-      key: string
-      date: string
-      dayIncomeMinor: number
-      dayExpenseMinor: number
-      isFirstGroup: boolean
-    }
-  | {
-      kind: 'tx'
-      key: string
-      tx: Transaction
-      isLastInGroup: boolean
-    }
-
 export function useTransactionList() {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -320,29 +304,6 @@ export function useTransactionList() {
       }))
   }, [groupedByDay])
 
-  const flatItems = useMemo<VirtualTxItem[]>(() => {
-    const items: VirtualTxItem[] = []
-    groupedByDay.forEach((group, groupIdx) => {
-      items.push({
-        kind: 'header',
-        key: `hdr-${group.date}`,
-        date: group.date,
-        dayIncomeMinor: group.dayIncomeMinor,
-        dayExpenseMinor: group.dayExpenseMinor,
-        isFirstGroup: groupIdx === 0,
-      })
-      group.items.forEach((tx, txIdx) => {
-        items.push({
-          kind: 'tx',
-          key: `tx-${tx.id}`,
-          tx,
-          isLastInGroup: txIdx === group.items.length - 1,
-        })
-      })
-    })
-    return items
-  }, [groupedByDay])
-
   const formatDayParts = (isoDate: string) => {
     const parts = isoDate.split('-')
     if (parts.length !== 3) return { dayNum: isoDate, dayName: '', monthYear: '' }
@@ -438,41 +399,39 @@ export function useTransactionList() {
       observer?.disconnect()
       window.removeEventListener('resize', updateMargin)
     }
-  }, [isSelectMode, hasActiveFilters, groupedByDay.length])
+  }, [activeView, isSelectMode, hasActiveFilters, groupedByDay.length])
 
   const fontScale = useSettingsStore((s) => s.fontScale)
 
-  const rowVirtualizer = useVirtualizer({
-    count: flatItems.length,
+  const groupVirtualizer = useVirtualizer({
+    count: groupedByDay.length,
     getScrollElement: () =>
       typeof document !== 'undefined' ? document.getElementById('main-content') : null,
     estimateSize: (index) => {
-      const item = flatItems[index]
-      if (!item) return 76
-      return item.kind === 'header' ? (item.isFirstGroup ? 44 : 58) : 76
+      const group = groupedByDay[index]
+      if (!group) return 120
+      return 48 + group.items.length * 76 + 12
     },
-    overscan: 10,
+    overscan: 4,
     scrollMargin,
     initialRect: { width: 390, height: 800 },
   })
 
   useLayoutEffect(() => {
-    rowVirtualizer.measure()
-  }, [fontScale, rowVirtualizer])
+    groupVirtualizer.measure()
+  }, [fontScale, groupVirtualizer])
 
-  const virtualRows = rowVirtualizer.getVirtualItems()
-  const activeStickyGroup = useMemo(() => {
-    if (virtualRows.length === 0 || flatItems.length === 0) return null
-    const firstVisible = virtualRows[0]
-    if (!firstVisible || firstVisible.index === 0) return null
-    for (let i = firstVisible.index; i >= 0; i--) {
-      const item = flatItems[i]
-      if (item?.kind === 'header') {
-        return item
-      }
-    }
-    return null
-  }, [virtualRows, flatItems])
+  const virtualGroups = groupVirtualizer.getVirtualItems()
+  const paddingTop =
+    virtualGroups.length > 0 ? Math.max(0, virtualGroups[0]!.start - scrollMargin) : 0
+  const paddingBottom =
+    virtualGroups.length > 0
+      ? Math.max(
+          0,
+          groupVirtualizer.getTotalSize() -
+            (virtualGroups[virtualGroups.length - 1]!.end - scrollMargin),
+        )
+      : 0
 
   const clearAllFilters = () => {
     setTypeFilter('all')
@@ -717,16 +676,16 @@ export function useTransactionList() {
     activeYear,
     headerSummary,
     railChartData,
-    flatItems,
     formatDayParts,
     monthCursorLabel,
     applyMonthFilter,
     stepMonthFilter,
     monthlyRollups,
     hasActiveFilters,
-    rowVirtualizer,
-    virtualRows,
-    activeStickyGroup,
+    groupVirtualizer,
+    virtualGroups,
+    paddingTop,
+    paddingBottom,
     clearAllFilters,
     applyDatePreset,
     toggleSelect,

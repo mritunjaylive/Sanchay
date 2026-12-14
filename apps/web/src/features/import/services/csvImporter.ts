@@ -1093,14 +1093,24 @@ export async function importCsvBatch(params: {
     let rateUsed = '1'
     if (txCurrency.toUpperCase() !== baseCurrency.toUpperCase()) {
       const conv = await fxService.convert(amountMinor, txCurrency, baseCurrency, occurredOn)
+      if (conv.status === 'unavailable' || conv.baseAmountMinor === null || conv.rate === null) {
+        throw new Error(
+          `Exchange rate unavailable for ${txCurrency} → ${baseCurrency} on ${occurredOn}. Connect online or import FX rates before importing foreign-currency transactions.`,
+        )
+      }
       baseAmountMinor = conv.baseAmountMinor
-      rateUsed = conv.rateUsed
+      rateUsed = conv.rate
     }
 
     let toAmountMinor: number | null = null
     if (txType === 'transfer' && destAccount) {
       if (destAccount.currency.toUpperCase() !== txCurrency.toUpperCase()) {
         const conv = await fxService.convert(amountMinor, txCurrency, destAccount.currency, occurredOn)
+        if (conv.status === 'unavailable' || conv.baseAmountMinor === null) {
+          throw new Error(
+            `Exchange rate unavailable for ${txCurrency} → ${destAccount.currency} on ${occurredOn}.`,
+          )
+        }
         toAmountMinor = conv.baseAmountMinor
       } else {
         toAmountMinor = amountMinor

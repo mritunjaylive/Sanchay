@@ -246,7 +246,12 @@ describe('lib/backup (JSON validate, summarize & Dexie+outbox restore)', () => {
       accounts: [],
     }
 
+    const summary = summarizeBackupPayload(payload)
+    expect(summary.profiles).toBe(1)
+    expect(summary.totalRows).toBe(1)
+
     const restored = await restoreBackupPayload(payload, newUserId)
+    expect(restored.profiles).toBe(1)
     expect(restored.totalRows).toBe(1)
 
     const saved = await db.profiles.get(newUserId)

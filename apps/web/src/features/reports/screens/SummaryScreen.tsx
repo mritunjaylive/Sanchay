@@ -15,6 +15,7 @@ import {
   CartesianGrid,
 } from 'recharts'
 import { db } from '../../../db/db'
+import { CurrencyMigrationGate } from '../../fx/components/CurrencyMigrationGate'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { useAuthStore } from '../../auth/stores/authStore'
 import {
@@ -221,6 +222,7 @@ export default function SummaryScreen() {
       </div>
 
       {/* Desktop Split: Left KPI Stack + Right Top Payees */}
+      <CurrencyMigrationGate>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Overview Metric Cards */}
         <div className="lg:col-span-4 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-3.5 stagger-in">
@@ -527,6 +529,7 @@ export default function SummaryScreen() {
       </Card>
         </div>
       </div>
+      </CurrencyMigrationGate>
     </Page>
   )
 }

@@ -10,6 +10,7 @@ import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { computeAccountBalances, getInvestmentValuation, netWorth } from '../../../domain/balance'
 import { getCreditCardSummary } from '../../../domain/creditCards'
 import { useFxRatesMap } from '../../fx/hooks/useFxRatesMap'
+import { FxUnavailableNotice } from '../../fx/components/CurrencyMigrationGate'
 import { formatMoney } from '../../../lib/money'
 import { cn } from '../../../lib/cn'
 import {
@@ -52,7 +53,7 @@ export default function AccountsScreen() {
     () => db.transactions.filter((tx) => !tx.deletedAt).toArray(),
     [],
   )
-  const { convertToSync } = useFxRatesMap()
+  const { convertToSync, getMissingCurrencies } = useFxRatesMap()
 
   const isLoading = accounts === undefined || transactions === undefined
 
@@ -64,6 +65,13 @@ export default function AccountsScreen() {
     })
   }, [accounts, showArchived])
 
+  const missingFxCurrencies = useMemo(() => {
+    return getMissingCurrencies(
+      filteredAccounts.filter((a) => !a.excludeFromNetWorth).map((a) => a.currency),
+      baseCurrency,
+    )
+  }, [filteredAccounts, getMissingCurrencies, baseCurrency])
+
   // Calculate totals in baseCurrency (excluding archived & excludeFromNetWorth accounts)
   const {
     assets: totalAssetsMinor,
@@ -74,7 +82,7 @@ export default function AccountsScreen() {
     return netWorth(
       filteredAccounts,
       transactions,
-      (minor, curr) => convertToSync(minor, curr, baseCurrency),
+      (minor, curr) => convertToSync(minor, curr, baseCurrency) ?? 0,
       undefined,
       useMarketValueInNetWorth,
     )
@@ -92,11 +100,11 @@ export default function AccountsScreen() {
     let totalUnbilledBase = 0
     for (const acc of creditAccounts) {
       const summary = getCreditCardSummary(acc, transactions)
-      totalUsedBase += convertToSync(summary.totalDebtMinor, acc.currency, baseCurrency)
-      totalPayableBase += convertToSync(summary.payableMinor, acc.currency, baseCurrency)
-      totalUnbilledBase += convertToSync(summary.unbilledMinor, acc.currency, baseCurrency)
+      totalUsedBase += convertToSync(summary.totalDebtMinor, acc.currency, baseCurrency) ?? 0
+      totalPayableBase += convertToSync(summary.payableMinor, acc.currency, baseCurrency) ?? 0
+      totalUnbilledBase += convertToSync(summary.unbilledMinor, acc.currency, baseCurrency) ?? 0
       if (summary.creditLimitMinor) {
-        totalLimitBase += convertToSync(summary.creditLimitMinor, acc.currency, baseCurrency)
+        totalLimitBase += convertToSync(summary.creditLimitMinor, acc.currency, baseCurrency) ?? 0
       }
     }
     const utilPercent =
@@ -126,16 +134,16 @@ export default function AccountsScreen() {
       for (const acc of items) {
         if (def.isCreditTwoCol && transactions) {
           const summary = getCreditCardSummary(acc, transactions)
-          subtotalPayableBase += convertToSync(summary.payableMinor, acc.currency, baseCurrency)
-          subtotalUnbilledBase += convertToSync(summary.unbilledMinor, acc.currency, baseCurrency)
-          subtotalBase += convertToSync(summary.totalDebtMinor, acc.currency, baseCurrency)
+          subtotalPayableBase += convertToSync(summary.payableMinor, acc.currency, baseCurrency) ?? 0
+          subtotalUnbilledBase += convertToSync(summary.unbilledMinor, acc.currency, baseCurrency) ?? 0
+          subtotalBase += convertToSync(summary.totalDebtMinor, acc.currency, baseCurrency) ?? 0
         } else {
           const bal = balancesMap
             ? useMarketValueInNetWorth && acc.kind === 'investment'
               ? getInvestmentValuation(acc, transactions ?? []).currentValueMinor
               : (balancesMap.get(acc.id) ?? acc.openingBalanceMinor)
             : acc.openingBalanceMinor
-          const conv = convertToSync(bal, acc.currency, baseCurrency)
+          const conv = convertToSync(bal, acc.currency, baseCurrency) ?? 0
           subtotalBase += def.isLiability ? Math.abs(Math.min(0, conv)) : conv
         }
       }
@@ -264,6 +272,8 @@ export default function AccountsScreen() {
           </div>
         }
       />
+
+      <FxUnavailableNotice missingCurrencies={missingFxCurrencies} baseCurrency={baseCurrency} />
 
       {/* Pinned 3-Column Assets | Liabilities | Total Strip (hides on scroll down on mobile) */}
       <Card

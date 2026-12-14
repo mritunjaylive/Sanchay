@@ -36,6 +36,7 @@ import { ReportHeader } from '../components/ReportHeader'
 import { ShieldCheck, TrendingUp, Table as TableIcon, AreaChart as AreaChartIcon } from 'lucide-react'
 
 import { useFxRatesMap } from '../../fx/hooks/useFxRatesMap'
+import { CurrencyMigrationGate, FxUnavailableNotice } from '../../fx/components/CurrencyMigrationGate'
 
 export default function NetWorthScreen() {
   const { t } = useTranslation()
@@ -47,10 +48,21 @@ export default function NetWorthScreen() {
 
   const accounts = useLiveQuery(() => db.accounts.filter((a) => !a.deletedAt).toArray(), [])
   const transactions = useLiveQuery(() => db.transactions.filter((tx) => !tx.deletedAt).toArray(), [])
-  const { convertToSync, hasRates } = useFxRatesMap()
+  const { convertToSync, getMissingCurrencies } = useFxRatesMap()
+
+  const missingFxCurrencies = useMemo(
+    () =>
+      getMissingCurrencies(
+        (accounts ?? [])
+          .filter((a) => !a.archivedAt && !a.excludeFromNetWorth)
+          .map((a) => a.currency),
+        baseCurrency,
+      ),
+    [accounts, getMissingCurrencies, baseCurrency],
+  )
 
   const getBaseAmount = useCallback(
-    (minor: number, currency: string) => convertToSync(minor, currency, baseCurrency),
+    (minor: number, currency: string) => convertToSync(minor, currency, baseCurrency) ?? 0,
     [convertToSync, baseCurrency],
   )
 
@@ -130,11 +142,8 @@ export default function NetWorthScreen() {
         }
       />
 
-      {accounts && accounts.some((a) => !a.archivedAt && !a.excludeFromNetWorth && a.currency !== baseCurrency) && !hasRates && (
-        <div className="p-3 bg-warning/10 border border-warning/20 rounded-xl text-xs text-warning">
-          {t('reports.ratesUnavailableNote', 'Exchange rates are currently unavailable offline. Multi-currency balances are calculated using 1:1 fallback rates.')}
-        </div>
-      )}
+      <CurrencyMigrationGate>
+      <FxUnavailableNotice missingCurrencies={missingFxCurrencies} baseCurrency={baseCurrency} />
 
       {/* Hero Net Worth Card */}
       <Card variant="hero" className="p-6 rounded-3xl relative overflow-hidden space-y-4">
@@ -276,6 +285,7 @@ export default function NetWorthScreen() {
           )}
         </div>
       )}
+      </CurrencyMigrationGate>
     </Page>
   )
 }

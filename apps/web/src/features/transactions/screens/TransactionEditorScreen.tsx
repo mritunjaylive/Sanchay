@@ -446,6 +446,7 @@ export default function TransactionEditorScreen() {
             locale={form.locale}
             customFxRate={form.customFxRate}
             setCustomFxRate={form.setCustomFxRate}
+            isFxUnavailable={form.isFxUnavailable}
             isScanningReceipt={form.isScanningReceipt}
             receiptPreviewUrl={form.receiptPreviewUrl}
             receiptSuggestions={form.receiptSuggestions}

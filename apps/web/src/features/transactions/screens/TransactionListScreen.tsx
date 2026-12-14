@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BarChart, Bar, XAxis, Tooltip, ResponsiveContainer } from 'recharts'
 import {
@@ -42,6 +43,20 @@ export default function TransactionListScreen() {
   const { t } = useTranslation()
   const list = useTransactionList()
   const { isHidden: isHeaderHidden } = useScrollDirection('main-content')
+  const [dailyHeaderHeight, setDailyHeaderHeight] = useState(168)
+
+  useEffect(() => {
+    const el = document.querySelector('[data-testid="daily-sticky-header"]') as HTMLElement | null
+    if (!el) return
+    const update = () => {
+      if (el.offsetHeight > 0) setDailyHeaderHeight(el.offsetHeight)
+    }
+    update()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [list.isLoading, list.isYearlyView, list.headerSummary.label])
 
   if (list.isLoading) {
     return (
@@ -107,7 +122,7 @@ export default function TransactionListScreen() {
         />
 
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-          <div className="xl:col-span-9 space-y-3 stagger-in">
+          <div className="xl:col-span-9 space-y-3">
             <ReminderBanners />
             <FilterBar
               isSearchVisible={list.isSearchVisible}
@@ -280,155 +295,90 @@ export default function TransactionListScreen() {
             ) : (
               <div
                 ref={list.listContainerRef}
-                className="relative -mx-4 sm:mx-0 rounded-none sm:rounded-2xl border-x-0 sm:border-x border-border/0"
+                style={{
+                  paddingTop: `${list.paddingTop}px`,
+                  paddingBottom: `${list.paddingBottom}px`,
+                }}
+                className="relative -mx-4 sm:mx-0"
               >
-                {list.activeStickyGroup && (() => {
-                  const parts = list.formatDayParts(list.activeStickyGroup.date)
+                {list.virtualGroups.map((virtualGroup) => {
+                  const group = list.groupedByDay[virtualGroup.index]
+                  if (!group) return null
+                  const parts = list.formatDayParts(group.date)
+
                   return (
-                    <div
-                      className={`sticky z-10 px-4 py-2.5 mb-1 bg-surface-elevated/95 backdrop-blur-md border-b border-border flex items-center justify-between gap-2 pointer-events-none transition-[top] duration-200 motion-reduce:transition-none ${
-                        isHeaderHidden ? 'top-0' : 'top-[10.5rem] md:top-[7.5rem]'
-                      }`}
+                    <section
+                      key={group.date}
+                      data-index={virtualGroup.index}
+                      ref={list.groupVirtualizer.measureElement}
+                      className="pb-3"
                     >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-sm font-bold text-text tabular-nums">
-                          {parts.dayNum}
-                        </span>
-                        {parts.dayName && (
-                          <span className="px-2 py-0.5 rounded-md bg-surface-overlay text-xs font-semibold text-text-secondary">
-                            {parts.dayName}
-                          </span>
-                        )}
-                        <span className="text-xs font-medium text-text-muted tabular-nums">
-                          {parts.monthYear}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-3 text-xs font-semibold tabular-nums shrink-0">
-                        {list.activeStickyGroup.dayIncomeMinor > 0 && (
-                          <Amount
-                            minor={list.activeStickyGroup.dayIncomeMinor}
-                            currency={list.baseCurrency}
-                            tone="income"
-                            showSign={false}
-                            className="text-xs font-semibold tabular-nums"
-                          />
-                        )}
-                        {list.activeStickyGroup.dayExpenseMinor > 0 && (
-                          <Amount
-                            minor={list.activeStickyGroup.dayExpenseMinor}
-                            currency={list.baseCurrency}
-                            tone="expense"
-                            showSign={false}
-                            className="text-xs font-semibold tabular-nums"
-                          />
-                        )}
-                      </div>
-                    </div>
-                  )
-                })()}
-
-                <div
-                  style={{
-                    height: `${list.rowVirtualizer.getTotalSize()}px`,
-                    width: '100%',
-                    position: 'relative',
-                  }}
-                >
-                  {list.virtualRows.map((virtualRow) => {
-                    const item = list.flatItems[virtualRow.index]
-                    if (!item) return null
-
-                    return (
                       <div
-                        key={item.key}
-                        data-index={virtualRow.index}
-                        ref={list.rowVirtualizer.measureElement}
-                        style={{
-                          position: 'absolute',
-                          top: 0,
-                          left: 0,
-                          width: '100%',
-                          transform: `translateY(${virtualRow.start - list.rowVirtualizer.options.scrollMargin}px)`,
-                        }}
+                        style={{ top: isHeaderHidden ? '0px' : `${dailyHeaderHeight}px` }}
+                        className="sticky z-10 flex items-center justify-between gap-2 px-4 py-2.5 bg-surface-elevated border-y sm:border border-border rounded-none sm:rounded-t-2xl transition-[top] duration-200 motion-reduce:transition-none"
                       >
-                        {item.kind === 'header' ? (() => {
-                          const parts = list.formatDayParts(item.date)
-                          return (
-                            <div
-                              className={
-                                item.isFirstGroup
-                                  ? 'flex items-center justify-between gap-2 px-4 py-2.5 bg-surface-elevated border-y sm:border border-border rounded-none sm:rounded-t-2xl'
-                                  : 'mt-3 flex items-center justify-between gap-2 px-4 py-2.5 bg-surface-elevated border-y sm:border border-border rounded-none sm:rounded-t-2xl'
-                              }
-                            >
-                              <div className="flex items-center gap-2 min-w-0">
-                                <span className="text-sm font-bold text-text tabular-nums">
-                                  {parts.dayNum}
-                                </span>
-                                {parts.dayName && (
-                                  <span className="px-2 py-0.5 rounded-md bg-surface-overlay text-xs font-semibold text-text-secondary">
-                                    {parts.dayName}
-                                  </span>
-                                )}
-                                <span className="text-xs font-medium text-text-muted tabular-nums">
-                                  {parts.monthYear}
-                                </span>
-                              </div>
-                              <div className="flex items-center gap-3 text-xs font-semibold tabular-nums shrink-0">
-                                {item.dayIncomeMinor > 0 && (
-                                  <Amount
-                                    minor={item.dayIncomeMinor}
-                                    currency={list.baseCurrency}
-                                    tone="income"
-                                    showSign={false}
-                                    className="text-xs font-semibold tabular-nums"
-                                  />
-                                )}
-                                {item.dayExpenseMinor > 0 && (
-                                  <Amount
-                                    minor={item.dayExpenseMinor}
-                                    currency={list.baseCurrency}
-                                    tone="expense"
-                                    showSign={false}
-                                    className="text-xs font-semibold tabular-nums"
-                                  />
-                                )}
-                              </div>
-                            </div>
-                          )
-                        })() : (
-                          <div
-                            className={
-                              item.isLastInGroup
-                                ? 'bg-surface border-x-0 sm:border-x border-b border-border rounded-none sm:rounded-b-2xl overflow-hidden'
-                                : 'bg-surface border-x-0 sm:border-x border-b border-border/50 overflow-hidden'
-                            }
-                          >
-                            <TransactionRow
-                              transaction={item.tx}
-                              category={
-                                item.tx.categoryId
-                                  ? list.categoryMap.get(item.tx.categoryId)
-                                  : undefined
-                              }
-                              account={list.accountMap.get(item.tx.accountId)}
-                              toAccount={
-                                item.tx.toAccountId
-                                  ? list.accountMap.get(item.tx.toAccountId)
-                                  : undefined
-                              }
-                              isSelectMode={list.isSelectMode}
-                              selected={list.selectedIds.has(item.tx.id)}
-                              onSelect={list.toggleSelect}
-                              onDelete={list.handleRowDelete}
-                              onDuplicate={list.handleRowDuplicate}
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="text-sm font-bold text-text tabular-nums">
+                            {parts.dayNum}
+                          </span>
+                          {parts.dayName && (
+                            <span className="px-2 py-0.5 rounded-md bg-surface-overlay text-xs font-semibold text-text-secondary">
+                              {parts.dayName}
+                            </span>
+                          )}
+                          <span className="text-xs font-medium text-text-muted tabular-nums">
+                            {parts.monthYear}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-3 text-xs font-semibold tabular-nums shrink-0">
+                          {group.dayIncomeMinor > 0 && (
+                            <Amount
+                              minor={group.dayIncomeMinor}
+                              currency={list.baseCurrency}
+                              tone="income"
+                              showSign={false}
+                              className="text-xs font-semibold tabular-nums"
                             />
-                          </div>
-                        )}
+                          )}
+                          {group.dayExpenseMinor > 0 && (
+                            <Amount
+                              minor={group.dayExpenseMinor}
+                              currency={list.baseCurrency}
+                              tone="expense"
+                              showSign={false}
+                              className="text-xs font-semibold tabular-nums"
+                            />
+                          )}
+                        </div>
                       </div>
-                    )
-                  })}
-                </div>
+
+                      <div className="bg-surface border-x-0 sm:border-x border-b border-border rounded-none sm:rounded-b-2xl overflow-hidden divide-y divide-border/50">
+                        {group.items.map((tx) => (
+                          <TransactionRow
+                            key={tx.id}
+                            transaction={tx}
+                            category={
+                              tx.categoryId
+                                ? list.categoryMap.get(tx.categoryId)
+                                : undefined
+                            }
+                            account={list.accountMap.get(tx.accountId)}
+                            toAccount={
+                              tx.toAccountId
+                                ? list.accountMap.get(tx.toAccountId)
+                                : undefined
+                            }
+                            isSelectMode={list.isSelectMode}
+                            selected={list.selectedIds.has(tx.id)}
+                            onSelect={list.toggleSelect}
+                            onDelete={list.handleRowDelete}
+                            onDuplicate={list.handleRowDuplicate}
+                          />
+                        ))}
+                      </div>
+                    </section>
+                  )
+                })}
               </div>
             )}
           </div>

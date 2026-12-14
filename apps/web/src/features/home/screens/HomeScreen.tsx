@@ -16,6 +16,7 @@ import { occurrences } from '../../../domain/recurrence'
 import { formatDayLabel } from '../../../lib/formatDayLabel'
 import { formatMoney } from '../../../lib/money'
 import { useFxRatesMap } from '../../fx/hooks/useFxRatesMap'
+import { CurrencyMigrationGate, FxUnavailableNotice } from '../../fx/components/CurrencyMigrationGate'
 import {
   Page,
   Card,
@@ -118,11 +119,18 @@ export default function HomeScreen() {
   }, [accounts])
 
   // Multi-currency FX conversion for Net Worth
-  const { convertToSync, hasRates } = useFxRatesMap()
+  const { convertToSync, getMissingCurrencies } = useFxRatesMap()
+
+  const missingFxCurrencies = useMemo(() => {
+    const activeCurrencies = (accounts ?? [])
+      .filter((a) => !a.archivedAt && !a.deletedAt && !a.excludeFromNetWorth)
+      .map((a) => a.currency)
+    return getMissingCurrencies(activeCurrencies, baseCurrency)
+  }, [accounts, getMissingCurrencies, baseCurrency])
 
   const getBaseAmount = useCallback(
     (minor: number, currency: string) => {
-      return convertToSync(minor, currency, baseCurrency)
+      return convertToSync(minor, currency, baseCurrency) ?? 0
     },
     [convertToSync, baseCurrency],
   )
@@ -353,22 +361,22 @@ export default function HomeScreen() {
     <PullToRefresh onRefresh={handleRefresh}>
       <Page width="wide" className="space-y-5 stagger-in">
         {/* Compact Header */}
-        <div className="flex items-baseline justify-between gap-3">
-          <div className="flex items-baseline gap-2.5 flex-wrap">
-            <h1 className="text-3xl sm:text-4xl font-black tracking-tighter text-text">
+        <div className="flex items-start justify-between gap-3">
+          <div className="space-y-0.5 min-w-0">
+            <h1 className="text-xl sm:text-3xl font-bold tracking-tight text-text">
               {greeting}
             </h1>
-            <span className="text-xs px-2.5 py-1 rounded-full bg-surface-overlay text-text-muted font-medium">
-              {formattedDate}
-            </span>
+            <p className="text-xs text-text-muted">{formattedDate}</p>
           </div>
-          <span className="text-xs font-mono text-text-muted hidden sm:inline">
+          <span className="text-xs font-mono text-text-muted hidden sm:inline pt-1 shrink-0">
             {monthStart} – {monthEnd}
           </span>
         </div>
 
         <ReminderBanners />
+        <FxUnavailableNotice missingCurrencies={missingFxCurrencies} baseCurrency={baseCurrency} />
 
+        <CurrencyMigrationGate>
         {/* Band 1: Asymmetric Financial Pulse (avoids stretching sparse KPI cards on desktop) */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4 stagger-in">
           {/* 1. Net Worth & 30d Trend */}
@@ -892,6 +900,7 @@ export default function HomeScreen() {
             </Card>
           </div>
         </div>
+        </CurrencyMigrationGate>
       </Page>
     </PullToRefresh>
   )

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import { db } from '../../../db/db'
+import { CurrencyMigrationGate } from '../../fx/components/CurrencyMigrationGate'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { calculateDailyTotals, calculatePeriodSummary } from '../../../domain/reports'
 import { addOneMonth, subtractOneMonth, todayLocal } from '../../../domain/dates'
@@ -256,6 +257,7 @@ export default function CalendarScreen() {
       </div>
 
       {/* Active Month / Year 3-Column Summary Strip */}
+      <CurrencyMigrationGate>
       <Card className="p-0 overflow-hidden">
         <div className="px-3.5 py-1 bg-surface-elevated/60 border-b border-border/50 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
           {viewMode === 'heatmap'
@@ -582,6 +584,7 @@ export default function CalendarScreen() {
           </div>
         </Card>
       </div>
+      </CurrencyMigrationGate>
     </Page>
   )
 }

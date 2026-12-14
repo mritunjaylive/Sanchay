@@ -33,6 +33,7 @@ export interface MoreOptionsPanelProps {
   locale: string
   customFxRate: string
   setCustomFxRate: (rate: string) => void
+  isFxUnavailable?: boolean | undefined
   isScanningReceipt: boolean
   receiptPreviewUrl: string | null
   receiptSuggestions: ReceiptSuggestions | null
@@ -67,6 +68,7 @@ export function MoreOptionsPanel({
   locale,
   customFxRate,
   setCustomFxRate,
+  isFxUnavailable = false,
   isScanningReceipt,
   receiptPreviewUrl,
   receiptSuggestions,
@@ -348,20 +350,40 @@ export function MoreOptionsPanel({
 
           {/* Custom FX Rate Override */}
           {txCurrency !== baseCurrency && (
-            <Input
-              type="text"
-              inputMode="decimal"
-              label={t('transactions.customFxRate', {
-                from: txCurrency,
-                to: baseCurrency,
-                defaultValue: `Custom FX Rate (${txCurrency} → ${baseCurrency})`,
-              })}
-              value={customFxRate}
-              onFocus={onCollapseKeypad}
-              onChange={(e) => setCustomFxRate(e.target.value)}
-              helperText={t('transactions.fxRateHelper', 'Leave as 1 to use automatic historical rates')}
-              className="h-9 text-xs sm:max-w-xs"
-            />
+            <div className="space-y-2">
+              {isFxUnavailable && (
+                <div className="p-2.5 rounded-xl border border-warning/30 bg-warning/10 text-xs text-warning flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    {t('transactions.fxMissingInline', {
+                      from: txCurrency,
+                      to: baseCurrency,
+                      defaultValue: `No FX rate found for ${txCurrency} → ${baseCurrency} on this date. Enter a rate below before saving.`,
+                    })}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setCustomFxRate('1')}
+                    className="px-2 py-0.5 rounded-md bg-warning/20 text-warning font-semibold hover:bg-warning/30"
+                  >
+                    {t('transactions.approveOneToOne', 'Use 1:1')}
+                  </button>
+                </div>
+              )}
+              <Input
+                type="text"
+                inputMode="decimal"
+                label={t('transactions.customFxRate', {
+                  from: txCurrency,
+                  to: baseCurrency,
+                  defaultValue: `Custom FX Rate (${txCurrency} → ${baseCurrency})`,
+                })}
+                value={customFxRate}
+                onFocus={onCollapseKeypad}
+                onChange={(e) => setCustomFxRate(e.target.value)}
+                helperText={t('transactions.fxRateHelper', 'Enter manual rate to override automatic historical lookup')}
+                className="h-9 text-xs sm:max-w-xs"
+              />
+            </div>
           )}
 
           {/* Tags */}

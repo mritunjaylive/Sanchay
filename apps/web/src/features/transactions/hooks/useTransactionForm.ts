@@ -92,7 +92,13 @@ export function useTransactionForm(id: string | undefined) {
   })
   const [amountExpr, setAmountExpr] = useState('0')
   const [toAmountExpr, setToAmountExpr] = useState('')
-  const [customFxRate, setCustomFxRate] = useState('1')
+  const [customFxRate, setCustomFxRateState] = useState('1')
+  const [customFxRateTouched, setCustomFxRateTouched] = useState(false)
+  const [fxStatus, setFxStatus] = useState<'same_currency' | 'ok' | 'unavailable'>('same_currency')
+  const setCustomFxRate = (val: string) => {
+    setCustomFxRateTouched(true)
+    setCustomFxRateState(val)
+  }
   const [accountId, setAccountId] = useState(() => searchParams.get('accountId') ?? '')
   const [toAccountId, setToAccountId] = useState('')
   const [categoryId, setCategoryId] = useState('')
@@ -177,7 +183,8 @@ export function useTransactionForm(id: string | undefined) {
       setToAmountExpr(
         existingTx.toAmountMinor !== null ? minorToDecimalString(existingTx.toAmountMinor, destCurr) : '',
       )
-      setCustomFxRate(existingTx.fxRate || '1')
+      setCustomFxRateState(existingTx.fxRate || '1')
+      setCustomFxRateTouched(Boolean(existingTx.fxRate && existingTx.fxRate !== '1'))
       if (existingTx.fxRate && existingTx.fxRate !== '1') setIsMoreOptionsOpen(true)
       setAccountId(existingTx.accountId)
       setToAccountId(existingTx.toAccountId ?? '')
@@ -378,6 +385,25 @@ export function useTransactionForm(id: string | undefined) {
   const { convertToSync } = useFxRatesMap()
   const collapseKeypad = () => setShowKeypad(false)
 
+  useEffect(() => {
+    let active = true
+    if (txCurrency.toUpperCase() === baseCurrency.toUpperCase()) {
+      setFxStatus('same_currency')
+      return
+    }
+    void fxService.lookupRate(txCurrency, baseCurrency, occurredOn).then((res) => {
+      if (active) setFxStatus(res.status)
+    })
+    return () => {
+      active = false
+    }
+  }, [txCurrency, baseCurrency, occurredOn])
+
+  const isFxUnavailable =
+    txCurrency.toUpperCase() !== baseCurrency.toUpperCase() &&
+    fxStatus === 'unavailable' &&
+    (!customFxRateTouched || !customFxRate.trim())
+
   const applyParsedSms = (rawText: string) => {
     const parsed = parseSmsOrUpiText(rawText, txCurrency, categorizationRules ?? undefined)
     if (!parsed.amountDecimal && !parsed.payee && !parsed.occurredOn && !parsed.accountLast4) {
@@ -509,6 +535,10 @@ export function useTransactionForm(id: string | undefined) {
         return
       }
       const newExpenseInBase = convertToSync(newExpenseMinor, txCurrency, baseCurrency)
+      if (newExpenseInBase === null) {
+        setBudgetWarning(null)
+        return
+      }
       const { label: targetMonth, start, end } = periodFor(occurredOn, monthStartDay)
       const effective = getEffectiveBudget(allBudgets, categoryId || null, targetMonth)
       if (effective && effective.amountMinor > 0) {
@@ -606,13 +636,29 @@ export function useTransactionForm(id: string | undefined) {
     const currency = effectiveCurrency
     const destAccount = accounts?.find((a) => a.id === toAccountId)
 
-    const { baseAmountMinor, rateUsed } = await fxService.convert(
+    const manualOverride =
+      customFxRateTouched && customFxRate.trim() !== '' ? customFxRate.trim() : undefined
+
+    const fxConv = await fxService.convert(
       amountMinor,
       currency,
       baseCurrency,
       occurredOn,
-      customFxRate !== '1' ? customFxRate : undefined,
+      manualOverride,
     )
+    if (fxConv.status === 'unavailable' || fxConv.baseAmountMinor === null || fxConv.rate === null) {
+      errorVibrate()
+      setIsMoreOptionsOpen(true)
+      toast.error(
+        t('transactions.fxRateUnavailable', {
+          from: currency,
+          to: baseCurrency,
+          defaultValue: `Exchange rate unavailable for ${currency} → ${baseCurrency} on ${occurredOn}. Enter a rate manually under More options.`,
+        }),
+      )
+      return
+    }
+    const { baseAmountMinor, rate: rateUsed } = fxConv
 
     let finalToAmountMinor: number | null = null
     if (type === 'transfer' && destAccount) {
@@ -620,6 +666,17 @@ export function useTransactionForm(id: string | undefined) {
         finalToAmountMinor = parseAmountToMinor(toAmountExpr, destAccount.currency)
       } else if (destAccount.currency !== currency) {
         const converted = await fxService.convert(amountMinor, currency, destAccount.currency, occurredOn)
+        if (converted.status === 'unavailable' || converted.baseAmountMinor === null) {
+          errorVibrate()
+          toast.error(
+            t('transactions.toAmountRequiredForFx', {
+              from: currency,
+              to: destAccount.currency,
+              defaultValue: `Exchange rate unavailable for ${currency} → ${destAccount.currency}. Enter the destination amount directly.`,
+            }),
+          )
+          return
+        }
         finalToAmountMinor = converted.baseAmountMinor
       } else {
         finalToAmountMinor = amountMinor
@@ -961,6 +1018,8 @@ export function useTransactionForm(id: string | undefined) {
     setToAmountExpr,
     customFxRate,
     setCustomFxRate,
+    fxStatus,
+    isFxUnavailable,
     accountId,
     setAccountId,
     toAccountId,

@@ -25,6 +25,7 @@ import {
   CHART_TOOLTIP_STYLE,
 } from '../../../ui/chartTheme'
 import { ReportHeader } from '../components/ReportHeader'
+import { CurrencyMigrationGate } from '../../fx/components/CurrencyMigrationGate'
 import { PieChart, Table as TableIcon, ChevronLeft, ChevronRight, FolderMinus } from 'lucide-react'
 import { cn } from '../../../lib/cn'
 
@@ -217,6 +218,7 @@ export default function CategoriesScreen() {
       />
 
       {/* Money Manager 2-Tab Header Showing Live Totals (Income ₹... | Expenses ₹...) */}
+      <CurrencyMigrationGate>
       <div
         role="tablist"
         aria-label={t('reports.categoryKindTabs', 'Category breakdown kind')}
@@ -425,6 +427,7 @@ export default function CategoriesScreen() {
           )}
         </div>
       )}
+      </CurrencyMigrationGate>
     </Page>
   )
 }

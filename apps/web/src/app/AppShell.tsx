@@ -25,6 +25,11 @@ import {
 import type { Theme } from '@sanchay/shared'
 import { SyncStatusBadge } from '../features/sync/components/SyncStatusBadge'
 import { useSyncStore } from '../features/sync/stores/syncStore'
+const CurrencyMigrationBanner = React.lazy(() =>
+  import('../features/fx/components/CurrencyMigrationGate').then((m) => ({
+    default: m.CurrencyMigrationBanner,
+  })),
+)
 import { useAuthStore } from '../features/auth/stores/authStore'
 const BanAppealModal = React.lazy(() =>
   import('../features/auth/components/BanAppealModal').then((m) => ({
@@ -335,6 +340,9 @@ export function AppShell() {
               </div>
             </div>
           )}
+          <Suspense fallback={null}>
+            <CurrencyMigrationBanner />
+          </Suspense>
           <div key={location.pathname} className="animate-page-in">
             <Outlet />
           </div>
@@ -347,7 +355,7 @@ export function AppShell() {
           aria-label="Main navigation"
           className="md:hidden fixed inset-x-3 bottom-[calc(0.5rem+env(safe-area-inset-bottom))] z-40 glass rounded-3xl shadow-xl"
         >
-          <div className="flex items-center justify-around h-16 px-1.5">
+          <div className="grid grid-cols-5 items-center justify-items-center h-16 px-1">
             <TabBarItem
               to={startScreen === 'daily' ? '/' : '/transactions'}
               icon={<ArrowLeftRight size={22} />}
@@ -665,7 +673,7 @@ function TabBarItem({ to, icon, label, end, forceActive }: TabBarItemProps) {
       className={({ isActive }) => {
         const active = forceActive ?? isActive
         return cn(
-          'flex-1 flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl touch-target transition-all active:scale-[0.98]',
+          'w-full flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl touch-target transition-all active:scale-[0.98]',
           active ? 'text-primary font-semibold' : 'text-text-muted hover:text-text',
         )
       }}
@@ -676,8 +684,8 @@ function TabBarItem({ to, icon, label, end, forceActive }: TabBarItemProps) {
           <>
             <span
               className={cn(
-                'px-4 py-1 rounded-full transition-all duration-300 flex items-center justify-center',
-                active ? 'bg-primary/15 text-primary scale-110 -translate-y-0.5' : 'text-text-muted',
+                'px-3 py-1 rounded-full transition-colors duration-200 flex items-center justify-center',
+                active ? 'bg-primary/15 text-primary' : 'text-text-muted',
               )}
             >
               {icon}
