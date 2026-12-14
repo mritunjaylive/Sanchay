@@ -315,7 +315,7 @@ export default function AccountsScreen() {
       {/* Balanced Desktop Workbench (Compact Grouped Ledger + Sticky Credit Rail) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Summary & Credit Rail (Top on mobile, 2-col on tablet, sticky right rail on desktop) */}
-        <aside className="lg:col-span-4 lg:order-2 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-4 lg:sticky lg:top-4">
+        <aside className="lg:col-span-4 lg:order-2 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-4 lg:sticky lg:top-4 stagger-in">
           <Card variant="hero" className="p-4 space-y-3 overflow-hidden">
             <div>
               <span className="text-xs font-semibold uppercase tracking-wider text-text-muted block">

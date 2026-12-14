@@ -327,7 +327,7 @@ export default function BillsScreen() {
             onAction={openCreateModal}
           />
         ) : (
-          <div className="space-y-6">
+          <div className="space-y-6 stagger-in">
             {/* Overdue Section */}
             {overdueBills.length > 0 && (
               <div className="space-y-3">

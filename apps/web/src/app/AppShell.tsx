@@ -285,7 +285,7 @@ export function AppShell() {
           'flex-1 overflow-y-auto outline-none scroll-pt-36',
           hideTabBar
             ? 'pb-[env(safe-area-inset-bottom)]'
-            : 'pb-[calc(var(--tab-bar-height)+2rem+env(safe-area-inset-bottom))] md:pb-4',
+            : 'pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-8',
         )}
       >
         <Suspense
@@ -361,7 +361,7 @@ export function AppShell() {
               forceActive={isInsightsActive}
             />
 
-            {/* Center Material FAB */}
+            {/* Center Material 3D Pill FAB */}
             <button
               type="button"
               onClick={() => {
@@ -369,9 +369,9 @@ export function AppShell() {
                 navigate('/transactions/new')
               }}
               aria-label={t('transactions.addTransaction', 'Add Transaction')}
-              className="w-14 h-14 -mt-6 rounded-full flex items-center justify-center bg-primary text-primary-foreground shadow-glow-lg border-4 border-surface hover:scale-105 active:scale-90 transition-transform duration-200 shrink-0"
+              className="w-12 h-12 rounded-2xl flex items-center justify-center bg-gradient-to-b from-primary to-primary/85 text-primary-foreground shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),0_4px_10px_hsl(var(--color-primary)/0.28)] hover:brightness-110 active:translate-y-0.5 active:scale-95 transition-all duration-150 shrink-0"
             >
-              <Plus size={24} strokeWidth={2.5} />
+              <Plus size={22} strokeWidth={2.5} />
             </button>
 
             <TabBarItem

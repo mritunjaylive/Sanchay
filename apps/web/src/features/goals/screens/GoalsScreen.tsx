@@ -173,7 +173,7 @@ export default function GoalsScreen() {
           onAction={() => setIsModalOpen(true)}
         />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 stagger-in">
           {goals.map((goal) => {
             const linkedAccount = goal.linkedAccountId ? accountMap.get(goal.linkedAccountId) : undefined
             const linkedBal =

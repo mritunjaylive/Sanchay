@@ -23,7 +23,13 @@ import {
   calculateWeekdaySpendPattern,
   calculateCumulativeCashflowSeries,
 } from '../../../domain/reports'
-import { periodFor, periodForLabel, subtractOneMonth, todayLocal } from '../../../domain/dates'
+import {
+  periodFor,
+  periodForLabel,
+  subtractOneMonth,
+  todayLocal,
+  formatCompactDateRange,
+} from '../../../domain/dates'
 import { formatMoney } from '../../../lib/money'
 import {
   Page,
@@ -217,7 +223,7 @@ export default function SummaryScreen() {
       {/* Desktop Split: Left KPI Stack + Right Top Payees */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Overview Metric Cards */}
-        <div className="lg:col-span-4 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-3.5">
+        <div className="lg:col-span-4 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-3.5 stagger-in">
           {/* Income */}
           <Card className="p-4 rounded-2xl relative overflow-hidden space-y-2">
             <div className="flex items-center justify-between text-text-muted text-xs">
@@ -255,7 +261,7 @@ export default function SummaryScreen() {
           </Card>
 
           {/* Net Savings */}
-          <Card className="p-4 rounded-2xl relative overflow-hidden space-y-2">
+          <Card variant="hero" className="p-4 space-y-2">
             <div className="flex items-center justify-between text-text-muted text-xs">
               <span className="font-semibold uppercase tracking-wider">{t('reports.netSavings', 'Net Savings')}</span>
               <div className="flex items-center gap-1.5">
@@ -282,7 +288,7 @@ export default function SummaryScreen() {
         </div>
 
         {/* Interactive Analytics & Top Payees Column */}
-        <div className="lg:col-span-8 space-y-5">
+        <div className="lg:col-span-8 space-y-5 stagger-in">
           {/* Cumulative Cashflow Trajectory */}
           <Card className="p-5 rounded-2xl space-y-3">
             <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -291,7 +297,10 @@ export default function SummaryScreen() {
                   {t('reports.cumulativeCashflow', 'Cumulative Cashflow')}
                 </h2>
                 <span className="text-xs text-text-muted">
-                  Running income vs spending over {start} → {end}
+                  Running income vs spending over{' '}
+                  <span className="whitespace-nowrap">
+                    {formatCompactDateRange(start, end, locale)}
+                  </span>
                 </span>
               </div>
               <div className="flex items-center gap-3 text-xs font-semibold text-text">
@@ -377,8 +386,8 @@ export default function SummaryScreen() {
                 <h2 className="text-sm font-bold text-text">
                   {t('reports.weekdaySpend', 'Spending by Day of Week')}
                 </h2>
-                <span className="text-xs text-text-muted">
-                  Click any bar or weekday pill to inspect average daily spend
+                <span className="hidden sm:block text-xs text-text-muted">
+                  Tap any bar or weekday pill to inspect average daily spend
                 </span>
               </div>
               {activeWeekdayItem && (

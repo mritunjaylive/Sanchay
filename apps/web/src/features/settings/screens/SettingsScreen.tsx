@@ -610,7 +610,7 @@ export default function SettingsScreen() {
       )}
 
       {/* Active Section Content (or Cross-Group Search Results) */}
-      <div className="space-y-5">
+      <div className="space-y-5 stagger-in">
         {(isSearching || activeTab === 'basic') && (
           <BasicSettings
             displayName={displayName}

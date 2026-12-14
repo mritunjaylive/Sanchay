@@ -169,7 +169,7 @@ export default function TrendsScreen() {
 
       {/* Desktop Split: Left 6-Month Summary Rail + Right Trajectory Chart/Table */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-      <div className="lg:col-span-4 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-3.5">
+      <div className="lg:col-span-4 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-3.5 stagger-in">
         <Card className="p-4 rounded-2xl space-y-2">
           <div className="flex items-center justify-between text-xs text-text-muted">
             <span className="font-semibold uppercase tracking-wider">Avg Monthly Income</span>

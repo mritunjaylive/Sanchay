@@ -21,7 +21,7 @@ const DIAL_CENTER = DIAL_SIZE / 2
 const LABEL_RADIUS = 92
 
 export function parseTime24(value: string, fallbackNow = new Date()): ParsedTime12 {
-  const match = /^(\d{1,2}):(\d{2})$/.exec((value || '').trim())
+  const match = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec((value || '').trim())
   let hour24 = fallbackNow.getHours()
   let minute = fallbackNow.getMinutes()
   if (match) {
@@ -46,7 +46,7 @@ export function formatTime24(hour12: number, minute: number, period: TimePeriod)
 }
 
 export function formatTime12Display(value: string): string {
-  if (!value || !/^(\d{1,2}):(\d{2})$/.test(value.trim())) return ''
+  if (!value || !/^(\d{1,2}):(\d{2})(?::\d{2})?$/.test(value.trim())) return ''
   const { hour12, minute, period } = parseTime24(value)
   return `${hour12}:${String(minute).padStart(2, '0')} ${period}`
 }

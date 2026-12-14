@@ -266,9 +266,9 @@ export default function CategoriesScreen() {
           description="Transactions recorded in this period will appear with full breakdown and donut chart."
         />
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-6 stagger-in">
           {/* Total Hero Banner */}
-          <Card className="p-5 rounded-2xl flex items-center justify-between">
+          <Card variant="hero" className="p-5 flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-text-muted">
               Total {kind === 'expense' ? 'Spent' : 'Earned'}
             </span>

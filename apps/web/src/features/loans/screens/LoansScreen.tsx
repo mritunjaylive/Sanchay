@@ -368,7 +368,7 @@ export default function LoansScreen() {
           onAction={openNewLoanModal}
         />
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-6 stagger-in">
           {/* Loan Account Switcher Pills */}
           {loanAccounts.length > 1 && (
             <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">

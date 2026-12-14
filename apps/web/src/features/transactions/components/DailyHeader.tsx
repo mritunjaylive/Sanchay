@@ -353,7 +353,7 @@ export function DailyHeader({
       </div>
 
       {/* Row 2 on Desktop / Row 3 on Mobile: Context-Scoped 3-Column Summary Strip */}
-      <Card className="p-0 overflow-hidden">
+      <Card variant="hero" className="p-0 overflow-hidden">
         {summaryLabel && (
           <div className="flex items-center justify-between px-3.5 py-1.5 bg-surface-elevated/60 border-b border-border/50 text-xs">
             <span className="font-semibold uppercase tracking-wider text-text-muted truncate">

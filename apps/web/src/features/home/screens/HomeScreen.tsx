@@ -571,15 +571,19 @@ export default function HomeScreen() {
         {cashflowForecast && (
           <Card className="p-4 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                  <ShieldCheck size={18} />
-                </div>
-                <div className="min-w-0">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-text-muted block">
-                    {t('forecast.safeToSpend30d', 'Safe to Spend · 30d Liquidity Forecast')}
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <div className="w-6 h-6 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                    <ShieldCheck size={14} />
+                  </div>
+                  <span className="text-xs font-semibold uppercase tracking-wider text-text-muted whitespace-nowrap">
+                    {t('home.safeToSpend', 'Safe to Spend')}
                   </span>
-                  <div className="flex items-baseline gap-2.5 flex-wrap">
+                  <span className="px-1.5 py-0.5 rounded-md bg-primary/10 text-primary text-[10px] font-bold tracking-wider uppercase shrink-0">
+                    30D
+                  </span>
+                </div>
+                <div className="flex items-baseline gap-2.5 flex-wrap">
                     {hideBalances ? (
                       <span className="text-lg font-extrabold text-text">••••••</span>
                     ) : (
@@ -611,7 +615,6 @@ export default function HomeScreen() {
                       </strong>
                     </span>
                   </div>
-                </div>
               </div>
 
               <div className="flex items-center gap-2 shrink-0">

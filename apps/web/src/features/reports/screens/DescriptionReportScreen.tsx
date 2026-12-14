@@ -207,7 +207,7 @@ export default function DescriptionReportScreen() {
       </div>
 
       {/* Period Total Banner */}
-      <Card className="p-4 flex items-center justify-between">
+      <Card variant="hero" className="p-4 flex items-center justify-between">
         <div>
           <span className="text-xs font-semibold uppercase tracking-wider text-text-muted block">
             {kind === 'expense' ? t('reports.totalExpenses', 'Total Expenses') : t('reports.totalIncome', 'Total Income')}

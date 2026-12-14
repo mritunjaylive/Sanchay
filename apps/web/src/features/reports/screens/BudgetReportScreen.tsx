@@ -15,7 +15,7 @@ import { db } from '../../../db/db'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { calculateBudgetStatus, getEffectiveBudget } from '../../../domain/budgets'
-import { addOneMonth, subtractOneMonth, todayLocal } from '../../../domain/dates'
+import { addOneMonth, subtractOneMonth, todayLocal, formatYearMonthLabel } from '../../../domain/dates'
 import { formatMoney } from '../../../lib/money'
 import {
   Page,
@@ -131,8 +131,8 @@ export default function BudgetReportScreen() {
               >
                 <ChevronLeft size={16} />
               </button>
-              <span className="px-2 text-xs font-bold text-text min-w-[64px] text-center">
-                {currentMonth}
+              <span className="px-2 text-xs font-bold text-text min-w-[78px] text-center whitespace-nowrap">
+                {formatYearMonthLabel(currentMonth, locale)}
               </span>
               <button
                 type="button"
@@ -164,7 +164,7 @@ export default function BudgetReportScreen() {
           description={`Set up spending limits in Budgets to compare limits against actual expenses for ${currentMonth}.`}
         />
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-6 stagger-in">
           {viewMode === 'visual' ? (
             <Card className="p-6 rounded-2xl space-y-4">
               <div className="flex items-center justify-between pb-2 border-b border-border/40 text-xs">

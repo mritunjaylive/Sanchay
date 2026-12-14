@@ -287,6 +287,13 @@ html[lang='hi'] body {
       transition-duration: 0.01ms !important;
       scroll-behavior: auto !important;
     }
+
+    .stagger-in > *,
+    .animate-page-in,
+    .animate-float {
+      animation: none !important;
+      transition: none !important;
+    }
   }
 
   .money {
@@ -427,7 +434,7 @@ html[lang='hi'] body {
     width: 15rem;
     height: 15rem;
     border-radius: 9999px;
-    background: radial-gradient(circle, hsl(var(--color-primary) / 0.28), transparent 70%);
+    background: radial-gradient(circle, hsl(var(--color-primary) / 0.15), transparent 70%);
     filter: blur(28px);
     pointer-events: none;
     z-index: 0;

@@ -19,6 +19,7 @@ import {
     X,
 } from 'lucide-react';
 import { useAuthStore } from '../../auth/stores/authStore';
+import { confirmDialog } from '../../../ui';
 import { AdminTicketsPanel } from '../components/AdminTicketsPanel';
 import {
     fetchAdminDashboard,
@@ -116,8 +117,20 @@ export function AdminDashboardScreen() {
             delete: `Permanently delete ${target.email} and all their cloud data? This cannot be undone.`,
             reset_password: `Send a password reset email to ${target.email}?`,
         };
+        const confirmTitles: Record<AdminAction, string> = {
+            ban: 'Ban User',
+            unban: 'Unban User',
+            delete: 'Delete User',
+            reset_password: 'Reset Password',
+        };
 
-        if (!window.confirm(confirmMessages[action])) return;
+        const confirmed = await confirmDialog({
+            title: confirmTitles[action],
+            message: confirmMessages[action],
+            confirmLabel: confirmTitles[action],
+            variant: action === 'ban' || action === 'delete' ? 'danger' : 'default',
+        });
+        if (!confirmed) return;
 
         setBusyUserId(target.id);
         setFeedback(null);

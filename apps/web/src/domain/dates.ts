@@ -238,3 +238,58 @@ export function monthsAgoLabel(fromLabel: string, n: number): string {
 
   return `${newYear}-${String(newMonth).padStart(2, '0')}`
 }
+
+/** Format a YYYY-MM string (e.g. "2026-12") as "Dec 2026" without UTC shifting. */
+export function formatYearMonthLabel(ym: string, locale = 'en'): string {
+  const match = /^(\d{4})-(\d{2})$/.exec((ym || '').trim())
+  if (!match) return ym
+  const year = Number(match[1])
+  const month = Number(match[2])
+  if (!year || month < 1 || month > 12) return ym
+  return new Date(year, month - 1, 1).toLocaleDateString(locale || 'en', {
+    month: 'short',
+    year: 'numeric',
+  })
+}
+
+/** Format a YYYY-MM-DD range concisely, e.g. "Dec 1 – Dec 31, 2026". */
+export function formatCompactDateRange(startStr: string, endStr: string, locale = 'en'): string {
+  const sMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec((startStr || '').trim())
+  const eMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec((endStr || '').trim())
+  if (!sMatch || !eMatch) return `${startStr} – ${endStr}`
+  const sy = Number(sMatch[1])
+  const sm = Number(sMatch[2])
+  const sd = Number(sMatch[3])
+  const ey = Number(eMatch[1])
+  const em = Number(eMatch[2])
+  const ed = Number(eMatch[3])
+  const startDate = new Date(sy, sm - 1, sd)
+  const endDate = new Date(ey, em - 1, ed)
+  const startFormatted = startDate.toLocaleDateString(locale || 'en', {
+    month: 'short',
+    day: 'numeric',
+    ...(sy !== ey ? { year: 'numeric' } : {}),
+  })
+  const endFormatted = endDate.toLocaleDateString(locale || 'en', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  })
+  return `${startFormatted} – ${endFormatted}`
+}
+
+/**
+ * Format a stored HH:mm or HH:mm:ss time string into 12-hour "h:mm AM/PM" display
+ * matching TimeInput, stripping any trailing seconds.
+ */
+export function formatTimeDisplay(value: string | null | undefined): string {
+  if (!value) return ''
+  const match = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(value.trim())
+  if (!match) return value
+  const h24 = Number(match[1])
+  const min = Number(match[2])
+  if (h24 < 0 || h24 > 23 || min < 0 || min > 59) return value
+  const period = h24 >= 12 ? 'PM' : 'AM'
+  const hour12 = h24 % 12 === 0 ? 12 : h24 % 12
+  return `${hour12}:${String(min).padStart(2, '0')} ${period}`
+}

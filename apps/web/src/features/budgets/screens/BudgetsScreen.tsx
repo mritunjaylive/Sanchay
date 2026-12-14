@@ -6,7 +6,14 @@ import { budgetRepo } from '../../../db/repositories/budgetRepo'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { calculateBudgetStatus, getEffectiveBudget } from '../../../domain/budgets'
-import { addOneMonth, subtractOneMonth, periodForLabel, todayLocal, daysBetween } from '../../../domain/dates'
+import {
+  addOneMonth,
+  subtractOneMonth,
+  periodForLabel,
+  todayLocal,
+  daysBetween,
+  formatYearMonthLabel,
+} from '../../../domain/dates'
 import { formatMoney, parseAmountToMinor, minorToDecimalString } from '../../../lib/money'
 import {
   Page,
@@ -244,8 +251,8 @@ export default function BudgetsScreen() {
               >
                 <ChevronLeft size={16} />
               </button>
-              <span className="px-2 text-xs font-bold text-text min-w-[70px] text-center">
-                {currentMonth}
+              <span className="px-2 text-xs font-bold text-text min-w-[82px] text-center whitespace-nowrap">
+                {formatYearMonthLabel(currentMonth, locale)}
               </span>
               <button
                 type="button"
@@ -272,7 +279,7 @@ export default function BudgetsScreen() {
       {/* Desktop Split: Left Overall Overview Rail + Right Budget Categories */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
       {aggregate && (
-        <Card variant="hero" className="lg:col-span-4 lg:sticky lg:top-4 p-5 rounded-2xl relative overflow-hidden">
+        <Card variant="hero" className="lg:col-span-4 lg:sticky lg:top-4 p-5">
           <div className="flex items-center justify-between gap-4">
             <div className="space-y-2 min-w-0">
               <span className="text-xs font-semibold uppercase tracking-wider text-text-muted block">

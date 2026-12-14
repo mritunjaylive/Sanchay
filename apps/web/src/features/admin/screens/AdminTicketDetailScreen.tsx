@@ -16,6 +16,7 @@ import {
     X,
 } from 'lucide-react';
 import { useAuthStore } from '../../auth/stores/authStore';
+import { confirmDialog } from '../../../ui';
 import {
     addTicketComment,
     fetchSupportTicketById,
@@ -121,11 +122,13 @@ export function AdminTicketDetailScreen() {
 
     async function handleUnbanAndClose() {
         if (!ticket) return;
-        if (
-            !window.confirm(
-                `Unban ${ticket.email} and close this appeal ticket?`,
-            )
-        ) {
+        const confirmed = await confirmDialog({
+            title: 'Unban & Close Appeal',
+            message: `Unban ${ticket.email} and close this appeal ticket?`,
+            confirmLabel: 'Unban & Close',
+            variant: 'default',
+        });
+        if (!confirmed) {
             return;
         }
         setBusy(true);

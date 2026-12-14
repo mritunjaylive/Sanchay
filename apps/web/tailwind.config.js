@@ -29,8 +29,8 @@ export default {
       },
       boxShadow: {
         xs: '0 1px 2px 0 rgb(0 0 0 / 0.05)',
-        glow: '0 8px 24px -6px hsl(var(--color-primary) / 0.45)',
-        'glow-lg': '0 12px 40px -8px hsl(var(--color-primary) / 0.55)',
+        glow: '0 4px 16px -4px hsl(var(--color-primary) / 0.22)',
+        'glow-lg': '0 6px 22px -6px hsl(var(--color-primary) / 0.28)',
       },
       backdropBlur: {
         xs: '2px',

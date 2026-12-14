@@ -110,7 +110,7 @@ export function PageHeader({
             {title}
           </h1>
           {showSubtitle && (
-            <div className="text-xs sm:text-sm text-text-muted mt-0.5 leading-snug truncate sm:whitespace-normal">
+            <div className="hidden sm:block text-xs sm:text-sm text-text-muted mt-0.5 leading-snug sm:whitespace-normal">
               {subtitle}
             </div>
           )}

@@ -9,6 +9,9 @@ import {
   subtractOneYear,
   isLeapYear,
   daysInMonth,
+  formatYearMonthLabel,
+  formatCompactDateRange,
+  formatTimeDisplay,
 } from '../dates'
 
 describe('domain/dates — Pure Date & Period Arithmetic', () => {
@@ -83,6 +86,23 @@ describe('domain/dates — Pure Date & Period Arithmetic', () => {
       expect(subtractOneDay('2026-03-01')).toBe('2026-02-28')
       expect(subtractOneDay('2024-03-01')).toBe('2024-02-29')
       expect(subtractOneDay('2026-01-01')).toBe('2025-12-31')
+    })
+  })
+
+  describe('formatYearMonthLabel, formatCompactDateRange & formatTimeDisplay', () => {
+    it('formats YYYY-MM as short month and year', () => {
+      expect(formatYearMonthLabel('2026-12', 'en-US')).toBe('Dec 2026')
+    })
+
+    it('formats compact YYYY-MM-DD ranges within the same year cleanly', () => {
+      expect(formatCompactDateRange('2026-12-01', '2026-12-31', 'en-US')).toBe('Dec 1 – Dec 31, 2026')
+    })
+
+    it('formats HH:mm and HH:mm:ss times without trailing seconds', () => {
+      expect(formatTimeDisplay('22:31:00')).toBe('10:31 PM')
+      expect(formatTimeDisplay('09:05:00')).toBe('9:05 AM')
+      expect(formatTimeDisplay('14:20')).toBe('2:20 PM')
+      expect(formatTimeDisplay('00:00:00')).toBe('12:00 AM')
     })
   })
 })

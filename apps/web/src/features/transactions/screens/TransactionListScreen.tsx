@@ -107,7 +107,7 @@ export default function TransactionListScreen() {
         />
 
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-          <div className="xl:col-span-9 space-y-3">
+          <div className="xl:col-span-9 space-y-3 stagger-in">
             <ReminderBanners />
             <FilterBar
               isSearchVisible={list.isSearchVisible}
@@ -167,7 +167,7 @@ export default function TransactionListScreen() {
                         list.applyMonthFilter(m.ym)
                         list.navigate('/transactions?view=daily')
                       }}
-                      className="w-full px-4 py-3.5 flex items-center justify-between gap-2 hover:bg-surface-overlay/70 active:scale-[0.98] transition-all text-left"
+                      className="w-full px-4 py-3.5 grid grid-cols-[4.5rem_1fr_1fr] items-center gap-2 hover:bg-surface-overlay/70 active:scale-[0.98] transition-all text-left"
                     >
                       <div className="min-w-0">
                         <span className="text-[15px] font-bold text-text block whitespace-nowrap">
@@ -177,20 +177,18 @@ export default function TransactionListScreen() {
                           {m.count} {t('transactions.records', 'records')}
                         </span>
                       </div>
-                      <div className="flex items-center gap-2 sm:gap-3 text-[clamp(11px,3.2vw,14px)] font-bold font-mono tabular-nums shrink-0">
-                        <span className="text-blue-500 whitespace-nowrap shrink-0">
-                          +{formatMoney(m.incomeMinor, list.baseCurrency, list.locale)}
-                        </span>
-                        <span className="text-rose-500 whitespace-nowrap shrink-0">
-                          -{formatMoney(m.expenseMinor, list.baseCurrency, list.locale)}
-                        </span>
-                      </div>
+                      <span className="text-right text-[clamp(11px,3.2vw,14px)] font-bold font-mono tabular-nums whitespace-nowrap text-blue-500">
+                        +{formatMoney(m.incomeMinor, list.baseCurrency, list.locale)}
+                      </span>
+                      <span className="text-right text-[clamp(11px,3.2vw,14px)] font-bold font-mono tabular-nums whitespace-nowrap text-rose-500">
+                        -{formatMoney(m.expenseMinor, list.baseCurrency, list.locale)}
+                      </span>
                     </button>
                   ))}
                 </Card>
               )
             ) : list.isYearlyView ? (
-              <Card className="p-5 space-y-4">
+              <Card variant="hero" className="p-5 space-y-4">
                 <div className="flex items-center justify-between border-b border-border/50 pb-3">
                   <h3 className="text-sm font-bold text-text">
                     {list.activeYear} · {t('transactions.yearlyOverview', 'Year Summary')}
@@ -235,19 +233,17 @@ export default function TransactionListScreen() {
                           list.applyMonthFilter(m.ym)
                           list.navigate('/transactions?view=daily')
                         }}
-                        className="w-full py-2.5 flex items-center justify-between gap-2 hover:bg-surface-overlay/50 px-2 rounded-lg transition-colors text-left"
+                        className="w-full py-2.5 grid grid-cols-[4.5rem_1fr_1fr] items-center gap-2 hover:bg-surface-overlay/50 px-2 rounded-lg transition-colors text-left"
                       >
-                        <span className="text-xs font-bold text-text whitespace-nowrap shrink-0">
+                        <span className="text-xs font-bold text-text whitespace-nowrap min-w-0">
                           {formatMonthShort(m.ym, list.locale)}
                         </span>
-                        <div className="flex items-center gap-2.5 sm:gap-4 text-[clamp(11px,3.2vw,14px)] font-bold font-mono tabular-nums shrink-0">
-                          <span className="text-blue-500 whitespace-nowrap shrink-0">
-                            +{formatMoney(m.incomeMinor, list.baseCurrency, list.locale)}
-                          </span>
-                          <span className="text-rose-500 whitespace-nowrap shrink-0">
-                            -{formatMoney(m.expenseMinor, list.baseCurrency, list.locale)}
-                          </span>
-                        </div>
+                        <span className="text-right text-[clamp(11px,3.2vw,14px)] font-bold font-mono tabular-nums whitespace-nowrap text-blue-500">
+                          +{formatMoney(m.incomeMinor, list.baseCurrency, list.locale)}
+                        </span>
+                        <span className="text-right text-[clamp(11px,3.2vw,14px)] font-bold font-mono tabular-nums whitespace-nowrap text-rose-500">
+                          -{formatMoney(m.expenseMinor, list.baseCurrency, list.locale)}
+                        </span>
                       </button>
                     ))}
                   </div>

@@ -6,6 +6,7 @@ import type { Transaction, Category, Account } from '@sanchay/shared'
 import { CategoryIcon, Amount } from '../../../ui'
 import { db } from '../../../db/db'
 import { formatDayLabel } from '../../../lib/formatDayLabel'
+import { formatTimeDisplay } from '../../../domain/dates'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { ArrowRight, Check, Pencil, Copy, Trash2, Paperclip } from 'lucide-react'
 import { cn } from '../../../lib/cn'
@@ -441,7 +442,7 @@ export function TransactionRow({
                 </span>
                 {showTimestamp && (
                   <span className="text-xs text-text-muted shrink-0 tabular-nums leading-snug">
-                    {transaction.occurredTime}
+                    {formatTimeDisplay(transaction.occurredTime)}
                   </span>
                 )}
               </div>

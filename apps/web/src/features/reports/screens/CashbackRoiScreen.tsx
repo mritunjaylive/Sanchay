@@ -113,7 +113,7 @@ export default function CashbackRoiScreen() {
       />
 
       {/* Aggregate Rewards KPI */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 stagger-in">
         <Card className="p-4 space-y-1 overflow-hidden">
           <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
             {t('cashback.totalRewards', 'Total Cashback & Rewards')}
