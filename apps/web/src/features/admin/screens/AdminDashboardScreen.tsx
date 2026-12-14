@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
     AlertCircle,
@@ -53,8 +53,11 @@ export function AdminDashboardScreen() {
     const [feedback, setFeedback] = useState<string | null>(null);
     const [userQuery, setUserQuery] = useState('');
     const [debouncedQuery, setDebouncedQuery] = useState('');
+    const debouncedQueryRef = useRef('');
     const [userFilter, setUserFilter] = useState<AdminUserFilter>('all');
     const [page, setPage] = useState(1);
+    // Guards against a slow, older response overwriting a newer one (search-as-you-type).
+    const requestSeq = useRef(0);
     const activeSection: DashboardSection =
         searchParams.get('tab') === 'tickets' ? 'tickets' : 'users';
 
@@ -67,16 +70,18 @@ export function AdminDashboardScreen() {
     }
 
     useEffect(() => {
-        const trimmed = userQuery.trim();
-        if (trimmed === debouncedQuery) return;
         const timer = window.setTimeout(() => {
-            setDebouncedQuery(trimmed);
+            const next = userQuery.trim();
+            if (next === debouncedQueryRef.current) return;
+            debouncedQueryRef.current = next;
+            setDebouncedQuery(next);
             setPage(1);
         }, 300);
         return () => window.clearTimeout(timer);
-    }, [userQuery, debouncedQuery]);
+    }, [userQuery]);
 
     const loadData = useCallback(async () => {
+        const seq = ++requestSeq.current;
         setLoading(true);
         setError(null);
         try {
@@ -86,11 +91,17 @@ export function AdminDashboardScreen() {
                 page,
                 pageSize: ADMIN_PAGE_SIZE,
             });
+            if (seq !== requestSeq.current) return;
             setData(result);
+            const servedPage = result.pagination?.page;
+            if (servedPage && servedPage !== page) {
+                setPage(servedPage);
+            }
         } catch (err) {
+            if (seq !== requestSeq.current) return;
             setError(err instanceof Error ? err.message : 'Something went wrong');
         } finally {
-            setLoading(false);
+            if (seq === requestSeq.current) setLoading(false);
         }
     }, [debouncedQuery, userFilter, page]);
 
@@ -322,8 +333,8 @@ export function AdminDashboardScreen() {
                                 type="button"
                                 onClick={() => setActiveSection(tab.id)}
                                 className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${activeSection === tab.id
-                                        ? 'bg-primary text-white shadow-sm'
-                                        : 'text-text-muted hover:text-text'
+                                    ? 'bg-primary text-white shadow-sm'
+                                    : 'text-text-muted hover:text-text'
                                     }`}
                             >
                                 {tab.label}
@@ -338,7 +349,8 @@ export function AdminDashboardScreen() {
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                             <div>
                                 <h2 className="text-base font-bold text-text sm:text-lg">
-                                    User Accounts ({totalCount})
+                                    User Accounts ({totalCount}
+                                    {stats && totalCount !== stats.totalUsers ? ` of ${stats.totalUsers}` : ''})
                                 </h2>
                                 <p className="text-xs text-text-muted">
                                     Search accounts, inspect verification status, or run moderation actions
@@ -363,6 +375,7 @@ export function AdminDashboardScreen() {
                                         type="button"
                                         onClick={() => {
                                             setUserQuery('');
+                                            debouncedQueryRef.current = '';
                                             setDebouncedQuery('');
                                             setPage(1);
                                         }}
@@ -386,8 +399,8 @@ export function AdminDashboardScreen() {
                                         setPage(1);
                                     }}
                                     className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${userFilter === opt.id
-                                            ? 'border-primary bg-primary/15 text-primary'
-                                            : 'border-border bg-surface-elevated text-text-muted hover:text-text'
+                                        ? 'border-primary bg-primary/15 text-primary'
+                                        : 'border-border bg-surface-elevated text-text-muted hover:text-text'
                                         }`}
                                 >
                                     {opt.label}
@@ -485,8 +498,8 @@ export function AdminDashboardScreen() {
                                                                 void handleAction(u.is_banned ? 'unban' : 'ban', u)
                                                             }
                                                             className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium disabled:opacity-40 transition-colors ${u.is_banned
-                                                                    ? 'border-success/30 bg-success/10 text-success hover:bg-success/20'
-                                                                    : 'border-warning/30 bg-warning/10 text-warning hover:bg-warning/20'
+                                                                ? 'border-success/30 bg-success/10 text-success hover:bg-success/20'
+                                                                : 'border-warning/30 bg-warning/10 text-warning hover:bg-warning/20'
                                                                 }`}
                                                         >
                                                             <Ban size={12} />

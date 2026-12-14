@@ -542,11 +542,17 @@ export function useTransactionForm(id: string | undefined) {
   }, [type, amountExpr, categoryId, occurredOn, allBudgets, allTxs, allSplits, categories, isEditing, id, txCurrency, baseCurrency, locale, monthStartDay, convertToSync])
 
   const handleSave = async (andAddAnother = false) => {
-    if (!user || !accountId) return
+    if (!user) return
+    const targetAccountId = accountId || (!isEditing ? accounts?.[0]?.id ?? '' : '')
+    if (!targetAccountId) {
+      toast.error(t('transactions.selectAccount', 'Please select an account'))
+      return
+    }
+    const effectiveCurrency = accounts?.find((a) => a.id === targetAccountId)?.currency ?? txCurrency
 
     let amountMinor = 0
     try {
-      amountMinor = parseAmountToMinor(amountExpr, txCurrency)
+      amountMinor = parseAmountToMinor(amountExpr, effectiveCurrency)
     } catch {
       toast.error(t('transactions.invalidAmount', 'Invalid amount expression'))
       return
@@ -557,7 +563,7 @@ export function useTransactionForm(id: string | undefined) {
       return
     }
 
-    if (type === 'transfer' && (!toAccountId || toAccountId === accountId)) {
+    if (type === 'transfer' && (!toAccountId || toAccountId === targetAccountId)) {
       errorVibrate()
       toast.error(t('transactions.selectDestinationAccount', 'Please select a different destination account'))
       return
@@ -574,7 +580,7 @@ export function useTransactionForm(id: string | undefined) {
       for (const row of splitRows) {
         let rowMinor = 0
         try {
-          rowMinor = parseAmountToMinor(row.amountExpr || '0', txCurrency)
+          rowMinor = parseAmountToMinor(row.amountExpr || '0', effectiveCurrency)
         } catch {
           rowMinor = 0
         }
@@ -597,7 +603,7 @@ export function useTransactionForm(id: string | undefined) {
       }
     }
 
-    const currency = txCurrency
+    const currency = effectiveCurrency
     const destAccount = accounts?.find((a) => a.id === toAccountId)
 
     const { baseAmountMinor, rateUsed } = await fxService.convert(
@@ -626,7 +632,7 @@ export function useTransactionForm(id: string | undefined) {
         id,
         {
           type,
-          accountId,
+          accountId: targetAccountId,
           toAccountId: type === 'transfer' ? toAccountId || null : null,
           amountMinor,
           toAmountMinor: finalToAmountMinor,
@@ -645,7 +651,7 @@ export function useTransactionForm(id: string | undefined) {
         isSplitMode ? parsedSplits : [],
       )
       if (existingTx?.source === 'loan_schedule') {
-        const linkedLoanIds = [accountId, type === 'transfer' ? toAccountId : null].filter(
+        const linkedLoanIds = [targetAccountId, type === 'transfer' ? toAccountId : null].filter(
           (aid): aid is string => Boolean(aid),
         )
         for (const lid of linkedLoanIds) {
@@ -659,7 +665,7 @@ export function useTransactionForm(id: string | undefined) {
       const created = await transactionRepo.create({
         userId: user.id,
         type,
-        accountId,
+        accountId: targetAccountId,
         toAccountId: type === 'transfer' ? toAccountId || null : null,
         amountMinor,
         toAmountMinor: finalToAmountMinor,
@@ -683,7 +689,7 @@ export function useTransactionForm(id: string | undefined) {
       savedTxId = created.id
 
       if (type === 'income' || type === 'expense' || type === 'transfer') {
-        setLastUsedAccountId(type, accountId, user.id)
+        setLastUsedAccountId(type, targetAccountId, user.id)
         if (categoryId) setLastUsedCategoryId(type, categoryId, user.id)
       }
     }

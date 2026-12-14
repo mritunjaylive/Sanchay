@@ -335,17 +335,19 @@ export function AppShell() {
               </div>
             </div>
           )}
-          <Outlet />
+          <div key={location.pathname} className="animate-page-in">
+            <Outlet />
+          </div>
         </Suspense>
       </main>
 
-      {/* Mobile Bottom Navigation Bar (Material-3 proportions + center FAB) */}
+      {/* Mobile Bottom Navigation Bar (floating glassmorphic pill + elevated glow FAB) */}
       {!hideTabBar && (
         <nav
           aria-label="Main navigation"
-          className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-border bg-surface-elevated pb-safe-inset"
+          className="md:hidden fixed inset-x-3 bottom-[calc(0.5rem+env(safe-area-inset-bottom))] z-40 glass rounded-3xl shadow-xl"
         >
-          <div className="flex items-center justify-around h-16 px-1">
+          <div className="flex items-center justify-around h-16 px-1.5">
             <TabBarItem
               to={startScreen === 'daily' ? '/' : '/transactions'}
               icon={<ArrowLeftRight size={22} />}
@@ -367,7 +369,7 @@ export function AppShell() {
                 navigate('/transactions/new')
               }}
               aria-label={t('transactions.addTransaction', 'Add Transaction')}
-              className="w-14 h-14 -mt-3 rounded-full flex items-center justify-center bg-primary text-primary-foreground shadow-md border-2 border-surface active:scale-95 transition-transform shrink-0"
+              className="w-14 h-14 -mt-6 rounded-full flex items-center justify-center bg-primary text-primary-foreground shadow-glow-lg border-4 border-surface hover:scale-105 active:scale-90 transition-transform duration-200 shrink-0"
             >
               <Plus size={24} strokeWidth={2.5} />
             </button>
@@ -674,8 +676,8 @@ function TabBarItem({ to, icon, label, end, forceActive }: TabBarItemProps) {
           <>
             <span
               className={cn(
-                'px-4 py-1 rounded-full transition-colors flex items-center justify-center',
-                active ? 'bg-primary/15 text-primary' : 'text-text-muted',
+                'px-4 py-1 rounded-full transition-all duration-300 flex items-center justify-center',
+                active ? 'bg-primary/15 text-primary scale-110 -translate-y-0.5' : 'text-text-muted',
               )}
             >
               {icon}

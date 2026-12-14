@@ -2,6 +2,7 @@ import { defineConfig, devices } from '@playwright/test'
 
 export default defineConfig({
   testDir: './src/test/e2e',
+  globalSetup: './src/test/e2e/globalSetup.ts',
   fullyParallel: false,
   timeout: 90000,
   expect: {
@@ -28,11 +29,11 @@ export default defineConfig({
     },
   ],
   webServer: {
-    // `pnpm.cmd` only exists on Windows; plain `pnpm` is needed on Linux/macOS (GitHub Actions).
-    command: `${process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'} dev --host 127.0.0.1 --port 5173`,
+    // Invoke Vite directly via Node so Windows doesn't spawn `pnpm.cmd` -> `cmd.exe` wrappers that hang/orphan under Playwright.
+    command: 'node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5173',
     url: 'http://127.0.0.1:5173',
     reuseExistingServer: !process.env['CI'],
-    timeout: 120000,
+    timeout: 180000,
     env: {
       ...process.env,
       VITE_EXPOSE_E2E_DB: '1',

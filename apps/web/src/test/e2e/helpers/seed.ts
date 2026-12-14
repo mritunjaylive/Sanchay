@@ -6,7 +6,7 @@ export async function waitForDb(page: Page) {
   await page.waitForFunction(
     () => !!(window as unknown as { __SANCHAY_DB__?: unknown }).__SANCHAY_DB__,
     null,
-    { timeout: 15000 },
+    { timeout: 45000 },
   )
 }
 

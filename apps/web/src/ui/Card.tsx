@@ -2,17 +2,18 @@ import React from 'react'
 import { cn } from '../lib/cn'
 
 export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
-  variant?: 'default' | 'hero' | 'interactive' | 'outline' | 'elevated'
+  variant?: 'default' | 'hero' | 'interactive' | 'outline' | 'elevated' | 'glass'
 }
 
 export function Card({ className, variant = 'default', children, ...props }: CardProps) {
   const variants = {
-    default: 'bg-surface-elevated border border-border rounded-xl',
-    hero: 'bg-surface-elevated border border-border border-t-2 border-t-primary rounded-xl shadow-xs',
+    default: 'bg-surface-elevated border border-border rounded-2xl',
+    hero: 'hero-blob relative overflow-hidden bg-gradient-to-br from-primary/15 via-surface-elevated to-surface-elevated border border-primary/25 rounded-3xl shadow-glow',
     interactive:
-      'bg-surface-elevated border border-border rounded-xl hover:border-text-muted/50 active:scale-[0.98] transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-primary',
-    outline: 'bg-transparent border border-border rounded-xl',
-    elevated: 'bg-surface-elevated border border-border rounded-xl shadow-sm',
+      'bg-surface-elevated border border-border rounded-2xl hover:border-primary/40 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.97] transition-all duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-primary',
+    outline: 'bg-transparent border border-border rounded-2xl',
+    elevated: 'bg-surface-elevated border border-border rounded-2xl shadow-sm',
+    glass: 'glass rounded-3xl shadow-lg',
   }
 
   return (

@@ -17,6 +17,7 @@ test.describe('Offline Add & Multi-Context Sync (F-077, F-079)', () => {
     await page.goto('/transactions')
     await page.getByRole('button', { name: /add/i }).first().click()
     await expect(page.getByRole('tab', { name: /expense/i })).toBeVisible()
+    await expect(page.getByRole('button', { name: /cash in hand/i })).toBeVisible()
 
     // 1. Simulate turning off network (airplane mode)
     await context.setOffline(true)

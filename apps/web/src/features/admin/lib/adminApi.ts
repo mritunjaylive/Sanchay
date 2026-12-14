@@ -49,7 +49,7 @@ export async function fetchAdminDashboard(params?: {
 }): Promise<AdminDashboardData> {
     const query = new URLSearchParams();
     const trimmedSearch = params?.search?.trim();
-    if (trimmedSearch) query.set('search', trimmedSearch);
+    if (trimmedSearch) query.set('search', trimmedSearch.slice(0, 100));
     if (params?.filter && params.filter !== 'all') query.set('filter', params.filter);
     if (params?.page && params.page > 1) query.set('page', String(params.page));
     const effectivePageSize = params?.pageSize ?? params?.perPage;

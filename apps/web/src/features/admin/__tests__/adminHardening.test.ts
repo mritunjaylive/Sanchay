@@ -179,4 +179,29 @@ describe('Admin & Backend Hardening Invariants', () => {
     expect(res.createdCount).toBe(0)
     expect(await db.transactions.count()).toBe(0)
   })
+
+  it('fetchAdminDashboard omits defaults, caps search at 100 chars, URL-encodes chars, and surfaces errors', async () => {
+    const emptyPayload = { stats: {}, users: [] }
+
+    mockInvoke.mockResolvedValueOnce({ data: emptyPayload, error: null })
+    await fetchAdminDashboard()
+    expect(mockInvoke).toHaveBeenLastCalledWith('admin-users', { method: 'GET' })
+
+    mockInvoke.mockResolvedValueOnce({ data: emptyPayload, error: null })
+    await fetchAdminDashboard({ page: 1, search: '   ', filter: 'all' })
+    expect(mockInvoke).toHaveBeenLastCalledWith('admin-users', { method: 'GET' })
+
+    mockInvoke.mockResolvedValueOnce({ data: emptyPayload, error: null })
+    await fetchAdminDashboard({ search: 'x'.repeat(500) })
+    const cappedPath = mockInvoke.mock.calls.at(-1)![0] as string
+    expect(new URLSearchParams(cappedPath.split('?')[1]).get('search')).toHaveLength(100)
+
+    mockInvoke.mockResolvedValueOnce({ data: emptyPayload, error: null })
+    await fetchAdminDashboard({ search: 'a&b=c%d' })
+    const encodedPath = mockInvoke.mock.calls.at(-1)![0] as string
+    expect(new URLSearchParams(encodedPath.split('?')[1]).get('search')).toBe('a&b=c%d')
+
+    mockInvoke.mockResolvedValueOnce({ data: null, error: { message: 'boom' } })
+    await expect(fetchAdminDashboard({ search: 'x' })).rejects.toThrow('boom')
+  })
 })

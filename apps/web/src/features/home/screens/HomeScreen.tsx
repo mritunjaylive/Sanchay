@@ -351,14 +351,16 @@ export default function HomeScreen() {
 
   return (
     <PullToRefresh onRefresh={handleRefresh}>
-      <Page width="wide" className="space-y-4">
+      <Page width="wide" className="space-y-5 stagger-in">
         {/* Compact Header */}
         <div className="flex items-baseline justify-between gap-3">
           <div className="flex items-baseline gap-2.5 flex-wrap">
-            <h1 className="text-lg sm:text-xl font-bold tracking-tight text-text">
+            <h1 className="text-3xl sm:text-4xl font-black tracking-tighter text-text">
               {greeting}
             </h1>
-            <span className="text-xs text-text-muted">{formattedDate}</span>
+            <span className="text-xs px-2.5 py-1 rounded-full bg-surface-overlay text-text-muted font-medium">
+              {formattedDate}
+            </span>
           </div>
           <span className="text-xs font-mono text-text-muted hidden sm:inline">
             {monthStart} – {monthEnd}
@@ -368,9 +370,9 @@ export default function HomeScreen() {
         <ReminderBanners />
 
         {/* Band 1: Asymmetric Financial Pulse (avoids stretching sparse KPI cards on desktop) */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4 stagger-in">
           {/* 1. Net Worth & 30d Trend */}
-          <Card variant="hero" className="lg:col-span-5 p-4 flex flex-col justify-between overflow-hidden">
+          <Card variant="hero" className="lg:col-span-5 p-5 flex flex-col justify-between">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <span className="text-xs font-semibold uppercase tracking-wider text-text-muted block">
@@ -378,12 +380,12 @@ export default function HomeScreen() {
                 </span>
                 <div className="mt-1 flex items-baseline gap-2 flex-wrap">
                   {hideBalances ? (
-                    <span className="text-2xl font-extrabold text-text tracking-tight">••••••</span>
+                    <span className="text-hero text-text">••••••</span>
                   ) : (
                     <AnimatedNumber
                       value={nw.netWorth}
                       formatFn={(val) => formatMoney(val, baseCurrency, locale)}
-                      className="text-2xl font-extrabold text-text tracking-tight money"
+                      className="text-hero text-text money"
                     />
                   )}
                   {nwDeltaMinor !== 0 && !hideBalances && (

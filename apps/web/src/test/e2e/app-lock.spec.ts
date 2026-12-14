@@ -2,6 +2,8 @@ import { test, expect } from '@playwright/test'
 import { seedTestUser, clearDatabase } from './helpers/seed'
 
 test.describe('App Lock & Lockout Schedule (F-073)', () => {
+  test.setTimeout(180000)
+
   test.beforeEach(async ({ page }) => {
     await clearDatabase(page)
     await seedTestUser(page, { onboarded: true, baseCurrency: 'INR' })

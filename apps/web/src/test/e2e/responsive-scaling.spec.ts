@@ -181,7 +181,7 @@ test.describe('Responsive Scaling, Zero Overflow & Hide-on-Scroll', () => {
             innerHeight: window.innerHeight,
             brandClipped,
             brandText: brandEl?.textContent?.trim() ?? '',
-            navBottomDiff: navRect ? Math.abs(navRect.bottom - window.innerHeight) : 0,
+            navBottomGap: navRect ? window.innerHeight - navRect.bottom : 0,
             themeMetaContent: themeMeta?.getAttribute('content') ?? '',
           }
         })
@@ -192,7 +192,8 @@ test.describe('Responsive Scaling, Zero Overflow & Hide-on-Scroll', () => {
         expect(metrics.brandText.length).toBeGreaterThan(0)
         expect(metrics.brandClipped, `brand clipped on ${route} (${scenario.name})`).toBe(false)
         if (scenario.isMobile) {
-          expect(metrics.navBottomDiff, `bottom nav gap on ${route}`).toBeLessThanOrEqual(1)
+          expect(metrics.navBottomGap, `bottom nav clipped on ${route}`).toBeGreaterThanOrEqual(-1)
+          expect(metrics.navBottomGap, `bottom nav floating too high on ${route}`).toBeLessThanOrEqual(16)
         }
         if (scenario.theme === 'dark') {
           expect(metrics.themeMetaContent).toBe('#09090b')
@@ -203,6 +204,7 @@ test.describe('Responsive Scaling, Zero Overflow & Hide-on-Scroll', () => {
         // 1. ReportHeader print button shares one row with report tabs + single-row filter bars + weekday 7-col grid
         await page.goto('/reports/summary', { waitUntil: 'domcontentloaded' })
         await page.locator('nav[aria-label="Report navigation"]').waitFor({ state: 'visible' })
+        await page.getByRole('button', { name: 'Sun', exact: true }).waitFor({ state: 'visible' })
         await page.waitForTimeout(200)
         const summaryMetrics = await page.evaluate(() => {
           const nav = document.querySelector('nav[aria-label="Report navigation"]')!.getBoundingClientRect()

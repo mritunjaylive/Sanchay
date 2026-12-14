@@ -29,7 +29,7 @@ export function EmptyState({
         className,
       )}
     >
-      <div className="w-14 h-14 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary mb-4 shadow-xs">
+      <div className="w-16 h-16 rounded-3xl bg-gradient-to-br from-primary/25 to-primary/5 border border-primary/20 flex items-center justify-center text-primary mb-4 shadow-glow animate-float">
         {icon ? (
           icon
         ) : (

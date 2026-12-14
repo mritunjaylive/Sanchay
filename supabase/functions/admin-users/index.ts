@@ -265,13 +265,15 @@ Deno.serve(async (req) => {
 
         // GET (or list POST): Use fast SQL stats RPC + server-side search/filter/pagination RPC
         const url = new URL(req.url);
-        const rawSearch = listBody?.search ?? url.searchParams.get('search') ?? '';
-        const search = typeof rawSearch === 'string' && rawSearch.trim() ? rawSearch.trim() : null;
+        const rawSearch = listBody?.search ?? url.searchParams.get('search') ?? url.searchParams.get('q') ?? '';
+        const trimmedSearch = typeof rawSearch === 'string' ? rawSearch.trim().slice(0, 100) : '';
+        const search = trimmedSearch ? trimmedSearch : null;
 
         const rawFilter = String(listBody?.filter ?? url.searchParams.get('filter') ?? 'all');
-        const filter = ['all', 'verified', 'unverified', 'banned', 'admin'].includes(rawFilter)
-            ? rawFilter
-            : 'all';
+        if (!['all', 'verified', 'unverified', 'banned', 'admin'].includes(rawFilter)) {
+            return jsonResponse({ error: `Invalid filter: ${rawFilter}` }, 400);
+        }
+        const filter = rawFilter;
 
         const rawPage = listBody?.page ?? url.searchParams.get('page') ?? '1';
         const page = Math.max(1, Number.parseInt(String(rawPage), 10) || 1);
@@ -284,14 +286,17 @@ Deno.serve(async (req) => {
             '50';
         const pageSize = Math.min(100, Math.max(1, Number.parseInt(String(rawPageSize), 10) || 50));
 
-        const [statsRes, listRes] = await Promise.all([
-            adminClient.rpc('get_admin_user_stats'),
+        const fetchUsersPage = (targetPage: number) =>
             adminClient.rpc('list_admin_users', {
                 p_search: search,
                 p_filter: filter,
-                p_page: page,
+                p_page: targetPage,
                 p_page_size: pageSize,
-            }),
+            });
+
+        const [statsRes, listRes] = await Promise.all([
+            adminClient.rpc('get_admin_user_stats'),
+            fetchUsersPage(page),
         ]);
 
         if (statsRes.error) {
@@ -314,10 +319,12 @@ Deno.serve(async (req) => {
             total_count: number | string;
         };
 
-        const rawRows = (listRes.data ?? []) as RpcUserRow[];
+        let rawRows = (listRes.data ?? []) as RpcUserRow[];
         let totalCount = rawRows.length > 0 ? Number(rawRows[0]?.total_count ?? 0) : 0;
+        let effectivePage = page;
 
-        // If user navigated past the last page (e.g. after deleting the final row), resolve true total_count
+        // If the requested page exceeds the last real page (e.g. final user deleted or filter narrowed),
+        // determine the filtered totalCount and clamp/serve the last real page instead.
         if (rawRows.length === 0 && page > 1) {
             const fallbackRes = await adminClient.rpc('list_admin_users', {
                 p_search: search,
@@ -325,10 +332,27 @@ Deno.serve(async (req) => {
                 p_page: 1,
                 p_page_size: 1,
             });
-            if (!fallbackRes.error && Array.isArray(fallbackRes.data) && fallbackRes.data.length > 0) {
+            if (fallbackRes.error) {
+                return jsonResponse({ error: fallbackRes.error.message }, 500);
+            }
+            if (Array.isArray(fallbackRes.data) && fallbackRes.data.length > 0) {
                 totalCount = Number((fallbackRes.data[0] as RpcUserRow).total_count ?? 0);
+                const clampedPages = Math.max(1, Math.ceil(totalCount / pageSize));
+                effectivePage = Math.min(page, clampedPages);
+                if (effectivePage !== page) {
+                    const retryRes = await fetchUsersPage(effectivePage);
+                    if (retryRes.error) {
+                        return jsonResponse({ error: retryRes.error.message }, 500);
+                    }
+                    rawRows = (retryRes.data ?? []) as RpcUserRow[];
+                }
+            } else {
+                effectivePage = 1;
             }
         }
+
+        const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+        effectivePage = Math.min(effectivePage, totalPages);
 
         const rawStats = (statsRes.data ?? {}) as {
             total?: number;
@@ -367,12 +391,12 @@ Deno.serve(async (req) => {
             users,
             total_count: totalCount,
             pagination: {
-                page,
+                page: effectivePage,
                 pageSize,
                 perPage: pageSize,
                 total: totalCount,
                 total_count: totalCount,
-                totalPages: Math.max(1, Math.ceil(totalCount / pageSize)),
+                totalPages,
             },
         });
     } catch (err) {
