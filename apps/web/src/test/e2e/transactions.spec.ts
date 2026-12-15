@@ -104,7 +104,7 @@ test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
     await expect(page.getByTestId('load-older-transactions')).toBeVisible()
 
     // Search across all time finds the 2-year-old transaction
-    await page.getByRole('button', { name: /search/i }).first().click()
+    await page.locator('#main-content').getByRole('button', { name: /search/i }).first().click()
     await page.getByPlaceholder(/search payee/i).fill('Vintage Archive')
     await expect(page.getByText('Vintage Archive').first()).toBeVisible()
 
