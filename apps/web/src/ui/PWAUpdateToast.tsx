@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { applyUpdate } from '../pwa/register'
+import { isNativePlatform } from '../lib/platform'
 import { Logo, BrandName } from './Logo'
 
 /**
@@ -11,6 +12,7 @@ export function PWAUpdateToast() {
   const [showOfflineReady, setShowOfflineReady] = useState(false)
 
   useEffect(() => {
+    if (isNativePlatform()) return
     const handleUpdate = () => setShowUpdate(true)
     const handleOffline = () => {
       setShowOfflineReady(true)
@@ -25,7 +27,7 @@ export function PWAUpdateToast() {
     }
   }, [])
 
-  if (!showUpdate && !showOfflineReady) return null
+  if (isNativePlatform() || (!showUpdate && !showOfflineReady)) return null
 
   return (
     <div

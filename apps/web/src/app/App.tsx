@@ -38,6 +38,17 @@ export default function App() {
 
     if (isNativePlatform()) {
       registerNativeSaveFile()
+      void import('@capacitor/splash-screen')
+        .then(({ SplashScreen }) => SplashScreen.hide())
+        .catch(() => {})
+      const viewportMeta = document.querySelector('meta[name="viewport"]')
+      if (viewportMeta) {
+        const content = viewportMeta.getAttribute('content') ?? ''
+        viewportMeta.setAttribute(
+          'content',
+          content.replace(/,\s*interactive-widget=resizes-content/gi, ''),
+        )
+      }
       void import('../lib/nativeDeepLink').then(({ registerNativeAppUrlListener }) => {
         if (disposed) return
         unregisterDeepLinks = registerNativeAppUrlListener((to, options) => {

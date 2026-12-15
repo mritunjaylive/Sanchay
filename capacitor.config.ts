@@ -6,13 +6,13 @@ const config: CapacitorConfig = {
   webDir: 'apps/web/dist',
   plugins: {
     SplashScreen: {
-      launchShowDuration: 1200,
+      launchAutoHide: false,
       backgroundColor: '#030712',
       androidSplashResourceName: 'splash',
       showSpinner: false,
     },
     Keyboard: {
-      resize: 'body',
+      resize: 'native',
       resizeOnFullScreen: true,
     },
   },

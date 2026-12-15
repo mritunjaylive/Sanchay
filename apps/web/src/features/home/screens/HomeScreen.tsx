@@ -630,6 +630,12 @@ export default function HomeScreen() {
                   <button
                     type="button"
                     onClick={() => setForecastExpanded((v) => !v)}
+                    aria-expanded={forecastExpanded}
+                    aria-label={
+                      forecastExpanded
+                        ? t('home.hideObligations', 'Hide upcoming obligations')
+                        : t('home.showObligations', 'Show upcoming obligations')
+                    }
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border bg-surface text-xs font-semibold text-text hover:bg-surface-overlay transition-colors"
                   >
                     <span>
@@ -791,6 +797,7 @@ export default function HomeScreen() {
                         type="button"
                         key={acc.id}
                         onClick={() => navigate(`/accounts/${acc.id}`)}
+                        aria-label={acc.name}
                         className="w-full text-left flex items-center justify-between py-3 px-2 rounded-lg hover:bg-surface-overlay/60 active:scale-[0.98] transition-all focus:outline-none focus:ring-2 focus:ring-primary/40"
                       >
                         <div className="flex items-center gap-3 min-w-0">

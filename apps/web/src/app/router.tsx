@@ -2,13 +2,13 @@ import { lazy, Suspense } from 'react'
 import { createBrowserRouter, RouterProvider, Navigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../features/auth/stores/authStore'
 import { useSettingsStore } from '../features/settings/stores/settingsStore'
-import { AppShell } from './AppShell'
 import { AuthShell } from './AuthShell'
 import { CardSkeleton, TransactionRowSkeleton } from '../ui/Skeleton'
 import { RouteErrorBoundary } from './RouteErrorBoundary'
 import { AdminRoute } from '../features/admin/components/AdminRoute'
 
-// Lazy-loaded routes
+// Lazy-loaded routes & app shell
+const AppShell = lazy(() => import('./AppShell').then((m) => ({ default: m.AppShell })))
 const HomePage = lazy(() => import('../features/home/screens/HomeScreen'))
 const TransactionsPage = lazy(() => import('../features/transactions/screens/TransactionListScreen'))
 const TransactionEditorPage = lazy(() => import('../features/transactions/screens/TransactionEditorScreen'))

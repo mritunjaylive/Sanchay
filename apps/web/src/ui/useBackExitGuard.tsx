@@ -13,6 +13,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from './Toast'
 import { shouldIgnoreExitGuardPopstate } from './useBackClose'
+import { isNativePlatform } from '../lib/platform'
 
 const TOP_LEVEL_NON_HOME_TABS = new Set([
   '/home',
@@ -27,6 +28,7 @@ const TOP_LEVEL_NON_HOME_TABS = new Set([
 
 export function isStandaloneAndroid(): boolean {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') return false
+  if (isNativePlatform()) return false
   const isAndroid = /android/i.test(navigator.userAgent)
   const isStandalone =
     window.matchMedia('(display-mode: standalone)').matches ||

@@ -104,6 +104,23 @@ export default defineConfig({
         type: 'module',
       },
     }),
+    {
+      name: 'sanchay-csp-meta',
+      apply: 'build',
+      transformIndexHtml() {
+        return [
+          {
+            tag: 'meta',
+            attrs: {
+              'http-equiv': 'Content-Security-Policy',
+              content:
+                "default-src 'self' capacitor://localhost https://localhost; script-src 'self' capacitor://localhost https://localhost 'wasm-unsafe-eval' 'sha256-jZWeIDIqwAFS68C0/fPc9XBwL7Rez5ERtSQSQbkDejQ='; style-src 'self' capacitor://localhost https://localhost 'unsafe-inline'; img-src 'self' capacitor://localhost https://localhost data: blob: https://fxcjmngnmagiqlzrwaqc.supabase.co; connect-src 'self' capacitor://localhost https://localhost https://fxcjmngnmagiqlzrwaqc.supabase.co wss://fxcjmngnmagiqlzrwaqc.supabase.co; font-src 'self' capacitor://localhost https://localhost data:; object-src 'none'; base-uri 'self'; form-action 'self';",
+            },
+            injectTo: 'head-prepend',
+          },
+        ]
+      },
+    },
   ],
   resolve: {
     alias: [

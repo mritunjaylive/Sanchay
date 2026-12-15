@@ -55,7 +55,11 @@
     "workspace": "कार्यक्षेत्र",
     "export": "निर्यात",
     "importData": "डेटा आयात",
-    "reportsDescription": "विवरण और नोट्स"
+    "reportsDescription": "विवरण और नोट्स",
+    "sidebar": "मुख्य साइडबार",
+    "collapseSidebar": "साइडबार छोटा करें",
+    "expandSidebar": "साइडबार बड़ा करें",
+    "goHome": "संचय होम"
   },
   "home": {
     "goodMorning": "शुभ प्रभात",
@@ -79,7 +83,9 @@
     "setGoal": "लक्ष्य सेट करें",
     "accounts": "खाते",
     "noAccounts": "कोई खाता नहीं",
-    "topCategories": "शीर्ष श्रेणियाँ"
+    "topCategories": "शीर्ष श्रेणियाँ",
+    "showObligations": "आगामी देनदारियां दिखाएं",
+    "hideObligations": "आगामी देनदारियां छुपाएं"
   },
   "auth": {
     "signIn": "साइन इन करें",
@@ -224,6 +230,7 @@
     "attachments": "अनुलग्नक",
     "repeat": "दोहराएं",
     "save": "सहेजें",
+    "saveAndNew": "सहेजें व नया",
     "saveAndAddAnother": "सहेजें और एक और जोड़ें",
     "edit": "लेन-देन संपादित करें",
     "delete": "लेन-देन हटाएं",
@@ -296,6 +303,7 @@
     "attachments": "अनुलग्नक",
     "repeat": "दोहराएं",
     "save": "सहेजें",
+    "saveAndNew": "सहेजें व नया",
     "saveAndAddAnother": "सहेजें और एक और जोड़ें",
     "edit": "लेन-देन संपादित करें",
     "delete": "लेन-देन हटाएं",
@@ -1057,6 +1065,7 @@
     "exportedPdf": "PDF विवरण निर्यात हो गया",
     "exportedTsv": "TSV फ़ाइल निर्यात हो गई",
     "exportedXlsx": "Excel कार्यपुस्तिका निर्यात हो गई",
+    "exportFailed": "निर्यात विफल रहा। कृपया पुनः प्रयास करें।",
     "filterSection": "निर्यात फ़िल्टर चुनें",
     "goToImport": "डेटा आयात करें",
     "pdfTitle": "PDF विवरण (.pdf)",

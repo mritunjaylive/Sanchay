@@ -48,6 +48,39 @@
   src: url('/fonts/khand-bold.woff2') format('woff2');
 }
 
+/* ── Noto Sans Devanagari (WOFF2-only, drops legacy .woff duplicates) ── */
+@font-face {
+  font-family: 'Noto Sans Devanagari';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url('@fontsource/noto-sans-devanagari/files/noto-sans-devanagari-devanagari-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Noto Sans Devanagari';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url('@fontsource/noto-sans-devanagari/files/noto-sans-devanagari-devanagari-500-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Noto Sans Devanagari';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url('@fontsource/noto-sans-devanagari/files/noto-sans-devanagari-devanagari-600-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Noto Sans Devanagari';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url('@fontsource/noto-sans-devanagari/files/noto-sans-devanagari-devanagari-700-normal.woff2') format('woff2');
+}
+
 .font-khand {
   font-family: 'Khand', system-ui, -apple-system, sans-serif;
   letter-spacing: 0.02em;
@@ -290,9 +323,19 @@ html[lang='hi'] body {
 
     .stagger-in > *,
     .animate-page-in,
-    .animate-float {
+    .animate-float,
+    .animate-pulse,
+    .animate-spin,
+    .animate-in,
+    .skeleton-shimmer::after {
       animation: none !important;
       transition: none !important;
+    }
+
+    [class*='hover:-translate-y']:hover,
+    [class*='active:scale']:active,
+    [class*='active:translate-y']:active {
+      transform: none !important;
     }
   }
 

@@ -1,0 +1,140 @@
+import type { LucideIcon } from 'lucide-react'
+import {
+  ArrowDownToLine,
+  ArrowLeftRight,
+  BarChart2,
+  Home,
+  Settings,
+  Target,
+  Users,
+  Wallet,
+} from 'lucide-react'
+import type { StartScreen } from '../../settings/stores/settingsStore'
+
+export interface NavItem {
+  to: string
+  titleKey: string
+  defaultLabel: string
+  icon: LucideIcon
+  hint?: string
+  matchFn?: (pathname: string, startScreen?: StartScreen) => boolean
+}
+
+export function isHomeRoute(pathname: string, startScreen: StartScreen = 'daily'): boolean {
+  return pathname === '/home' || (pathname === '/' && startScreen === 'home')
+}
+
+export function isActivityActive(pathname: string, startScreen: StartScreen = 'daily'): boolean {
+  return (
+    (pathname === '/' && startScreen !== 'home') ||
+    pathname.startsWith('/transactions') ||
+    pathname === '/calendar'
+  )
+}
+
+export function isPlanActive(pathname: string): boolean {
+  return (
+    pathname.startsWith('/budgets') ||
+    pathname.startsWith('/bills') ||
+    pathname.startsWith('/goals') ||
+    pathname.startsWith('/loans')
+  )
+}
+
+export function isInsightsActive(pathname: string): boolean {
+  return pathname.startsWith('/reports')
+}
+
+export function isAccountsActive(pathname: string): boolean {
+  return pathname.startsWith('/accounts')
+}
+
+export function isSettingsActive(pathname: string): boolean {
+  return (
+    pathname.startsWith('/settings') ||
+    pathname.startsWith('/categories') ||
+    pathname === '/help'
+  )
+}
+
+export const PRIMARY_NAV: NavItem[] = [
+  {
+    to: '/transactions',
+    titleKey: 'nav.daily',
+    defaultLabel: 'Daily',
+    icon: ArrowLeftRight,
+    matchFn: isActivityActive,
+  },
+  {
+    to: '/home',
+    titleKey: 'nav.home',
+    defaultLabel: 'Home',
+    icon: Home,
+    matchFn: isHomeRoute,
+  },
+  {
+    to: '/accounts',
+    titleKey: 'nav.accounts',
+    defaultLabel: 'Accounts',
+    icon: Wallet,
+    matchFn: isAccountsActive,
+  },
+  {
+    to: '/people',
+    titleKey: 'nav.people',
+    defaultLabel: 'People & IOUs',
+    icon: Users,
+  },
+  {
+    to: '/budgets',
+    titleKey: 'nav.budgetLabel',
+    defaultLabel: 'Budget',
+    icon: Target,
+    hint: 'Budgets, Bills, Goals, Loans',
+    matchFn: isPlanActive,
+  },
+  {
+    to: '/reports/summary',
+    titleKey: 'nav.stats',
+    defaultLabel: 'Stats',
+    icon: BarChart2,
+    matchFn: isInsightsActive,
+  },
+]
+
+export const TOOLS_NAV: NavItem[] = [
+  {
+    to: '/export',
+    titleKey: 'nav.export',
+    defaultLabel: 'Export',
+    icon: ArrowDownToLine,
+  },
+  {
+    to: '/settings',
+    titleKey: 'nav.settings',
+    defaultLabel: 'Settings',
+    icon: Settings,
+    matchFn: isSettingsActive,
+  },
+]
+
+const MOBILE_BOTTOM_TAB_PATHS = [
+  '/transactions',
+  '/reports/summary',
+  '/budgets',
+  '/accounts',
+] as const
+
+export const MOBILE_BOTTOM_TABS: NavItem[] = MOBILE_BOTTOM_TAB_PATHS.map((path) => {
+  const found = PRIMARY_NAV.find((item) => item.to === path)
+  if (!found) {
+    throw new Error(`Missing primary nav item for mobile tab: ${path}`)
+  }
+  return found
+})
+
+export function getMobileSwipePaths(startScreen: StartScreen): string[] {
+  return MOBILE_BOTTOM_TABS.map((tab) =>
+    tab.to === '/transactions' && startScreen === 'daily' ? '/' : tab.to,
+  )
+}

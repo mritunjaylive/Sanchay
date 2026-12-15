@@ -87,7 +87,7 @@ export function NotificationCenter() {
         type="button"
         onClick={() => setIsOpen(!isOpen)}
         aria-label="In-app notifications"
-        className="relative w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-xl text-text-muted hover:text-text hover:bg-surface-overlay transition-colors focus:outline-none focus:ring-2 focus:ring-primary"
+        className="relative w-8 h-8 sm:w-9 sm:h-9 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-text-muted hover:text-text hover:bg-surface-overlay transition-colors focus:outline-none focus:ring-2 focus:ring-primary"
       >
         <Bell size={18} />
         {unreadCount > 0 && (
@@ -124,6 +124,7 @@ export function NotificationCenter() {
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
+                aria-label="Close notifications"
                 className="p-1 text-text-muted hover:text-text rounded-lg"
               >
                 <X size={16} />

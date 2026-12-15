@@ -55,7 +55,11 @@
     "workspace": "Workspace",
     "export": "Export",
     "importData": "Import Data",
-    "reportsDescription": "Description & Notes"
+    "reportsDescription": "Description & Notes",
+    "sidebar": "Primary sidebar",
+    "collapseSidebar": "Collapse sidebar",
+    "expandSidebar": "Expand sidebar",
+    "goHome": "Sanchay Home"
   },
   "home": {
     "goodMorning": "Good morning",
@@ -79,7 +83,9 @@
     "setGoal": "Set a goal",
     "accounts": "Accounts",
     "noAccounts": "No accounts yet",
-    "topCategories": "Top Categories"
+    "topCategories": "Top Categories",
+    "showObligations": "Show upcoming obligations",
+    "hideObligations": "Hide upcoming obligations"
   },
   "auth": {
     "signIn": "Sign In",
@@ -209,6 +215,7 @@
     "attachments": "Attachments",
     "repeat": "Repeat",
     "save": "Save",
+    "saveAndNew": "Save & New",
     "saveAndAddAnother": "Save & Add Another",
     "edit": "Edit transaction",
     "delete": "Delete transaction",
@@ -281,6 +288,7 @@
     "attachments": "Attachments",
     "repeat": "Repeat",
     "save": "Save",
+    "saveAndNew": "Save & New",
     "saveAndAddAnother": "Save & Add Another",
     "edit": "Edit transaction",
     "delete": "Delete transaction",
@@ -1057,6 +1065,7 @@
     "exportedPdf": "Exported PDF statement",
     "exportedTsv": "Exported TSV file",
     "exportedXlsx": "Exported Excel workbook (.xlsx)",
+    "exportFailed": "Export failed. Please try again.",
     "filterSection": "Filter Export Scope",
     "goToImport": "Import Data",
     "pdfTitle": "PDF Statement (.pdf)",

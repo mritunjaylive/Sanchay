@@ -1,0 +1,79 @@
+import { expect, test } from '@playwright/test'
+import { clearDatabase, seedAccounts, seedTestUser } from './helpers/seed'
+
+test.describe('Step 4 — Desktop Persistent Collapsible Sidebar', () => {
+  test.setTimeout(180000)
+
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/', { waitUntil: 'load', timeout: 60000 })
+    await clearDatabase(page)
+    await seedTestUser(page, { onboarded: true, baseCurrency: 'INR' })
+    await seedAccounts(page, [
+      { id: 'acc-1', name: 'Primary Bank', openingBalanceMinor: 500000 },
+    ])
+  })
+
+  test('expands at 1440x900, collapses and persists across reload with zero overflow', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/transactions', { waitUntil: 'domcontentloaded' })
+
+    const sidebar = page.getByTestId('desktop-sidebar')
+    await expect(sidebar).toBeVisible()
+    await expect(page.getByRole('button', { name: /open navigation menu/i })).toBeHidden()
+
+    const expandedBox = await sidebar.boundingBox()
+    expect(expandedBox?.width).toBeCloseTo(240, 0)
+
+    const overflowExpanded = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    )
+    expect(overflowExpanded).toBe(false)
+
+    // Collapse sidebar and verify width + reload persistence
+    await page.getByTestId('sidebar-collapse-toggle').click()
+    await page.waitForTimeout(250)
+
+    const collapsedBox = await sidebar.boundingBox()
+    expect(collapsedBox?.width).toBeCloseTo(72, 0)
+
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await expect(sidebar).toBeVisible()
+    const afterReloadBox = await sidebar.boundingBox()
+    expect(afterReloadBox?.width).toBeCloseTo(72, 0)
+
+    const overflowCollapsed = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    )
+    expect(overflowCollapsed).toBe(false)
+  })
+
+  test('renders collapsed icon rail at 1024x768, slide-over drawer at 768x1024, and bottom nav at 390x844', async ({ page }) => {
+    const sidebar = page.getByTestId('desktop-sidebar')
+
+    // 1024x768: collapsed 72px rail, no hamburger button, zero overflow
+    await page.setViewportSize({ width: 1024, height: 768 })
+    await page.goto('/transactions', { waitUntil: 'domcontentloaded' })
+    await expect(sidebar).toBeVisible()
+    await expect(page.getByRole('button', { name: /open navigation menu/i })).toBeHidden()
+    expect((await sidebar.boundingBox())?.width).toBeCloseTo(72, 0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+
+    // 768x1024: rail hidden, hamburger opens slide-over drawer, zero overflow
+    await page.setViewportSize({ width: 768, height: 1024 })
+    await page.goto('/transactions', { waitUntil: 'domcontentloaded' })
+    await expect(sidebar).toBeHidden()
+    const menuBtn = page.getByRole('button', { name: /open navigation menu/i })
+    await expect(menuBtn).toBeVisible()
+    await menuBtn.click()
+    await expect(page.getByRole('dialog', { name: /navigation/i })).toBeVisible()
+    await page.getByRole('button', { name: 'Close', exact: true }).click()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+
+    // 390x844: mobile bottom navigation visible, sidebar hidden, zero overflow
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/transactions', { waitUntil: 'domcontentloaded' })
+    await expect(sidebar).toBeHidden()
+    await expect(page.locator('nav[aria-label="Main navigation"]')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  })
+})

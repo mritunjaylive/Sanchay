@@ -64,7 +64,7 @@ jobs:
             echo "has_keystore=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Build signed release AAB
+      - name: Build signed release APK & AAB
         if: steps.keystore.outputs.has_keystore == 'true'
         working-directory: android
         env:
@@ -74,11 +74,18 @@ jobs:
           STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || secrets.STORE_PASSWORD }}
         run: |
           printf '%s' "$KEYSTORE_FILE" | tr -d '[:space:]' | base64 -d > "${RUNNER_TEMP}/release.keystore"
-          ./gradlew bundleRelease \
+          ./gradlew assembleRelease bundleRelease \
             -Pandroid.injected.signing.store.file="${RUNNER_TEMP}/release.keystore" \
             -Pandroid.injected.signing.store.password="$STORE_PASSWORD" \
             -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
             -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
+
+      - name: Upload signed release APK
+        if: steps.keystore.outputs.has_keystore == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sanchay-release-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
 
       - name: Upload signed AAB
         if: steps.keystore.outputs.has_keystore == 'true'
