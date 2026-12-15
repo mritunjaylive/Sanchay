@@ -220,3 +220,152 @@ export function netWorth(
 
   return { assets, liabilities, netWorth: assets - liabilities }
 }
+
+export interface NetWorthPoint {
+  assets: number
+  liabilities: number
+  netWorth: number
+}
+
+/**
+ * Computes net worth across multiple dates in a single O(accounts + transactions + dates * log(dates)) pass,
+ * producing identical values to calling `netWorth(..., date)` for each date individually.
+ */
+export function netWorthSeries(
+  accounts: Account[],
+  allTransactions: Transaction[],
+  dates: readonly string[],
+  getBaseAmount: (minor: number, currency: string) => number,
+): NetWorthPoint[] {
+  if (dates.length === 0) return []
+
+  const indexedDates = dates
+    .map((date, originalIdx) => ({ date, originalIdx }))
+    .sort((a, b) => a.date.localeCompare(b.date))
+  const D = indexedDates.length
+  const maxDate = indexedDates[D - 1]!.date
+
+  const eligibleAccounts: Account[] = []
+  const accountIdxById = new Map<string, number>()
+  for (const acc of accounts) {
+    if (acc.deletedAt || acc.archivedAt || acc.excludeFromNetWorth) continue
+    accountIdxById.set(acc.id, eligibleAccounts.length)
+    eligibleAccounts.push(acc)
+  }
+
+  const A = eligibleAccounts.length
+  const results: NetWorthPoint[] = new Array(D)
+  if (A === 0) {
+    for (let i = 0; i < D; i++) {
+      results[i] = { assets: 0, liabilities: 0, netWorth: 0 }
+    }
+    return results
+  }
+
+  const findSlot = (targetDate: string): number => {
+    let lo = 0
+    let hi = D
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1
+      if (indexedDates[mid]!.date < targetDate) lo = mid + 1
+      else hi = mid
+    }
+    return lo
+  }
+
+  const deltas: Array<Map<number, number> | null> = new Array(D).fill(null)
+  const addDelta = (slot: number, accIdx: number, amount: number) => {
+    if (slot >= D || amount === 0) return
+    let bucket = deltas[slot]
+    if (!bucket) {
+      bucket = new Map<number, number>()
+      deltas[slot] = bucket
+    }
+    bucket.set(accIdx, (bucket.get(accIdx) ?? 0) + amount)
+  }
+
+  for (let accIdx = 0; accIdx < A; accIdx++) {
+    const acc = eligibleAccounts[accIdx]!
+    if (acc.openingDate <= maxDate && acc.openingBalanceMinor !== 0) {
+      addDelta(findSlot(acc.openingDate), accIdx, acc.openingBalanceMinor)
+    }
+  }
+
+  for (const tx of allTransactions) {
+    if (tx.deletedAt) continue
+    if (tx.occurredOn > maxDate) continue
+
+    const srcIdx = accountIdxById.get(tx.accountId)
+    if (srcIdx !== undefined) {
+      const src = eligibleAccounts[srcIdx]!
+      const allowPreOpeningLoanEmi =
+        src.kind === 'loan' && tx.source === 'loan_schedule' && tx.type === 'transfer'
+      if (tx.occurredOn >= src.openingDate || allowPreOpeningLoanEmi) {
+        const effectiveDate = tx.occurredOn < src.openingDate ? src.openingDate : tx.occurredOn
+        if (effectiveDate <= maxDate) {
+          const slot = findSlot(effectiveDate)
+          switch (tx.type) {
+            case 'income':
+              addDelta(slot, srcIdx, tx.amountMinor)
+              break
+            case 'expense':
+            case 'transfer':
+              addDelta(slot, srcIdx, -tx.amountMinor)
+              break
+            case 'adjustment':
+              addDelta(slot, srcIdx, tx.adjustmentSign === '+' ? tx.amountMinor : -tx.amountMinor)
+              break
+          }
+        }
+      }
+    }
+
+    if (tx.type === 'transfer' && tx.toAccountId) {
+      const destIdx = accountIdxById.get(tx.toAccountId)
+      if (destIdx !== undefined) {
+        const dest = eligibleAccounts[destIdx]!
+        const allowPreOpeningLoanEmi =
+          dest.kind === 'loan' && tx.source === 'loan_schedule' && tx.type === 'transfer'
+        if (tx.occurredOn >= dest.openingDate || allowPreOpeningLoanEmi) {
+          const effectiveDate = tx.occurredOn < dest.openingDate ? dest.openingDate : tx.occurredOn
+          if (effectiveDate <= maxDate) {
+            addDelta(findSlot(effectiveDate), destIdx, tx.toAmountMinor ?? tx.amountMinor)
+          }
+        }
+      }
+    }
+  }
+
+  const liabilityKindSet = new Set<string>(LIABILITY_KINDS)
+  const runningBalances = new Array<number>(A).fill(0)
+
+  for (let k = 0; k < D; k++) {
+    const bucket = deltas[k]
+    if (bucket) {
+      for (const [accIdx, delta] of bucket.entries()) {
+        runningBalances[accIdx] = runningBalances[accIdx]! + delta
+      }
+    }
+
+    let assets = 0
+    let liabilities = 0
+    for (let accIdx = 0; accIdx < A; accIdx++) {
+      const acc = eligibleAccounts[accIdx]!
+      const baseBalance = getBaseAmount(runningBalances[accIdx]!, acc.currency)
+      if (liabilityKindSet.has(acc.kind)) {
+        if (baseBalance < 0) liabilities += -baseBalance
+        else assets += baseBalance
+      } else {
+        assets += baseBalance
+      }
+    }
+
+    results[indexedDates[k]!.originalIdx] = {
+      assets,
+      liabilities,
+      netWorth: assets - liabilities,
+    }
+  }
+
+  return results
+}

@@ -13,7 +13,7 @@ import {
 import { db } from '../../../db/db'
 import { useAllTransactions } from '../../../db/transactionStore'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
-import { netWorth } from '../../../domain/balance'
+import { netWorth, netWorthSeries } from '../../../domain/balance'
 import { daysInMonth, subtractOneMonth, todayLocal } from '../../../domain/dates'
 import { formatMoney } from '../../../lib/money'
 import {
@@ -73,18 +73,9 @@ export default function NetWorthScreen() {
     return netWorth(accounts, transactions, getBaseAmount, undefined, useMarketValueInNetWorth)
   }, [accounts, transactions, getBaseAmount, useMarketValueInNetWorth])
 
-  // Month-end points for the last 6 months
+  // Month-end points for the last 6 months (computed in a single pass)
   const monthlyHistory = useMemo(() => {
     if (!accounts || !transactions) return []
-
-    const history: Array<{
-      month: string
-      monthLabel: string
-      date: string
-      assets: number
-      liabilities: number
-      netWorth: number
-    }> = []
 
     let cursor = currentMonth
     const months: string[] = []
@@ -93,23 +84,22 @@ export default function NetWorthScreen() {
       cursor = subtractOneMonth(cursor)
     }
 
-    for (const m of months) {
+    const dates = months.map((m) => {
       const parts = m.split('-').map(Number)
       const year = parts[0] ?? 2026
       const month = parts[1] ?? 1
       const lastDay = daysInMonth(year, month)
-      const dateStr = `${m}-${String(lastDay).padStart(2, '0')}`
+      return `${m}-${String(lastDay).padStart(2, '0')}`
+    })
 
-      const nw = netWorth(accounts, transactions, getBaseAmount, dateStr)
-      history.push({
-        month: m,
-        monthLabel: m.substring(5),
-        date: dateStr,
-        ...nw,
-      })
-    }
+    const points = netWorthSeries(accounts, transactions, dates, getBaseAmount)
 
-    return history
+    return months.map((m, idx) => ({
+      month: m,
+      monthLabel: m.substring(5),
+      date: dates[idx]!,
+      ...points[idx]!,
+    }))
   }, [accounts, transactions, currentMonth, getBaseAmount])
 
   if (accounts === undefined || transactions === undefined) {

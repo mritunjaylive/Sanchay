@@ -7,7 +7,7 @@ import { useAllTransactions } from '../../../db/transactionStore'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { periodFor, addOneMonth, subtractOneDay, todayLocal } from '../../../domain/dates'
-import { accountBalance, netWorth } from '../../../domain/balance'
+import { accountBalance, netWorth, netWorthSeries } from '../../../domain/balance'
 import { calculateSafeToSpend } from '../../../domain/forecast'
 import { calculatePeriodSummary, calculateCategoryBreakdown } from '../../../domain/reports'
 import { calculateGoalProgress } from '../../../domain/goals'
@@ -183,7 +183,7 @@ export default function HomeScreen() {
 
   const sparklineData = useMemo(() => {
     if (!accounts || !transactions) return []
-    return last30Days.map((date) => netWorth(accounts, transactions, getBaseAmount, date).netWorth)
+    return netWorthSeries(accounts, transactions, last30Days, getBaseAmount).map((p) => p.netWorth)
   }, [accounts, transactions, last30Days, getBaseAmount])
 
   // Net worth delta (this month's net savings or 30-day delta)

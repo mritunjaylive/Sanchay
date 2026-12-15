@@ -33,5 +33,9 @@ The script builds `apps/web/dist-perf` with perf flags enabled, starts `vite pre
 | **Task 3.3 Shared TransactionStore** | 2,245.5 | 455.8 | 1,718.2 | 0.4 | 780.9 | 7 / 3 |
 | **Task 3.4 Window Daily View** | 3,281.4 | 551.5 | 497.6 | 0.0 | 910.3 | 4 / 2* |
 | **Task 3.5 Remove Per-Row LiveQueries** | 4,342.8 | 477.7 | 707.3 | 0.5 | 898.7 | 4 / 2* |
+| **Task 3.6 Sync Push Batch & Progress** | — | — | — | — | — | — *(push path, `8a6cb61`)* |
+| **Task 3.7 `netWorthSeries` + Idle Scheduler** | 4,481.7 | 347.2 | 477.8 | 0.3 | 722.7 | 4 / 2* |
+
+> Initial JS bundle after Task 3.7 (`node scripts/measure-bundle.mjs apps/web/dist --check-budget`): `571.3 KB` raw / `184.2 KB` gzip (within `200.0 KB` gzip budget); `recharts` (`chartTheme`, `352.36 kB` raw), `ImportScreen`, `sql-wasm.wasm`, and OCR/crypto workers remain split off startup.
 
 > `*` Note on Task 3.4 `4 / 2`: `txQueriesCount5Screens = 4` consists of two `ReminderBanners` `where('occurredOn').equals(todayStr).count()` indexed counts (`isFullScan = false`) and two `orderBy('occurredOn').filter(!deletedAt).first()` early-exit cursors (counted as unbounded `openCursor` by `DBCoreOpenCursorRequest` because `openCursor` carries no `.limit` metadata, though `.first()` stops at the first matching row). Zero actual full-table reads occur during navigation.
