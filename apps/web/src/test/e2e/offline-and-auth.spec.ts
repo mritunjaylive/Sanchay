@@ -53,13 +53,18 @@ test.describe('Offline and Core UI Flows', () => {
   test('Slide-over navigation drawer opens and manual custom accent updates theme variable', async ({ page }) => {
     await page.goto('/')
 
-    // Open slide-over drawer via menu trigger
-    await page.getByRole('button', { name: /open navigation menu/i }).click()
-    const drawer = page.getByRole('dialog', { name: /navigation/i })
-    await expect(drawer).toBeVisible()
+    await page.locator('#main-content').waitFor({ state: 'visible' })
 
-    // Navigate to Settings from the drawer
-    await drawer.getByRole('link', { name: /settings/i }).click()
+    // Navigate to Settings via slide-over drawer (<1024px) or persistent desktop sidebar (>=1024px)
+    const viewportWidth = page.viewportSize()?.width ?? 1280
+    if (viewportWidth < 1024) {
+      await page.getByRole('button', { name: /open navigation menu/i }).click()
+      const drawer = page.getByRole('dialog', { name: /navigation/i })
+      await expect(drawer).toBeVisible()
+      await drawer.getByRole('link', { name: /settings/i }).click()
+    } else {
+      await page.getByTestId('desktop-sidebar').getByRole('link', { name: /settings/i }).click()
+    }
     await page.waitForURL('**/settings')
 
     // Basic tab is open by default and exposes Custom Accent Hex
