@@ -7,10 +7,32 @@ settings:
 importers:
 
   .:
+    dependencies:
+      '@capacitor/app':
+        specifier: ^9.0.2
+        version: 9.0.2(@capacitor/core@9.2.0)
+      '@capacitor/filesystem':
+        specifier: ^9.0.0
+        version: 9.0.0(@capacitor/core@9.2.0)
+      '@capacitor/keyboard':
+        specifier: ^9.0.0
+        version: 9.0.0(@capacitor/core@9.2.0)
+      '@capacitor/share':
+        specifier: ^9.0.2
+        version: 9.0.2(@capacitor/core@9.2.0)
+      '@capacitor/splash-screen':
+        specifier: ^9.0.2
+        version: 9.0.2(@capacitor/core@9.2.0)
+      '@capacitor/status-bar':
+        specifier: ^9.0.2
+        version: 9.0.2(@capacitor/core@9.2.0)
     devDependencies:
       '@capacitor/android':
         specifier: ^9.2.0
         version: 9.2.0(@capacitor/core@9.2.0)
+      '@capacitor/cli':
+        specifier: ^9.2.0
+        version: 9.2.0
       '@capacitor/core':
         specifier: ^9.2.0
         version: 9.2.0
