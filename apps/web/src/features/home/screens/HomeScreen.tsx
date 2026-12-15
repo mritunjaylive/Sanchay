@@ -580,7 +580,7 @@ export default function HomeScreen() {
           <Card className="p-4 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="min-w-0 flex-1 space-y-1.5">
-                <div className="flex items-center gap-1.5 min-w-0">
+                <div className="flex items-center gap-1.5 min-w-0 whitespace-nowrap">
                   <div className="w-6 h-6 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
                     <ShieldCheck size={14} />
                   </div>

@@ -32,6 +32,7 @@ pnpm-debug.log*
 *.env.*
 !.env.example
 !**/.env.example
+*.jks
 # Production env file (contains real anon key – never commit)
 .env.production
 */.env.production
@@ -104,10 +105,17 @@ supabase/.branches/
 # Temporary / diagnostic scripts & files
 diagnose.cjs
 apps/web/diagnose.cjs
+sanchay-codebase.txt
 scratch/
 *.tmp
 *.temp
 
 # Internal specifications, prompts & agent instructions
+.kiro/
 prompt*.md
 *.patch
+
+# Capacitor Android
+android/build/
+android/local.properties
+android/.gradle/

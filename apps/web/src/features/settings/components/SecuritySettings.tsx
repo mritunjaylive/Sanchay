@@ -64,7 +64,7 @@ export function SecuritySettings({
   return (
     <div className="space-y-5">
       {showSecurityCard && (
-        <Card className="p-5 sm:p-6 space-y-5">
+        <Card className="p-5 sm:p-6 space-y-5 rounded-2xl">
           <div className="flex items-center gap-2 pb-3 border-b border-border/60">
             <Shield size={17} className="text-primary" />
             <h2 className="text-sm sm:text-base font-bold text-text">
@@ -217,7 +217,7 @@ export function SecuritySettings({
       )}
 
       {showAccountCard && (
-        <Card className="p-5 sm:p-6 space-y-5 border-danger/30">
+        <Card className="p-5 sm:p-6 space-y-5 border-danger/30 rounded-2xl">
           <div className="flex items-center gap-2 pb-3 border-b border-border/60 text-danger">
             <LogOut size={17} />
             <h2 className="text-sm sm:text-base font-bold">

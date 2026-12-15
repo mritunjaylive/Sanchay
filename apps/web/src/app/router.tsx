@@ -160,7 +160,7 @@ function StartScreenIndex() {
   return <TransactionsPage />
 }
 
-const router = createBrowserRouter([
+export const router = createBrowserRouter([
   // Auth routes (no shell)
   {
     path: '/auth',

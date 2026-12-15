@@ -52,8 +52,10 @@ import { useSettingsStore } from '../features/settings/stores/settingsStore'
 import { cn } from '../lib/cn'
 import { useBackExitGuard } from '../ui/useBackExitGuard'
 import { useBackClose } from '../ui/useBackClose'
+import { useNativeBackButton } from '../ui/useNativeBackButton'
 import { shouldTriggerQuickAddShortcut } from '../ui/keyboardShortcuts'
 import { lightTap } from '../lib/haptics'
+import { useNativeStatusBar } from '../ui/useNativeStatusBar'
 
 const PRIMARY_TABS_DAILY = ['/', '/reports/summary', '/budgets', '/accounts'] as const
 const PRIMARY_TABS_HOME = ['/transactions', '/reports/summary', '/budgets', '/accounts'] as const
@@ -74,6 +76,8 @@ function hasHorizontalScrollableAncestor(target: HTMLElement | null, boundary: H
 
 export function AppShell() {
   useBackExitGuard()
+  useNativeBackButton()
+  useNativeStatusBar()
   const { t } = useTranslation()
   const location = useLocation()
   const matches = useMatches()
@@ -203,7 +207,7 @@ export function AppShell() {
             onClick={() => setIsDrawerOpen(true)}
             aria-label={t('nav.openMenu', 'Open navigation menu')}
             aria-expanded={isDrawerOpen}
-            className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center -ml-0.5 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay transition-colors shrink-0"
+            className="w-8 h-8 sm:w-9 sm:h-9 min-h-[44px] min-w-[44px] flex items-center justify-center -ml-0.5 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay transition-colors shrink-0"
           >
             <Menu size={20} />
           </button>
@@ -249,7 +253,7 @@ export function AppShell() {
             onClick={() => setHideBalances(!hideBalances)}
             aria-label={hideBalances ? t('settings.showBalances', 'Show balances') : t('settings.hideBalances', 'Hide balances')}
             title={hideBalances ? t('settings.showBalances', 'Show balances') : t('settings.hideBalances', 'Hide balances')}
-            className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay transition-colors"
+            className="w-8 h-8 sm:w-9 sm:h-9 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay transition-colors"
           >
             {hideBalances ? <EyeOff size={17} /> : <Eye size={17} />}
           </button>

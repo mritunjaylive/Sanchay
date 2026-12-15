@@ -263,7 +263,7 @@ export default function SummaryScreen() {
           </Card>
 
           {/* Net Savings */}
-          <Card variant="hero" className="p-4 space-y-2">
+          <Card variant="hero" className="p-4 rounded-2xl space-y-2">
             <div className="flex items-center justify-between text-text-muted text-xs">
               <span className="font-semibold uppercase tracking-wider">{t('reports.netSavings', 'Net Savings')}</span>
               <div className="flex items-center gap-1.5">
@@ -388,7 +388,7 @@ export default function SummaryScreen() {
                 <h2 className="text-sm font-bold text-text">
                   {t('reports.weekdaySpend', 'Spending by Day of Week')}
                 </h2>
-                <span className="hidden sm:block text-xs text-text-muted">
+                <span className="text-xs text-text-muted">
                   Tap any bar or weekday pill to inspect average daily spend
                 </span>
               </div>

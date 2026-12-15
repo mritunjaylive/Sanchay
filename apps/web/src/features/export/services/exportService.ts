@@ -605,8 +605,12 @@ export function generatePdfBytes(
   return strToU8(chunks.join(''))
 }
 
-export function triggerDownload(bytes: Uint8Array | string, filename: string, mimeType: string): void {
-  saveExportedFile(bytes, filename, mimeType)
+export function triggerDownload(
+  bytes: Uint8Array | string,
+  filename: string,
+  mimeType: string,
+): Promise<void> {
+  return saveExportedFile(bytes, filename, mimeType)
 }
 
 export { formatMoney }

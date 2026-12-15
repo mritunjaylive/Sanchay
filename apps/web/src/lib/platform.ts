@@ -63,11 +63,11 @@ export function openExternalUrl(url: string): void {
  * Share plugins can be hooked via `window.__sanchayNativeSaveFile` without breaking
  * pure-web fallback.
  */
-export function saveExportedFile(
+export async function saveExportedFile(
   bytes: Uint8Array | string,
   filename: string,
   mimeType: string,
-): void {
+): Promise<void> {
   if (typeof document === 'undefined' || typeof window === 'undefined') return
 
   const nativeSaver = (
@@ -76,12 +76,12 @@ export function saveExportedFile(
         bytes: Uint8Array | string,
         filename: string,
         mimeType: string,
-      ) => void
+      ) => Promise<void> | void
     }
   ).__sanchayNativeSaveFile
 
   if (isNativePlatform() && typeof nativeSaver === 'function') {
-    nativeSaver(bytes, filename, mimeType)
+    await nativeSaver(bytes, filename, mimeType)
     return
   }
 
@@ -95,4 +95,42 @@ export function saveExportedFile(
   link.click()
   link.remove()
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+/**
+ * Registers the native file-save handler on `window.__sanchayNativeSaveFile`.
+ * Uses dynamic imports for `@capacitor/filesystem` and `@capacitor/share` so
+ * those modules are tree-shaken out of web bundles entirely.
+ * Call once during app bootstrap (e.g. in App.tsx useEffect).
+ */
+export function registerNativeSaveFile(): void {
+  if (!isNativePlatform()) return
+  ;(window as Window & { __sanchayNativeSaveFile?: typeof saveExportedFileNative })
+    .__sanchayNativeSaveFile = saveExportedFileNative
+}
+
+function uint8ToBase64(bytes: Uint8Array): string {
+  const CHUNK_SIZE = 0x8000
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += CHUNK_SIZE) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK_SIZE))
+  }
+  return btoa(binary)
+}
+
+async function saveExportedFileNative(
+  bytes: Uint8Array | string,
+  filename: string,
+  _mimeType: string,
+): Promise<void> {
+  const { Filesystem, Directory } = await import('@capacitor/filesystem')
+  const { Share } = await import('@capacitor/share')
+  const rawBytes = typeof bytes === 'string' ? new TextEncoder().encode(bytes) : bytes
+  const base64 = uint8ToBase64(rawBytes)
+  const writeResult = await Filesystem.writeFile({
+    path: filename,
+    data: base64,
+    directory: Directory.Cache,
+  })
+  await Share.share({ title: filename, url: writeResult.uri })
 }

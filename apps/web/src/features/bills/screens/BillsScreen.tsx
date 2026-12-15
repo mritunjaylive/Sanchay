@@ -327,6 +327,33 @@ export default function BillsScreen() {
         }
       />
 
+      {/* Summary Hero Card */}
+      <Card variant="hero" className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <span className="text-xs font-semibold uppercase tracking-wider text-text-muted block">
+            Upcoming Bills
+          </span>
+          <span className="text-2xl font-extrabold text-text block mt-0.5">
+            {upcomingOccurrences.length} due
+          </span>
+          {overdueBills.length > 0 && (
+            <span className="text-xs font-semibold text-danger mt-0.5 block">
+              {overdueBills.length} overdue
+            </span>
+          )}
+        </div>
+        <div className="flex gap-6 text-xs text-text-muted">
+          <div>
+            <span className="block font-medium">In next 30 days</span>
+            <span className="font-bold text-text text-sm">{dueSoonBills.length} upcoming</span>
+          </div>
+          <div>
+            <span className="block font-medium">Active rules</span>
+            <span className="font-bold text-text text-sm">{rules?.length ?? 0} rules</span>
+          </div>
+        </div>
+      </Card>
+
       {/* Tabs */}
       <div className="max-w-xs">
         <SegmentedControl

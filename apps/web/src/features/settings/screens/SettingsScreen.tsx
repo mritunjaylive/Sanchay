@@ -554,6 +554,32 @@ export default function SettingsScreen() {
         subtitle={t('settings.subtitle', 'Manage preferences, accent color, currency, security, and data')}
       />
 
+      {/* Profile Summary Hero Card */}
+      <Card variant="hero" className="p-4 sm:p-5 flex items-center gap-4">
+        {avatarUrl ? (
+          <img
+            src={avatarUrl}
+            alt={displayName}
+            className="w-12 h-12 rounded-full object-cover shrink-0 ring-2 ring-primary/30"
+          />
+        ) : (
+          <div className="w-12 h-12 rounded-full bg-primary/15 flex items-center justify-center shrink-0">
+            <span className="text-lg font-extrabold text-primary">
+              {displayName.charAt(0).toUpperCase()}
+            </span>
+          </div>
+        )}
+        <div className="min-w-0">
+          <span className="text-base font-extrabold text-text block truncate">{displayName}</span>
+          {user?.email && (
+            <span className="text-xs text-text-muted block truncate">{user.email}</span>
+          )}
+          <span className="text-xs text-text-muted mt-0.5 block">
+            {baseCurrency} · {t('settings.title', 'Settings')}
+          </span>
+        </div>
+      </Card>
+
       {/* Settings Quick Search Bar */}
       <div className="relative max-w-md">
         <Search
@@ -727,7 +753,7 @@ export default function SettingsScreen() {
         )}
 
         {(isSearching ? showAboutSearch : activeTab === 'about') && (
-          <Card className="p-5 sm:p-6 space-y-5">
+          <Card className="p-5 sm:p-6 space-y-5 rounded-2xl">
             <div className="flex items-center gap-2 pb-3 border-b border-border/60">
               <Info size={17} className="text-primary" />
               <h2 className="text-sm sm:text-base font-bold text-text">{t('settings.about', 'About')}</h2>

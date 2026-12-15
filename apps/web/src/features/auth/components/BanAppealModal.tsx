@@ -85,7 +85,7 @@ export function BanAppealModal({ initialEmail = '', onClose }: BanAppealModalPro
                                 value={message}
                                 onChange={(e) => setMessage(e.target.value)}
                                 placeholder="Explain why your account should be unbanned..."
-                                className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3.5 py-2.5 text-sm text-zinc-100 focus:border-teal-500 focus:outline-none"
+                                className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3.5 py-2.5 text-base sm:text-sm text-zinc-100 focus:border-teal-500 focus:outline-none"
                             />
                         </div>
 

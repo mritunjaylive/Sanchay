@@ -1,6 +1,7 @@
 import React, { Suspense, useEffect } from 'react'
-import { AppRouter } from './router'
+import { AppRouter, router } from './router'
 import { ThemeProvider } from './ThemeProvider'
+import { isNativePlatform, registerNativeSaveFile } from '../lib/platform'
 import { useAuthStore } from '../features/auth/stores/authStore'
 import { useAppLock } from '../features/auth/hooks/useAppLock'
 import { useRecurringScheduler } from '../features/bills'
@@ -32,6 +33,19 @@ export default function App() {
   const hasPendingConfirm = useConfirmStore((s) => s.queue.length > 0)
 
   useEffect(() => {
+    let disposed = false
+    let unregisterDeepLinks: (() => void) | undefined
+
+    if (isNativePlatform()) {
+      registerNativeSaveFile()
+      void import('../lib/nativeDeepLink').then(({ registerNativeAppUrlListener }) => {
+        if (disposed) return
+        unregisterDeepLinks = registerNativeAppUrlListener((to, options) => {
+          void router.navigate(to, options)
+        })
+      })
+    }
+
     void initialize()
     void import('../features/sync/services/syncEngine').then(({ syncEngine }) => {
       syncEngine.init()
@@ -45,6 +59,8 @@ export default function App() {
     }
     window.addEventListener('online', handleOnline)
     return () => {
+      disposed = true
+      unregisterDeepLinks?.()
       window.removeEventListener('online', handleOnline)
     }
   }, [initialize])

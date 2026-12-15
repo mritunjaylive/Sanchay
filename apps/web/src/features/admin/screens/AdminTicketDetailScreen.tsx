@@ -451,7 +451,7 @@ export function AdminTicketDetailScreen() {
                                         value={replyBody}
                                         onChange={(e) => setReplyBody(e.target.value)}
                                         placeholder="Write a reply or internal follow-up comment..."
-                                        className="w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-text placeholder:text-text-muted focus:border-primary focus:outline-none"
+                                        className="w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-base sm:text-sm text-text placeholder:text-text-muted focus:border-primary focus:outline-none"
                                     />
                                     <div className="flex flex-wrap items-center justify-end gap-2">
                                         <button

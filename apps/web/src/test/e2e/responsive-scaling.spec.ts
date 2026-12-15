@@ -26,6 +26,7 @@ const SCENARIOS = [
   { name: '360x740 compact Android dark + xlarge', width: 360, height: 740, fontScale: 'xlarge' as const, isMobile: true, theme: 'dark' as const },
   { name: '360x800 compact Android dark + normal', width: 360, height: 800, fontScale: 'normal' as const, isMobile: true, theme: 'dark' as const },
   { name: '390x844 standard mobile dark + large', width: 390, height: 844, fontScale: 'large' as const, isMobile: true, theme: 'dark' as const },
+  { name: '390x844 standard mobile light + normal', width: 390, height: 844, fontScale: 'normal' as const, isMobile: true, theme: 'light' as const },
   { name: '768x1024 tablet + normal', width: 768, height: 1024, fontScale: 'normal' as const, isMobile: false, theme: 'light' as const },
   { name: '1280x800 desktop + normal', width: 1280, height: 800, fontScale: 'normal' as const, isMobile: false, theme: 'dark' as const },
 ]

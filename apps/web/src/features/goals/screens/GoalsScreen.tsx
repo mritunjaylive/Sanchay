@@ -163,6 +163,68 @@ export default function GoalsScreen() {
         }
       />
 
+      {/* Summary Hero Card */}
+      {goals.length > 0 && (() => {
+        const totalTargetMinor = goals.reduce((sum, g) => sum + g.targetMinor, 0)
+        const totalProgressMinor = goals.reduce((sum, g) => {
+          const linkedAccount = g.linkedAccountId ? accountMap.get(g.linkedAccountId) : undefined
+          const linkedBal =
+            linkedAccount && transactions
+              ? accountBalance(linkedAccount, transactions)
+              : undefined
+          const progress = calculateGoalProgress(g, contributions ?? [], linkedBal, todayStr)
+          return sum + progress.progressMinor
+        }, 0)
+        const completedCount = goals.filter((g) => {
+          const linkedAccount = g.linkedAccountId ? accountMap.get(g.linkedAccountId) : undefined
+          const linkedBal =
+            linkedAccount && transactions
+              ? accountBalance(linkedAccount, transactions)
+              : undefined
+          return calculateGoalProgress(g, contributions ?? [], linkedBal, todayStr).isCompleted
+        }).length
+        const overallPercent =
+          totalTargetMinor > 0
+            ? Math.min(100, Math.round((totalProgressMinor / totalTargetMinor) * 100))
+            : 0
+
+        return (
+          <Card variant="hero" className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <span className="text-xs font-semibold uppercase tracking-wider text-text-muted block">
+                Savings Goals
+              </span>
+              <Amount
+                minor={totalProgressMinor}
+                currency={baseCurrency}
+                showSign={false}
+                className="text-2xl font-extrabold text-text block mt-0.5"
+              />
+              <span className="text-xs text-text-muted mt-0.5 block">
+                of{' '}
+                <Amount
+                  minor={totalTargetMinor}
+                  currency={baseCurrency}
+                  showSign={false}
+                  className="font-bold inline text-xs text-text"
+                />{' '}
+                target · {overallPercent}% saved
+              </span>
+            </div>
+            <div className="flex gap-6 text-xs text-text-muted">
+              <div>
+                <span className="block font-medium">Total Goals</span>
+                <span className="font-bold text-text text-sm">{goals.length}</span>
+              </div>
+              <div>
+                <span className="block font-medium">Completed</span>
+                <span className="font-bold text-success text-sm">{completedCount}</span>
+              </div>
+            </div>
+          </Card>
+        )
+      })()}
+
       {/* Goals Grid */}
       {goals.length === 0 ? (
         <EmptyState

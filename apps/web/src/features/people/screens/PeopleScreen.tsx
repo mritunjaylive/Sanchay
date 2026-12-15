@@ -246,50 +246,49 @@ export default function PeopleScreen() {
       />
 
       {/* Aggregate KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-4 stagger-in">
-        <Card className="p-3 sm:p-4 space-y-1 overflow-hidden">
-          <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-text-muted block truncate">
-            {t('people.owedToYou', 'Owed to You')}
-          </span>
-          {hideBalances ? (
-            <span className="text-lg font-extrabold text-text block">••••••</span>
-          ) : (
-            <Amount
-              minor={summary.totalOwedToYouMinor}
-              currency={baseCurrency}
-              tone="income"
-              showSign={false}
-              size="lg"
-              className="text-[clamp(14px,4vw,20px)] font-extrabold block tabular-nums whitespace-nowrap"
-            />
-          )}
-        </Card>
-        <Card className="p-3 sm:p-4 space-y-1 overflow-hidden">
-          <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-text-muted block truncate">
-            {t('people.youOwe', 'You Owe')}
-          </span>
-          {hideBalances ? (
-            <span className="text-lg font-extrabold text-text block">••••••</span>
-          ) : (
-            <Amount
-              minor={summary.totalYouOweMinor}
-              currency={baseCurrency}
-              tone={summary.totalYouOweMinor > 0 ? 'danger' : 'neutral'}
-              showSign={false}
-              size="lg"
-              className="text-[clamp(14px,4vw,20px)] font-extrabold block tabular-nums whitespace-nowrap"
-            />
-          )}
-        </Card>
-        <Card
-          variant="hero"
-          className="col-span-2 md:col-span-1 p-3 sm:p-4 flex items-center justify-between gap-2 md:block md:space-y-1"
-        >
-          <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-text-muted">
+      <div className="space-y-3 stagger-in">
+        <div className="grid grid-cols-2 gap-3">
+          <Card variant="hero" className="p-3 space-y-1 overflow-hidden">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted block truncate">
+              {t('people.owedToYou', 'Owed to You')}
+            </span>
+            {hideBalances ? (
+              <span className="text-lg font-extrabold text-text block">••••••</span>
+            ) : (
+              <Amount
+                minor={summary.totalOwedToYouMinor}
+                currency={baseCurrency}
+                tone="income"
+                showSign={false}
+                size="lg"
+                className="text-[clamp(14px,4vw,20px)] font-extrabold block tabular-nums whitespace-nowrap"
+              />
+            )}
+          </Card>
+          <Card variant="hero" className="p-3 space-y-1 overflow-hidden">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted block truncate">
+              {t('people.youOwe', 'You Owe')}
+            </span>
+            {hideBalances ? (
+              <span className="text-lg font-extrabold text-text block">••••••</span>
+            ) : (
+              <Amount
+                minor={summary.totalYouOweMinor}
+                currency={baseCurrency}
+                tone={summary.totalYouOweMinor > 0 ? 'danger' : 'neutral'}
+                showSign={false}
+                size="lg"
+                className="text-[clamp(14px,4vw,20px)] font-extrabold block tabular-nums whitespace-nowrap"
+              />
+            )}
+          </Card>
+        </div>
+        <Card variant="hero" className="p-3 flex items-center justify-between gap-2">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
             {t('people.netBalance', 'Net IOU Balance')}
           </span>
           {hideBalances ? (
-            <span className="text-base sm:text-lg font-extrabold text-text block">••••••</span>
+            <span className="text-base font-extrabold text-text">••••••</span>
           ) : (
             <Amount
               minor={summary.netBalanceMinor}
@@ -303,7 +302,7 @@ export default function PeopleScreen() {
               }
               showSign={true}
               size="lg"
-              className="text-[clamp(14px,4vw,20px)] font-extrabold block tabular-nums whitespace-nowrap"
+              className="text-[clamp(14px,4vw,20px)] font-extrabold tabular-nums whitespace-nowrap"
             />
           )}
         </Card>
@@ -335,7 +334,7 @@ export default function PeopleScreen() {
                   : t('people.settled', 'Settled')
 
             return (
-              <Card key={item.person.id} className="p-0 overflow-hidden">
+              <Card key={item.person.id} className="p-0 rounded-2xl overflow-hidden">
                 <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 flex-wrap gap-y-1.5">
                   <button
                     type="button"

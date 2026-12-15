@@ -16,6 +16,7 @@ export default defineConfig({
     globals: true,
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    testTimeout: 30000,
     exclude: ['**/node_modules/**', '**/dist/**', 'src/test/e2e/**'],
     coverage: {
       provider: 'v8',

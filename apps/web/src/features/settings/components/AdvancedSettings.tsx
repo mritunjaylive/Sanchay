@@ -73,7 +73,7 @@ export function AdvancedSettings({
   }
 
   return (
-    <Card className="p-5 sm:p-6 space-y-6">
+    <Card className="p-5 sm:p-6 space-y-6 rounded-2xl">
       <div className="flex items-center gap-2 pb-3 border-b border-border/60">
         <Sliders size={17} className="text-primary" />
         <div>

@@ -519,7 +519,7 @@ export default function TransactionEditorScreen() {
             value={form.smsTextInput}
             onChange={(e) => form.setSmsTextInput(e.target.value)}
             placeholder="e.g. Amt Sent Rs.450.50 From HDFC Bank A/C *1234 To Swiggy On 03-12-26"
-            className="w-full rounded-xl border border-border bg-surface p-3 text-sm text-text focus:outline-none focus:ring-2 focus:ring-primary/40"
+            className="w-full rounded-xl border border-border bg-surface p-3 text-base sm:text-sm text-text focus:outline-none focus:ring-2 focus:ring-primary/40"
           />
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => form.setIsSmsModalOpen(false)}>

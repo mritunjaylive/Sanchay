@@ -350,7 +350,7 @@ export function HelpSupportSection() {
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
                     placeholder="Describe your issue..."
-                    className="w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-text placeholder:text-text-muted focus:border-primary focus:outline-none"
+                    className="w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-base sm:text-sm text-text placeholder:text-text-muted focus:border-primary focus:outline-none"
                 />
                 <button
                     type="submit"

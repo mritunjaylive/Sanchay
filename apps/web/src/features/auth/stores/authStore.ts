@@ -25,6 +25,14 @@ import type { Profile } from '@sanchay/shared'
 import { profileRepo } from '../../../db/repositories/profileRepo'
 import { maybeSendWelcomeEmail } from '../lib/welcomeEmail'
 import { extractUserFullName } from '../lib/userDisplayName'
+import { isNativePlatform } from '../../../lib/platform'
+
+function getAuthRedirectUrl(path: string): string {
+  if (isNativePlatform()) {
+    return `sanchay://${path.replace(/^\/+/, '')}`
+  }
+  return `${window.location.origin}${path}`
+}
 
 // Module-level guard so React StrictMode double-invoke can't register two listeners
 let _listenerRegistered = false
@@ -805,7 +813,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         email,
         password,
         options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback`,
+          emailRedirectTo: getAuthRedirectUrl('/auth/callback'),
           ...(trimmedName
             ? {
                 data: {
@@ -858,7 +866,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         type: 'signup',
         email,
         options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback`,
+          emailRedirectTo: getAuthRedirectUrl('/auth/callback'),
         },
       })
       if (error) return { error: error.message }
@@ -877,7 +885,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
+        redirectTo: getAuthRedirectUrl('/auth/callback'),
       },
     })
     if (error) return { error: error.message }
@@ -889,7 +897,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const { error } = await supabase.auth.signInWithOtp({
       email,
       options: {
-        emailRedirectTo: `${window.location.origin}/auth/callback`,
+        emailRedirectTo: getAuthRedirectUrl('/auth/callback'),
       },
     })
     if (error) return { error: error.message }
@@ -1017,7 +1025,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   resetPassword: async (email) => {
     const supabase = await getSupabase()
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/auth/callback?type=recovery`,
+      redirectTo: getAuthRedirectUrl('/auth/callback?type=recovery'),
     })
     if (error) return { error: error.message }
     return { error: null }

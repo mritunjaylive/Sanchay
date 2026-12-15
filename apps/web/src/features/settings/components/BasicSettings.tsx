@@ -96,7 +96,7 @@ export function BasicSettings({
   return (
     <div className="space-y-4">
       {showProfile && (
-        <Card className="p-4 sm:p-5 space-y-4">
+        <Card className="p-4 sm:p-5 space-y-4 rounded-2xl">
           <div className="flex items-center justify-between pb-3 border-b border-border/60">
             <div className="flex items-center gap-2">
               <User size={17} className="text-primary" />
@@ -141,7 +141,7 @@ export function BasicSettings({
       )}
 
       {(showTheme || showTextSize || showLocale) && (
-        <Card className="p-5 sm:p-6 space-y-5">
+        <Card className="p-5 sm:p-6 space-y-5 rounded-2xl">
           <div className="flex items-center gap-2 pb-3 border-b border-border/60">
             <Palette size={17} className="text-primary" />
             <div>

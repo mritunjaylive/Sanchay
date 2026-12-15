@@ -114,15 +114,15 @@ export default function ExportScreen() {
       const prefix = `sanchay-transactions-${todayStr}`
       if (fmt === 'csv') {
         const bytes = generateCsvBytes(dataset, ',')
-        triggerDownload(bytes, `${prefix}.csv`, 'text/csv;charset=utf-8')
+        await triggerDownload(bytes, `${prefix}.csv`, 'text/csv;charset=utf-8')
         toast.success(t('export.exportedCsv', 'Exported CSV file'))
       } else if (fmt === 'tsv') {
         const bytes = generateCsvBytes(dataset, '\t')
-        triggerDownload(bytes, `${prefix}.tsv`, 'text/tab-separated-values;charset=utf-8')
+        await triggerDownload(bytes, `${prefix}.tsv`, 'text/tab-separated-values;charset=utf-8')
         toast.success(t('export.exportedTsv', 'Exported TSV file'))
       } else if (fmt === 'xlsx') {
         const bytes = generateXlsxBytes(dataset)
-        triggerDownload(
+        await triggerDownload(
           bytes,
           `${prefix}.xlsx`,
           'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -133,11 +133,11 @@ export default function ExportScreen() {
           title: 'Sanchay Financial Statement',
           rangeLabel,
         })
-        triggerDownload(bytes, `${prefix}.pdf`, 'application/pdf')
+        await triggerDownload(bytes, `${prefix}.pdf`, 'application/pdf')
         toast.success(t('export.exportedPdf', 'Exported PDF statement'))
       } else if (fmt === 'json') {
         const payload = await collectFullBackupPayload()
-        triggerDownload(
+        await triggerDownload(
           JSON.stringify(payload, null, 2),
           `sanchay-backup-${todayStr}.json`,
           'application/json',
@@ -145,6 +145,8 @@ export default function ExportScreen() {
         await recordLocalBackupTimestamp()
         toast.success(t('export.exportedJson', 'Exported full JSON backup'))
       }
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : t('export.exportFailed', 'Export failed. Please try again.'))
     } finally {
       setIsExportingFormat(null)
     }
@@ -165,7 +167,7 @@ export default function ExportScreen() {
     setIsExportingFormat('enc')
     try {
       const encryptedText = await createEncryptedBackup(encPassphrase)
-      triggerDownload(
+      await triggerDownload(
         encryptedText,
         `sanchay-backup-${todayStr}.sanchay.enc`,
         'application/octet-stream',
@@ -175,6 +177,8 @@ export default function ExportScreen() {
       setEncPassphrase('')
       setEncConfirmPassphrase('')
       toast.success(t('export.exportedEnc', 'Exported encrypted backup (.sanchay.enc)'))
+    } catch (err: unknown) {
+      setEncError(err instanceof Error ? err.message : t('export.exportFailed', 'Export failed. Please try again.'))
     } finally {
       setIsExportingFormat(null)
     }

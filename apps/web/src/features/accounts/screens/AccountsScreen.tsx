@@ -367,7 +367,7 @@ export default function AccountsScreen() {
           </Card>
 
           {creditOverview && (
-            <Card className="p-4 space-y-3">
+            <Card className="p-4 space-y-3 rounded-2xl">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
                   {t('accounts.creditOverview', 'Credit & PayLater')}

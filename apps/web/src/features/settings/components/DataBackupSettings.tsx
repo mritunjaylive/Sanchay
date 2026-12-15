@@ -72,7 +72,7 @@ export function DataBackupSettings({
   if (!showSyncBackup && !showBackupReminder && !showDailyReminder) return null
 
   return (
-    <Card className="p-5 sm:p-6 space-y-5">
+    <Card className="p-5 sm:p-6 space-y-5 rounded-2xl">
       <div className="flex items-center gap-2 pb-3 border-b border-border/60">
         <Database size={17} className="text-primary" />
         <h2 className="text-sm sm:text-base font-bold text-text">

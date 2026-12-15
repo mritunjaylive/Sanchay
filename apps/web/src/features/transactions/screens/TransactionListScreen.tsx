@@ -389,7 +389,7 @@ export default function TransactionListScreen() {
               isHeaderHidden ? 'top-4' : 'top-[8rem]'
             }`}
           >
-            <Card className="p-4 space-y-3">
+            <Card className="p-4 rounded-2xl space-y-3">
               <div className="flex items-center justify-between pb-2 border-b border-border/60">
                 <span className="text-xs font-semibold uppercase tracking-wider text-text-muted truncate">
                   {list.headerSummary.label}
@@ -434,7 +434,7 @@ export default function TransactionListScreen() {
             </Card>
 
             {list.railChartData.length > 1 && (
-              <Card className="p-4 space-y-2.5">
+              <Card className="p-4 rounded-2xl space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
                     {t('transactions.dailyPulse', 'Daily Cashflow Pulse')}
@@ -477,7 +477,7 @@ export default function TransactionListScreen() {
               </Card>
             )}
 
-            <Card className="p-4 space-y-3">
+            <Card className="p-4 rounded-2xl space-y-3">
               <span className="text-xs font-semibold uppercase tracking-wider text-text-muted block">
                 {t('transactions.quickType', 'Quick Filter')}
               </span>
