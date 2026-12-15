@@ -28,9 +28,14 @@ import type { Table } from 'dexie'
 
 const BROADCAST_CHANNEL_NAME = 'sanchay_sync_channel'
 const LOCK_NAME = 'sanchay_sync_leader_lock'
-export const PUSH_BATCH_SIZE = 50
+/**
+ * Server `sync_push` RPC (`20260101000013_resilient_sync_push.sql` through `20261213160000_hardening_fixes_v2.sql`)
+ * hard-caps `changes` at 100 rows per call (errcode 54000).
+ */
+export const PUSH_BATCH_SIZE = 100
+export const MAX_PUSH_BATCHES = 20
+export const LARGE_OUTBOX_DRAIN_THRESHOLD = 500
 export const PULL_BATCH_SIZE = 500
-const MAX_PUSH_BATCHES = 10
 
 export interface SyncPushResult {
   accepted?: Array<{ table: string; id: string; version: number; server_seq: number }>
@@ -189,6 +194,7 @@ export class SyncEngine {
   private retryTimer: number | null = null
   private retryCount = 0
   private authRetryCount = 0
+  private drainTotal: number | null = null
   private releaseLock: (() => void) | null = null
 
   private networkClient: SyncNetworkClient
@@ -540,6 +546,19 @@ export class SyncEngine {
 
     this.isSyncing = true
     const store = useSyncStore.getState()
+    const startingPending = await this.updatePendingCount()
+    if (startingPending > 0) {
+      if (this.drainTotal === null || startingPending > this.drainTotal) {
+        this.drainTotal = startingPending
+      }
+      store.setSyncProgress({
+        synced: Math.max(0, this.drainTotal - startingPending),
+        total: this.drainTotal,
+      })
+    } else {
+      this.drainTotal = null
+      store.setSyncProgress(null)
+    }
     store.setStatus('syncing')
     this.broadcastState({ status: 'syncing' })
 
@@ -549,11 +568,36 @@ export class SyncEngine {
       let reachedBatchCap = false
       while (batchesPushed < MAX_PUSH_BATCHES) {
         const hasMore = await this.pushPhase()
-        if (!hasMore) break
         batchesPushed++
+        const remaining = await this.updatePendingCount()
+        if (this.drainTotal !== null && this.drainTotal > 0) {
+          store.setSyncProgress({
+            synced: Math.max(0, this.drainTotal - remaining),
+            total: this.drainTotal,
+          })
+        }
+        if (!hasMore) break
       }
       if (batchesPushed >= MAX_PUSH_BATCHES) {
         reachedBatchCap = true
+      }
+
+      const postPushPending = await this.updatePendingCount()
+      const postPushFailed = await db.outbox.where('status').equals('failed').count()
+      const shouldContinueDraining =
+        reachedBatchCap && postPushPending > 0 && postPushFailed === 0 && this.isOnline()
+      const isLargeOutboxDrain =
+        this.drainTotal !== null && this.drainTotal > LARGE_OUTBOX_DRAIN_THRESHOLD
+
+      // When draining a large post-import outbox (>500 rows), keep pushing across
+      // continuation cycles before pulling, so pull runs once the outbox drains.
+      if (shouldContinueDraining && isLargeOutboxDrain) {
+        setTimeout(() => {
+          if (this.isOnline()) {
+            this.triggerSync(false)
+          }
+        }, 50)
+        return
       }
 
       // 2. Pull Phase — table by table with isolated failure isolation
@@ -586,6 +630,11 @@ export class SyncEngine {
       const now = this.clock().toISOString()
       const pendingCount = await this.updatePendingCount()
       const failedCount = await db.outbox.where('status').equals('failed').count()
+
+      if (pendingCount === 0) {
+        this.drainTotal = null
+        store.setSyncProgress(null)
+      }
 
       const newStatus = failedCount > 0 ? 'error' : pendingCount > 0 ? 'pending' : 'synced'
 
@@ -776,19 +825,27 @@ export class SyncEngine {
       return current.updatedAt !== original.updatedAt || curVersion !== oldVersion
     }
 
-    // Remove accepted changes from outbox (only when they were not edited again meanwhile)
-    await db.transaction('rw', db.outbox, async () => {
-      for (const item of acceptedList) {
-        const matching = await db.outbox
-          .where('table')
-          .equals(item.table)
-          .and((e) => e.rowId === item.id)
-          .first()
-        if (!matching?.id) continue
-        if (changedSinceSent(matching, sent.get(`${item.table}:${item.id}`))) continue
-        await db.outbox.delete(matching.id)
-      }
-    })
+    // Remove accepted changes from outbox using primary keys + single bulkGet/bulkDelete
+    if (acceptedList.length > 0) {
+      await db.transaction('rw', db.outbox, async () => {
+        const sentIds = acceptedList
+          .map((item) => sent.get(`${item.table}:${item.id}`)?.id)
+          .filter((id): id is number => id !== undefined)
+
+        if (sentIds.length > 0) {
+          const currentRows = await db.outbox.bulkGet(sentIds)
+          const idsToDelete: number[] = []
+          for (const matching of currentRows) {
+            if (!matching?.id) continue
+            if (changedSinceSent(matching, sent.get(`${matching.table}:${matching.rowId}`))) continue
+            idsToDelete.push(matching.id)
+          }
+          if (idsToDelete.length > 0) {
+            await db.outbox.bulkDelete(idsToDelete)
+          }
+        }
+      })
+    }
 
     // Handle rejected changes
     for (const item of rejectedList) {

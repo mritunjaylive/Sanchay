@@ -78,6 +78,7 @@ async function resetUserStores(): Promise<void> {
     useSyncStore.setState({
       status: 'auth_required',
       pendingCount: 0,
+      syncProgress: null,
       lastSyncAt: null,
       lastError: null,
       lastErrorDetail: null,

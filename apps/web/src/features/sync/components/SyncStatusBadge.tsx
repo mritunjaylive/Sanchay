@@ -22,15 +22,21 @@ const statusConfig: Record<SyncStatus, {
 
 export function SyncStatusBadge() {
   const { t } = useTranslation()
-  const { status, pendingCount } = useSyncStore()
+  const { status, pendingCount, syncProgress } = useSyncStore()
   const [isModalOpen, setIsModalOpen] = useState(false)
   const config = statusConfig[status]
   const Icon = config.icon
 
   const label =
-    status === 'pending' && pendingCount > 0
-      ? t('sync.pending', { count: pendingCount })
-      : t(config.labelKey)
+    status === 'syncing' && syncProgress && syncProgress.total > 0
+      ? t('sync.syncingProgress', {
+          synced: syncProgress.synced.toLocaleString(),
+          total: syncProgress.total.toLocaleString(),
+          defaultValue: 'Syncing {{synced}} of {{total}}',
+        })
+      : status === 'pending' && pendingCount > 0
+        ? t('sync.pending', { count: pendingCount })
+        : t(config.labelKey)
 
   return (
     <>

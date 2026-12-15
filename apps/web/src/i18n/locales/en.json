@@ -556,6 +556,8 @@
   "sync": {
     "synced": "Synced",
     "syncing": "Syncing…",
+    "syncingProgress": "Syncing {{synced}} of {{total}}",
+    "inProgressNote": "Sync in progress — uploading queued changes in background.",
     "pending": "{{count}} pending",
     "offline": "Offline",
     "error": "Sync error (retrying)",

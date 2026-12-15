@@ -3,6 +3,9 @@ import 'fake-indexeddb/auto'
 import { db } from '../../../db/db'
 import {
   SyncEngine,
+  PUSH_BATCH_SIZE,
+  MAX_PUSH_BATCHES,
+  LARGE_OUTBOX_DRAIN_THRESHOLD,
   type SyncNetworkClient,
   type SyncPushResult,
   type SyncPullResult,
@@ -429,8 +432,12 @@ describe('SyncEngine', () => {
     expect(TABLES.indexOf('categories')).toBeLessThan(TABLES.indexOf('loan_terms'))
   })
 
-  it('auto-continues syncing when push reaches MAX_PUSH_BATCHES (500 rows) until outbox drains (S-05)', async () => {
+  it('auto-continues syncing when push reaches MAX_PUSH_BATCHES and drains before running pull (S-05 / 3.6)', async () => {
     const mockClient = createMockNetworkClient()
+    const totalPerCycle = PUSH_BATCH_SIZE * MAX_PUSH_BATCHES
+    expect(PUSH_BATCH_SIZE).toBe(100)
+    expect(totalPerCycle).toBeGreaterThan(LARGE_OUTBOX_DRAIN_THRESHOLD)
+
     mockClient.push = async (changes) => {
       mockClient.pushedBatches.push(changes)
       const firstRow = changes[0]?.row as Record<string, unknown> | undefined
@@ -447,9 +454,9 @@ describe('SyncEngine', () => {
       }
     }
 
-    // Queue 520 outbox accounts (> 10 * 50 = 500 batch cap per sync run)
+    const totalQueued = totalPerCycle + 25
     const now = '2026-12-01T00:00:00.000Z'
-    const entries = Array.from({ length: 520 }, (_, i) => ({
+    const entries = Array.from({ length: totalQueued }, (_, i) => ({
       table: 'accounts' as const,
       rowId: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
       op: 'upsert' as const,
@@ -462,6 +469,13 @@ describe('SyncEngine', () => {
     }))
     await db.outbox.bulkPut(entries)
 
+    const progressSnapshots: Array<{ synced: number; total: number } | null> = []
+    const unsubProgress = useSyncStore.subscribe((s) => {
+      if (s.syncProgress) {
+        progressSnapshots.push(s.syncProgress)
+      }
+    })
+
     const engine = new SyncEngine({
       networkClient: mockClient,
       isOnline: () => true,
@@ -469,18 +483,30 @@ describe('SyncEngine', () => {
     engine.setLeader(true)
 
     await engine.sync(true)
-    expect(await db.outbox.count()).toBe(20)
+    // First cycle hit MAX_PUSH_BATCHES (2,000 rows pushed) and skipped pull while draining
+    expect(await db.outbox.count()).toBe(25)
+    expect(mockClient.pushedBatches).toHaveLength(MAX_PUSH_BATCHES)
+    expect(mockClient.pulledRequests).toHaveLength(0)
 
-    // Poll briefly for the automatic follow-up sync run scheduled at +250ms
-    const deadline = Date.now() + 3000
-    while (Date.now() < deadline && (await db.outbox.count()) > 0) {
+    // Poll briefly for automatic follow-up cycle that pushes remaining 25 rows then pulls once
+    const deadline = Date.now() + 10000
+    while (
+      Date.now() < deadline &&
+      ((await db.outbox.count()) > 0 || useSyncStore.getState().status !== 'synced')
+    ) {
       await new Promise((r) => setTimeout(r, 50))
     }
 
     expect(await db.outbox.count()).toBe(0)
-    expect(mockClient.pushedBatches.length).toBeGreaterThanOrEqual(11)
+    expect(mockClient.pushedBatches).toHaveLength(MAX_PUSH_BATCHES + 1)
+    expect(mockClient.pulledRequests.length).toBeGreaterThan(0)
+    expect(useSyncStore.getState().status).toBe('synced')
+    expect(useSyncStore.getState().syncProgress).toBeNull()
+    expect(progressSnapshots.some((p) => p?.total === totalQueued && p.synced > 0)).toBe(true)
+
+    unsubProgress()
     engine.destroy()
-  })
+  }, 60000)
 
   it('applies pulled pages using indexed [table+rowId] outbox lookup and bulkPut (local-newer, server-newer, mixed)', async () => {
     // Seed local rows:
