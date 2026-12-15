@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cancelAllReminders, scheduleReminders } from '../services/nativeNotifications'
+import 'fake-indexeddb/auto'
+import { db } from '../../../db/db'
+import {
+  cancelAllReminders,
+  computeUpcomingAlerts,
+  scheduleReminders,
+} from '../services/nativeNotifications'
 
 const mockCheckPermissions = vi.fn()
 const mockRequestPermissions = vi.fn()
@@ -120,5 +126,13 @@ describe('nativeNotifications.ts', () => {
     expect(mockCheckPermissions).not.toHaveBeenCalled()
     expect(mockRequestPermissions).not.toHaveBeenCalled()
     expect(mockSchedule).not.toHaveBeenCalled()
+  })
+
+  it('computeUpcomingAlerts queries future transactions via occurredOn index without full-table scan', async () => {
+    const whereSpy = vi.spyOn(db.transactions, 'where')
+    const alerts = await computeUpcomingAlerts('2026-12-16', new Date('2026-12-16T08:00:00'))
+    expect(Array.isArray(alerts)).toBe(true)
+    expect(whereSpy).toHaveBeenCalledWith('occurredOn')
+    whereSpy.mockRestore()
   })
 })

@@ -34,12 +34,15 @@ export function ReminderBanners() {
     [],
   )
   const txCounts = useLiveQuery(async () => {
-    const active = await db.transactions.filter((tx) => !tx.deletedAt).toArray()
-    let todayCount = 0
-    for (const tx of active) {
-      if (tx.occurredOn === todayStr) todayCount++
-    }
-    return { total: active.length, todayCount }
+    const [firstActive, todayCount] = await Promise.all([
+      db.transactions.orderBy('occurredOn').filter((tx) => !tx.deletedAt).first(),
+      db.transactions
+        .where('occurredOn')
+        .equals(todayStr)
+        .filter((tx) => !tx.deletedAt)
+        .count(),
+    ])
+    return { total: firstActive ? 1 : 0, todayCount }
   }, [todayStr])
 
   const [hasPushSub, setHasPushSub] = useState(false)

@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
+import Dexie from 'dexie'
 import { db } from '../../../db/db'
 import { accountRepo } from '../../../db/repositories/accountRepo'
 import { transactionRepo } from '../../../db/repositories/transactionRepo'
@@ -81,9 +82,27 @@ export default function AccountDetailScreen() {
   const transactions = useLiveQuery(
     async () => {
       if (!id) return []
-      const list = await db.transactions
-        .filter((tx) => !tx.deletedAt && (tx.accountId === id || tx.toAccountId === id))
-        .toArray()
+      const [fromAccountTxs, incomingTransfers] = await Promise.all([
+        db.transactions
+          .where('[accountId+occurredOn]')
+          .between([id, Dexie.minKey], [id, Dexie.maxKey], true, true)
+          .filter((tx) => !tx.deletedAt)
+          .toArray(),
+        db.transactions
+          .where('[type+occurredOn]')
+          .between(['transfer', Dexie.minKey], ['transfer', Dexie.maxKey], true, true)
+          .filter((tx) => !tx.deletedAt && tx.toAccountId === id)
+          .toArray(),
+      ])
+      const seenIds = new Set<string>()
+      const list: Transaction[] = []
+      for (const tx of fromAccountTxs) {
+        seenIds.add(tx.id)
+        list.push(tx)
+      }
+      for (const tx of incomingTransfers) {
+        if (!seenIds.has(tx.id)) list.push(tx)
+      }
       return list.sort((a, b) => {
         const dateCmp = b.occurredOn.localeCompare(a.occurredOn)
         if (dateCmp !== 0) return dateCmp
