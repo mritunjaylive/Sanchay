@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import {
   ComposedChart,
@@ -12,7 +11,7 @@ import {
   ResponsiveContainer,
   CartesianGrid,
 } from 'recharts'
-import { db } from '../../../db/db'
+import { useAllTransactions } from '../../../db/transactionStore'
 import { CurrencyMigrationGate } from '../../fx/components/CurrencyMigrationGate'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { calculateMonthlyTrends } from '../../../domain/reports'
@@ -52,7 +51,7 @@ export default function TrendsScreen() {
   const todayStr = todayLocal()
   const currentMonth = todayStr.substring(0, 7)
 
-  const transactions = useLiveQuery(() => db.transactions.filter((tx) => !tx.deletedAt).toArray(), [])
+  const transactions = useAllTransactions()
 
   // Dynamic month list for selected horizon (supports 3M, 6M, 12M, 24M, or full multi-year history)
   const monthList = useMemo(() => {

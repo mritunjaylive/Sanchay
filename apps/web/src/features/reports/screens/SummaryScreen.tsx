@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import {
   AreaChart,
@@ -14,7 +13,7 @@ import {
   ResponsiveContainer,
   CartesianGrid,
 } from 'recharts'
-import { db } from '../../../db/db'
+import { useAllTransactions } from '../../../db/transactionStore'
 import { CurrencyMigrationGate } from '../../fx/components/CurrencyMigrationGate'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { useAuthStore } from '../../auth/stores/authStore'
@@ -80,7 +79,7 @@ export default function SummaryScreen() {
   const [customEnd, setCustomEnd] = useState<string>(todayStr)
   const [selectedWeekday, setSelectedWeekday] = useState<number | null>(null)
 
-  const transactions = useLiveQuery(() => db.transactions.filter((tx) => !tx.deletedAt).toArray(), [])
+  const transactions = useAllTransactions()
 
   const perfMarkedRef = useRef(false)
   useEffect(() => {

@@ -2,6 +2,7 @@ import React, { Suspense, useEffect } from 'react'
 import { AppRouter, router } from './router'
 import { ThemeProvider } from './ThemeProvider'
 import { isNativePlatform, registerNativeSaveFile } from '../lib/platform'
+import { ensureTransactionStoreHydrated } from '../db/transactionStore'
 import { useAuthStore } from '../features/auth/stores/authStore'
 import { useAppLock } from '../features/auth/hooks/useAppLock'
 import { useRecurringScheduler } from '../features/bills'
@@ -63,6 +64,23 @@ export default function App() {
       syncEngine.init()
     })
 
+    // Start background hydration of the in-memory transaction store after first paint
+    const scheduleHydrate = () => {
+      if (disposed) return
+      void ensureTransactionStoreHydrated()
+    }
+    const w = window as unknown as {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
+      cancelIdleCallback?: (id: number) => void
+    }
+    let idleId: number | undefined
+    let hydrateTimer: ReturnType<typeof setTimeout> | undefined
+    if (typeof w.requestIdleCallback === 'function') {
+      idleId = w.requestIdleCallback(scheduleHydrate, { timeout: 200 })
+    } else {
+      hydrateTimer = setTimeout(scheduleHydrate, 0)
+    }
+
     const handleOnline = () => {
       const state = useAuthStore.getState()
       if (state.session) {
@@ -72,6 +90,8 @@ export default function App() {
     window.addEventListener('online', handleOnline)
     return () => {
       disposed = true
+      if (idleId !== undefined) w.cancelIdleCallback?.(idleId)
+      if (hydrateTimer !== undefined) clearTimeout(hydrateTimer)
       unregisterDeepLinks?.()
       window.removeEventListener('online', handleOnline)
     }

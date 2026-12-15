@@ -2,8 +2,8 @@ import React, { useState, useMemo } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
-import Dexie from 'dexie'
 import { db } from '../../../db/db'
+import { useTransactionsForAccount } from '../../../db/transactionStore'
 import { accountRepo } from '../../../db/repositories/accountRepo'
 import { transactionRepo } from '../../../db/repositories/transactionRepo'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
@@ -79,38 +79,7 @@ export default function AccountDetailScreen() {
   const account = useLiveQuery(() => (id ? db.accounts.get(id) : undefined), [id])
   const allAccounts = useLiveQuery(() => db.accounts.filter((a) => !a.deletedAt).toArray(), [])
   const categories = useLiveQuery(() => db.categories.filter((c) => !c.deletedAt).toArray(), [])
-  const transactions = useLiveQuery(
-    async () => {
-      if (!id) return []
-      const [fromAccountTxs, incomingTransfers] = await Promise.all([
-        db.transactions
-          .where('[accountId+occurredOn]')
-          .between([id, Dexie.minKey], [id, Dexie.maxKey], true, true)
-          .filter((tx) => !tx.deletedAt)
-          .toArray(),
-        db.transactions
-          .where('[type+occurredOn]')
-          .between(['transfer', Dexie.minKey], ['transfer', Dexie.maxKey], true, true)
-          .filter((tx) => !tx.deletedAt && tx.toAccountId === id)
-          .toArray(),
-      ])
-      const seenIds = new Set<string>()
-      const list: Transaction[] = []
-      for (const tx of fromAccountTxs) {
-        seenIds.add(tx.id)
-        list.push(tx)
-      }
-      for (const tx of incomingTransfers) {
-        if (!seenIds.has(tx.id)) list.push(tx)
-      }
-      return list.sort((a, b) => {
-        const dateCmp = b.occurredOn.localeCompare(a.occurredOn)
-        if (dateCmp !== 0) return dateCmp
-        return (b.occurredTime ?? '').localeCompare(a.occurredTime ?? '') || b.createdAt.localeCompare(a.createdAt)
-      })
-    },
-    [id],
-  )
+  const transactions = useTransactionsForAccount(id)
 
   const accountMap = useMemo(() => {
     const map = new Map<string, Account>()

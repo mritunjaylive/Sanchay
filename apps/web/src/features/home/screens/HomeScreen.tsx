@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import { db } from '../../../db/db'
+import { useAllTransactions } from '../../../db/transactionStore'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { periodFor, addOneMonth, subtractOneDay, todayLocal } from '../../../domain/dates'
@@ -69,15 +70,15 @@ export default function HomeScreen() {
     [todayStr, monthStartDay],
   )
 
-  // Consolidated reactive Dexie queries (reduces independent re-renders from 11 subscriptions to 2)
+  // Consolidated reactive Dexie queries (transactions live in shared in-memory store)
+  const transactions = useAllTransactions()
   const coreData = useLiveQuery(async () => {
-    const [accounts, transactions, categories, loanTerms] = await Promise.all([
+    const [accounts, categories, loanTerms] = await Promise.all([
       db.accounts.filter((a) => !a.deletedAt).sortBy('sortOrder'),
-      db.transactions.filter((tx) => !tx.deletedAt).toArray(),
       db.categories.filter((c) => !c.deletedAt).toArray(),
       db.loanTerms.filter((l) => !l.deletedAt).toArray(),
     ])
-    return { accounts, transactions, categories, loanTerms }
+    return { accounts, categories, loanTerms }
   }, [])
 
   const planningData = useLiveQuery(async () => {
@@ -94,7 +95,6 @@ export default function HomeScreen() {
   }, [])
 
   const accounts = coreData?.accounts
-  const transactions = coreData?.transactions
   const categories = coreData?.categories
   const loanTerms = coreData?.loanTerms
   const transactionSplits = planningData?.transactionSplits
@@ -104,7 +104,7 @@ export default function HomeScreen() {
   const recurringRules = planningData?.recurringRules
   const recurringOverrides = planningData?.recurringOverrides
 
-  const isLoading = coreData === undefined || planningData === undefined
+  const isLoading = coreData === undefined || planningData === undefined || transactions === undefined
 
   const perfMarkedRef = useRef(false)
   useEffect(() => {

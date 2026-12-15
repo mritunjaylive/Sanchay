@@ -11,6 +11,7 @@ import {
   CartesianGrid,
 } from 'recharts'
 import { db } from '../../../db/db'
+import { useAllTransactions } from '../../../db/transactionStore'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { netWorth } from '../../../domain/balance'
 import { daysInMonth, subtractOneMonth, todayLocal } from '../../../domain/dates'
@@ -47,7 +48,7 @@ export default function NetWorthScreen() {
   const currentMonth = todayStr.substring(0, 7)
 
   const accounts = useLiveQuery(() => db.accounts.filter((a) => !a.deletedAt).toArray(), [])
-  const transactions = useLiveQuery(() => db.transactions.filter((tx) => !tx.deletedAt).toArray(), [])
+  const transactions = useAllTransactions()
   const { convertToSync, getMissingCurrencies } = useFxRatesMap()
 
   const missingFxCurrencies = useMemo(

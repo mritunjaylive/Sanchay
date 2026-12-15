@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import { db } from '../../../db/db'
+import { useAllTransactions } from '../../../db/transactionStore'
 import { personRepo } from '../../../db/repositories/personRepo'
 import { transactionRepo } from '../../../db/repositories/transactionRepo'
 import { useAuthStore } from '../../auth/stores/authStore'
@@ -44,7 +45,7 @@ export default function PeopleScreen() {
 
   const todayStr = todayLocal()
   const people = useLiveQuery(() => db.people.filter((p) => !p.deletedAt).sortBy('name'), [])
-  const transactions = useLiveQuery(() => db.transactions.filter((tx) => !tx.deletedAt).toArray(), [])
+  const transactions = useAllTransactions()
   const accounts = useLiveQuery(() => db.accounts.filter((a) => !a.deletedAt && !a.archivedAt).sortBy('sortOrder'), [])
   const categories = useLiveQuery(() => db.categories.filter((c) => !c.deletedAt).toArray(), [])
 

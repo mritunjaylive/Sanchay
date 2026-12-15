@@ -25,6 +25,14 @@ export interface KVEntry {
   value: unknown
 }
 
+type TransactionsClearListener = () => void
+let _onTransactionsClear: TransactionsClearListener | null = null
+
+/** Registers a listener invoked after `db.transactions.clear()` or `db.wipeAll()`. */
+export function registerTransactionsClearListener(listener: TransactionsClearListener | null): void {
+  _onTransactionsClear = listener
+}
+
 /**
  * Sanchay local database.
  * All synced tables mirror the server schema in camelCase.
@@ -362,6 +370,7 @@ class SanchayDB extends Dexie {
     /**
      * Version 7: Add `[table+rowId]` compound index on `outbox` for O(1) coalescing lookups.
      */
+    // Register version 7...
     this.version(7).stores({
       profiles: 'id, userId, updatedAt',
       accounts: 'id, userId, kind, updatedAt, archivedAt, sortOrder',
@@ -399,6 +408,34 @@ class SanchayDB extends Dexie {
       pendingUploads: '++id, attachmentId, attempt',
       kv: 'key',
     })
+
+    // Watch for full-table transactions.clear() via DBCore deleteRange so the
+    // in-memory transaction store resets cleanly even outside wipeAll().
+    this.use({
+      stack: 'dbcore',
+      name: 'transactionsClearWatcher',
+      create(downlevelDatabase) {
+        return {
+          ...downlevelDatabase,
+          table(tableName: string) {
+            const downlevelTable = downlevelDatabase.table(tableName)
+            if (tableName !== 'transactions') return downlevelTable
+            return {
+              ...downlevelTable,
+              mutate(req) {
+                const promise = downlevelTable.mutate(req)
+                if (req.type === 'deleteRange' && req.range.type === 3) {
+                  void promise.then(() => {
+                    _onTransactionsClear?.()
+                  })
+                }
+                return promise
+              },
+            }
+          },
+        }
+      },
+    })
   }
 
   /** Wipe all local IndexedDB tables and app-level caches cleanly. */
@@ -408,6 +445,7 @@ class SanchayDB extends Dexie {
         await table.clear()
       }
     })
+    _onTransactionsClear?.()
     if (typeof caches !== 'undefined') {
       await Promise.all([
         caches.delete('sanchay-receipts').catch(() => false),

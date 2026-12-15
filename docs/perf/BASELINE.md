@@ -30,3 +30,4 @@ The script builds `apps/web/dist-perf` with perf flags enabled, starts `vite pre
 | **Step 0 Baseline (Before)** | 7,030.0 | 3,719.4 | 2,517.2 | 4,743.9 | 31,601.7 | 9 / 7 |
 | **Task 3.1 Sync Pull Hot Path** | 3,835.3 | 2,768.7 | 1,908.5 | 2,778.7 | 1,966.8 | 9 / 7 |
 | **Task 3.2 Count Instead of Loading** | 3,783.1 | 2,302.9 | 2,478.3 | 2,030.3 | 387.3 | 9 / 5 |
+| **Task 3.3 Shared TransactionStore** | 2,245.5 | 455.8 | 1,718.2 | 0.4 | 780.9 | 7 / 3 |
