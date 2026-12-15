@@ -384,6 +384,7 @@ export default function TransactionListScreen() {
                                   ? list.accountMap.get(tx.toAccountId)
                                   : undefined
                               }
+                              hasReceipt={list.receiptTxIds.has(tx.id)}
                               isSelectMode={list.isSelectMode}
                               selected={list.selectedIds.has(tx.id)}
                               onSelect={list.toggleSelect}

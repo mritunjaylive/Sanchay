@@ -30,7 +30,7 @@ import {
   SkeletonRow,
   toast,
 } from '../../../ui'
-import { TransactionRow } from '../../transactions'
+import { TransactionRow, useReceiptTransactionIds } from '../../transactions'
 import { confirmDialog } from '../../../ui/ConfirmDialog'
 import { cn } from '../../../lib/cn'
 import {
@@ -80,6 +80,7 @@ export default function AccountDetailScreen() {
   const allAccounts = useLiveQuery(() => db.accounts.filter((a) => !a.deletedAt).toArray(), [])
   const categories = useLiveQuery(() => db.categories.filter((c) => !c.deletedAt).toArray(), [])
   const transactions = useTransactionsForAccount(id)
+  const receiptTxIds = useReceiptTransactionIds()
 
   const accountMap = useMemo(() => {
     const map = new Map<string, Account>()
@@ -613,6 +614,7 @@ export default function AccountDetailScreen() {
                       category={tx.categoryId ? categoryMap.get(tx.categoryId) : undefined}
                       account={accountMap.get(tx.accountId) ?? account}
                       toAccount={tx.toAccountId ? accountMap.get(tx.toAccountId) : undefined}
+                      hasReceipt={receiptTxIds.has(tx.id)}
                       perspectiveAccountId={account.id}
                     />
                   ))}

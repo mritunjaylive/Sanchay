@@ -11,7 +11,7 @@ import { addOneMonth, periodForLabel, subtractOneMonth, todayLocal } from '../..
 import { Amount, Card, EmptyState, Page, PageHeader, ProgressBar, SkeletonCard, useIsSmUp } from '../../../ui'
 import { ReportHeader } from '../components/ReportHeader'
 import { CurrencyMigrationGate } from '../../fx/components/CurrencyMigrationGate'
-import { TransactionRow } from '../../transactions'
+import { TransactionRow, useReceiptTransactionIds } from '../../transactions'
 import { cn } from '../../../lib/cn'
 import type { Account, Category, Transaction } from '@sanchay/shared'
 
@@ -67,6 +67,7 @@ export default function DescriptionReportScreen() {
   }
 
   const transactions = useAllTransactions()
+  const receiptTxIds = useReceiptTransactionIds()
   const accounts = useLiveQuery(() => db.accounts.filter((a) => !a.deletedAt).toArray(), [])
   const categories = useLiveQuery(() => db.categories.filter((c) => !c.deletedAt).toArray(), [])
 
@@ -299,6 +300,7 @@ export default function DescriptionReportScreen() {
                         category={tx.categoryId ? categoryMap.get(tx.categoryId) : undefined}
                         account={accountMap.get(tx.accountId)}
                         toAccount={tx.toAccountId ? accountMap.get(tx.toAccountId) : undefined}
+                        hasReceipt={receiptTxIds.has(tx.id)}
                         showDate={true}
                       />
                     ))}

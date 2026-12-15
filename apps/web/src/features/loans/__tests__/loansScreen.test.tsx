@@ -13,6 +13,7 @@ import { useAuthStore } from '../../auth/stores/authStore'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import LoansScreen from '../screens/LoansScreen'
 import { TransactionRow } from '../../transactions/components/TransactionRow'
+import { useReceiptTransactionIds } from '../../transactions/hooks/useReceiptTransactionIds'
 import { BookmarkPillsBar } from '../../transactions/components/BookmarkPillsBar'
 import { QuickAddModal } from '../../transactions/components/QuickAddModal'
 import type { Transaction } from '@sanchay/shared'
@@ -177,9 +178,14 @@ describe('LoansScreen simulator overpayment & TransactionRow/BookmarkPills guard
       version: 1,
     })
 
+    function OrphanReceiptHarness() {
+      const receiptIds = useReceiptTransactionIds([tx.id])
+      return <TransactionRow transaction={tx} hasReceipt={receiptIds.has(tx.id)} />
+    }
+
     render(
       <MemoryRouter>
-        <TransactionRow transaction={tx} />
+        <OrphanReceiptHarness />
       </MemoryRouter>,
     )
 

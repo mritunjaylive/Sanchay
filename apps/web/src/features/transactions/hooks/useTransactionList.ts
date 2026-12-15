@@ -14,6 +14,7 @@ import { minorToDecimalString } from '../../../lib/money'
 import { loadBookmarks, removeBookmark, type TransactionBookmark } from '../lib/bookmarks'
 import { confirmDialog } from '../../../ui'
 import { perfMark, perfMeasure } from '../../../lib/perfMarks'
+import { useReceiptTransactionIds } from './useReceiptTransactionIds'
 import type { Transaction, Account, Category } from '@sanchay/shared'
 
 export function useTransactionList() {
@@ -176,6 +177,7 @@ export function useTransactionList() {
   }, [])
   const accounts = txMeta?.accountsList
   const categories = txMeta?.categoriesList
+  const receiptTxIds = useReceiptTransactionIds()
 
   const isLoading = allTransactions === undefined || transactions === undefined || txMeta === undefined
 
@@ -552,70 +554,77 @@ export function useTransactionList() {
     }
   }
 
-  const toggleSelect = (id: string, isSelected: boolean) => {
-    const next = new Set(selectedIds)
-    if (isSelected) next.add(id)
-    else next.delete(id)
-    setSelectedIds(next)
-  }
-
-  const selectAll = () => {
-    if (selectedIds.size === filtered.length) {
-      setSelectedIds(new Set())
-    } else {
-      setSelectedIds(new Set(filtered.map((tx) => tx.id)))
-    }
-  }
-
-  const handleRowDelete = async (tx: Transaction): Promise<boolean> => {
-    const label =
-      tx.payee?.trim() ||
-      (tx.categoryId ? categoryMap.get(tx.categoryId)?.name : undefined) ||
-      t(`transaction.${tx.type}`, tx.type)
-    const txCurr = accountMap.get(tx.accountId)?.currency ?? baseCurrency
-    const amountStr = minorToDecimalString(tx.amountMinor, txCurr)
-
-    const confirmed = await confirmDialog({
-      title: t('transactions.delete', 'Delete transaction'),
-      message: t('transactions.deleteConfirmItem', {
-        title: label,
-        currency: txCurr,
-        amount: amountStr,
-        date: tx.occurredOn,
-        defaultValue: `Delete "${label}" (${txCurr} ${amountStr}) on ${tx.occurredOn}?`,
-      }),
-      confirmLabel: t('common.delete', 'Delete'),
-      variant: 'danger',
+  const toggleSelect = useCallback((id: string, isSelected: boolean) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (isSelected) next.add(id)
+      else next.delete(id)
+      return next
     })
-    if (!confirmed) return false
+  }, [])
 
-    await transactionRepo.delete(tx.id)
-    showToast({
-      message: t('transactions.deleted', 'Transaction deleted'),
-      type: 'info',
-      durationMs: 8000,
-      action: {
-        label: t('common.undo', 'Undo'),
-        onClick: async () => {
-          await transactionRepo.restore(tx.id)
+  const selectAll = useCallback(() => {
+    setSelectedIds((prev) => {
+      if (prev.size === filtered.length) return new Set()
+      return new Set(filtered.map((tx) => tx.id))
+    })
+  }, [filtered])
+
+  const handleRowDelete = useCallback(
+    async (tx: Transaction): Promise<boolean> => {
+      const label =
+        tx.payee?.trim() ||
+        (tx.categoryId ? categoryMap.get(tx.categoryId)?.name : undefined) ||
+        t(`transaction.${tx.type}`, tx.type)
+      const txCurr = accountMap.get(tx.accountId)?.currency ?? baseCurrency
+      const amountStr = minorToDecimalString(tx.amountMinor, txCurr)
+
+      const confirmed = await confirmDialog({
+        title: t('transactions.delete', 'Delete transaction'),
+        message: t('transactions.deleteConfirmItem', {
+          title: label,
+          currency: txCurr,
+          amount: amountStr,
+          date: tx.occurredOn,
+          defaultValue: `Delete "${label}" (${txCurr} ${amountStr}) on ${tx.occurredOn}?`,
+        }),
+        confirmLabel: t('common.delete', 'Delete'),
+        variant: 'danger',
+      })
+      if (!confirmed) return false
+
+      await transactionRepo.delete(tx.id)
+      showToast({
+        message: t('transactions.deleted', 'Transaction deleted'),
+        type: 'info',
+        durationMs: 8000,
+        action: {
+          label: t('common.undo', 'Undo'),
+          onClick: async () => {
+            await transactionRepo.restore(tx.id)
+          },
         },
-      },
-    })
-    return true
-  }
+      })
+      return true
+    },
+    [accountMap, categoryMap, baseCurrency, showToast, t],
+  )
 
-  const handleRowDuplicate = async (tx: Transaction) => {
-    const copy = await transactionRepo.duplicate(tx.id)
-    showToast({
-      message: t('transactions.duplicated', 'Transaction duplicated'),
-      type: 'success',
-      durationMs: 4000,
-      action: {
-        label: t('common.edit', 'Edit'),
-        onClick: () => navigate(`/transactions/${copy.id}`),
-      },
-    })
-  }
+  const handleRowDuplicate = useCallback(
+    async (tx: Transaction) => {
+      const copy = await transactionRepo.duplicate(tx.id)
+      showToast({
+        message: t('transactions.duplicated', 'Transaction duplicated'),
+        type: 'success',
+        durationMs: 4000,
+        action: {
+          label: t('common.edit', 'Edit'),
+          onClick: () => navigate(`/transactions/${copy.id}`),
+        },
+      })
+    },
+    [navigate, showToast, t],
+  )
 
   const handleBulkDelete = async () => {
     if (selectedIds.size === 0) return
@@ -759,6 +768,7 @@ export function useTransactionList() {
     uniqueCategories,
     accountMap,
     categoryMap,
+    receiptTxIds,
     availableYears,
     filtered,
     groupedByDay,

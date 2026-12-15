@@ -34,7 +34,7 @@ import {
   PullToRefresh,
 } from '../../../ui'
 import { ReminderBanners } from '../../notifications/components/ReminderBanners'
-import { TransactionRow } from '../../transactions'
+import { TransactionRow, useReceiptTransactionIds } from '../../transactions'
 import {
   ArrowRight,
   Target,
@@ -287,17 +287,13 @@ export default function HomeScreen() {
     return items.sort((a, b) => a.occurrenceDate.localeCompare(b.occurrenceDate)).slice(0, 5)
   }, [recurringRules, recurringOverrides, transactions, next30DaysStr, todayStr])
 
-  // Recent transactions (up to 10 for richer desktop ledger)
+  // Recent transactions (transactionStore already maintains reverse chronological order)
   const recentTransactions = useMemo(() => {
     if (!transactions) return []
-    return [...transactions]
-      .sort((a, b) => {
-        const dateCmp = b.occurredOn.localeCompare(a.occurredOn)
-        if (dateCmp !== 0) return dateCmp
-        return (b.occurredTime ?? '').localeCompare(a.occurredTime ?? '') || b.createdAt.localeCompare(a.createdAt)
-      })
-      .slice(0, 10)
+    return transactions.slice(0, 10)
   }, [transactions])
+  const recentTxIds = useMemo(() => recentTransactions.map((tx) => tx.id), [recentTransactions])
+  const receiptTxIds = useReceiptTransactionIds(recentTxIds)
 
   // Top spending categories this month for desktop financial insight
   const topCategories = useMemo(() => {
@@ -734,6 +730,7 @@ export default function HomeScreen() {
                       category={tx.categoryId ? categoryMap.get(tx.categoryId) : undefined}
                       account={accountMap.get(tx.accountId)}
                       toAccount={tx.toAccountId ? accountMap.get(tx.toAccountId) : undefined}
+                      hasReceipt={receiptTxIds.has(tx.id)}
                       showDate={true}
                     />
                   ))}
