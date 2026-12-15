@@ -1,9 +1,10 @@
-import { useState, useMemo, useRef, useLayoutEffect, useEffect } from 'react'
+import { useState, useMemo, useRef, useLayoutEffect, useEffect, useCallback } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import { db } from '../../../db/db'
+import { filterTransactionsInRange, useAllTransactions } from '../../../db/transactionStore'
 import { transactionRepo } from '../../../db/repositories/transactionRepo'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { useAuthStore } from '../../auth/stores/authStore'
@@ -24,6 +25,8 @@ export function useTransactionList() {
   const showToast = useToastStore((s) => s.showToast)
 
   const [searchQuery, setSearchQuery] = useState(() => searchParams.get('q') ?? '')
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState(() => searchParams.get('q') ?? '')
+  const [extraWindowMonths, setExtraWindowMonths] = useState(0)
   const [typeFilter, setTypeFilter] = useState<string>(() => searchParams.get('type') ?? 'all')
   const [accountFilter, setAccountFilter] = useState<string>(
     () => searchParams.get('accountId') ?? 'all',
@@ -44,7 +47,10 @@ export function useTransactionList() {
     const toParam = searchParams.get('to')
     const accParam = searchParams.get('accountId')
     const catParam = searchParams.get('categoryId')
-    if (qParam !== null) setSearchQuery(qParam)
+    if (qParam !== null) {
+      setSearchQuery(qParam)
+      setDebouncedSearchQuery(qParam)
+    }
     if (typeParam !== null) setTypeFilter(typeParam)
     if (fromParam !== null) setDateFrom(fromParam)
     if (toParam !== null) setDateTo(toParam)
@@ -65,6 +71,30 @@ export function useTransactionList() {
   const [summaryScope, setSummaryScope] = useState<'month' | 'day'>('month')
   const [bookmarks, setBookmarks] = useState<TransactionBookmark[]>(() => loadBookmarks(user?.id))
   const [isSearchVisible, setIsSearchVisible] = useState(() => Boolean(searchParams.get('q')))
+
+  useEffect(() => {
+    if (searchQuery === '') {
+      setDebouncedSearchQuery('')
+      return
+    }
+    const timer = setTimeout(() => {
+      setDebouncedSearchQuery(searchQuery)
+    }, 200)
+    return () => clearTimeout(timer)
+  }, [searchQuery])
+
+  const loadOlderMonth = useCallback(() => {
+    setExtraWindowMonths((prev) => prev + 1)
+  }, [])
+
+  const dailyWindowFrom = useMemo(() => {
+    let ym = todayStr.substring(0, 7)
+    const monthsBack = 2 + extraWindowMonths
+    for (let i = 0; i < monthsBack; i++) {
+      ym = subtractOneMonth(ym)
+    }
+    return `${ym}-01`
+  }, [todayStr, extraWindowMonths])
 
   const [isSelectMode, setIsSelectMode] = useState(false)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
@@ -88,40 +118,66 @@ export function useTransactionList() {
     }
   }, [activeView, dateFrom, dateTo, monthCursor])
 
-  const transactions = useLiveQuery(async () => {
-    let collection
+  const allTransactions = useAllTransactions()
+
+  const isAnyNonDateFilterActive =
+    typeFilter !== 'all' ||
+    accountFilter !== 'all' ||
+    categoryFilter !== 'all' ||
+    debouncedSearchQuery.trim() !== ''
+
+  const transactions = useMemo(() => {
+    if (allTransactions === undefined) return undefined
     if (dateFrom || dateTo) {
-      collection = db.transactions
-        .where('occurredOn')
-        .between(dateFrom || '0000-01-01', dateTo || '9999-12-31', true, true)
-    } else if (activeView === 'monthly' || activeView === 'yearly') {
-      collection = db.transactions
-        .where('occurredOn')
-        .between(`${yearForQuery}-01-01`, `${yearForQuery}-12-31`, true, true)
-    } else {
-      collection = db.transactions.toCollection()
+      return filterTransactionsInRange(allTransactions, dateFrom || undefined, dateTo || undefined)
     }
-    const list = await collection.filter((tx) => !tx.deletedAt).toArray()
-    return list.sort((a, b) => {
-      const dateCmp = b.occurredOn.localeCompare(a.occurredOn)
-      if (dateCmp !== 0) return dateCmp
-      return (b.occurredTime ?? '').localeCompare(a.occurredTime ?? '') || b.createdAt.localeCompare(a.createdAt)
-    })
-  }, [dateFrom, dateTo, activeView, yearForQuery])
+    if (activeView === 'monthly' || activeView === 'yearly') {
+      return filterTransactionsInRange(
+        allTransactions,
+        `${yearForQuery}-01-01`,
+        `${yearForQuery}-12-31`,
+      )
+    }
+    if (isAnyNonDateFilterActive) {
+      return allTransactions
+    }
+    return filterTransactionsInRange(allTransactions, dailyWindowFrom, undefined)
+  }, [
+    allTransactions,
+    dateFrom,
+    dateTo,
+    activeView,
+    yearForQuery,
+    isAnyNonDateFilterActive,
+    dailyWindowFrom,
+  ])
+
+  const hasOlderTransactions = useMemo(() => {
+    if (
+      !allTransactions ||
+      allTransactions.length === 0 ||
+      activeView !== 'daily' ||
+      dateFrom !== '' ||
+      dateTo !== '' ||
+      isAnyNonDateFilterActive
+    ) {
+      return false
+    }
+    const oldest = allTransactions[allTransactions.length - 1]!
+    return oldest.occurredOn < dailyWindowFrom
+  }, [allTransactions, activeView, dateFrom, dateTo, isAnyNonDateFilterActive, dailyWindowFrom])
 
   const txMeta = useLiveQuery(async () => {
-    const [accountsList, categoriesList, firstTx, lastTx] = await Promise.all([
+    const [accountsList, categoriesList] = await Promise.all([
       db.accounts.filter((a) => !a.deletedAt).toArray(),
       db.categories.filter((c) => !c.deletedAt).toArray(),
-      db.transactions.orderBy('occurredOn').first(),
-      db.transactions.orderBy('occurredOn').last(),
     ])
-    return { accountsList, categoriesList, firstTx, lastTx }
+    return { accountsList, categoriesList }
   }, [])
   const accounts = txMeta?.accountsList
   const categories = txMeta?.categoriesList
 
-  const isLoading = transactions === undefined || txMeta === undefined
+  const isLoading = allTransactions === undefined || transactions === undefined || txMeta === undefined
 
   const perfMarkedRef = useRef(false)
   useEffect(() => {
@@ -163,32 +219,31 @@ export function useTransactionList() {
   }, [categories])
 
   const availableYears = useMemo(() => {
-    const years = new Set<string>()
-    const firstYear = txMeta?.firstTx?.occurredOn?.substring(0, 4)
-    const lastYear = txMeta?.lastTx?.occurredOn?.substring(0, 4)
-    if (firstYear && lastYear) {
-      const startY = parseInt(firstYear, 10)
-      const endY = parseInt(lastYear, 10)
-      if (!Number.isNaN(startY) && !Number.isNaN(endY) && endY >= startY && endY - startY <= 50) {
-        for (let y = endY; y >= startY; y--) {
-          years.add(String(y))
-        }
-        return Array.from(years)
+    if (!allTransactions || allTransactions.length === 0) return []
+    const lastYear = allTransactions[0]!.occurredOn.substring(0, 4)
+    const firstYear = allTransactions[allTransactions.length - 1]!.occurredOn.substring(0, 4)
+    const startY = parseInt(firstYear, 10)
+    const endY = parseInt(lastYear, 10)
+    if (!Number.isNaN(startY) && !Number.isNaN(endY) && endY >= startY && endY - startY <= 50) {
+      const years: string[] = []
+      for (let y = endY; y >= startY; y--) {
+        years.push(String(y))
       }
+      return years
     }
-    if (transactions) {
-      for (const tx of transactions) {
-        if (tx.occurredOn && tx.occurredOn.length >= 4) {
-          years.add(tx.occurredOn.substring(0, 4))
-        }
+    const years = new Set<string>()
+    for (const tx of allTransactions) {
+      if (tx.occurredOn && tx.occurredOn.length >= 4) {
+        years.add(tx.occurredOn.substring(0, 4))
       }
     }
     return Array.from(years).sort((a, b) => b.localeCompare(a))
-  }, [txMeta?.firstTx, txMeta?.lastTx, transactions])
+  }, [allTransactions])
 
-  const filteredNonDate = useMemo(() => {
-    if (!transactions) return []
-    return transactions.filter((tx) => {
+  const normalizedSearch = debouncedSearchQuery.trim().toLowerCase()
+
+  const matchesNonDateFilters = useCallback(
+    (tx: Transaction) => {
       if (typeFilter !== 'all' && tx.type !== typeFilter) return false
       if (
         accountFilter !== 'all' &&
@@ -198,16 +253,22 @@ export function useTransactionList() {
         return false
       }
       if (categoryFilter !== 'all' && tx.categoryId !== categoryFilter) return false
-      if (searchQuery.trim()) {
-        const query = searchQuery.trim().toLowerCase()
-        const payeeMatch = tx.payee?.toLowerCase().includes(query) ?? false
-        const noteMatch = tx.note?.toLowerCase().includes(query) ?? false
+      if (normalizedSearch) {
+        const payeeMatch = tx.payee?.toLowerCase().includes(normalizedSearch) ?? false
+        const noteMatch = tx.note?.toLowerCase().includes(normalizedSearch) ?? false
         const catName = categoryMap.get(tx.categoryId ?? '')?.name.toLowerCase() ?? ''
-        if (!payeeMatch && !noteMatch && !catName.includes(query)) return false
+        if (!payeeMatch && !noteMatch && !catName.includes(normalizedSearch)) return false
       }
       return true
-    })
-  }, [transactions, typeFilter, accountFilter, categoryFilter, searchQuery, categoryMap])
+    },
+    [typeFilter, accountFilter, categoryFilter, normalizedSearch, categoryMap],
+  )
+
+  const filteredNonDate = useMemo(() => {
+    if (!transactions) return []
+    if (!isAnyNonDateFilterActive) return transactions
+    return transactions.filter(matchesNonDateFilters)
+  }, [transactions, isAnyNonDateFilterActive, matchesNonDateFilters])
 
   const filtered = useMemo(() => {
     return filteredNonDate.filter((tx) => {
@@ -256,18 +317,30 @@ export function useTransactionList() {
   const headerSummary = useMemo(() => {
     let scoped: Transaction[]
     let label: string
+    const baseSource = allTransactions ?? []
 
     if (isYearlyView) {
-      scoped = filteredNonDate.filter((tx) => tx.occurredOn.startsWith(activeYear))
+      const yearSlice = filterTransactionsInRange(
+        baseSource,
+        `${activeYear}-01-01`,
+        `${activeYear}-12-31`,
+      )
+      scoped = isAnyNonDateFilterActive ? yearSlice.filter(matchesNonDateFilters) : yearSlice
       label = `${activeYear} (${t('transactions.viewYearly', 'Yearly')})`
     } else if (activeView === 'daily' && summaryScope === 'day') {
-      scoped = filteredNonDate.filter((tx) => tx.occurredOn === todayStr)
+      const daySlice = filterTransactionsInRange(baseSource, todayStr, todayStr)
+      scoped = isAnyNonDateFilterActive ? daySlice.filter(matchesNonDateFilters) : daySlice
       label = `${t('common.today', 'Today')} (${todayStr})`
     } else if (dateFrom || dateTo) {
       scoped = filtered
       label = dateFrom === dateTo && dateFrom ? dateFrom : `${dateFrom || '…'} – ${dateTo || '…'}`
     } else {
-      scoped = filteredNonDate.filter((tx) => tx.occurredOn.startsWith(monthCursor))
+      const monthSlice = filterTransactionsInRange(
+        baseSource,
+        `${monthCursor}-01`,
+        `${monthCursor}-31`,
+      )
+      scoped = isAnyNonDateFilterActive ? monthSlice.filter(matchesNonDateFilters) : monthSlice
       const [y, m] = monthCursor.split('-').map(Number)
       const dt = y && m ? new Date(y, m - 1, 1) : null
       label = dt
@@ -291,10 +364,12 @@ export function useTransactionList() {
       count: scoped.length,
     }
   }, [
+    allTransactions,
     isYearlyView,
     activeView,
     summaryScope,
-    filteredNonDate,
+    isAnyNonDateFilterActive,
+    matchesNonDateFilters,
     filtered,
     activeYear,
     todayStr,
@@ -432,7 +507,7 @@ export function useTransactionList() {
 
   useLayoutEffect(() => {
     groupVirtualizer.measure()
-  }, [fontScale, groupVirtualizer])
+  }, [fontScale, groupedByDay.length, groupVirtualizer])
 
   const virtualGroups = groupVirtualizer.getVirtualItems()
   const paddingTop =
@@ -451,6 +526,7 @@ export function useTransactionList() {
     setAccountFilter('all')
     setCategoryFilter('all')
     setSearchQuery('')
+    setDebouncedSearchQuery('')
     setDateFrom('')
     setDateTo('')
   }
@@ -695,6 +771,9 @@ export function useTransactionList() {
     stepMonthFilter,
     monthlyRollups,
     hasActiveFilters,
+    hasOlderTransactions,
+    dailyWindowFrom,
+    loadOlderMonth,
     groupVirtualizer,
     virtualGroups,
     paddingTop,

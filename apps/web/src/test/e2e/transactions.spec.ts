@@ -85,4 +85,39 @@ test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
     await undoBtn.click()
     await expect(page.getByText('Coffee Cafe').first()).toBeVisible()
   })
+
+  test('a transaction from 2 years ago is outside the default Daily window but findable by search and by navigating to its month', async ({ page }) => {
+    const now = new Date()
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+    const twoYearsAgoYear = now.getFullYear() - 2
+    const oldDate = `${twoYearsAgoYear}-03-14`
+
+    await seedTransactions(page, [
+      { id: 'tx-now-window', accountId: 'acc-bank', amountMinor: 12000, type: 'expense', payee: 'Recent Bistro', occurredOn: todayStr },
+      { id: 'tx-old-2yr', accountId: 'acc-bank', amountMinor: 35000, type: 'expense', payee: 'Vintage Archive', occurredOn: oldDate },
+    ])
+
+    await page.goto('/transactions')
+    await expect(page.getByText('Recent Bistro').first()).toBeVisible()
+    // Outside default 90-day window until loaded/filtered, while Load older button is available
+    await expect(page.getByText('Vintage Archive')).toHaveCount(0)
+    await expect(page.getByTestId('load-older-transactions')).toBeVisible()
+
+    // Search across all time finds the 2-year-old transaction
+    await page.getByRole('button', { name: /search/i }).first().click()
+    await page.getByPlaceholder(/search payee/i).fill('Vintage Archive')
+    await expect(page.getByText('Vintage Archive').first()).toBeVisible()
+
+    // Clear search and navigate directly to its month (March two years ago) via the month picker
+    await page.getByPlaceholder(/search payee/i).fill('')
+    await expect(page.getByText('Vintage Archive')).toHaveCount(0)
+
+    const curMonthLabel = now.toLocaleDateString('en', { month: 'short', year: 'numeric' })
+    await page.getByRole('button', { name: curMonthLabel }).first().click()
+    await page.getByRole('button', { name: 'Previous year' }).click()
+    await page.getByRole('button', { name: 'Previous year' }).click()
+    await page.getByRole('button', { name: 'Mar', exact: true }).click()
+
+    await expect(page.getByText('Vintage Archive').first()).toBeVisible()
+  })
 })

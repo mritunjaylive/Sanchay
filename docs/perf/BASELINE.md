@@ -31,3 +31,6 @@ The script builds `apps/web/dist-perf` with perf flags enabled, starts `vite pre
 | **Task 3.1 Sync Pull Hot Path** | 3,835.3 | 2,768.7 | 1,908.5 | 2,778.7 | 1,966.8 | 9 / 7 |
 | **Task 3.2 Count Instead of Loading** | 3,783.1 | 2,302.9 | 2,478.3 | 2,030.3 | 387.3 | 9 / 5 |
 | **Task 3.3 Shared TransactionStore** | 2,245.5 | 455.8 | 1,718.2 | 0.4 | 780.9 | 7 / 3 |
+| **Task 3.4 Window Daily View** | 3,281.4 | 551.5 | 497.6 | 0.0 | 910.3 | 4 / 2* |
+
+> `*` Note on Task 3.4 `4 / 2`: `txQueriesCount5Screens = 4` consists of two `ReminderBanners` `where('occurredOn').equals(todayStr).count()` indexed counts (`isFullScan = false`) and two `orderBy('occurredOn').filter(!deletedAt).first()` early-exit cursors (counted as unbounded `openCursor` by `DBCoreOpenCursorRequest` because `openCursor` carries no `.limit` metadata, though `.first()` stops at the first matching row). Zero actual full-table reads occur during navigation.
