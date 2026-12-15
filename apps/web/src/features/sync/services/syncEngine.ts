@@ -1023,7 +1023,7 @@ export class SyncEngine {
       deletedAt?: string | null
     }
     const localRows: LocalRow[] = []
-    const CHUNK_SIZE = 50
+    const CHUNK_SIZE = 250
     for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
       const end = Math.min(rows.length, i + CHUNK_SIZE)
       for (let j = i; j < end; j++) {
@@ -1037,22 +1037,54 @@ export class SyncEngine {
     }
 
     await db.transaction('rw', [tableInstance, db.outbox], async () => {
+      const pulledIdSet = new Set<string>()
+      let minId = ''
+      let maxId = ''
       for (const localRow of localRows) {
         const id = localRow.id
+        if (pulledIdSet.size === 0) {
+          minId = id
+          maxId = id
+        } else {
+          if (id < minId) minId = id
+          if (id > maxId) maxId = id
+        }
+        pulledIdSet.add(id)
+      }
 
-        // Check if there is an unsynced outbox change for this row with a newer updatedAt
-        const pendingOutbox = await db.outbox
-          .where('table')
-          .equals(tableName)
-          .and((e) => e.rowId === id)
-          .first()
+      const outboxByRowId = new Map<string, OutboxEntry>()
+      if (pulledIdSet.size > 0) {
+        const matchingOutbox =
+          pulledIdSet.size === 1
+            ? await db.outbox.where('[table+rowId]').equals([tableName, minId]).toArray()
+            : await db.outbox
+                .where('[table+rowId]')
+                .between([tableName, minId], [tableName, maxId], true, true)
+                .toArray()
+
+        for (const entry of matchingOutbox) {
+          if (!pulledIdSet.has(entry.rowId)) continue
+          const existing = outboxByRowId.get(entry.rowId)
+          if (!existing || isLater(entry.updatedAt, existing.updatedAt)) {
+            outboxByRowId.set(entry.rowId, entry)
+          }
+        }
+      }
+
+      const winners: LocalRow[] = []
+      for (const localRow of localRows) {
+        const pendingOutbox = outboxByRowId.get(localRow.id)
 
         if (pendingOutbox && localRow.updatedAt && !isLater(localRow.updatedAt, pendingOutbox.updatedAt)) {
           // Local change is newer (or equal); keep local
           continue
         }
 
-        await (tableInstance as Table<unknown, string>).put(localRow)
+        winners.push(localRow)
+      }
+
+      if (winners.length > 0) {
+        await (tableInstance as Table<unknown, string>).bulkPut(winners)
       }
     })
     perfMark('sanchay:sync-pull-page-end')

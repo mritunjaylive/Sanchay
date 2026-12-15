@@ -481,6 +481,195 @@ describe('SyncEngine', () => {
     expect(mockClient.pushedBatches.length).toBeGreaterThanOrEqual(11)
     engine.destroy()
   })
+
+  it('applies pulled pages using indexed [table+rowId] outbox lookup and bulkPut (local-newer, server-newer, mixed)', async () => {
+    // Seed local rows:
+    // acc-local-newer: local outbox updatedAt is NEWER -> local wins
+    // acc-server-newer: server updatedAt is NEWER -> server wins
+    // acc-equal-ts: timestamps equal -> local wins (!isLater)
+    // acc-clean: not in outbox -> server applied
+    await db.accounts.bulkPut([
+      createMockAccount({
+        id: 'acc-local-newer',
+        name: 'Local Newer',
+        updatedAt: '2026-06-02T12:00:00.000Z',
+      }),
+      createMockAccount({
+        id: 'acc-server-newer',
+        name: 'Local Older',
+        updatedAt: '2026-06-01T10:00:00.000Z',
+      }),
+      createMockAccount({
+        id: 'acc-equal-ts',
+        name: 'Local Tie',
+        updatedAt: '2026-06-02T12:00:00.000Z',
+      }),
+    ])
+
+    await db.outbox.bulkAdd([
+      {
+        table: 'accounts',
+        rowId: 'acc-local-newer',
+        op: 'upsert',
+        snapshot: { id: 'acc-local-newer' },
+        updatedAt: '2026-06-02T12:00:00.000Z',
+        attempt: 0,
+        attempts: 0,
+        lastError: null,
+        lastAttemptAt: null,
+        status: 'pending',
+      },
+      {
+        table: 'accounts',
+        rowId: 'acc-server-newer',
+        op: 'upsert',
+        snapshot: { id: 'acc-server-newer' },
+        updatedAt: '2026-06-01T10:00:00.000Z',
+        attempt: 0,
+        attempts: 0,
+        lastError: null,
+        lastAttemptAt: null,
+        status: 'pending',
+      },
+      {
+        table: 'accounts',
+        rowId: 'acc-equal-ts',
+        op: 'upsert',
+        snapshot: { id: 'acc-equal-ts' },
+        updatedAt: '2026-06-02T12:00:00.000Z',
+        attempt: 0,
+        attempts: 0,
+        lastError: null,
+        lastAttemptAt: null,
+        status: 'pending',
+      },
+    ])
+
+    const serverAccount = (id: string, name: string, updatedAt: string) => ({
+      id,
+      user_id: TEST_USER_ID,
+      name,
+      kind: 'cash',
+      currency: 'INR',
+      opening_balance_minor: 0,
+      opening_date: '2026-01-01',
+      icon: null,
+      color: null,
+      sort_order: 0,
+      archived_at: null,
+      exclude_from_net_worth: false,
+      credit_limit_minor: null,
+      statement_day: null,
+      due_day: null,
+      note: null,
+      created_at: '2026-01-01T00:00:00.000Z',
+      updated_at: updatedAt,
+      deleted_at: null,
+      server_seq: 5,
+      version: 2,
+    })
+
+    const bulkPutSpy = vi.spyOn(db.accounts, 'bulkPut')
+    const putSpy = vi.spyOn(db.accounts, 'put')
+
+    const engine = new SyncEngine({ networkClient: createMockNetworkClient() })
+    await (
+      engine as unknown as {
+        applyPulledRows: (t: 'accounts', rows: Array<Record<string, unknown>>) => Promise<void>
+      }
+    ).applyPulledRows('accounts', [
+      serverAccount('acc-local-newer', 'Server Stale', '2026-06-02T11:00:00.000Z'),
+      serverAccount('acc-server-newer', 'Server Fresh', '2026-06-03T10:00:00.000Z'),
+      serverAccount('acc-equal-ts', 'Server Tie', '2026-06-02T12:00:00.000Z'),
+      serverAccount('acc-clean', 'Server Clean', '2026-06-01T09:00:00.000Z'),
+    ])
+
+    expect(putSpy).not.toHaveBeenCalled()
+    expect(bulkPutSpy).toHaveBeenCalledTimes(1)
+    expect((bulkPutSpy.mock.calls[0]?.[0] ?? []).map((r) => r.id)).toEqual([
+      'acc-server-newer',
+      'acc-clean',
+    ])
+
+    expect((await db.accounts.get('acc-local-newer'))?.name).toBe('Local Newer')
+    expect((await db.accounts.get('acc-server-newer'))?.name).toBe('Server Fresh')
+    expect((await db.accounts.get('acc-equal-ts'))?.name).toBe('Local Tie')
+    expect((await db.accounts.get('acc-clean'))?.name).toBe('Server Clean')
+
+    bulkPutSpy.mockRestore()
+    putSpy.mockRestore()
+    engine.destroy()
+  })
+
+  it('applies 500 pulled rows against 5,000 pending outbox rows via indexed [table+rowId] lookups', async () => {
+    const outboxEntries = Array.from({ length: 5000 }, (_, i) => ({
+      table: 'transactions' as const,
+      rowId: `tx-outbox-${i}`,
+      op: 'upsert' as const,
+      snapshot: { id: `tx-outbox-${i}` },
+      updatedAt: '2026-06-01T00:00:00.000Z',
+      attempt: 0,
+      attempts: 0,
+      lastError: null,
+      lastAttemptAt: null,
+      status: 'pending' as const,
+    }))
+    await db.outbox.bulkAdd(outboxEntries)
+
+    const pullRows = Array.from({ length: 500 }, (_, i) => ({
+      id: `tx-outbox-${i}`,
+      user_id: TEST_USER_ID,
+      type: 'expense',
+      account_id: 'acc-1',
+      to_account_id: null,
+      amount_minor: 5000,
+      to_amount_minor: null,
+      base_amount_minor: 5000,
+      fx_rate: '1',
+      occurred_on: '2026-06-15',
+      occurred_time: null,
+      category_id: null,
+      payee: null,
+      note: null,
+      payment_method: null,
+      source: 'manual',
+      recurring_rule_id: null,
+      recurring_occurrence_date: null,
+      person_id: null,
+      iou_direction: null,
+      adjustment_sign: null,
+      created_at: '2026-06-15T00:00:00.000Z',
+      updated_at: i % 2 === 0 ? '2026-06-15T00:00:00.000Z' : '2026-05-01T00:00:00.000Z',
+      deleted_at: null,
+      server_seq: i + 1,
+      version: 2,
+    }))
+
+    const whereSpy = vi.spyOn(db.outbox, 'where')
+    const bulkPutSpy = vi.spyOn(db.transactions, 'bulkPut')
+    const engine = new SyncEngine({ networkClient: createMockNetworkClient() })
+
+    const t0 = performance.now()
+    await (
+      engine as unknown as {
+        applyPulledRows: (t: 'transactions', rows: Array<Record<string, unknown>>) => Promise<void>
+      }
+    ).applyPulledRows('transactions', pullRows)
+    const elapsedMs = performance.now() - t0
+
+    const compoundWhereCalls = whereSpy.mock.calls.filter(
+      (c) => (c[0] as unknown) === '[table+rowId]',
+    )
+    expect(compoundWhereCalls).toHaveLength(1)
+    expect(bulkPutSpy).toHaveBeenCalledTimes(1)
+    expect((bulkPutSpy.mock.calls[0]?.[0] as unknown[]).length).toBe(250)
+    expect(await db.transactions.count()).toBe(250)
+    expect(elapsedMs).toBeLessThan(5000)
+
+    whereSpy.mockRestore()
+    bulkPutSpy.mockRestore()
+    engine.destroy()
+  })
 })
 
 describe('Sync convergence property-based test', () => {

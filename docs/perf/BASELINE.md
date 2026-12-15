@@ -28,3 +28,4 @@ The script builds `apps/web/dist-perf` with perf flags enabled, starts `vite pre
 | Stage | Cold Home First Render (ms) | Home Data Ready (SPA Nav, ms) | Transactions List Ready (ms) | Summary Report Ready (ms) | 500-Row Pull + 5k Outbox (ms) | 5-Screen Nav `transactions` Queries (Total / Full-Table Scans) |
 |---|---:|---:|---:|---:|---:|---|
 | **Step 0 Baseline (Before)** | 7,030.0 | 3,719.4 | 2,517.2 | 4,743.9 | 31,601.7 | 9 / 7 |
+| **Task 3.1 Sync Pull Hot Path** | 3,835.3 | 2,768.7 | 1,908.5 | 2,778.7 | 1,966.8 | 9 / 7 |
