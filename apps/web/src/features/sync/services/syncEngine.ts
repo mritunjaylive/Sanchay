@@ -23,6 +23,7 @@ import { TABLES, type TableName } from '@sanchay/shared/tables'
 import type { OutboxEntry } from '@sanchay/shared'
 import { useSyncStore, type SyncErrorDetail } from '../stores/syncStore'
 import { recurringRepo } from '../../../db/repositories/recurringRepo'
+import { perfMark, perfMeasure } from '../../../lib/perfMarks'
 import type { Table } from 'dexie'
 
 const BROADCAST_CHANNEL_NAME = 'sanchay_sync_channel'
@@ -1012,6 +1013,7 @@ export class SyncEngine {
   ): Promise<void> {
     const tableInstance = this.getTableInstance(tableName)
     if (!tableInstance || rows.length === 0) return
+    perfMark('sanchay:sync-pull-page-start')
 
     // Transform pulled rows in small batches outside the Dexie transaction, yielding
     // between chunks so touch/scroll gestures never drop frames on large syncs.
@@ -1053,6 +1055,12 @@ export class SyncEngine {
         await (tableInstance as Table<unknown, string>).put(localRow)
       }
     })
+    perfMark('sanchay:sync-pull-page-end')
+    perfMeasure(
+      'sanchay:sync-pull-page',
+      'sanchay:sync-pull-page-start',
+      'sanchay:sync-pull-page-end',
+    )
   }
 
   private getTableInstance(name: TableName) {

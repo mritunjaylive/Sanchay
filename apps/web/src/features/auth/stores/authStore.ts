@@ -343,7 +343,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       try {
         const currentSession = get().session
         const hasOfflineDemo =
-          !import.meta.env.PROD &&
+          (!import.meta.env.PROD || import.meta.env.VITE_ENABLE_PERF_SEED === '1') &&
           currentSession?.access_token === 'offline_token' &&
           typeof localStorage !== 'undefined' &&
           Boolean(localStorage.getItem('sanchay_offline_session'))
@@ -441,8 +441,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
 
     try {
-      // In production, skip offline session entirely
-      if (!import.meta.env.PROD) {
+      // In production, skip offline session entirely (except explicit perf benchmark builds)
+      if (!import.meta.env.PROD || import.meta.env.VITE_ENABLE_PERF_SEED === '1') {
         const offlineSessionStr = localStorage.getItem('sanchay_offline_session')
         if (offlineSessionStr) {
           try {

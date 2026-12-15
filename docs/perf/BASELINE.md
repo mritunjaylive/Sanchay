@@ -1,0 +1,30 @@
+# Sanchay Performance Baseline & Tracking
+
+Measurements collected on desktop Chrome (Playwright Chromium `1280×800`) with **4× CPU throttling** via Chrome DevTools Protocol (`Emulation.setCPUThrottlingRate: 4`) against a production-bundled preview build (`VITE_PERF_LOG=1 VITE_ENABLE_PERF_SEED=1 VITE_EXPOSE_E2E_DB=1`).
+
+## Seed Dataset
+
+Generated deterministically by `apps/web/src/lib/perfSeed.ts` (`window.__SANCHAY_PERF__.seed6500({ count: 6500 })`):
+- **Transactions:** `6,500` rows spanning 3 years (`2023-12-18` to `2026-12-16`)
+  - Expense: `5,046` (~77.6%)
+  - Income: `931` (~14.3%)
+  - Transfer: `523` (~8.0%)
+  - Rows with payee or note: `1,644` (`25.3%`)
+- **Accounts:** `8`
+- **Categories:** `25` (`19` expense, `6` income)
+
+## How to Reproduce
+
+```bash
+node scripts/perf-bench.mjs --label="Your Label"
+```
+
+The script builds `apps/web/dist-perf` with perf flags enabled, starts `vite preview` on port `4175`, applies 4× CPU throttling in Chromium, seeds the 6,500-transaction dataset, measures cold Home render, performs a 5-screen SPA navigation (`Home → Transactions → Accounts → Summary → Budgets → Home`) while counting IndexedDB `transactions` queries and full-table scans (`DBCoreRangeType.Any` with `limit !== 1`), and benchmarks a 500-row `syncEngine.applyPulledRows('transactions', ...)` call with 5,000 pending outbox rows.
+
+> **Physical Android device:** Not attached during automated runs (`—`); WebView overhead generally amplifies IndexedDB structured-cloning costs further relative to desktop Chromium.
+
+## Benchmark Progression (4× CPU Throttle)
+
+| Stage | Cold Home First Render (ms) | Home Data Ready (SPA Nav, ms) | Transactions List Ready (ms) | Summary Report Ready (ms) | 500-Row Pull + 5k Outbox (ms) | 5-Screen Nav `transactions` Queries (Total / Full-Table Scans) |
+|---|---:|---:|---:|---:|---:|---|
+| **Step 0 Baseline (Before)** | 7,030.0 | 3,719.4 | 2,517.2 | 4,743.9 | 31,601.7 | 9 / 7 |

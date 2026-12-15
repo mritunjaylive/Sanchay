@@ -12,6 +12,7 @@ import { todayLocal, addOneMonth, subtractOneMonth } from '../../../domain/dates
 import { minorToDecimalString } from '../../../lib/money'
 import { loadBookmarks, removeBookmark, type TransactionBookmark } from '../lib/bookmarks'
 import { confirmDialog } from '../../../ui'
+import { perfMark, perfMeasure } from '../../../lib/perfMarks'
 import type { Transaction, Account, Category } from '@sanchay/shared'
 
 export function useTransactionList() {
@@ -121,6 +122,18 @@ export function useTransactionList() {
   const categories = txMeta?.categoriesList
 
   const isLoading = transactions === undefined || txMeta === undefined
+
+  const perfMarkedRef = useRef(false)
+  useEffect(() => {
+    perfMark('sanchay:txlist-mount')
+  }, [])
+  useEffect(() => {
+    if (!isLoading && !perfMarkedRef.current) {
+      perfMarkedRef.current = true
+      perfMark('sanchay:txlist-data-ready')
+      perfMeasure('sanchay:txlist-ready', 'sanchay:txlist-mount', 'sanchay:txlist-data-ready')
+    }
+  }, [isLoading])
 
   const uniqueCategories = useMemo(() => {
     if (!categories) return []

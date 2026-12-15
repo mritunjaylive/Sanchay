@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
@@ -32,6 +32,7 @@ import {
   formatCompactDateRange,
 } from '../../../domain/dates'
 import { formatMoney } from '../../../lib/money'
+import { perfMark, perfMeasure } from '../../../lib/perfMarks'
 import {
   Page,
   PageHeader,
@@ -80,6 +81,18 @@ export default function SummaryScreen() {
   const [selectedWeekday, setSelectedWeekday] = useState<number | null>(null)
 
   const transactions = useLiveQuery(() => db.transactions.filter((tx) => !tx.deletedAt).toArray(), [])
+
+  const perfMarkedRef = useRef(false)
+  useEffect(() => {
+    perfMark('sanchay:summary-mount')
+  }, [])
+  useEffect(() => {
+    if (transactions !== undefined && !perfMarkedRef.current) {
+      perfMarkedRef.current = true
+      perfMark('sanchay:summary-data-ready')
+      perfMeasure('sanchay:summary-ready', 'sanchay:summary-mount', 'sanchay:summary-data-ready')
+    }
+  }, [transactions])
 
   const { start, end } = useMemo(() => {
     if (periodPreset === '7d') {

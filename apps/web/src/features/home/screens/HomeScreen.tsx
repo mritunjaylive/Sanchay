@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
@@ -15,6 +15,7 @@ import { groupActiveSplitsByTransaction } from '../../../domain/splits'
 import { occurrences } from '../../../domain/recurrence'
 import { formatDayLabel } from '../../../lib/formatDayLabel'
 import { formatMoney } from '../../../lib/money'
+import { perfMark, perfMeasure } from '../../../lib/perfMarks'
 import { useFxRatesMap } from '../../fx/hooks/useFxRatesMap'
 import { CurrencyMigrationGate, FxUnavailableNotice } from '../../fx/components/CurrencyMigrationGate'
 import {
@@ -104,6 +105,19 @@ export default function HomeScreen() {
   const recurringOverrides = planningData?.recurringOverrides
 
   const isLoading = coreData === undefined || planningData === undefined
+
+  const perfMarkedRef = useRef(false)
+  useEffect(() => {
+    perfMark('sanchay:home-mount')
+  }, [])
+  useEffect(() => {
+    if (!isLoading && !perfMarkedRef.current) {
+      perfMarkedRef.current = true
+      perfMark('sanchay:home-data-ready')
+      perfMeasure('sanchay:home-first-render', 'sanchay:app-start', 'sanchay:home-data-ready')
+      perfMeasure('sanchay:home-mount-to-data', 'sanchay:home-mount', 'sanchay:home-data-ready')
+    }
+  }, [isLoading])
 
   // Category and Account lookup maps
   const categoryMap = useMemo(() => {
