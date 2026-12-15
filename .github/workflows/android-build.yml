@@ -53,8 +53,19 @@ jobs:
           name: sanchay-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
 
+      - name: Check signing keystore secrets
+        id: keystore
+        env:
+          KEYSTORE_FILE: ${{ secrets.ANDROID_KEYSTORE_BASE64 || secrets.KEYSTORE_FILE }}
+        run: |
+          if [ -n "$KEYSTORE_FILE" ]; then
+            echo "has_keystore=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_keystore=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Build signed release AAB
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' || secrets.KEYSTORE_FILE != '' }}
+        if: steps.keystore.outputs.has_keystore == 'true'
         working-directory: android
         env:
           KEYSTORE_FILE: ${{ secrets.ANDROID_KEYSTORE_BASE64 || secrets.KEYSTORE_FILE }}
@@ -70,7 +81,7 @@ jobs:
             -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
 
       - name: Upload signed AAB
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' || secrets.KEYSTORE_FILE != '' }}
+        if: steps.keystore.outputs.has_keystore == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: sanchay-release-aab
