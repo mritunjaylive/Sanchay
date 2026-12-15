@@ -17,6 +17,7 @@ import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { calculateMonthlyTrends } from '../../../domain/reports'
 import { subtractOneMonth, todayLocal } from '../../../domain/dates'
 import { formatMoney } from '../../../lib/money'
+import { useReducedMotion } from '../../../lib/reducedMotion'
 import {
   Page,
   PageHeader,
@@ -44,6 +45,7 @@ export default function TrendsScreen() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { baseCurrency, locale } = useSettingsStore()
+  const reduceMotion = useReducedMotion()
   const [viewMode, setViewMode] = useState<'visual' | 'table'>('visual')
   const [horizon, setHorizon] = useState<Horizon>('6m')
   const [selectedMonth, setSelectedMonth] = useState<string | null>(null)
@@ -322,6 +324,7 @@ export default function TrendsScreen() {
                       strokeWidth={2.5}
                       fillOpacity={1}
                       fill="url(#incomeTrendGrad)"
+                      isAnimationActive={!reduceMotion}
                     />
                     <Bar
                       dataKey="expense"
@@ -329,6 +332,7 @@ export default function TrendsScreen() {
                       fill={CHART_COLORS.primary}
                       radius={[4, 4, 0, 0]}
                       maxBarSize={36}
+                      isAnimationActive={!reduceMotion}
                     />
                   </ComposedChart>
                 </ResponsiveContainer>

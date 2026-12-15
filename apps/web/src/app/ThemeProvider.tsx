@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useSettingsStore, type Accent, type FontScale } from '../features/settings/stores/settingsStore'
+import { useReducedMotion } from '../lib/reducedMotion'
 
 interface ThemeProviderProps {
   children: ReactNode
@@ -113,6 +114,7 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   const accent = useSettingsStore((s) => s.accent)
   const customAccentColor = useSettingsStore((s) => s.customAccentColor)
   const fontScale = useSettingsStore((s) => s.fontScale)
+  const reduceMotion = useReducedMotion()
   const [systemIsDark, setSystemIsDark] = useState(() =>
     typeof window !== 'undefined' ? window.matchMedia('(prefers-color-scheme: dark)').matches : false,
   )
@@ -167,6 +169,14 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   useEffect(() => {
     document.documentElement.style.fontSize = FONT_SCALE_PERCENT[fontScale] ?? '100%'
   }, [fontScale])
+
+  useEffect(() => {
+    if (reduceMotion) {
+      document.documentElement.setAttribute('data-reduce-motion', 'true')
+    } else {
+      document.documentElement.removeAttribute('data-reduce-motion')
+    }
+  }, [reduceMotion])
 
   return <>{children}</>
 }

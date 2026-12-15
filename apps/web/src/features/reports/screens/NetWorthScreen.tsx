@@ -16,6 +16,7 @@ import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { netWorth, netWorthSeries } from '../../../domain/balance'
 import { daysInMonth, subtractOneMonth, todayLocal } from '../../../domain/dates'
 import { formatMoney } from '../../../lib/money'
+import { useReducedMotion } from '../../../lib/reducedMotion'
 import {
   Page,
   PageHeader,
@@ -42,6 +43,7 @@ import { CurrencyMigrationGate, FxUnavailableNotice } from '../../fx/components/
 export default function NetWorthScreen() {
   const { t } = useTranslation()
   const { baseCurrency, locale, useMarketValueInNetWorth } = useSettingsStore()
+  const reduceMotion = useReducedMotion()
   const [viewMode, setViewMode] = useState<'visual' | 'table'>('visual')
 
   const todayStr = todayLocal()
@@ -237,6 +239,7 @@ export default function NetWorthScreen() {
                       strokeWidth={2.5}
                       fillOpacity={1}
                       fill="url(#netWorthGrad)"
+                      isAnimationActive={!reduceMotion}
                     />
                   </AreaChart>
                 </ResponsiveContainer>

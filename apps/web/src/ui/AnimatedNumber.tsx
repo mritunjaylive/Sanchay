@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from 'react'
 import { cn } from '../lib/cn'
+import { useReducedMotion } from '../lib/reducedMotion'
 
 export interface AnimatedNumberProps {
   value: number
@@ -16,13 +17,11 @@ export function AnimatedNumber({
 }: AnimatedNumberProps) {
   const [displayValue, setDisplayValue] = useState(value)
   const prevValueRef = useRef(value)
+  const reduceMotion = useReducedMotion()
 
   useEffect(() => {
-    // Respect user's reduced motion preference
-    if (
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    ) {
+    // Respect OS reduced-motion preference or user's animationsEnabled setting
+    if (reduceMotion) {
       setDisplayValue(value)
       prevValueRef.current = value
       return
@@ -58,7 +57,7 @@ export function AnimatedNumber({
       cancelAnimationFrame(animationFrameId)
       prevValueRef.current = endValue
     }
-  }, [value, durationMs])
+  }, [value, durationMs, reduceMotion])
 
   return (
     <span className={cn('tabular-nums font-mono', className)}>

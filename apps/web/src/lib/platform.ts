@@ -134,3 +134,15 @@ async function saveExportedFileNative(
   })
   await Share.share({ title: filename, url: writeResult.uri })
 }
+
+/**
+ * Simple device capability heuristic: defaults UI animations OFF on constrained
+ * Android WebView hardware (<= 3 GB RAM or <= 4 CPU cores) and ON elsewhere.
+ */
+export function isLowEndAndroidDevice(): boolean {
+  if (!isNativePlatform() || typeof navigator === 'undefined') return false
+  const nav = navigator as Navigator & { deviceMemory?: number }
+  if (typeof nav.deviceMemory === 'number' && nav.deviceMemory <= 3) return true
+  if (typeof nav.hardwareConcurrency === 'number' && nav.hardwareConcurrency <= 4) return true
+  return false
+}

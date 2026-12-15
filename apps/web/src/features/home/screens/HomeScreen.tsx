@@ -17,6 +17,7 @@ import { occurrences } from '../../../domain/recurrence'
 import { formatDayLabel } from '../../../lib/formatDayLabel'
 import { formatMoney } from '../../../lib/money'
 import { perfMark, perfMeasure } from '../../../lib/perfMarks'
+import { readHomeSummaryCache, writeHomeSummaryCache } from '../lib/homeSummaryCache'
 import { useFxRatesMap } from '../../fx/hooks/useFxRatesMap'
 import { CurrencyMigrationGate, FxUnavailableNotice } from '../../fx/components/CurrencyMigrationGate'
 import {
@@ -61,6 +62,8 @@ export default function HomeScreen() {
     else if (startScreen === 'calendar') navigate('/calendar', { replace: true })
   }, [startScreen, navigate])
   const profile = useAuthStore((s) => s.profile)
+  const userId = useAuthStore((s) => s.session?.user?.id ?? s.profile?.userId ?? null)
+  const cachedSummary = useMemo(() => readHomeSummaryCache(userId), [userId])
   const monthStartDay = profile?.monthStartDay ?? 1
 
   const todayStr = useMemo(() => todayLocal(), [])
@@ -105,6 +108,7 @@ export default function HomeScreen() {
   const recurringOverrides = planningData?.recurringOverrides
 
   const isLoading = coreData === undefined || planningData === undefined || transactions === undefined
+  const isShowingCachedSnapshot = isLoading && Boolean(cachedSummary)
 
   const perfMarkedRef = useRef(false)
   useEffect(() => {
@@ -333,7 +337,30 @@ export default function HomeScreen() {
     }
   }, [locale, todayStr])
 
-  if (isLoading) {
+  useEffect(() => {
+    if (isLoading || !userId || !accounts || !transactions) return
+    writeHomeSummaryCache({
+      userId,
+      baseCurrency,
+      netWorthMinor: nw.netWorth,
+      assetsMinor: nw.assets,
+      liabilitiesMinor: nw.liabilities,
+      incomeMinor: summary.incomeMinor,
+      expenseMinor: summary.expenseMinor,
+      netSavingsMinor: summary.netSavingsMinor,
+      savingsRatePercent: summary.savingsRatePercent,
+      accounts: accounts.slice(0, 5).map((acc) => ({
+        id: acc.id,
+        name: acc.name,
+        kind: acc.kind,
+        currency: acc.currency,
+        balanceMinor: accountBalance(acc, transactions),
+      })),
+      updatedAt: new Date().toISOString(),
+    })
+  }, [isLoading, userId, accounts, transactions, baseCurrency, nw, summary])
+
+  if (isLoading && !cachedSummary) {
     return (
       <Page width="wide" className="space-y-6">
         <div className="flex items-center justify-between">
@@ -367,15 +394,59 @@ export default function HomeScreen() {
     await syncEngine.triggerSync(true)
   }
 
+    const displayNw =
+    isShowingCachedSnapshot && cachedSummary
+      ? {
+          netWorth: cachedSummary.netWorthMinor,
+          assets: cachedSummary.assetsMinor,
+          liabilities: cachedSummary.liabilitiesMinor,
+        }
+      : nw
+  const displaySummary =
+    isShowingCachedSnapshot && cachedSummary
+      ? {
+          incomeMinor: cachedSummary.incomeMinor,
+          expenseMinor: cachedSummary.expenseMinor,
+          netSavingsMinor: cachedSummary.netSavingsMinor,
+          savingsRatePercent: cachedSummary.savingsRatePercent,
+          transactionCount: 0,
+        }
+      : summary
+  const displayCurrency =
+    isShowingCachedSnapshot && cachedSummary ? cachedSummary.baseCurrency : baseCurrency
+  const displayAccounts =
+    isShowingCachedSnapshot && cachedSummary
+      ? cachedSummary.accounts
+      : (accounts ?? []).slice(0, 5).map((acc) => ({
+          id: acc.id,
+          name: acc.name,
+          kind: acc.kind,
+          currency: acc.currency,
+          balanceMinor: transactions ? accountBalance(acc, transactions) : acc.openingBalanceMinor,
+        }))
+
   return (
     <PullToRefresh onRefresh={handleRefresh}>
       <Page width="wide" className="space-y-5 stagger-in">
         {/* Compact Header */}
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-0.5 min-w-0">
-            <h1 className="text-xl sm:text-3xl font-bold tracking-tight text-text">
-              {greeting}
-            </h1>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-xl sm:text-3xl font-bold tracking-tight text-text">
+                {greeting}
+              </h1>
+              {isShowingCachedSnapshot && (
+                <span
+                  role="status"
+                  aria-live="polite"
+                  data-testid="home-updating-badge"
+                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-surface-overlay border border-border text-[11px] font-medium text-text-muted"
+                >
+                  <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
+                  {t('home.updatingSnapshot', 'Updating…')}
+                </span>
+              )}
+            </div>
             <p className="text-xs text-text-muted">{formattedDate}</p>
           </div>
           <span className="text-xs font-mono text-text-muted hidden sm:inline pt-1 shrink-0">
@@ -401,8 +472,8 @@ export default function HomeScreen() {
                     <span className="text-hero text-text">••••••</span>
                   ) : (
                     <AnimatedNumber
-                      value={nw.netWorth}
-                      formatFn={(val) => formatMoney(val, baseCurrency, locale)}
+                      value={displayNw.netWorth}
+                      formatFn={(val) => formatMoney(val, displayCurrency, locale)}
                       className="text-hero text-text money"
                     />
                   )}
@@ -449,8 +520,8 @@ export default function HomeScreen() {
                   {t('accounts.totalAssets', 'Assets')}
                 </span>
                 <Amount
-                  minor={nw.assets}
-                  currency={baseCurrency}
+                  minor={displayNw.assets}
+                  currency={displayCurrency}
                   tone="income"
                   className="text-[clamp(11px,3.2vw,14px)] font-bold block mt-0.5 tabular-nums whitespace-nowrap"
                 />
@@ -460,8 +531,8 @@ export default function HomeScreen() {
                   {t('accounts.totalLiabilities', 'Liabilities')}
                 </span>
                 <Amount
-                  minor={nw.liabilities}
-                  currency={baseCurrency}
+                  minor={displayNw.liabilities}
+                  currency={displayCurrency}
                   tone="danger"
                   showSign={false}
                   className="text-[clamp(11px,3.2vw,14px)] font-bold block mt-0.5 tabular-nums whitespace-nowrap"
@@ -476,32 +547,32 @@ export default function HomeScreen() {
               <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
                 {t('reports.netSavings', 'Monthly Cashflow')}
               </span>
-              <Badge variant={summary.netSavingsMinor >= 0 ? 'success' : 'danger'} size="sm">
-                {summary.savingsRatePercent}% {t('reports.saved', 'saved')}
+              <Badge variant={displaySummary.netSavingsMinor >= 0 ? 'success' : 'danger'} size="sm">
+                {displaySummary.savingsRatePercent}% {t('reports.saved', 'saved')}
               </Badge>
             </div>
 
             <div className="flex items-baseline justify-between gap-2 flex-wrap">
               <Amount
-                minor={summary.netSavingsMinor}
-                currency={baseCurrency}
-                tone={summary.netSavingsMinor >= 0 ? 'income' : 'danger'}
+                minor={displaySummary.netSavingsMinor}
+                currency={displayCurrency}
+                tone={displaySummary.netSavingsMinor >= 0 ? 'income' : 'danger'}
                 showSign={true}
                 className="text-xl font-extrabold tracking-tight"
               />
               <div className="flex items-center gap-3 text-xs">
                 <Amount
-                  minor={summary.incomeMinor}
-                  currency={baseCurrency}
+                  minor={displaySummary.incomeMinor}
+                  currency={displayCurrency}
                   tone="income"
                   showSign={true}
                   className="text-xs font-bold"
                 />
                 <Amount
-                  minor={summary.expenseMinor}
-                  currency={baseCurrency}
+                  minor={displaySummary.expenseMinor}
+                  currency={displayCurrency}
                   tone="expense"
-                  showSign={summary.expenseMinor > 0}
+                  showSign={displaySummary.expenseMinor > 0}
                   className="text-xs font-bold"
                 />
               </div>
@@ -734,7 +805,9 @@ export default function HomeScreen() {
                 </Link>
               </div>
 
-              {recentTransactions.length === 0 ? (
+              {isShowingCachedSnapshot ? (
+                <SkeletonCard className="h-48 border-0 p-0 shadow-none" />
+              ) : recentTransactions.length === 0 ? (
                 <div className="text-center py-10 text-text-muted text-xs">
                   {t('transactions.noTransactions', 'No transactions recorded yet.')}
                 </div>
@@ -810,16 +883,14 @@ export default function HomeScreen() {
                 </Link>
               </div>
 
-              {!accounts || accounts.length === 0 ? (
+              {displayAccounts.length === 0 ? (
                 <p className="text-center py-4 text-xs text-text-muted">
                   {t('home.noAccounts', 'No accounts yet')}
                 </p>
               ) : (
                 <div className="divide-y divide-border/40">
-                  {accounts.slice(0, 5).map((acc) => {
-                    const currentBalanceMinor = transactions
-                      ? accountBalance(acc, transactions)
-                      : acc.openingBalanceMinor
+                  {displayAccounts.map((acc) => {
+                    const currentBalanceMinor = acc.balanceMinor
 
                     return (
                       <button

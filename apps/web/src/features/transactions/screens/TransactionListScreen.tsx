@@ -9,11 +9,13 @@ import {
   CHART_TOOLTIP_STYLE,
 } from '../../../ui/chartTheme'
 import { formatMoney } from '../../../lib/money'
+import { useReducedMotion } from '../../../lib/reducedMotion'
 import {
   Page,
   Card,
   Amount,
   Button,
+  Modal,
   EmptyState,
   SkeletonCard,
   SkeletonRow,
@@ -28,7 +30,7 @@ import { BulkEditModal } from '../components/BulkEditModal'
 import { DuplicateScannerModal } from '../components/DuplicateScannerModal'
 import { TransactionFilterModal } from '../components/TransactionFilterModal'
 import { ReminderBanners } from '../../notifications/components/ReminderBanners'
-import { Receipt } from 'lucide-react'
+import { Calendar, Receipt } from 'lucide-react'
 import { useTransactionList } from '../hooks/useTransactionList'
 
 function formatMonthShort(ym: string, locale: string): string {
@@ -43,6 +45,9 @@ function formatMonthShort(ym: string, locale: string): string {
 export default function TransactionListScreen() {
   const { t } = useTranslation()
   const list = useTransactionList()
+  const reduceMotion = useReducedMotion()
+  const [isMonthJumpOpen, setIsMonthJumpOpen] = useState(false)
+  const [jumpYear, setJumpYear] = useState(() => Number(list.monthCursor.split('-')[0]) || 2026)
   const { isHidden: isHeaderHidden } = useScrollDirection('main-content')
   const [dailyHeaderHeight, setDailyHeaderHeight] = useState(168)
 
@@ -309,6 +314,34 @@ export default function TransactionListScreen() {
               )
             ) : (
               <>
+                {list.monthJumpTargets.length > 0 && (
+                  <div
+                    data-testid="month-jump-bar"
+                    className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setJumpYear(Number(list.monthCursor.split('-')[0]) || 2026)
+                        setIsMonthJumpOpen(true)
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 min-h-[36px] rounded-lg border border-border bg-surface-elevated text-xs font-semibold text-text hover:bg-surface-overlay whitespace-nowrap shrink-0"
+                    >
+                      <Calendar size={13} aria-hidden="true" />
+                      <span>{t('transactions.jumpToMonth', 'Jump to month')}</span>
+                    </button>
+                    {list.monthJumpTargets.map((target) => (
+                      <button
+                        key={target.ym}
+                        type="button"
+                        onClick={() => list.jumpToMonthGroup(target.ym)}
+                        className="px-2.5 min-h-[36px] rounded-lg border border-border/80 bg-surface text-xs font-medium text-text-muted hover:text-text hover:bg-surface-overlay whitespace-nowrap shrink-0"
+                      >
+                        {formatMonthShort(target.ym, list.locale)}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <div
                   ref={list.listContainerRef}
                   style={{
@@ -500,8 +533,8 @@ export default function TransactionListScreen() {
                         itemStyle={CHART_TOOLTIP_ITEM_STYLE}
                         labelStyle={CHART_TOOLTIP_LABEL_STYLE}
                       />
-                      <Bar dataKey="income" name="Income" fill="#10B981" radius={[3, 3, 0, 0]} />
-                      <Bar dataKey="expense" name="Expense" fill="#EF4444" radius={[3, 3, 0, 0]} />
+                      <Bar dataKey="income" name="Income" fill="#10B981" radius={[3, 3, 0, 0]} isAnimationActive={!reduceMotion} />
+                      <Bar dataKey="expense" name="Expense" fill="#EF4444" radius={[3, 3, 0, 0]} isAnimationActive={!reduceMotion} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -570,6 +603,62 @@ export default function TransactionListScreen() {
           isOpen={list.isDuplicateScannerOpen}
           onClose={() => list.setIsDuplicateScannerOpen(false)}
         />
+
+        {/* Quick Month / Year Jump Modal */}
+        <Modal
+          isOpen={isMonthJumpOpen}
+          onClose={() => setIsMonthJumpOpen(false)}
+          title={t('transactions.jumpToYearMonth', 'Jump to Month / Year')}
+          size="sm"
+        >
+          <div className="space-y-4">
+            {list.availableYears.length > 0 && (
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {list.availableYears.map((yr) => {
+                  const yrNum = Number(yr)
+                  return (
+                    <button
+                      key={yr}
+                      type="button"
+                      onClick={() => setJumpYear(yrNum)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors ${
+                        jumpYear === yrNum
+                          ? 'bg-primary text-primary-foreground border-primary'
+                          : 'bg-surface border-border text-text-muted hover:text-text'
+                      }`}
+                    >
+                      {yr}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+            <div className="grid grid-cols-3 gap-2">
+              {Array.from({ length: 12 }, (_, idx) => {
+                const mm = String(idx + 1).padStart(2, '0')
+                const ym = `${jumpYear}-${mm}`
+                const loaded = list.monthJumpTargets.some((tItem) => tItem.ym === ym)
+                return (
+                  <button
+                    key={ym}
+                    type="button"
+                    onClick={() => {
+                      list.jumpToMonthGroup(ym)
+                      setIsMonthJumpOpen(false)
+                    }}
+                    className={`px-2 py-2.5 rounded-xl text-xs font-semibold border transition-colors ${
+                      loaded
+                        ? 'bg-surface-elevated border-primary/40 text-text hover:bg-primary/10'
+                        : 'bg-surface border-border text-text-muted hover:text-text hover:bg-surface-overlay'
+                    }`}
+                  >
+                    {formatMonthShort(ym, list.locale)}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        </Modal>
       </Page>
     </PullToRefresh>
   )

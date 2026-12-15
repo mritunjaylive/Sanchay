@@ -93,7 +93,8 @@
     "accountRowHiddenAria": "{{name}}, {{kind}}, balance hidden",
     "viewAllTransactions": "View all transactions",
     "viewAllAccounts": "View all accounts",
-    "viewAllGoals": "View all savings goals"
+    "viewAllGoals": "View all savings goals",
+    "updatingSnapshot": "Updating…"
   },
   "auth": {
     "signIn": "Sign In",
@@ -249,6 +250,8 @@
     "allCategories": "All Categories",
     "searchPlaceholder": "Search payee, note, category…",
     "loadOlder": "Load older transactions",
+    "jumpToMonth": "Jump to month",
+    "jumpToYearMonth": "Jump to Month / Year",
     "noneInRecentWindow": "No transactions in the recent window",
     "olderAvailableDesc": "Older transactions exist earlier in your history.",
     "noTransactions": "No transactions yet",
@@ -568,6 +571,7 @@
     "synced": "Synced",
     "syncing": "Syncing…",
     "syncingProgress": "Syncing {{synced}} of {{total}}",
+    "syncQueuedNote": "Queued {{count}} transactions — uploading in the background. Check the Sync badge for live progress.",
     "statusAria": "Sync status: {{status}}",
     "inProgressNote": "Sync in progress — uploading queued changes in background.",
     "pending": "{{count}} pending",
@@ -867,6 +871,8 @@
     "autocompleteHelper": "Suggest frequent payees and matching categories locally",
     "swipeActionsEnabled": "Transaction Swipe Gestures",
     "swipeActionsHelper": "Swipe left to delete or swipe right to edit/duplicate rows in the ledger",
+    "animationsEnabled": "Animations & Motion",
+    "animationsHelper": "Animate numbers, transitions, and charts (off saves battery on older devices)",
     "backupDownloaded": "Backup downloaded",
     "deleteAccountPermanentWarning": "This permanently deletes your account and erases all cloud and local financial data (accounts, transactions, categories, budgets, loans, and profile). This cannot be undone.",
     "downloadMyDataDesc": "Download a complete JSON export of your accounts, transactions, categories, budgets, loans, settings, and profile before deleting.",

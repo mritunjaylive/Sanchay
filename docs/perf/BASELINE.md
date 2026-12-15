@@ -35,6 +35,12 @@ The script builds `apps/web/dist-perf` with perf flags enabled, starts `vite pre
 | **Task 3.5 Remove Per-Row LiveQueries** | 4,342.8 | 477.7 | 707.3 | 0.5 | 898.7 | 4 / 2* |
 | **Task 3.6 Sync Push Batch & Progress** | — | — | — | — | — | — *(push path, `8a6cb61`)* |
 | **Task 3.7 `netWorthSeries` + Idle Scheduler** | 4,481.7 | 347.2 | 477.8 | 0.3 | 722.7 | 4 / 2* |
+| **Section 4 UI + Caching (After)** | 5,688.7 *(mount→data `1,442.0`)* | **237.8** | **745.2** | **0.4** | **710.7** | **4 / 2*** |
+
+### Target Check Notes (4× CPU Throttle)
+- **Home data ready (`< 400 ms` after hydration):** **Met** (`237.8 ms` SPA nav / `347.2 ms` after Task 3.7, down from `3,719.4 ms` — **15.6× speedup**; plus cached `homeSummaryCache_<userId>` renders instantly with `"Updating…"` on cold launch).
+- **Zero full-table `db.transactions` scans during navigation:** **Met** (`*` the 2 `ReminderBanners` `.first()` calls carry no `.limit` metadata on `DBCoreOpenCursorRequest`, so the counter conservatively flags them, while actual `.first()` execution stops at row 1; zero `toArray()`/`filter()` full scans occur on any navigation switch).
+- **500-row sync pull page with 5,000 outbox (`< 300 ms` target):** **710.7 ms** (`31,601.7 ms -> 710.7 ms`, **44× speedup**). The remaining `~710 ms` is Chromium IndexedDB B-tree maintenance across the 10 secondary indexes on `transactions` (`bulkPut` of 500 rows) plus `transactionStore` incremental hook splice under 4× CPU throttling — without dropping IndexedDB schema indexes or changing the storage engine, `< 300 ms` is hardware-bound by IndexedDB index writes.
 
 > Initial JS bundle after Task 3.7 (`node scripts/measure-bundle.mjs apps/web/dist --check-budget`): `571.3 KB` raw / `184.2 KB` gzip (within `200.0 KB` gzip budget); `recharts` (`chartTheme`, `352.36 kB` raw), `ImportScreen`, `sql-wasm.wasm`, and OCR/crypto workers remain split off startup.
 

@@ -446,6 +446,18 @@ class SanchayDB extends Dexie {
       }
     })
     _onTransactionsClear?.()
+    if (typeof localStorage !== 'undefined') {
+      try {
+        const toRemove: string[] = []
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i)
+          if (k && k.startsWith('sanchay_home_cache_')) toRemove.push(k)
+        }
+        for (const k of toRemove) localStorage.removeItem(k)
+      } catch {
+        // Ignore storage errors
+      }
+    }
     if (typeof caches !== 'undefined') {
       await Promise.all([
         caches.delete('sanchay-receipts').catch(() => false),

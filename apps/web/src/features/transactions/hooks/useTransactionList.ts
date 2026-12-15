@@ -416,14 +416,14 @@ export function useTransactionList() {
     return dt.toLocaleDateString(locale || 'en', { month: 'short', year: 'numeric' })
   }, [monthCursor, locale])
 
-  const applyMonthFilter = (ym: string) => {
+  const applyMonthFilter = useCallback((ym: string) => {
     const [y, m] = ym.split('-').map(Number)
     if (!y || !m) return
     const lastDay = new Date(y, m, 0).getDate()
     setMonthCursor(ym)
     setDateFrom(`${ym}-01`)
     setDateTo(`${ym}-${String(lastDay).padStart(2, '0')}`)
-  }
+  }, [])
 
   const stepMonthFilter = (dir: -1 | 1) => {
     if (isYearlyView) {
@@ -510,6 +510,32 @@ export function useTransactionList() {
   useLayoutEffect(() => {
     groupVirtualizer.measure()
   }, [fontScale, groupedByDay.length, groupVirtualizer])
+
+  const monthJumpTargets = useMemo(() => {
+    const seen = new Map<string, { ym: string; firstGroupIndex: number; dayCount: number }>()
+    groupedByDay.forEach((group, idx) => {
+      const ym = group.date.substring(0, 7)
+      const existing = seen.get(ym)
+      if (!existing) {
+        seen.set(ym, { ym, firstGroupIndex: idx, dayCount: 1 })
+      } else {
+        existing.dayCount += 1
+      }
+    })
+    return Array.from(seen.values())
+  }, [groupedByDay])
+
+  const jumpToMonthGroup = useCallback(
+    (ym: string) => {
+      const target = monthJumpTargets.find((entry) => entry.ym === ym)
+      if (target) {
+        groupVirtualizer.scrollToIndex(target.firstGroupIndex, { align: 'start' })
+        return
+      }
+      applyMonthFilter(ym)
+    },
+    [monthJumpTargets, groupVirtualizer, applyMonthFilter],
+  )
 
   const virtualGroups = groupVirtualizer.getVirtualItems()
   const paddingTop =
@@ -784,6 +810,8 @@ export function useTransactionList() {
     hasOlderTransactions,
     dailyWindowFrom,
     loadOlderMonth,
+    monthJumpTargets,
+    jumpToMonthGroup,
     groupVirtualizer,
     virtualGroups,
     paddingTop,

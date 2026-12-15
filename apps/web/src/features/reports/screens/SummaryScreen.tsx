@@ -53,6 +53,7 @@ import {
   formatCompactAxisCurrency,
 } from '../../../ui/chartTheme'
 import { ReportHeader } from '../components/ReportHeader'
+import { useReducedMotion } from '../../../lib/reducedMotion'
 import { TrendingUp, TrendingDown, PiggyBank, Receipt, CalendarRange, ArrowUpRight } from 'lucide-react'
 
 type RangePreset = '7d' | '30d' | '90d' | 'thisMonth' | 'lastMonth' | 'thisYear' | 'all' | 'custom'
@@ -71,6 +72,7 @@ export default function SummaryScreen() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { baseCurrency, locale } = useSettingsStore()
+  const reduceMotion = useReducedMotion()
   const monthStartDay = useAuthStore((s) => s.profile?.monthStartDay) ?? 1
 
   const todayStr = todayLocal()
@@ -378,6 +380,7 @@ export default function SummaryScreen() {
                       stroke="#10B981"
                       strokeWidth={2}
                       fill="url(#cumIncGrad)"
+                      isAnimationActive={!reduceMotion}
                     />
                     <Area
                       type="monotone"
@@ -386,6 +389,7 @@ export default function SummaryScreen() {
                       stroke="#EF4444"
                       strokeWidth={2}
                       fill="url(#cumExpGrad)"
+                      isAnimationActive={!reduceMotion}
                     />
                   </AreaChart>
                 </ResponsiveContainer>
@@ -441,6 +445,7 @@ export default function SummaryScreen() {
                     dataKey="expenseMinor"
                     name="Total Spent"
                     radius={[5, 5, 0, 0]}
+                    isAnimationActive={!reduceMotion}
                     onClick={(data) => {
                       const idx = (data as { weekdayIndex?: number })?.weekdayIndex
                       if (typeof idx === 'number') {

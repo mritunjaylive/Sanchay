@@ -323,6 +323,32 @@ html[lang='hi'] body {
     }
   }
 
+  [data-reduce-motion='true'] *,
+  [data-reduce-motion='true'] *::before,
+  [data-reduce-motion='true'] *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  [data-reduce-motion='true'] .stagger-in > *,
+  [data-reduce-motion='true'] .animate-page-in,
+  [data-reduce-motion='true'] .animate-float,
+  [data-reduce-motion='true'] .animate-pulse,
+  [data-reduce-motion='true'] .animate-spin,
+  [data-reduce-motion='true'] .animate-in,
+  [data-reduce-motion='true'] .skeleton-shimmer::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  [data-reduce-motion='true'] [class*='hover:-translate-y']:hover,
+  [data-reduce-motion='true'] [class*='active:scale']:active,
+  [data-reduce-motion='true'] [class*='active:translate-y']:active {
+    transform: none !important;
+  }
+
   .money {
     font-variant-numeric: tabular-nums;
   }
