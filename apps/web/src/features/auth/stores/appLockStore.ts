@@ -26,11 +26,17 @@ import {
   enrollBiometricLock,
   verifyBiometricUnlock,
 } from '../../../lib/webauthn'
+import { isNativeAndroid } from '../../../lib/platform'
+import {
+  isNativeBiometricAvailable,
+  verifyNativeBiometric,
+} from '../../../lib/nativeBiometric'
 
 export const PIN_CONFIG_KEY = 'app_lock_pin_config'
 export const LOCKOUT_STATE_KEY = 'app_lock_attempt_state'
 export const LAST_HIDDEN_KEY = 'app_lock_last_hidden_at'
 export const BIOMETRIC_CREDENTIAL_KEY = 'app_lock_biometric_cred_id'
+const NATIVE_BIOMETRIC_SENTINEL = 'native-android-biometric'
 
 let _pinMutex: Promise<void> = Promise.resolve()
 
@@ -93,6 +99,7 @@ export interface AppLockState {
   hasPin: boolean
   pinLength: number | null
   hasBiometric: boolean
+  biometricEnabled: boolean
   biometricCredentialId: string | null
   isLocked: boolean
   isAppHidden: boolean
@@ -125,6 +132,7 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
   hasPin: false,
   pinLength: null,
   hasBiometric: false,
+  biometricEnabled: false,
   biometricCredentialId: null,
   isLocked: false,
   isAppHidden: false,
@@ -160,6 +168,7 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
           hasPin: true,
           pinLength,
           hasBiometric: Boolean(biometricCredId),
+          biometricEnabled: Boolean(biometricCredId),
           biometricCredentialId: biometricCredId,
           isLocked: true, // Always lock on cold start if PIN is configured
           autoLockMinutes,
@@ -169,6 +178,7 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
           hasPin: false,
           pinLength: null,
           hasBiometric: false,
+          biometricEnabled: false,
           biometricCredentialId: null,
           isLocked: false,
         })
@@ -291,9 +301,28 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
       return { success: false, error: 'pin_required_first' }
     }
     try {
-      const credId = await enrollBiometricLock(userLabel)
+      let credId: string
+      if (isNativeAndroid()) {
+        const available = await isNativeBiometricAvailable()
+        if (!available) {
+          return {
+            success: false,
+            error: 'Biometric authentication is not available on this device',
+          }
+        }
+        const ok = await verifyNativeBiometric('Verify your fingerprint or face to enable biometric unlock')
+        if (!ok) {
+          return {
+            success: false,
+            error: 'Biometric verification was cancelled or failed',
+          }
+        }
+        credId = NATIVE_BIOMETRIC_SENTINEL
+      } else {
+        credId = await enrollBiometricLock(userLabel)
+      }
       await db.kv.put({ key: BIOMETRIC_CREDENTIAL_KEY, value: credId })
-      set({ hasBiometric: true, biometricCredentialId: credId })
+      set({ hasBiometric: true, biometricEnabled: true, biometricCredentialId: credId })
       return { success: true }
     } catch (err) {
       return {
@@ -305,21 +334,25 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
 
   disableBiometric: async () => {
     await db.kv.delete(BIOMETRIC_CREDENTIAL_KEY)
-    set({ hasBiometric: false, biometricCredentialId: null })
+    set({ hasBiometric: false, biometricEnabled: false, biometricCredentialId: null })
   },
 
   verifyBiometricAndUnlock: async () => {
-    const { biometricCredentialId, lockoutUntil, lockoutMonoUntil } = get()
+    const { biometricEnabled, biometricCredentialId, lockoutUntil, lockoutMonoUntil } = get()
     const now = Date.now()
     const monoNow = getMonotonicMs()
     if (
-      !biometricCredentialId ||
+      (!biometricEnabled && !biometricCredentialId) ||
       (lockoutUntil && now < lockoutUntil) ||
       (lockoutMonoUntil && monoNow !== null && monoNow < lockoutMonoUntil)
     ) {
       return false
     }
-    const verified = await verifyBiometricUnlock(biometricCredentialId)
+    const verified = isNativeAndroid()
+      ? await verifyNativeBiometric()
+      : biometricCredentialId
+        ? await verifyBiometricUnlock(biometricCredentialId)
+        : false
     if (verified) {
       set({
         isLocked: false,
@@ -414,6 +447,7 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
         hasPin: false,
         pinLength: null,
         hasBiometric: false,
+        biometricEnabled: false,
         biometricCredentialId: null,
         isLocked: false,
         autoLockMinutes: 5,

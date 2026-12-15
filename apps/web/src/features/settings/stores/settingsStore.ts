@@ -48,6 +48,7 @@ interface SettingsState {
   backupReminderDays: BackupReminderDays
   dailyReminderEnabled: boolean
   dailyReminderTime: string
+  billAlertsEnabled: boolean
 
   setTheme: (theme: Theme) => void
   setAccent: (accent: Accent) => void
@@ -70,6 +71,7 @@ interface SettingsState {
   setBackupReminderDays: (days: BackupReminderDays) => void
   setDailyReminderEnabled: (enabled: boolean) => void
   setDailyReminderTime: (time: string) => void
+  setBillAlertsEnabled: (enabled: boolean) => void
 }
 
 function normalizeHex(hex: string): string {
@@ -104,6 +106,7 @@ export const useSettingsStore = create<SettingsState>()(
       backupReminderDays: 7,
       dailyReminderEnabled: false,
       dailyReminderTime: '21:00',
+      billAlertsEnabled: false,
 
       setTheme: (theme) => set({ theme }),
       setAccent: (accent) => set({ accent }),
@@ -130,6 +133,7 @@ export const useSettingsStore = create<SettingsState>()(
       setBackupReminderDays: (backupReminderDays) => set({ backupReminderDays }),
       setDailyReminderEnabled: (dailyReminderEnabled) => set({ dailyReminderEnabled }),
       setDailyReminderTime: (dailyReminderTime) => set({ dailyReminderTime }),
+      setBillAlertsEnabled: (billAlertsEnabled) => set({ billAlertsEnabled }),
     }),
     {
       name: 'sanchay-settings',
@@ -156,6 +160,7 @@ export const useSettingsStore = create<SettingsState>()(
         backupReminderDays: state.backupReminderDays,
         dailyReminderEnabled: state.dailyReminderEnabled,
         dailyReminderTime: state.dailyReminderTime,
+        billAlertsEnabled: state.billAlertsEnabled,
       }),
     },
   ),

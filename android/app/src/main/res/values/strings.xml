@@ -4,4 +4,8 @@
     <string name="title_activity_main">Sanchay</string>
     <string name="package_name">in.mritunjaylive.sanchay</string>
     <string name="custom_url_scheme">in.mritunjaylive.sanchay</string>
+    <string name="widget_description">Quickly add an expense, income, or transfer in Sanchay</string>
+    <string name="widget_expense">+ Expense</string>
+    <string name="widget_income">+ Income</string>
+    <string name="widget_transfer">Transfer</string>
 </resources>

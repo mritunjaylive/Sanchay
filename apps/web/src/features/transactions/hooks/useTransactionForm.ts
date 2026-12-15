@@ -90,6 +90,14 @@ export function useTransactionForm(id: string | undefined) {
     const q = searchParams.get('type')
     return q === 'income' || q === 'transfer' || q === 'adjustment' ? q : 'expense'
   })
+
+  useEffect(() => {
+    if (isEditing) return
+    const q = searchParams.get('type')
+    if (q === 'expense' || q === 'income' || q === 'transfer' || q === 'adjustment') {
+      setType(q)
+    }
+  }, [isEditing, searchParams])
   const [amountExpr, setAmountExpr] = useState('0')
   const [toAmountExpr, setToAmountExpr] = useState('')
   const [customFxRate, setCustomFxRateState] = useState('1')

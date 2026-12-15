@@ -21,6 +21,10 @@ export interface DataBackupSettingsProps {
   dailyReminderTime: string
   onToggleDailyReminder: (enabled: boolean) => void
   onDailyReminderTimeChange: (time: string) => void
+  billAlertsEnabled?: boolean
+  onToggleBillAlerts?: (enabled: boolean) => void
+  showBillAlerts?: boolean
+  notificationsDisabled?: boolean
   pushSupported: boolean
   pushPermission: NotificationPermission
   syncReceiptPhotos: boolean
@@ -50,6 +54,10 @@ export function DataBackupSettings({
   dailyReminderTime,
   onToggleDailyReminder,
   onDailyReminderTimeChange,
+  billAlertsEnabled = false,
+  onToggleBillAlerts,
+  showBillAlerts = false,
+  notificationsDisabled = false,
   pushSupported,
   pushPermission,
   syncReceiptPhotos,
@@ -303,6 +311,7 @@ export function DataBackupSettings({
               type="button"
               variant={dailyReminderEnabled ? 'primary' : 'outline'}
               size="sm"
+              disabled={notificationsDisabled}
               onClick={() => onToggleDailyReminder(!dailyReminderEnabled)}
               className="h-8 px-3 text-xs"
             >
@@ -311,6 +320,43 @@ export function DataBackupSettings({
                 : t('common.enable', 'Enable')}
             </Button>
           </div>
+
+          {notificationsDisabled && (
+            <p className="text-[11px] text-danger">
+              {t(
+                'settings.nativeNotificationsDeniedHint',
+                'Android notification permission was denied. Enable notifications for Sanchay in system App Settings to use reminders.',
+              )}
+            </p>
+          )}
+
+          {showBillAlerts && onToggleBillAlerts && (
+            <div className="flex items-center justify-between gap-3 flex-wrap pt-2 border-t border-border/50">
+              <div>
+                <span className="text-xs font-semibold text-text block">
+                  {t('settings.billAlertsTitle', 'Bill, Card & EMI Alerts')}
+                </span>
+                <span className="text-[11px] text-text-muted block mt-0.5">
+                  {t(
+                    'settings.billAlertsDesc',
+                    'Schedule offline Android notifications for upcoming credit card due dates, bills, and loan EMIs.',
+                  )}
+                </span>
+              </div>
+              <Button
+                type="button"
+                variant={billAlertsEnabled ? 'primary' : 'outline'}
+                size="sm"
+                disabled={notificationsDisabled}
+                onClick={() => onToggleBillAlerts(!billAlertsEnabled)}
+                className="h-8 px-3 text-xs"
+              >
+                {billAlertsEnabled
+                  ? t('common.enabled', 'Enabled')
+                  : t('common.enable', 'Enable')}
+              </Button>
+            </div>
+          )}
 
           {dailyReminderEnabled && (
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-lg bg-surface border border-border">

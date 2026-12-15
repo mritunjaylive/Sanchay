@@ -31,8 +31,11 @@ import { fxService } from '../../fx/services/fxService'
 import { todayLocal } from '../../../domain/dates'
 import { useAppLock } from '../../auth/hooks/useAppLock'
 import { isPlatformBiometricAvailable } from '../../../lib/webauthn'
+import { isNativeBiometricAvailable } from '../../../lib/nativeBiometric'
+import { isNativeAndroid } from '../../../lib/platform'
 import { collectFullBackupPayload, createEncryptedBackup } from '../../../lib/backup'
 import { pushService } from '../../notifications/services/pushService'
+import { scheduleReminders } from '../../notifications/services/nativeNotifications'
 import { LAST_BACKUP_AT_KEY, recordLocalBackupTimestamp } from '../lib/backupReminder'
 import { BasicSettings } from '../components/BasicSettings'
 import { AdvancedSettings } from '../components/AdvancedSettings'
@@ -112,6 +115,8 @@ export default function SettingsScreen() {
     setDailyReminderEnabled,
     dailyReminderTime,
     setDailyReminderTime,
+    billAlertsEnabled,
+    setBillAlertsEnabled,
   } = useSettingsStore()
 
   const [activeTab, setActiveTab] = useState<SettingsTab>('basic')
@@ -165,9 +170,22 @@ export default function SettingsScreen() {
   const [challengeError, setChallengeError] = useState<string | null>(null)
   const [isBiometricSupported, setIsBiometricSupported] = useState(false)
   const [biometricBusy, setBiometricBusy] = useState(false)
+  const [nativeNotificationDenied, setNativeNotificationDenied] = useState(false)
 
   useEffect(() => {
-    void isPlatformBiometricAvailable().then(setIsBiometricSupported)
+    if (isNativeAndroid()) {
+      void isNativeBiometricAvailable().then(setIsBiometricSupported)
+      void import('@capacitor/local-notifications')
+        .then(({ LocalNotifications }) => LocalNotifications.checkPermissions())
+        .then((perm) => {
+          if (perm.display === 'denied') {
+            setNativeNotificationDenied(true)
+          }
+        })
+        .catch(() => {})
+    } else {
+      void isPlatformBiometricAvailable().then(setIsBiometricSupported)
+    }
   }, [])
 
   const handleAutoLockChange = async (valueStr: string) => {
@@ -415,14 +433,47 @@ export default function SettingsScreen() {
     }
   }
 
+  const syncNativeAndroidReminders = async (
+    nextDailyEnabled: boolean,
+    nextTime: string,
+    nextBillAlerts: boolean,
+  ) => {
+    if (!isNativeAndroid()) return
+    const result = await scheduleReminders({
+      dailyReminderEnabled: nextDailyEnabled,
+      dailyReminderTime: nextTime,
+      billAlertsEnabled: nextBillAlerts,
+    })
+    if (result.permissionDenied) {
+      setDailyReminderEnabled(false)
+      setBillAlertsEnabled(false)
+      setNativeNotificationDenied(true)
+      toast.error(
+        t(
+          'settings.nativeNotificationsDenied',
+          'Notification permission was denied. Enable notifications in Android settings to turn reminders back on.',
+        ),
+      )
+    }
+  }
+
   const handleToggleDailyReminder = async (enabled: boolean) => {
+    if (nativeNotificationDenied && enabled) return
     setDailyReminderEnabled(enabled)
     await syncReminderPrefsToKv(enabled, dailyReminderTime)
+    await syncNativeAndroidReminders(enabled, dailyReminderTime, billAlertsEnabled)
   }
 
   const handleDailyReminderTimeChange = async (time: string) => {
     setDailyReminderTime(time)
     await syncReminderPrefsToKv(dailyReminderEnabled, time)
+    await syncNativeAndroidReminders(dailyReminderEnabled, time, billAlertsEnabled)
+  }
+
+  const handleToggleBillAlerts = async (enabled: boolean) => {
+    if (nativeNotificationDenied && enabled) return
+    setBillAlertsEnabled(enabled)
+    await syncNativeAndroidReminders(dailyReminderEnabled, dailyReminderTime, enabled)
   }
 
   const handleSignOutClick = async () => {
@@ -740,6 +791,10 @@ export default function SettingsScreen() {
             dailyReminderTime={dailyReminderTime}
             onToggleDailyReminder={(enabled) => void handleToggleDailyReminder(enabled)}
             onDailyReminderTimeChange={(time) => void handleDailyReminderTimeChange(time)}
+            billAlertsEnabled={billAlertsEnabled}
+            onToggleBillAlerts={(enabled) => void handleToggleBillAlerts(enabled)}
+            showBillAlerts={isNativeAndroid()}
+            notificationsDisabled={nativeNotificationDenied}
             pushSupported={pushService.isSupported()}
             pushPermission={pushService.getPermission()}
             syncReceiptPhotos={syncReceiptPhotos}

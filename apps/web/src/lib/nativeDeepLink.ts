@@ -158,16 +158,29 @@ export function registerNativeAppUrlListener(navigate: DeepLinkNavigate): () => 
 
   let disposed = false
   let removeHandle: (() => void) | undefined
+  let lastHandledUrl: string | null = null
+
+  const dispatchUrl = (url: string) => {
+    if (!url || url === lastHandledUrl) return
+    lastHandledUrl = url
+    void handleNativeAppUrl(url, navigate)
+  }
 
   void (async () => {
     const { App } = await import('@capacitor/app')
     const handle = await App.addListener('appUrlOpen', ({ url }) => {
-      void handleNativeAppUrl(url, navigate)
+      dispatchUrl(url)
     })
     if (disposed) {
       void handle.remove()
-    } else {
-      removeHandle = () => void handle.remove()
+      return
+    }
+    removeHandle = () => void handle.remove()
+
+    // Handle cold-launch deep link (e.g., home-screen Quick-Add widget)
+    const launch = await App.getLaunchUrl().catch(() => undefined)
+    if (!disposed && launch?.url) {
+      dispatchUrl(launch.url)
     }
   })()
 

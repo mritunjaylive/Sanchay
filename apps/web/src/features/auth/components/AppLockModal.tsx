@@ -10,6 +10,7 @@ export interface AppLockModalProps {
   pinLength?: number | null | undefined
   initialLockoutUntil?: number | null | undefined
   hasBiometric?: boolean | undefined
+  biometricEnabled?: boolean | undefined
   onBiometricUnlock?: (() => Promise<boolean>) | undefined
 }
 
@@ -19,6 +20,7 @@ export function AppLockModal({
   pinLength = null,
   initialLockoutUntil = null,
   hasBiometric = false,
+  biometricEnabled = false,
   onBiometricUnlock,
 }: AppLockModalProps) {
   const { t } = useTranslation()
@@ -83,11 +85,11 @@ export function AppLockModal({
       promptedOnOpenRef.current = false
       return
     }
-    if (hasBiometric && onBiometricUnlock && !lockoutRemaining && !promptedOnOpenRef.current) {
+    if ((biometricEnabled || hasBiometric) && onBiometricUnlock && !lockoutRemaining && !promptedOnOpenRef.current) {
       promptedOnOpenRef.current = true
       void triggerBiometric()
     }
-  }, [isOpen, hasBiometric, onBiometricUnlock, lockoutRemaining, triggerBiometric])
+  }, [isOpen, biometricEnabled, hasBiometric, onBiometricUnlock, lockoutRemaining, triggerBiometric])
 
   const submitPin = useCallback(
     async (inputPin: string) => {

@@ -26,6 +26,7 @@ export default function App() {
     pinLength,
     lockoutUntil,
     hasBiometric,
+    biometricEnabled,
     verifyBiometricAndUnlock,
   } = useAppLock()
   useRecurringScheduler()
@@ -102,6 +103,7 @@ export default function App() {
             pinLength={pinLength}
             initialLockoutUntil={lockoutUntil}
             hasBiometric={hasBiometric}
+            biometricEnabled={biometricEnabled}
             onBiometricUnlock={verifyBiometricAndUnlock}
           />
         </Suspense>

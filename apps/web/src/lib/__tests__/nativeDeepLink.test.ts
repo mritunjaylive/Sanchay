@@ -9,6 +9,7 @@ const mockSignOut = vi.fn()
 const mockEnsureLocalUser = vi.fn()
 const mockMaybeSendWelcomeEmail = vi.fn()
 const mockAddListener = vi.fn()
+const mockGetLaunchUrl = vi.fn()
 
 vi.mock('../supabase', () => ({
   supabase: {
@@ -38,6 +39,7 @@ vi.mock('../../features/auth/lib/welcomeEmail', () => ({
 vi.mock('@capacitor/app', () => ({
   App: {
     addListener: (...args: unknown[]) => mockAddListener(...args),
+    getLaunchUrl: (...args: unknown[]) => mockGetLaunchUrl(...args),
   },
 }))
 
@@ -49,6 +51,7 @@ describe('nativeDeepLink.ts', () => {
     mockSignOut.mockResolvedValue({ error: null })
     mockEnsureLocalUser.mockResolvedValue(undefined)
     mockMaybeSendWelcomeEmail.mockResolvedValue(undefined)
+    mockGetLaunchUrl.mockResolvedValue(undefined)
   })
 
   afterEach(() => {
@@ -154,5 +157,21 @@ describe('nativeDeepLink.ts', () => {
     await Promise.resolve()
     cleanupNative()
     expect(mockRemove).toHaveBeenCalled()
+  })
+
+  it('handles cold-launch widget deep links via App.getLaunchUrl()', async () => {
+    mockAddListener.mockResolvedValue({ remove: vi.fn().mockResolvedValue(undefined) })
+    mockGetLaunchUrl.mockResolvedValue({ url: 'sanchay://transactions/new?type=income' })
+    ;(window as Window & { Capacitor?: unknown }).Capacitor = {
+      getPlatform: () => 'android',
+      isNativePlatform: () => true,
+    }
+    const navigate = vi.fn()
+
+    const cleanup = registerNativeAppUrlListener(navigate)
+    await vi.waitFor(() => {
+      expect(navigate).toHaveBeenCalledWith('/transactions/new?type=income')
+    })
+    cleanup()
   })
 })

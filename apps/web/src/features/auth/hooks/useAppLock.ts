@@ -13,6 +13,7 @@ export function useAppLock() {
   const hasPin = useAppLockStore((s) => s.hasPin)
   const pinLength = useAppLockStore((s) => s.pinLength)
   const hasBiometric = useAppLockStore((s) => s.hasBiometric)
+  const biometricEnabled = useAppLockStore((s) => s.biometricEnabled)
   const isLocked = useAppLockStore((s) => s.isLocked)
   const isAppHidden = useAppLockStore((s) => s.isAppHidden)
   const autoLockMinutes = useAppLockStore((s) => s.autoLockMinutes)
@@ -40,6 +41,7 @@ export function useAppLock() {
     hasPin,
     pinLength,
     hasBiometric,
+    biometricEnabled,
     isLocked,
     isAppHidden,
     autoLockMinutes,

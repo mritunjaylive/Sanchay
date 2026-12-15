@@ -95,6 +95,7 @@ async function resetUserStores(): Promise<void> {
       lockoutUntil: null,
       lockoutMonoUntil: null,
       hasBiometric: false,
+      biometricEnabled: false,
     })
   } catch {
     // ignore
