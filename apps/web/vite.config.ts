@@ -9,13 +9,18 @@ const webPkg = JSON.parse(
 ) as { version: string }
 
 // https://vitejs.dev/config/
-export default defineConfig({
-  define: {
-    __APP_VERSION__: JSON.stringify(webPkg.version),
-  },
-  plugins: [
-    react(),
-    VitePWA({
+export default defineConfig(({ mode }) => {
+  const isCapacitor = mode === 'capacitor'
+
+  return {
+    define: {
+      __APP_VERSION__: JSON.stringify(webPkg.version),
+    },
+    plugins: [
+      react(),
+      ...(!isCapacitor
+        ? [
+            VitePWA({
       strategies: 'injectManifest',
       srcDir: 'src/pwa',
       filename: 'sw.ts',
@@ -104,6 +109,39 @@ export default defineConfig({
         type: 'module',
       },
     }),
+          ]
+        : [
+            {
+              name: 'sanchay-capacitor-pwa-stub',
+              resolveId(id: string) {
+                if (id === 'virtual:pwa-register') return '\0virtual:pwa-register'
+                return undefined
+              },
+              load(id: string) {
+                if (id === '\0virtual:pwa-register') {
+                  return 'export function registerSW() { return async () => {}; }'
+                }
+                return undefined
+              },
+            },
+            {
+              name: 'sanchay-capacitor-html',
+              apply: 'build',
+              transformIndexHtml(html: string) {
+                return html.replace(/^\s*<link rel="manifest" href="\/manifest\.webmanifest" \/>\r?\n?/m, '')
+              },
+            },
+            {
+              name: 'sanchay-capacitor-prune',
+              apply: 'build',
+              closeBundle() {
+                const headersPath = path.resolve(__dirname, 'dist/_headers')
+                if (fs.existsSync(headersPath)) {
+                  fs.unlinkSync(headersPath)
+                }
+              },
+            },
+          ]),
     {
       name: 'sanchay-csp-meta',
       apply: 'build',
@@ -140,4 +178,5 @@ export default defineConfig({
       },
     },
   },
+  }
 })

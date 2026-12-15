@@ -426,7 +426,19 @@ export default function HomeScreen() {
 
               {sparklineData.length > 1 && !hideBalances && (
                 <div className="w-24 shrink-0 pt-1">
-                  <Sparkline data={sparklineData} height={34} className="w-full" />
+                  <Sparkline
+                    data={sparklineData}
+                    height={34}
+                    className="w-full"
+                    ariaLabel={
+                      nwDeltaMinor !== 0
+                        ? t('home.netWorthTrendDeltaAria', {
+                            delta: `${nwDeltaMinor >= 0 ? '+' : '-'}${formatMoney(Math.abs(nwDeltaMinor), baseCurrency, locale)}`,
+                            defaultValue: '30-day net worth trend, change {{delta}}',
+                          })
+                        : t('home.netWorthTrendAria', '30-day net worth trend')
+                    }
+                  />
                 </div>
               )}
             </div>
@@ -499,7 +511,7 @@ export default function HomeScreen() {
               <div className="pt-2 border-t border-border/60 space-y-1.5">
                 <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
                   <span className="text-text-muted flex items-center gap-1 font-medium">
-                    <ShieldCheck size={14} className="text-primary shrink-0" />
+                    <ShieldCheck size={14} className="text-primary shrink-0" aria-hidden="true" />
                     <span>{t('home.safeToSpend', 'Safe to Spend')}:</span>
                     <Amount
                       minor={safeToSpend.dailyMinor}
@@ -523,7 +535,10 @@ export default function HomeScreen() {
                 <span className="text-text-muted">
                   {t('home.noBudgetsSet', 'No monthly budget set')}
                 </span>
-                <Link to="/budgets" className="text-primary font-semibold hover:underline">
+                <Link
+                  to="/budgets"
+                  className="text-primary font-semibold hover:underline inline-flex items-center min-h-[44px] px-1 -my-2"
+                >
                   {t('budgets.setBudget', 'Set Budget')}
                 </Link>
               </div>
@@ -534,15 +549,15 @@ export default function HomeScreen() {
           <Card className="md:col-span-2 lg:col-span-3 p-4 flex flex-col justify-between">
             <div className="flex items-center justify-between gap-2 mb-2">
               <span className="text-xs font-semibold uppercase tracking-wider text-text-muted flex items-center gap-1.5">
-                <Receipt size={14} className="text-primary" />
+                <Receipt size={14} className="text-primary" aria-hidden="true" />
                 <span>{t('home.upcomingBills', 'Upcoming Bills')}</span>
               </span>
               <Link
                 to="/bills"
-                className="text-xs font-semibold text-primary hover:underline flex items-center gap-0.5"
+                className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-0.5 min-h-[44px] px-1 -my-2"
               >
                 <span>{t('common.manage', 'Manage')}</span>
-                <ChevronRight size={13} />
+                <ChevronRight size={13} aria-hidden="true" />
               </Link>
             </div>
 
@@ -592,7 +607,7 @@ export default function HomeScreen() {
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex items-center gap-1.5 min-w-0 whitespace-nowrap">
                   <div className="w-6 h-6 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                    <ShieldCheck size={14} />
+                    <ShieldCheck size={14} aria-hidden="true" />
                   </div>
                   <span className="text-xs font-semibold uppercase tracking-wider text-text-muted whitespace-nowrap">
                     {t('home.safeToSpend', 'Safe to Spend')}
@@ -622,7 +637,7 @@ export default function HomeScreen() {
                           : formatMoney(cashflowForecast.liquidAssetsMinor, baseCurrency, locale)}
                       </strong>{' '}
                       − {t('forecast.dueLabel', 'Obligations')}:{' '}
-                      <strong className="text-rose-500">
+                      <strong className="text-danger">
                         {hideBalances
                           ? '••••'
                           : formatMoney(
@@ -646,7 +661,7 @@ export default function HomeScreen() {
                         ? t('home.hideObligations', 'Hide upcoming obligations')
                         : t('home.showObligations', 'Show upcoming obligations')
                     }
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border bg-surface text-xs font-semibold text-text hover:bg-surface-overlay transition-colors"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[44px] rounded-lg border border-border bg-surface text-xs font-semibold text-text hover:bg-surface-overlay transition-colors"
                   >
                     <span>
                       {forecastExpanded
@@ -655,16 +670,17 @@ export default function HomeScreen() {
                     </span>
                     <ChevronDown
                       size={14}
+                      aria-hidden="true"
                       className={forecastExpanded ? 'rotate-180 transition-transform' : 'transition-transform'}
                     />
                   </button>
                 )}
                 <Link
                   to="/reports/forecast"
-                  className="text-xs font-semibold text-primary hover:underline flex items-center gap-0.5 px-2 py-1"
+                  className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-0.5 min-h-[44px] px-2 -my-1"
                 >
                   <span>{t('forecast.viewChart', 'Forecast')}</span>
-                  <ChevronRight size={13} />
+                  <ChevronRight size={13} aria-hidden="true" />
                 </Link>
               </div>
             </div>
@@ -710,10 +726,11 @@ export default function HomeScreen() {
                 <CardTitle>{t('home.recentTransactions', 'Recent Transactions')}</CardTitle>
                 <Link
                   to="/transactions"
-                  className="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
+                  aria-label={t('home.viewAllTransactions', 'View all transactions')}
+                  className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 min-h-[44px] px-1 -my-2"
                 >
                   <span>{t('common.viewAll', 'View All')}</span>
-                  <ArrowRight size={13} />
+                  <ArrowRight size={13} aria-hidden="true" />
                 </Link>
               </div>
 
@@ -744,10 +761,10 @@ export default function HomeScreen() {
                   <CardTitle>{t('home.topCategories', 'Top Spending Categories')}</CardTitle>
                   <Link
                     to="/reports/categories"
-                    className="text-xs font-semibold text-primary hover:underline flex items-center gap-0.5"
+                    className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-0.5 min-h-[44px] px-1 -my-2"
                   >
                     <span>{t('common.insights', 'Explore')}</span>
-                    <ChevronRight size={13} />
+                    <ChevronRight size={13} aria-hidden="true" />
                   </Link>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -780,15 +797,16 @@ export default function HomeScreen() {
             <Card className="p-4">
               <div className="flex items-center justify-between mb-2.5 pb-2 border-b border-border/60">
                 <CardTitle className="flex items-center gap-1.5">
-                  <Wallet size={15} className="text-primary" />
+                  <Wallet size={15} className="text-primary" aria-hidden="true" />
                   <span>{t('home.accounts', 'Accounts')}</span>
                 </CardTitle>
                 <Link
                   to="/accounts"
-                  className="text-xs font-semibold text-primary hover:underline flex items-center gap-0.5"
+                  aria-label={t('home.viewAllAccounts', 'View all accounts')}
+                  className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-0.5 min-h-[44px] px-1 -my-2"
                 >
                   <span>{t('common.viewAll', 'View All')}</span>
-                  <ChevronRight size={13} />
+                  <ChevronRight size={13} aria-hidden="true" />
                 </Link>
               </div>
 
@@ -808,11 +826,27 @@ export default function HomeScreen() {
                         type="button"
                         key={acc.id}
                         onClick={() => navigate(`/accounts/${acc.id}`)}
-                        aria-label={acc.name}
-                        className="w-full text-left flex items-center justify-between py-3 px-2 rounded-lg hover:bg-surface-overlay/60 active:scale-[0.98] transition-all focus:outline-none focus:ring-2 focus:ring-primary/40"
+                        aria-label={
+                          hideBalances
+                            ? t('home.accountRowHiddenAria', {
+                                name: acc.name,
+                                kind: acc.kind.replace('_', ' '),
+                                defaultValue: '{{name}}, {{kind}}, balance hidden',
+                              })
+                            : t('home.accountRowAria', {
+                                name: acc.name,
+                                kind: acc.kind.replace('_', ' '),
+                                balance: formatMoney(currentBalanceMinor, acc.currency, locale),
+                                defaultValue: '{{name}}, {{kind}}, balance {{balance}}',
+                              })
+                        }
+                        className="w-full min-h-[44px] text-left flex items-center justify-between py-3 px-2 rounded-lg hover:bg-surface-overlay/60 active:scale-[0.98] transition-all focus:outline-none focus:ring-2 focus:ring-primary/40"
                       >
                         <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-9 h-9 rounded-xl bg-surface-overlay border border-border flex items-center justify-center text-text text-xs font-bold shrink-0">
+                          <div
+                            aria-hidden="true"
+                            className="w-9 h-9 rounded-xl bg-surface-overlay border border-border flex items-center justify-center text-text text-xs font-bold shrink-0"
+                          >
                             {acc.name.substring(0, 2).toUpperCase()}
                           </div>
                           <div className="min-w-0">
@@ -840,15 +874,16 @@ export default function HomeScreen() {
             <Card className="p-4">
               <div className="flex items-center justify-between mb-2.5 pb-2 border-b border-border/60">
                 <CardTitle className="flex items-center gap-1.5">
-                  <Target size={15} className="text-primary" />
+                  <Target size={15} className="text-primary" aria-hidden="true" />
                   <span>{t('home.savingsGoals', 'Savings Goals')}</span>
                 </CardTitle>
                 <Link
                   to="/goals"
-                  className="text-xs font-semibold text-primary hover:underline flex items-center gap-0.5"
+                  aria-label={t('home.viewAllGoals', 'View all savings goals')}
+                  className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-0.5 min-h-[44px] px-1 -my-2"
                 >
                   <span>{t('common.viewAll', 'View All')}</span>
-                  <ChevronRight size={13} />
+                  <ChevronRight size={13} aria-hidden="true" />
                 </Link>
               </div>
 
@@ -857,7 +892,7 @@ export default function HomeScreen() {
                   <p>{t('home.noGoals', 'No active savings goals')}</p>
                   <Link
                     to="/goals"
-                    className="text-primary hover:underline font-semibold inline-block mt-1"
+                    className="text-primary hover:underline font-semibold inline-flex items-center min-h-[44px] px-2"
                   >
                     {t('home.setGoal', 'Set a goal')}
                   </Link>

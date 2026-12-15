@@ -92,7 +92,7 @@ export function UserProfileMenu() {
         aria-haspopup="menu"
         aria-label={t('profile.menuLabel', 'User profile and account options')}
         className={cn(
-          'flex items-center justify-center gap-2 w-8 h-8 sm:w-auto sm:min-h-[36px] p-0.5 sm:px-2 sm:py-1 rounded-lg transition-colors duration-150 shrink-0',
+          'flex items-center justify-center gap-2 min-w-[44px] min-h-[44px] sm:w-auto p-0.5 sm:px-2 sm:py-1 rounded-lg transition-colors duration-150 shrink-0',
           'hover:bg-surface-overlay border border-transparent hover:border-border',
           'focus:outline-none focus:ring-2 focus:ring-primary',
           isOpen && 'bg-surface-overlay border-border',
@@ -111,6 +111,7 @@ export function UserProfileMenu() {
 
         <ChevronDown
           size={14}
+          aria-hidden="true"
           className={cn(
             'text-text-muted transition-transform duration-150 hidden sm:block',
             isOpen && 'rotate-180 text-text',

@@ -59,7 +59,8 @@
     "sidebar": "मुख्य साइडबार",
     "collapseSidebar": "साइडबार छोटा करें",
     "expandSidebar": "साइडबार बड़ा करें",
-    "goHome": "संचय होम"
+    "goHome": "संचय होम",
+    "mainNavigation": "मुख्य नेविगेशन"
   },
   "home": {
     "goodMorning": "शुभ प्रभात",
@@ -85,7 +86,14 @@
     "noAccounts": "कोई खाता नहीं",
     "topCategories": "शीर्ष श्रेणियाँ",
     "showObligations": "आगामी देनदारियां दिखाएं",
-    "hideObligations": "आगामी देनदारियां छुपाएं"
+    "hideObligations": "आगामी देनदारियां छुपाएं",
+    "netWorthTrendAria": "30 दिनों की कुल संपत्ति प्रवृत्ति",
+    "netWorthTrendDeltaAria": "30 दिनों की कुल संपत्ति प्रवृत्ति, परिवर्तन {{delta}}",
+    "accountRowAria": "{{name}}, {{kind}}, शेष {{balance}}",
+    "accountRowHiddenAria": "{{name}}, {{kind}}, शेष छिपा हुआ",
+    "viewAllTransactions": "सभी लेन-देन देखें",
+    "viewAllAccounts": "सभी खाते देखें",
+    "viewAllGoals": "सभी बचत लक्ष्य देखें"
   },
   "auth": {
     "signIn": "साइन इन करें",
@@ -548,6 +556,9 @@
     "confirmDeleteTitle": "कार्रवाई की पुष्टि करें",
     "confirmTitle": "कृपया पुष्टि करें",
     "dismiss": "रिमाइंडर हटाएं",
+    "notifications": "इन-ऐप सूचनाएं",
+    "notificationsUnread": "इन-ऐप सूचनाएं ({{count}} अपठित)",
+    "themeOption": "{{theme}} थीम चुनें",
     "enable": "सक्षम करें",
     "enabled": "सक्षम",
     "leaveUnchanged": "अपरिवर्तित रखें",
@@ -557,6 +568,7 @@
     "synced": "समन्वयित",
     "syncing": "समन्वयित हो रहा है…",
     "syncingProgress": "{{synced}} / {{total}} सिंक हो रहा है",
+    "statusAria": "सिंक स्थिति: {{status}}",
     "inProgressNote": "सिंक जारी है — कतार में लगे बदलाव बैकग्राउंड में अपलोड हो रहे हैं।",
     "pending": "{{count}} लंबित",
     "offline": "ऑफ़लाइन",

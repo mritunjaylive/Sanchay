@@ -59,7 +59,8 @@
     "sidebar": "Primary sidebar",
     "collapseSidebar": "Collapse sidebar",
     "expandSidebar": "Expand sidebar",
-    "goHome": "Sanchay Home"
+    "goHome": "Sanchay Home",
+    "mainNavigation": "Main navigation"
   },
   "home": {
     "goodMorning": "Good morning",
@@ -85,7 +86,14 @@
     "noAccounts": "No accounts yet",
     "topCategories": "Top Categories",
     "showObligations": "Show upcoming obligations",
-    "hideObligations": "Hide upcoming obligations"
+    "hideObligations": "Hide upcoming obligations",
+    "netWorthTrendAria": "30-day net worth trend",
+    "netWorthTrendDeltaAria": "30-day net worth trend, change {{delta}}",
+    "accountRowAria": "{{name}}, {{kind}}, balance {{balance}}",
+    "accountRowHiddenAria": "{{name}}, {{kind}}, balance hidden",
+    "viewAllTransactions": "View all transactions",
+    "viewAllAccounts": "View all accounts",
+    "viewAllGoals": "View all savings goals"
   },
   "auth": {
     "signIn": "Sign In",
@@ -533,6 +541,9 @@
     "confirmDeleteTitle": "Confirm action",
     "confirmTitle": "Please confirm",
     "dismiss": "Dismiss reminder",
+    "notifications": "In-app notifications",
+    "notificationsUnread": "In-app notifications ({{count}} unread)",
+    "themeOption": "Switch to {{theme}} theme",
     "enable": "Enable",
     "enabled": "Enabled",
     "leaveUnchanged": "Leave unchanged",
@@ -557,6 +568,7 @@
     "synced": "Synced",
     "syncing": "Syncing…",
     "syncingProgress": "Syncing {{synced}} of {{total}}",
+    "statusAria": "Sync status: {{status}}",
     "inProgressNote": "Sync in progress — uploading queued changes in background.",
     "pending": "{{count}} pending",
     "offline": "Offline",

@@ -31,14 +31,14 @@ jobs:
       - name: Install workspace dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build web bundle
-        run: pnpm --filter @sanchay/web build
+      - name: Build web bundle (Capacitor mode)
+        run: pnpm build:android
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
 
       - name: Sync Capacitor Android project
-        run: pnpm exec cap sync android
+        run: pnpm sync:android
 
       - name: Make Gradle wrapper executable
         run: chmod +x android/gradlew

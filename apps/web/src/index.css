@@ -23,23 +23,7 @@
   src: url('/fonts/cinzel-bold.woff2') format('woff2');
 }
 
-/* ── Khand Brand Font (Self-hosted WOFF2 for Hindi Brand Typography) ── */
-@font-face {
-  font-family: 'Khand';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/fonts/khand-regular.woff2') format('woff2');
-}
-
-@font-face {
-  font-family: 'Khand';
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url('/fonts/khand-semibold.woff2') format('woff2');
-}
-
+/* ── Khand Brand Font (Subsetted WOFF2 bold for Hindi Brand Wordmark; fallback: Noto Sans Devanagari) ── */
 @font-face {
   font-family: 'Khand';
   font-style: normal;
@@ -82,18 +66,18 @@
 }
 
 .font-khand {
-  font-family: 'Khand', system-ui, -apple-system, sans-serif;
+  font-family: 'Khand', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
   letter-spacing: 0.02em;
 }
 
 .font-cinzel {
-  font-family: 'Cinzel', 'Khand', Georgia, 'Times New Roman', serif;
+  font-family: 'Cinzel', 'Khand', 'Noto Sans Devanagari', Georgia, 'Times New Roman', serif;
   letter-spacing: 0.03em;
 }
 
 [lang='hi'] .font-cinzel,
 :lang(hi) .font-cinzel {
-  font-family: 'Khand', system-ui, -apple-system, sans-serif;
+  font-family: 'Khand', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
   letter-spacing: 0.02em;
 }
 
@@ -117,29 +101,29 @@ html[lang='hi'] body {
   --color-surface-overlay: 240 5% 94%;
 
   --color-text: 240 10% 4%;
-  --color-text-muted: 240 4% 45%;
-  --color-text-subtle: 240 5% 64%;
+  --color-text-muted: 240 4% 41%;
+  --color-text-subtle: 240 5% 43%;
 
   --color-border: 240 6% 89%;
   --color-border-subtle: 240 5% 94%;
 
-  /* Default Single Brand Accent (Teal) */
-  --color-primary: 175 77% 26%;
-  --color-accent: 175 77% 26%;
+  /* Default Single Brand Accent (Teal, WCAG AA contrast even on /10 tint badges) */
+  --color-primary: 175 80% 23%;
+  --color-accent: 175 80% 23%;
   --color-primary-foreground: 0 0% 100%;
 
   /* Secondary milestone token unified with brand accent for low-color discipline */
   --color-gold: var(--color-primary);
   --color-gold-foreground: var(--color-primary-foreground);
 
-  /* Semantic Alerts (restrained) */
-  --color-success: 156 62% 36%;
+  /* Semantic Alerts (restrained, WCAG AA contrast on light surfaces) */
+  --color-success: 156 64% 29%;
   --color-warning: 36 86% 45%;
-  --color-danger: 0 76% 52%;
+  --color-danger: 0 82% 43%;
   --color-danger-foreground: 0 0% 100%;
 
   /* Money Color Rule: Income = emerald, Expense = crisp ink black */
-  --color-income: 156 62% 36%;
+  --color-income: 156 64% 29%;
   --color-expense: 240 10% 4%;
 
   --nav-height: 52px;
@@ -163,7 +147,7 @@ html[lang='hi'] body {
 
   --color-text: 0 0% 98%;
   --color-text-muted: 240 5% 65%;
-  --color-text-subtle: 240 4% 46%;
+  --color-text-subtle: 240 4% 58%;
 
   --color-border: 240 4% 16%;
   --color-border-subtle: 240 4% 12%;
@@ -192,8 +176,8 @@ html[lang='hi'] body {
 
 /* ── Accent Presets (Light Mode) ── */
 [data-accent='teal'] {
-  --color-primary: 175 77% 26%;
-  --color-accent: 175 77% 26%;
+  --color-primary: 175 80% 23%;
+  --color-accent: 175 80% 23%;
   --color-primary-foreground: 0 0% 100%;
 }
 

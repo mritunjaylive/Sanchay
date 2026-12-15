@@ -43,14 +43,18 @@ export function SyncStatusBadge() {
       <button
         type="button"
         onClick={() => setIsModalOpen(true)}
-        aria-label={`Sync status: ${label}`}
+        aria-label={t('sync.statusAria', {
+          status: label,
+          defaultValue: 'Sync status: {{status}}',
+        })}
         className={cn(
-          'w-8 h-8 sm:w-auto sm:h-9 flex items-center justify-center gap-1.5 text-xs font-medium sm:px-2 rounded-md hover:bg-surface-overlay transition-colors cursor-pointer shrink-0',
+          'min-h-[44px] min-w-[44px] sm:w-auto sm:min-w-0 flex items-center justify-center gap-1.5 text-xs font-medium sm:px-2 rounded-md hover:bg-surface-overlay transition-colors cursor-pointer shrink-0',
           config.colorClass,
         )}
       >
         <Icon
           size={12}
+          aria-hidden="true"
           className={cn(status === 'syncing' && 'animate-spin')}
         />
         <span className="hidden sm:inline">{label}</span>

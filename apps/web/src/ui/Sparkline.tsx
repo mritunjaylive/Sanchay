@@ -8,6 +8,7 @@ export interface SparklineProps {
   color?: string
   fill?: boolean
   className?: string
+  ariaLabel?: string
 }
 
 export function Sparkline({
@@ -17,6 +18,7 @@ export function Sparkline({
   color = 'hsl(var(--color-primary))',
   fill = true,
   className,
+  ariaLabel,
 }: SparklineProps) {
   const gradientId = useId()
 
@@ -49,6 +51,7 @@ export function Sparkline({
       height={height}
       viewBox={`0 0 ${width} ${height}`}
       className={cn('overflow-visible shrink-0 select-none', className)}
+      {...(ariaLabel ? { role: 'img', 'aria-label': ariaLabel } : { 'aria-hidden': true })}
     >
       <defs>
         <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">

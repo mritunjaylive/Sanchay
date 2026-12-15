@@ -39,3 +39,14 @@ The script builds `apps/web/dist-perf` with perf flags enabled, starts `vite pre
 > Initial JS bundle after Task 3.7 (`node scripts/measure-bundle.mjs apps/web/dist --check-budget`): `571.3 KB` raw / `184.2 KB` gzip (within `200.0 KB` gzip budget); `recharts` (`chartTheme`, `352.36 kB` raw), `ImportScreen`, `sql-wasm.wasm`, and OCR/crypto workers remain split off startup.
 
 > `*` Note on Task 3.4 `4 / 2`: `txQueriesCount5Screens = 4` consists of two `ReminderBanners` `where('occurredOn').equals(todayStr).count()` indexed counts (`isFullScan = false`) and two `orderBy('occurredOn').filter(!deletedAt).first()` early-exit cursors (counted as unbounded `openCursor` by `DBCoreOpenCursorRequest` because `openCursor` carries no `.limit` metadata, though `.first()` stops at the first matching row). Zero actual full-table reads occur during navigation.
+
+## APK & Android Asset Size (Task 3.8)
+
+| Artifact / Asset Group | Before | After | Delta | Notes |
+|---|---:|---:|---:|---|
+| `android/app/src/main/assets` (total synced) | `3,846,811 B` (`3.67 MB`) | `3,533,634 B` (`3.37 MB`) | `-313,177 B` (`-305.8 KB`) | Measured after `pnpm build:android && pnpm sync:android` |
+| Khand font weights (`public/fonts/khand-*`) | `291,764 B` (3 files) | `8,828 B` (1 file) | `-282,936 B` (`-276.3 KB`) | Removed unused regular & semibold; subsetted `khand-bold.woff2` (see `docs/perf/FONTS.md`) |
+| Dead PWA & Cordova files in APK assets | `41,006 B` (5 files) | `0 B` (0 files) | `-41,006 B` (`-40.0 KB`) | Excluded `sw.js`, `manifest.webmanifest`, `_headers`, `cordova.js`, `cordova_plugins.js` in `--mode capacitor` + `scripts/prune-android-assets.mjs` |
+| `sql-wasm.wasm` (lazy Import-only) | `658,410 B` | `658,410 B` | `0 B` | Verified only fetched inside `ImportScreen` (`prefetchSqlWasm` / `loadSqlJs`); bundled locally for offline APK use |
+| APK/AAB release packaging (`DebugProbesKt.bin` etc.) | Included | Excluded (`packaging.resources.excludes`) | — | CI builds signed APK/AAB (Java 21 + Android SDK not installed locally); `minifyEnabled true` & `shrinkResources true` preserved |
+| Signed `.apk` / `.aab` size | — | — | — | Pending GitHub Actions `android-build.yml` run |

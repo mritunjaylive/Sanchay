@@ -29,6 +29,16 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
+    packaging {
+        resources {
+            excludes += [
+                '**/DebugProbesKt.bin',
+                'DebugProbesKt.bin',
+                'META-INF/*.version',
+                'kotlin-tooling-metadata.json',
+            ]
+        }
+    }
 }
 
 dependencies {

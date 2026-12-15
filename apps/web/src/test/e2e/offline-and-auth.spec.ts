@@ -1,5 +1,9 @@
 import { test, expect } from '@playwright/test'
+import fs from 'node:fs'
+import { createRequire } from 'node:module'
 import { seedTestUser, seedAccounts, seedTransactions, clearDatabase } from './helpers/seed'
+
+const require = createRequire(import.meta.url)
 
 test.describe('Offline and Core UI Flows', () => {
   test.beforeEach(async ({ page }) => {
@@ -102,11 +106,12 @@ test.describe('Offline and Core UI Flows', () => {
     ])
 
     await page.goto('/transactions')
-    await expect(page.locator('text=2024').first()).toBeVisible()
-    await expect(page.locator('text=Old Cafe')).toBeVisible()
+    // Default 90-day Daily window renders recent Dec 2026 transactions immediately
+    await expect(page.locator('text=Bonus')).toBeVisible()
 
-    // Filter by year preset button 2024
+    // Filter by year preset button 2024 (queries across all time outside default window)
     await page.getByRole('button', { name: '2024', exact: true }).click()
+    await expect(page.locator('text=2024').first()).toBeVisible()
     await expect(page.locator('text=Old Cafe')).toBeVisible()
     await expect(page.locator('text=Bonus')).toHaveCount(0)
 
@@ -120,5 +125,37 @@ test.describe('Offline and Core UI Flows', () => {
     await page.goto('/calendar')
     await page.getByRole('button', { name: /year heatmap/i }).click()
     await expect(page.locator('text=Daily Spending Heatmap')).toBeVisible()
+  })
+
+  test('Home screen passes axe-core critical and serious accessibility checks', async ({ page }) => {
+    await seedAccounts(page, [{ id: 'acc-a1y', name: 'Main Bank', openingBalanceMinor: 125000 }])
+    await seedTransactions(page, [
+      { id: 'tx-a1y-1', accountId: 'acc-a1y', type: 'expense', amountMinor: 4500, occurredOn: '2026-12-10', payee: 'Coffee' },
+    ])
+
+    await page.evaluate(() => {
+      sessionStorage.setItem('sanchay_start_applied', '1')
+    })
+    await page.goto('/home')
+    await expect(page.getByText('Total Net Worth')).toBeVisible()
+    await expect(page.locator('text=Main Bank').first()).toBeVisible()
+    await page.waitForFunction(() =>
+      Array.from(document.querySelectorAll('.stagger-in > *')).every(
+        (el) => parseFloat(getComputedStyle(el).opacity) >= 0.99,
+      ),
+    )
+
+    const axeSource = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8')
+    await page.addScriptTag({ content: axeSource })
+
+    const results = await page.evaluate(async () => {
+      const w = window as unknown as { axe: { run: (opts?: unknown) => Promise<{ violations: Array<{ id: string; impact: string; description: string; nodes: Array<{ html: string }> }> }> } }
+      return w.axe.run()
+    })
+
+    const seriousOrCritical = results.violations.filter(
+      (v) => v.impact === 'serious' || v.impact === 'critical',
+    )
+    expect(seriousOrCritical).toEqual([])
   })
 })

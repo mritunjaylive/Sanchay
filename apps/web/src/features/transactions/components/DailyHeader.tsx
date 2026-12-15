@@ -125,16 +125,16 @@ export function DailyHeader({
             <button
               type="button"
               onClick={() => onStepMonth(-1)}
-              className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay active:scale-95 transition-transform"
+              className="min-w-[44px] min-h-[44px] sm:w-9 sm:h-9 flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay active:scale-95 transition-transform"
               aria-label={t('common.previousMonth', 'Previous month')}
             >
-              <ChevronLeft size={17} />
+              <ChevronLeft size={17} aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={() => setIsMonthPickerOpen((v) => !v)}
               aria-expanded={isMonthPickerOpen}
-              className="px-1.5 sm:px-2.5 min-h-[36px] text-sm sm:text-base font-bold text-text hover:text-primary flex items-center gap-1 whitespace-nowrap"
+              className="px-1.5 sm:px-2.5 min-h-[44px] text-sm sm:text-base font-bold text-text hover:text-primary flex items-center gap-1 whitespace-nowrap"
               title={
                 isYearlyView
                   ? t('transactions.jumpYear', 'Select year')
@@ -143,16 +143,16 @@ export function DailyHeader({
             >
               <span>{isYearlyView ? monthCursor.slice(0, 4) : monthCursorLabel}</span>
               {isMonthFiltered && (
-                <span className="w-1.5 h-1.5 rounded-full bg-primary inline-block" />
+                <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-primary inline-block" />
               )}
             </button>
             <button
               type="button"
               onClick={() => onStepMonth(1)}
-              className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay active:scale-95 transition-transform"
+              className="min-w-[44px] min-h-[44px] sm:w-9 sm:h-9 flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay active:scale-95 transition-transform"
               aria-label={t('common.nextMonth', 'Next month')}
             >
-              <ChevronRight size={17} />
+              <ChevronRight size={17} aria-hidden="true" />
             </button>
           </div>
 
@@ -238,18 +238,18 @@ export function DailyHeader({
             size="sm"
             onClick={onToggleSearch}
             aria-label={t('common.search', 'Search')}
-            className="w-8 h-8 sm:w-auto sm:h-9 p-0 sm:px-2.5"
+            className="min-w-[44px] min-h-[44px] sm:w-auto sm:h-9 p-0 sm:px-2.5"
           >
-            <Search size={15} />
+            <Search size={15} aria-hidden="true" />
           </Button>
           <Button
             variant={hasActiveFilters ? 'primary' : 'outline'}
             size="sm"
             onClick={onOpenFilterModal}
             aria-label={t('transactions.filter', 'Filters')}
-            className="w-8 h-8 sm:w-auto sm:h-9 p-0 sm:px-2.5"
+            className="min-w-[44px] min-h-[44px] sm:w-auto sm:h-9 p-0 sm:px-2.5"
           >
-            <SlidersHorizontal size={15} />
+            <SlidersHorizontal size={15} aria-hidden="true" />
           </Button>
 
           <div className="relative" ref={bookmarksRef}>
@@ -262,10 +262,11 @@ export function DailyHeader({
               }}
               title={t('transactions.bookmarks', 'Bookmarks')}
               aria-label={t('transactions.bookmarks', 'Bookmarks')}
-              className="w-8 h-8 sm:w-auto sm:h-9 p-0 sm:px-2.5"
+              className="min-w-[44px] min-h-[44px] sm:w-auto sm:h-9 p-0 sm:px-2.5"
             >
               <Bookmark
                 size={15}
+                aria-hidden="true"
                 className={bookmarks.length > 0 ? 'text-amber-500 fill-amber-500/20' : ''}
               />
             </Button>
@@ -325,9 +326,9 @@ export function DailyHeader({
                 onClick={onToggleSelectMode}
                 aria-label={isSelectMode ? t('common.done', 'Done') : t('common.select', 'Select')}
                 title={isSelectMode ? t('common.done', 'Done') : t('common.select', 'Select')}
-                className="w-8 h-8 p-0 md:hidden"
+                className="min-w-[44px] min-h-[44px] p-0 md:hidden"
               >
-                <CheckSquare size={15} />
+                <CheckSquare size={15} aria-hidden="true" />
               </Button>
               <Button
                 variant={isSelectMode ? 'secondary' : 'outline'}

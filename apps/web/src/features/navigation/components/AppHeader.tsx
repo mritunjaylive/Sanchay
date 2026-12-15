@@ -39,7 +39,7 @@ export function AppHeader({
           aria-expanded={isDrawerOpen}
           className="lg:hidden w-8 h-8 sm:w-9 sm:h-9 min-h-[44px] min-w-[44px] flex items-center justify-center -ml-0.5 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay transition-colors shrink-0"
         >
-          <Menu size={20} />
+          <Menu size={20} aria-hidden="true" />
         </button>
 
         <button
@@ -67,12 +67,12 @@ export function AppHeader({
           onClick={onOpenSearch}
           aria-label={t('common.search', 'Search')}
           className={cn(
-            'hidden md:flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-border',
+            'hidden md:flex items-center gap-2 px-2.5 min-h-[44px] py-1.5 rounded-lg border border-border',
             'bg-surface-elevated hover:bg-surface-overlay text-text-muted hover:text-text',
             'transition-colors text-xs',
           )}
         >
-          <Search size={14} />
+          <Search size={14} aria-hidden="true" />
           <span>{t('common.search', 'Search…')}</span>
           <kbd className="ml-1 px-1 py-0.2 text-[10px] font-mono bg-surface-overlay border border-border rounded">
             ⌘K
@@ -94,7 +94,7 @@ export function AppHeader({
           }
           className="w-8 h-8 sm:w-9 sm:h-9 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay transition-colors"
         >
-          {hideBalances ? <EyeOff size={17} /> : <Eye size={17} />}
+          {hideBalances ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
         </button>
 
         <SyncStatusBadge />
@@ -103,9 +103,10 @@ export function AppHeader({
         <button
           type="button"
           onClick={onOpenQuickAdd}
-          className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground hover:brightness-105 text-xs font-semibold transition-all active:scale-[0.98]"
+          aria-label={t('nav.newTransaction', 'New Transaction')}
+          className="hidden sm:inline-flex items-center gap-1.5 px-3 min-h-[44px] py-1.5 rounded-lg bg-primary text-primary-foreground hover:brightness-105 text-xs font-semibold transition-all active:scale-[0.98]"
         >
-          <Plus size={15} strokeWidth={2.5} />
+          <Plus size={15} strokeWidth={2.5} aria-hidden="true" />
           <span>{t('common.new', 'New')}</span>
         </button>
 
