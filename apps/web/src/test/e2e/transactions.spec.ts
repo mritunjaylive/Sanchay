@@ -181,6 +181,21 @@ test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
     })
     expect(boxCheck320.maxDeltaY).toBeLessThan(8)
     expect(boxCheck320.docOverflow).toBe(false)
+
+    // Verify Daily day-group header fits 320px Hindi + xlarge on one line cleanly
+    const dayHeaderCheck = await page.locator('section[data-index="0"] > div').first().evaluate((hdr) => {
+      const r = hdr.getBoundingClientRect()
+      const leftSpanHeights = Array.from(hdr.querySelectorAll(':scope > div:first-child > span')).map(
+        (s) => s.getBoundingClientRect().height,
+      )
+      return {
+        fitsViewport: r.right <= 320.5,
+        headerHeight: r.height,
+        maxSpanHeight: Math.max(0, ...leftSpanHeights),
+      }
+    })
+    expect(dayHeaderCheck.fitsViewport).toBe(true)
+    expect(dayHeaderCheck.maxSpanHeight).toBeLessThan(36)
   })
 
   test('compact sticky header leaves first transaction within 200px below app header on phone (390x844)', async ({

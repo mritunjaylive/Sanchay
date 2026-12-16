@@ -174,7 +174,7 @@ export function DataBackupSettings({
                 <span className="text-xs font-semibold text-text block">
                   {t('settings.importDataTitle', 'Import Data')}
                 </span>
-                <span className="text-[11px] text-text-muted">
+                <span className="text-xs text-text-muted">
                   {t('settings.importDataDesc', 'CSV, SQLite (.mmbak), JSON, or .sanchay.enc')}
                 </span>
               </div>
@@ -194,7 +194,7 @@ export function DataBackupSettings({
                 <span className="text-xs font-semibold text-text block">
                   {t('export.title', 'Export Data')}
                 </span>
-                <span className="text-[11px] text-text-muted">
+                <span className="text-xs text-text-muted">
                   {t('settings.exportCenterDesc', 'Download CSV, Excel (.xlsx), PDF, or TSV')}
                 </span>
               </div>
@@ -215,7 +215,7 @@ export function DataBackupSettings({
               <span className="text-xs font-semibold text-text block">
                 {t('settings.syncReceiptPhotos', 'Sync Receipt Photos to Cloud')}
               </span>
-              <span className="text-[11px] text-text-muted">
+              <span className="text-xs text-text-muted">
                 {t(
                   'settings.syncReceiptPhotosDesc',
                   'Upload compressed receipt photos privately in the background across your devices',
@@ -238,7 +238,7 @@ export function DataBackupSettings({
               <span className="text-xs font-semibold text-text block">
                 {t('transactions.duplicateScannerTitle', 'Duplicate Transaction Detector')}
               </span>
-              <span className="text-[11px] text-text-muted">
+              <span className="text-xs text-text-muted">
                 {t(
                   'settings.duplicateScanDesc',
                   'Find and clean up matching transactions within +/- 1 day',
@@ -262,7 +262,7 @@ export function DataBackupSettings({
               <span className="text-xs font-semibold text-text block">
                 {t('transactions.recentlyDeleted', 'Recently deleted')}
               </span>
-              <span className="text-[11px] text-text-muted">
+              <span className="text-xs text-text-muted">
                 {t(
                   'transactions.trashSettingsDesc',
                   'Review, restore, or permanently remove deleted transactions (90-day local retention)',
@@ -290,7 +290,7 @@ export function DataBackupSettings({
               <Clock size={14} className="text-primary" />
               {t('settings.backupReminderTitle', 'Scheduled Backup Reminder')}
             </span>
-            <span className="text-[11px] text-text-muted block mt-0.5">
+            <span className="text-xs text-text-muted block mt-0.5">
               {t('settings.backupReminderDesc', 'Remind you to download an offline JSON or encrypted backup.')}
               {lastBackupAt
                 ? ` • ${t('settings.lastBackup', 'Last backup')}: ${new Date(lastBackupAt).toLocaleDateString()}`
@@ -319,7 +319,7 @@ export function DataBackupSettings({
                 <Bell size={14} className="text-primary" />
                 {t('settings.dailyReminderTitle', 'Daily Expense Reminder')}
               </span>
-              <span className="text-[11px] text-text-muted block mt-0.5">
+              <span className="text-xs text-text-muted block mt-0.5">
                 {pushSupported
                   ? t(
                       'settings.dailyReminderPushDesc',
@@ -346,7 +346,7 @@ export function DataBackupSettings({
           </div>
 
           {notificationsDisabled && (
-            <p className="text-[11px] text-danger">
+            <p className="text-xs text-danger">
               {t(
                 'settings.nativeNotificationsDeniedHint',
                 'Android notification permission was denied. Enable notifications for Sanchay in system App Settings to use reminders.',
@@ -360,7 +360,7 @@ export function DataBackupSettings({
                 <span className="text-xs font-semibold text-text block">
                   {t('settings.billAlertsTitle', 'Bill, Card & EMI Alerts')}
                 </span>
-                <span className="text-[11px] text-text-muted block mt-0.5">
+                <span className="text-xs text-text-muted block mt-0.5">
                   {t(
                     'settings.billAlertsDesc',
                     'Schedule offline Android notifications for upcoming credit card due dates, bills, and loan EMIs.',
@@ -387,7 +387,7 @@ export function DataBackupSettings({
               <div className="text-xs text-text-muted">
                 <span>{t('settings.reminderTimeLabel', 'Preferred reminder time (local)')}</span>
                 {pushSupported && (
-                  <span className="block text-[11px] mt-0.5">
+                  <span className="block text-xs mt-0.5">
                     {t('settings.pushPermission', 'Browser push status')}:{' '}
                     <strong className="text-text capitalize">{pushPermission}</strong>
                   </span>

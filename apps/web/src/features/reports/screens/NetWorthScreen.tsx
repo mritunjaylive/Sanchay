@@ -166,7 +166,7 @@ export default function NetWorthScreen() {
               currency={baseCurrency}
               tone="income"
               showSign={false}
-              className="block mt-0.5 !text-[clamp(14px,4.2vw,18px)] font-extrabold tabular-nums whitespace-nowrap"
+              className="block mt-0.5 text-base sm:text-lg font-extrabold tabular-nums break-words"
             />
           </div>
           <div className="min-w-0">
@@ -176,7 +176,7 @@ export default function NetWorthScreen() {
               currency={baseCurrency}
               tone="danger"
               showSign={false}
-              className="block mt-0.5 !text-[clamp(14px,4.2vw,18px)] font-extrabold tabular-nums whitespace-nowrap"
+              className="block mt-0.5 text-base sm:text-lg font-extrabold tabular-nums break-words"
             />
           </div>
         </div>

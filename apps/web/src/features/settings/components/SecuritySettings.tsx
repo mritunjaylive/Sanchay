@@ -101,7 +101,7 @@ export function SecuritySettings({
                   ? t('settings.pinLockActive', 'PIN protection active • Locks when app is minimized or hidden.')
                   : t('settings.pinLockInactive', 'Require a 4 to 6-digit PIN to open the app.')}
               </span>
-              <span className="text-[11px] text-text-subtle block mt-0.5">
+              <span className="text-xs text-text-subtle block mt-0.5">
                 {t(
                   'settings.pinPrivacyScreenNote',
                   'Privacy screen for shared devices — local financial data remains unencrypted on-device.',

@@ -137,7 +137,7 @@ export default function CashbackRoiScreen() {
             tone="income"
             showSign={true}
             size="lg"
-            className="text-[clamp(14px,4vw,20px)] font-extrabold block tabular-nums whitespace-nowrap"
+            className="text-lg sm:text-xl font-extrabold block tabular-nums break-words"
           />
         </Card>
         <Card className="p-4 space-y-1 overflow-hidden">
@@ -150,7 +150,7 @@ export default function CashbackRoiScreen() {
             tone="neutral"
             showSign={false}
             size="lg"
-            className="text-[clamp(14px,4vw,20px)] font-extrabold block tabular-nums whitespace-nowrap"
+            className="text-lg sm:text-xl font-extrabold block tabular-nums break-words"
           />
         </Card>
         <Card className="p-4 space-y-1 overflow-hidden">
@@ -237,7 +237,7 @@ export default function CashbackRoiScreen() {
                       currency={baseCurrency}
                       tone="neutral"
                       showSign={false}
-                      className="text-[clamp(11px,3.2vw,14px)] font-semibold tabular-nums whitespace-nowrap block"
+                      className="text-sm font-semibold tabular-nums break-words block"
                     />
                   </div>
                   <div className="min-w-0">
@@ -249,7 +249,7 @@ export default function CashbackRoiScreen() {
                       currency={baseCurrency}
                       tone="income"
                       showSign={true}
-                      className="text-[clamp(11px,3.2vw,14px)] font-semibold tabular-nums whitespace-nowrap block"
+                      className="text-sm font-semibold tabular-nums break-words block"
                     />
                   </div>
                   <div className="min-w-0 text-right">
@@ -261,7 +261,7 @@ export default function CashbackRoiScreen() {
                       currency={baseCurrency}
                       tone="neutral"
                       showSign={false}
-                      className="text-[clamp(11px,3.2vw,14px)] font-semibold tabular-nums whitespace-nowrap block"
+                      className="text-sm font-semibold tabular-nums break-words block"
                     />
                   </div>
                 </div>

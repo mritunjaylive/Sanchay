@@ -278,7 +278,7 @@ export default function ExportScreen() {
             <span className="text-xs text-text-muted block truncate">
               {t('reports.income', 'Income')}
             </span>
-            <span className="text-[clamp(11px,3.2vw,15px)] font-extrabold text-blue-500 tabular-nums whitespace-nowrap block mt-0.5">
+            <span className="text-sm sm:text-base font-extrabold text-blue-600 dark:text-blue-400 tabular-nums break-words block mt-0.5">
               {formatMoney(dataset.totalIncomeBaseMinor, baseCurrency, locale)}
             </span>
           </div>
@@ -286,7 +286,7 @@ export default function ExportScreen() {
             <span className="text-xs text-text-muted block truncate">
               {t('reports.expenses', 'Expenses')}
             </span>
-            <span className="text-[clamp(11px,3.2vw,15px)] font-extrabold text-rose-500 tabular-nums whitespace-nowrap block mt-0.5">
+            <span className="text-sm sm:text-base font-extrabold text-rose-600 dark:text-rose-400 tabular-nums break-words block mt-0.5">
               {formatMoney(dataset.totalExpenseBaseMinor, baseCurrency, locale)}
             </span>
           </div>
@@ -294,7 +294,7 @@ export default function ExportScreen() {
             <span className="text-xs text-text-muted block truncate">
               {t('accounts.totalShort', 'Net')}
             </span>
-            <span className="text-[clamp(11px,3.2vw,15px)] font-extrabold text-text tabular-nums whitespace-nowrap block mt-0.5">
+            <span className="text-sm sm:text-base font-extrabold text-text tabular-nums break-words block mt-0.5">
               {formatMoney(dataset.netBaseMinor, baseCurrency, locale)}
             </span>
           </div>

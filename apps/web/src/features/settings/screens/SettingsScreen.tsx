@@ -886,7 +886,7 @@ export default function SettingsScreen() {
                 <p className="text-xs font-semibold text-text">
                   {t('settings.helpGuideTitle', 'Help & Guide')}
                 </p>
-                <p className="text-[11px] text-text-muted">
+                <p className="text-xs text-text-muted">
                   {t('settings.helpGuideDesc', 'FAQs, privacy policy, and support tickets')}
                 </p>
               </div>

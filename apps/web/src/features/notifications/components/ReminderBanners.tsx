@@ -107,7 +107,7 @@ export function ReminderBanners() {
               <span className="font-semibold text-text block">
                 {t('reminders.backupOverdueTitle', 'Scheduled backup due')}
               </span>
-              <span className="text-[11px] text-text-muted block truncate">
+              <span className="text-xs text-text-muted block truncate">
                 {t(
                   'reminders.backupOverdueDesc',
                   'Save a local JSON or encrypted (.sanchay.enc) snapshot for extra peace of mind.',
@@ -122,7 +122,7 @@ export function ReminderBanners() {
               variant="primary"
               size="sm"
               onClick={() => navigate('/export')}
-              className="h-7 px-2.5 text-[11px]"
+              className="min-h-[34px] px-2.5 text-xs"
             >
               {t('reminders.backUpNow', 'Back up now')}
             </Button>
@@ -154,7 +154,7 @@ export function ReminderBanners() {
               <span className="font-semibold text-text block">
                 {t('reminders.logTodayTitle', "Log today's expenses")}
               </span>
-              <span className="text-[11px] text-text-muted block truncate">
+              <span className="text-xs text-text-muted block truncate">
                 {t('reminders.logTodayDesc', 'No transactions recorded yet today.')}
               </span>
             </div>
@@ -166,7 +166,7 @@ export function ReminderBanners() {
               variant="primary"
               size="sm"
               onClick={() => navigate('/transactions/new?type=expense')}
-              className="h-7 px-2.5 text-[11px]"
+              className="min-h-[34px] px-2.5 text-xs"
             >
               {t('transactions.addExpense', 'Add Expense')}
             </Button>

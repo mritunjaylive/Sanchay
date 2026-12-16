@@ -432,7 +432,7 @@ export default function HomeScreen() {
                   role="status"
                   aria-live="polite"
                   data-testid="home-updating-badge"
-                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-surface-overlay border border-border text-[11px] font-medium text-text-muted"
+                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-surface-overlay border border-border text-xs font-medium text-text-muted"
                 >
                   <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
                   {t('home.updatingSnapshot', 'Updating…')}
@@ -515,7 +515,7 @@ export default function HomeScreen() {
                   minor={displayNw.assets}
                   currency={displayCurrency}
                   tone="income"
-                  className="text-[clamp(11px,3.2vw,14px)] font-bold block mt-0.5 tabular-nums whitespace-nowrap"
+                  className="text-sm sm:text-base font-bold block mt-0.5 tabular-nums break-words"
                 />
               </div>
               <div className="min-w-0 text-right">
@@ -527,7 +527,7 @@ export default function HomeScreen() {
                   currency={displayCurrency}
                   tone="danger"
                   showSign={false}
-                  className="text-[clamp(11px,3.2vw,14px)] font-bold block mt-0.5 tabular-nums whitespace-nowrap"
+                  className="text-sm sm:text-base font-bold block mt-0.5 tabular-nums break-words"
                 />
               </div>
             </div>
@@ -675,7 +675,7 @@ export default function HomeScreen() {
                   <span className="text-xs font-semibold uppercase tracking-wider text-text-muted whitespace-nowrap">
                     {t('home.safeToSpend', 'Safe to Spend')}
                   </span>
-                  <span className="px-1.5 py-0.5 rounded-md bg-primary/10 text-primary text-[10px] font-bold tracking-wider uppercase shrink-0">
+                  <span className="px-1.5 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-bold tracking-wider uppercase shrink-0">
                     30D
                   </span>
                 </div>

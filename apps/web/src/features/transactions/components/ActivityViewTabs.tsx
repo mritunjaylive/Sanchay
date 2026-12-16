@@ -64,7 +64,7 @@ export function ActivityViewTabs() {
             to={tab.to}
             aria-current={tab.active ? 'page' : undefined}
             className={cn(
-              'min-h-[34px] md:min-h-[38px] justify-center inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-1 md:py-1.5 text-[clamp(11px,3vw,13px)] font-semibold rounded-lg whitespace-nowrap transition-colors border-b-2 min-w-0',
+              'min-h-[34px] md:min-h-[38px] justify-center inline-flex items-center gap-1 sm:gap-1.5 px-1 sm:px-3 py-1 md:py-1.5 text-[13px] font-semibold rounded-lg whitespace-nowrap transition-colors border-b-2 min-w-0',
               tab.active
                 ? 'bg-primary text-primary-foreground border-primary shadow-xs'
                 : 'border-transparent text-text-muted hover:text-text hover:bg-surface-elevated/70',

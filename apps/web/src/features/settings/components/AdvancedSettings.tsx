@@ -87,7 +87,7 @@ export function AdvancedSettings({
           <h2 className="text-sm sm:text-base font-bold text-text">
             {t('settings.advancedSection', 'Advanced Configuration')}
           </h2>
-          <p className="text-[11px] text-text-muted">
+          <p className="text-xs text-text-muted">
             {t('settings.advancedDesc', 'Accounting cycle, categories, input ergonomics, and sync diagnostics')}
           </p>
         </div>
@@ -114,7 +114,7 @@ export function AdvancedSettings({
               <span className="font-medium text-text block">
                 {t('settings.useMarketValueInNetWorth', 'Use Current Value in Net Worth')}
               </span>
-              <span className="text-[11px] text-text-muted">
+              <span className="text-xs text-text-muted">
                 {t(
                   'settings.useMarketValueInNetWorthDesc',
                   'Count recorded market valuations for investment accounts instead of invested cost basis',
@@ -126,13 +126,13 @@ export function AdvancedSettings({
               variant={useMarketValueInNetWorth ? 'primary' : 'outline'}
               size="sm"
               onClick={() => setUseMarketValueInNetWorth(!useMarketValueInNetWorth)}
-              className="h-7 px-3 text-[11px] shrink-0"
+              className="h-7 px-3 text-xs shrink-0"
             >
               {useMarketValueInNetWorth ? 'ON' : 'OFF'}
             </Button>
           </div>
 
-          <div className="flex items-start gap-2 rounded-xl bg-surface px-3.5 py-2.5 border border-border/70 text-[11px] text-text-muted">
+          <div className="flex items-start gap-2 rounded-xl bg-surface px-3.5 py-2.5 border border-border/70 text-xs text-text-muted">
             <Info size={14} className="text-primary shrink-0 mt-0.5" />
             <span>
               {t(
@@ -179,7 +179,7 @@ export function AdvancedSettings({
                 <span className="font-medium text-text block">
                   {t('settings.subcategorySetting', 'Subcategory')}
                 </span>
-                <span className="text-[11px] text-text-muted">
+                <span className="text-xs text-text-muted">
                   {t('settings.subcategorySettingDesc', 'Group subcategories inside parent categories')}
                 </span>
               </div>
@@ -188,7 +188,7 @@ export function AdvancedSettings({
                 variant={subcategoriesEnabled ? 'primary' : 'outline'}
                 size="sm"
                 onClick={() => setSubcategoriesEnabled(!subcategoriesEnabled)}
-                className="h-7 px-3 text-[11px]"
+                className="h-7 px-3 text-xs"
               >
                 {subcategoriesEnabled ? 'ON' : 'OFF'}
               </Button>
@@ -229,7 +229,7 @@ export function AdvancedSettings({
                   { value: 'category_first', label: t('settings.inputCategoryFirst', 'From Category') },
                 ]}
               />
-              <p className="text-[11px] text-text-muted mt-1">
+              <p className="text-xs text-text-muted mt-1">
                 {t('settings.inputOrderHelper', 'Controls which field focuses first when logging a transaction')}
               </p>
             </div>
@@ -244,7 +244,7 @@ export function AdvancedSettings({
                   { value: 'off', label: t('settings.timeOff', 'Off') },
                 ]}
               />
-              <p className="text-[11px] text-text-muted mt-1">
+              <p className="text-xs text-text-muted mt-1">
                 {t('settings.timeInputHelper', 'Decide whether timestamps are recorded and shown')}
               </p>
             </div>
@@ -254,7 +254,7 @@ export function AdvancedSettings({
                   <span className="font-medium text-text block">
                     {t('settings.showDescriptionInList', 'Show Description in Ledger')}
                   </span>
-                  <span className="text-[11px] text-text-muted">
+                  <span className="text-xs text-text-muted">
                     {t('settings.showDescHelper', 'Display transaction notes directly below payee lines')}
                   </span>
                 </label>
@@ -271,7 +271,7 @@ export function AdvancedSettings({
                   <span className="font-medium text-text block">
                     {t('settings.autocompleteEnabled', 'Payee Autocomplete')}
                   </span>
-                  <span className="text-[11px] text-text-muted">
+                  <span className="text-xs text-text-muted">
                     {t('settings.autocompleteHelper', 'Suggest frequent payees and matching categories locally')}
                   </span>
                 </label>
@@ -289,7 +289,7 @@ export function AdvancedSettings({
                     <span className="font-medium text-text block">
                       {t('settings.swipeActionsEnabled', 'Transaction Swipe Gestures')}
                     </span>
-                    <span className="text-[11px] text-text-muted">
+                    <span className="text-xs text-text-muted">
                       {t(
                         'settings.swipeActionsHelper',
                         'Swipe left to delete or swipe right to edit/duplicate rows in the ledger',
@@ -311,7 +311,7 @@ export function AdvancedSettings({
                     <span className="font-medium text-text block">
                       {t('settings.animationsEnabled', 'Animations & Motion')}
                     </span>
-                    <span className="text-[11px] text-text-muted">
+                    <span className="text-xs text-text-muted">
                       {t(
                         'settings.animationsHelper',
                         'Animate numbers, transitions, and charts (off saves battery on older devices)',
@@ -338,7 +338,7 @@ export function AdvancedSettings({
             <span className="text-xs font-semibold text-text block">
               {t('settings.syncDiagnosticsTitle', 'Sync Diagnostics')}
             </span>
-            <span className="text-[11px] text-text-muted">
+            <span className="text-xs text-text-muted">
               {t('settings.syncDiagnosticsDesc', 'Inspect queued local mutations, failed retries, and sync state')}
             </span>
           </div>

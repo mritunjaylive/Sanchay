@@ -195,7 +195,7 @@ export default function ForecastScreen() {
               tone="income"
               showSign={false}
               size="lg"
-              className="text-[clamp(13px,3.8vw,18px)] font-bold block mt-0.5 tabular-nums whitespace-nowrap"
+              className="text-base sm:text-lg font-bold block mt-0.5 tabular-nums break-words"
             />
           </div>
           <div className="min-w-0">
@@ -208,7 +208,7 @@ export default function ForecastScreen() {
               tone={forecast.upcomingObligationsMinor > 0 ? 'danger' : 'neutral'}
               showSign={false}
               size="lg"
-              className="text-[clamp(13px,3.8vw,18px)] font-bold block mt-0.5 tabular-nums whitespace-nowrap"
+              className="text-base sm:text-lg font-bold block mt-0.5 tabular-nums break-words"
             />
           </div>
         </div>

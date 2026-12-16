@@ -320,7 +320,7 @@ export function DesktopSidebar({
                 )}
 
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-medium text-text-muted pl-1">
+                  <span className="text-xs font-medium text-text-muted pl-1">
                     {t('settings.themeLabel', 'Theme')}
                   </span>
                   <div className="inline-flex p-0.5 rounded-lg border border-border bg-surface-elevated">

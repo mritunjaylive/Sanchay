@@ -200,10 +200,10 @@ export default function TransactionListScreen() {
                           {m.count} {t('transactions.records', 'records')}
                         </span>
                       </div>
-                      <span className="text-right text-[clamp(11px,3.2vw,14px)] font-bold font-mono tabular-nums whitespace-nowrap text-income">
+                      <span className="text-right text-[13px] sm:text-sm font-bold font-mono tabular-nums break-words text-income">
                         +{formatMoney(m.incomeMinor, list.baseCurrency, list.locale)}
                       </span>
-                      <span className="text-right text-[clamp(11px,3.2vw,14px)] font-bold font-mono tabular-nums whitespace-nowrap text-rose-500">
+                      <span className="text-right text-[13px] sm:text-sm font-bold font-mono tabular-nums break-words text-rose-600 dark:text-rose-400">
                         -{formatMoney(m.expenseMinor, list.baseCurrency, list.locale)}
                       </span>
                     </button>
@@ -261,10 +261,10 @@ export default function TransactionListScreen() {
                         <span className="text-xs font-bold text-text whitespace-nowrap min-w-0">
                           {formatMonthShort(m.ym, list.locale)}
                         </span>
-                        <span className="text-right text-[clamp(11px,3.2vw,14px)] font-bold font-mono tabular-nums whitespace-nowrap text-income">
+                        <span className="text-right text-[13px] sm:text-sm font-bold font-mono tabular-nums break-words text-income">
                           +{formatMoney(m.incomeMinor, list.baseCurrency, list.locale)}
                         </span>
-                        <span className="text-right text-[clamp(11px,3.2vw,14px)] font-bold font-mono tabular-nums whitespace-nowrap text-rose-500">
+                        <span className="text-right text-[13px] sm:text-sm font-bold font-mono tabular-nums break-words text-rose-600 dark:text-rose-400">
                           -{formatMoney(m.expenseMinor, list.baseCurrency, list.locale)}
                         </span>
                       </button>
@@ -340,45 +340,45 @@ export default function TransactionListScreen() {
                           style={{ top: isHeaderHidden ? '0px' : `${dailyHeaderHeight}px` }}
                           className="sticky z-10 flex items-center justify-between gap-2 px-3.5 sm:px-4 py-2.5 bg-surface-elevated border border-border rounded-t-2xl before:content-[''] before:absolute before:-top-px before:inset-x-[-1px] before:h-5 before:bg-surface before:-z-10 transition-[top] duration-200 motion-reduce:transition-none"
                         >
-                          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 overflow-hidden">
-                            <span className="text-sm font-bold text-text tabular-nums shrink-0">
+                          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 overflow-hidden">
+                            <span className="text-[15px] font-bold text-text tabular-nums shrink-0">
                               {parts.dayNum}
                             </span>
                             {parts.dayName && (
-                              <span className="px-1.5 sm:px-2 py-0.5 rounded-md bg-surface-overlay text-xs font-semibold text-text-secondary shrink-0">
+                              <span className="px-1.5 sm:px-2 py-0.5 rounded-md bg-surface-overlay text-xs font-semibold text-text-secondary truncate min-w-0 max-w-[5rem]">
                                 {parts.dayName}
                               </span>
                             )}
-                            <span className="text-xs font-medium text-text-muted tabular-nums truncate min-w-0">
+                            <span className="text-xs sm:text-[13px] font-medium text-text-muted tabular-nums shrink-0 whitespace-nowrap">
                               {parts.monthYear}
                             </span>
                           </div>
-                          <div className="flex items-center gap-2 sm:gap-3 text-xs font-semibold tabular-nums shrink-0 max-w-[52%]">
+                          <div className="flex items-center gap-1.5 sm:gap-3 text-[13px] font-semibold tabular-nums shrink-0">
                             {group.dayIncomeMinor > 0 && (
                               <span
                                 aria-label={`${t('reports.income', 'Income')}: ${formatMoney(group.dayIncomeMinor, list.baseCurrency, list.locale)}`}
-                                className="truncate"
+                                className="whitespace-nowrap"
                               >
                                 <Amount
                                   minor={group.dayIncomeMinor}
                                   currency={list.baseCurrency}
                                   tone="income"
                                   showSign={false}
-                                  className="text-xs font-semibold tabular-nums"
+                                  className="text-[13px] font-semibold tabular-nums"
                                 />
                               </span>
                             )}
                             {group.dayExpenseMinor > 0 && (
                               <span
                                 aria-label={`${t('reports.expenses', 'Expenses')}: ${formatMoney(group.dayExpenseMinor, list.baseCurrency, list.locale)}`}
-                                className="truncate"
+                                className="whitespace-nowrap"
                               >
                                 <Amount
                                   minor={group.dayExpenseMinor}
                                   currency={list.baseCurrency}
                                   tone="expense"
                                   showSign={false}
-                                  className="text-xs font-semibold tabular-nums"
+                                  className="text-[13px] font-semibold tabular-nums"
                                 />
                               </span>
                             )}

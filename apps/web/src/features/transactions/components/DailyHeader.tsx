@@ -429,7 +429,7 @@ export function DailyHeader({
           )}
         >
           <div className="px-1.5 py-1 md:py-2 sm:px-4 min-w-0">
-            <span className="text-[11px] md:text-xs font-medium text-text-muted block truncate leading-tight">
+            <span className="text-xs font-medium text-text-muted block truncate leading-tight">
               {t('reports.income', 'Income')}
             </span>
             <Amount
@@ -437,11 +437,11 @@ export function DailyHeader({
               currency={baseCurrency}
               tone="neutral"
               showSign={false}
-              className="text-[clamp(11px,3vw,15px)] font-extrabold text-income block mt-0.5 tabular-nums whitespace-nowrap"
+              className="text-sm sm:text-base font-extrabold text-income block mt-0.5 tabular-nums break-words leading-tight"
             />
           </div>
           <div className="px-1.5 py-1 md:py-2 sm:px-4 min-w-0">
-            <span className="text-[11px] md:text-xs font-medium text-text-muted block truncate leading-tight">
+            <span className="text-xs font-medium text-text-muted block truncate leading-tight">
               {t('reports.expenses', 'Expenses')}
             </span>
             <Amount
@@ -449,11 +449,11 @@ export function DailyHeader({
               currency={baseCurrency}
               tone="neutral"
               showSign={false}
-              className="text-[clamp(11px,3vw,15px)] font-extrabold text-rose-500 block mt-0.5 tabular-nums whitespace-nowrap"
+              className="text-sm sm:text-base font-extrabold text-rose-600 dark:text-rose-400 block mt-0.5 tabular-nums break-words leading-tight"
             />
           </div>
           <div className="px-1.5 py-1 md:py-2 sm:px-4 min-w-0">
-            <span className="text-[11px] md:text-xs font-medium text-text-muted block truncate leading-tight">
+            <span className="text-xs font-medium text-text-muted block truncate leading-tight">
               {t('accounts.totalShort', 'Total')}
             </span>
             <Amount
@@ -461,7 +461,7 @@ export function DailyHeader({
               currency={baseCurrency}
               tone={netMinor < 0 ? 'expense' : 'neutral'}
               showSign={true}
-              className="text-[clamp(11px,3vw,15px)] font-extrabold text-text block mt-0.5 tabular-nums whitespace-nowrap"
+              className="text-sm sm:text-base font-extrabold text-text block mt-0.5 tabular-nums break-words leading-tight"
             />
           </div>
           {onToggleSummaryScope && (
@@ -475,7 +475,7 @@ export function DailyHeader({
                     ? t('transactions.showMonthTotals', 'Switch to Month')
                     : t('transactions.showTodayTotals', 'Switch to Today')
                 }
-                className="relative px-2 py-1 rounded-lg bg-surface-overlay border border-border text-[11px] font-semibold text-primary hover:bg-primary/10 whitespace-nowrap before:content-[''] before:absolute before:-inset-y-1.5 before:-inset-x-1"
+                className="relative px-2 py-1 rounded-lg bg-surface-overlay border border-border text-xs font-semibold text-primary hover:bg-primary/10 whitespace-nowrap before:content-[''] before:absolute before:-inset-y-1.5 before:-inset-x-1"
               >
                 {summaryScope === 'day'
                   ? t('transactions.scopeToday', 'Today')
