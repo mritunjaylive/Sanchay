@@ -15,7 +15,6 @@ import {
   Card,
   Amount,
   Button,
-  Modal,
   EmptyState,
   SkeletonCard,
   SkeletonRow,
@@ -30,7 +29,7 @@ import { BulkEditModal } from '../components/BulkEditModal'
 import { DuplicateScannerModal } from '../components/DuplicateScannerModal'
 import { TransactionFilterModal } from '../components/TransactionFilterModal'
 import { ReminderBanners } from '../../notifications/components/ReminderBanners'
-import { Calendar, Receipt } from 'lucide-react'
+import { Receipt } from 'lucide-react'
 import { useTransactionList } from '../hooks/useTransactionList'
 
 function formatMonthShort(ym: string, locale: string): string {
@@ -46,10 +45,8 @@ export default function TransactionListScreen() {
   const { t } = useTranslation()
   const list = useTransactionList()
   const reduceMotion = useReducedMotion()
-  const [isMonthJumpOpen, setIsMonthJumpOpen] = useState(false)
-  const [jumpYear, setJumpYear] = useState(() => Number(list.monthCursor.split('-')[0]) || 2026)
   const { isHidden: isHeaderHidden } = useScrollDirection('main-content')
-  const [dailyHeaderHeight, setDailyHeaderHeight] = useState(168)
+  const [dailyHeaderHeight, setDailyHeaderHeight] = useState(148)
 
   useEffect(() => {
     const el = document.querySelector('[data-testid="daily-sticky-header"]') as HTMLElement | null
@@ -84,7 +81,7 @@ export default function TransactionListScreen() {
 
   return (
     <PullToRefresh onRefresh={list.handleRefresh}>
-      <Page width="wide" className="space-y-3 px-4 sm:px-5 lg:px-7 pt-0 sm:pt-0">
+      <Page width="wide" className="space-y-2 md:space-y-3 px-4 sm:px-5 lg:px-7 pt-0 sm:pt-0">
         {/* Sticky Daily Header */}
         <DailyHeader
           monthCursor={list.monthCursor}
@@ -101,7 +98,9 @@ export default function TransactionListScreen() {
           searchQuery={list.searchQuery}
           onToggleSearch={() => list.setIsSearchVisible((v) => !v)}
           hasActiveFilters={list.hasActiveFilters}
+          activeFilterCount={list.activeFilterCount}
           onOpenFilterModal={() => list.setIsFilterModalOpen(true)}
+          onOpenDuplicateScanner={() => list.setIsDuplicateScannerOpen(true)}
           bookmarks={list.bookmarks}
           onRefreshBookmarks={list.refreshBookmarks}
           onRemoveBookmark={list.handleRemoveBookmark}
@@ -112,6 +111,7 @@ export default function TransactionListScreen() {
           }}
           hasTransactions={list.filtered.length > 0}
           onExportCSV={list.handleExportCSV}
+          recordCount={list.headerSummary.count}
           incomeMinor={list.headerSummary.incomeMinor}
           expenseMinor={list.headerSummary.expenseMinor}
           netMinor={list.headerSummary.netMinor}
@@ -128,7 +128,7 @@ export default function TransactionListScreen() {
         />
 
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-          <div className="xl:col-span-9 space-y-3">
+          <div className="xl:col-span-9 flex flex-col gap-2 md:gap-3">
             <ReminderBanners />
             <FilterBar
               isSearchVisible={list.isSearchVisible}
@@ -314,34 +314,6 @@ export default function TransactionListScreen() {
               )
             ) : (
               <>
-                {list.monthJumpTargets.length > 0 && (
-                  <div
-                    data-testid="month-jump-bar"
-                    className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setJumpYear(Number(list.monthCursor.split('-')[0]) || 2026)
-                        setIsMonthJumpOpen(true)
-                      }}
-                      className="inline-flex items-center gap-1 px-2.5 min-h-[36px] rounded-lg border border-border bg-surface-elevated text-xs font-semibold text-text hover:bg-surface-overlay whitespace-nowrap shrink-0"
-                    >
-                      <Calendar size={13} aria-hidden="true" />
-                      <span>{t('transactions.jumpToMonth', 'Jump to month')}</span>
-                    </button>
-                    {list.monthJumpTargets.map((target) => (
-                      <button
-                        key={target.ym}
-                        type="button"
-                        onClick={() => list.jumpToMonthGroup(target.ym)}
-                        className="px-2.5 min-h-[36px] rounded-lg border border-border/80 bg-surface text-xs font-medium text-text-muted hover:text-text hover:bg-surface-overlay whitespace-nowrap shrink-0"
-                      >
-                        {formatMonthShort(target.ym, list.locale)}
-                      </button>
-                    ))}
-                  </div>
-                )}
                 <div
                   ref={list.listContainerRef}
                   style={{
@@ -583,6 +555,9 @@ export default function TransactionListScreen() {
           onDateFromChange={list.setDateFrom}
           dateTo={list.dateTo}
           onDateToChange={list.setDateTo}
+          todayStr={list.todayStr}
+          availableYears={list.availableYears}
+          onApplyPreset={list.applyDatePreset}
           accounts={list.accounts}
           uniqueCategories={list.uniqueCategories}
           onClearAll={list.clearAllFilters}
@@ -603,62 +578,6 @@ export default function TransactionListScreen() {
           isOpen={list.isDuplicateScannerOpen}
           onClose={() => list.setIsDuplicateScannerOpen(false)}
         />
-
-        {/* Quick Month / Year Jump Modal */}
-        <Modal
-          isOpen={isMonthJumpOpen}
-          onClose={() => setIsMonthJumpOpen(false)}
-          title={t('transactions.jumpToYearMonth', 'Jump to Month / Year')}
-          size="sm"
-        >
-          <div className="space-y-4">
-            {list.availableYears.length > 0 && (
-              <div className="flex items-center gap-1.5 flex-wrap">
-                {list.availableYears.map((yr) => {
-                  const yrNum = Number(yr)
-                  return (
-                    <button
-                      key={yr}
-                      type="button"
-                      onClick={() => setJumpYear(yrNum)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors ${
-                        jumpYear === yrNum
-                          ? 'bg-primary text-primary-foreground border-primary'
-                          : 'bg-surface border-border text-text-muted hover:text-text'
-                      }`}
-                    >
-                      {yr}
-                    </button>
-                  )
-                })}
-              </div>
-            )}
-            <div className="grid grid-cols-3 gap-2">
-              {Array.from({ length: 12 }, (_, idx) => {
-                const mm = String(idx + 1).padStart(2, '0')
-                const ym = `${jumpYear}-${mm}`
-                const loaded = list.monthJumpTargets.some((tItem) => tItem.ym === ym)
-                return (
-                  <button
-                    key={ym}
-                    type="button"
-                    onClick={() => {
-                      list.jumpToMonthGroup(ym)
-                      setIsMonthJumpOpen(false)
-                    }}
-                    className={`px-2 py-2.5 rounded-xl text-xs font-semibold border transition-colors ${
-                      loaded
-                        ? 'bg-surface-elevated border-primary/40 text-text hover:bg-primary/10'
-                        : 'bg-surface border-border text-text-muted hover:text-text hover:bg-surface-overlay'
-                    }`}
-                  >
-                    {formatMonthShort(ym, list.locale)}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-        </Modal>
       </Page>
     </PullToRefresh>
   )

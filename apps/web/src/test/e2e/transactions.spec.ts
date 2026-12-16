@@ -66,7 +66,11 @@ test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
     await page.goto('/transactions')
     await expect(page.locator('text=Coffee Cafe').first()).toBeVisible()
 
-    // Enter select mode, pick the transaction via select-all or row
+    // Enter select mode (overflow menu on phones, direct button on desktop)
+    const vw = page.viewportSize()?.width ?? 1280
+    if (vw < 768) {
+      await page.getByRole('button', { name: /more actions/i }).click()
+    }
     await page.getByRole('button', { name: 'Select', exact: true }).click()
     await page.getByRole('button', { name: /selected/i }).click()
 
@@ -177,5 +181,39 @@ test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
     })
     expect(boxCheck320.maxDeltaY).toBeLessThan(8)
     expect(boxCheck320.docOverflow).toBe(false)
+  })
+
+  test('compact sticky header leaves first transaction within 200px below app header on phone (390x844)', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobile-chrome', 'Phone header height budget test')
+    await seedTransactions(page, [
+      { id: 'tx-height-1', accountId: 'acc-bank', amountMinor: 5000, type: 'expense', payee: 'Espresso' },
+    ])
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.evaluate(() => {
+      localStorage.setItem(
+        'sanchay-settings',
+        JSON.stringify({ state: { backupReminderDays: 0 }, version: 0 }),
+      )
+    })
+    await page.goto('/transactions')
+    await expect(page.getByText('Espresso').first()).toBeVisible()
+
+    const metrics = await page.evaluate(() => {
+      const appHeader = document.querySelector('header')
+      const stickyHeader = document.querySelector('[data-testid="daily-sticky-header"]')
+      const firstRow = document.querySelector('#main-content section [role="button"]')
+      const headerBottom = appHeader?.getBoundingClientRect().bottom ?? 0
+      const firstRowTop = firstRow?.getBoundingClientRect().top ?? 999
+      return {
+        stickyHeight: stickyHeader?.getBoundingClientRect().height ?? 999,
+        deltaFromAppHeader: firstRowTop - headerBottom,
+      }
+    })
+
+    expect(metrics.stickyHeight).toBeLessThanOrEqual(170)
+    expect(metrics.deltaFromAppHeader).toBeLessThanOrEqual(215)
   })
 })

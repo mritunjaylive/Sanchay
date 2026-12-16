@@ -421,6 +421,12 @@
     "pickingToAccount": "गंतव्य (को) खाता चुनें",
     "showMonthTotals": "मासिक योग देखें",
     "showTodayTotals": "आज का योग देखें",
+    "scopeMonth": "महीना",
+    "scopeToday": "आज",
+    "moreActions": "अन्य विकल्प",
+    "recentlyDeleted": "हाल ही में हटाए गए",
+    "dateRange": "तिथि अवधि",
+    "filterCountAria": "फ़िल्टर ({{count}} सक्रिय)",
     "transferAccounts": "स्थानांतरण खाते",
     "viewYearly": "वार्षिक",
     "yearlyOverview": "वार्षिक सारांश"

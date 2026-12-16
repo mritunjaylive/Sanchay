@@ -406,6 +406,12 @@
     "pickingToAccount": "Select destination (To) account",
     "showMonthTotals": "Switch to Month",
     "showTodayTotals": "Switch to Today",
+    "scopeMonth": "Month",
+    "scopeToday": "Today",
+    "moreActions": "More actions",
+    "recentlyDeleted": "Recently deleted",
+    "dateRange": "Date range",
+    "filterCountAria": "Filters ({{count}} active)",
     "transferAccounts": "Transfer Accounts",
     "viewYearly": "Yearly",
     "yearlyOverview": "Year Summary"

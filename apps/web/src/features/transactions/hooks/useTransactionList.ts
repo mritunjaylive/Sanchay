@@ -470,6 +470,12 @@ export function useTransactionList() {
     dateFrom !== '' ||
     dateTo !== ''
 
+  const activeFilterCount =
+    (typeFilter !== 'all' ? 1 : 0) +
+    (accountFilter !== 'all' ? 1 : 0) +
+    (categoryFilter !== 'all' ? 1 : 0) +
+    (dateFrom || dateTo ? 1 : 0)
+
   useLayoutEffect(() => {
     const el = listContainerRef.current
     const scrollParent = document.getElementById('main-content')
@@ -807,6 +813,7 @@ export function useTransactionList() {
     stepMonthFilter,
     monthlyRollups,
     hasActiveFilters,
+    activeFilterCount,
     hasOlderTransactions,
     dailyWindowFrom,
     loadOlderMonth,

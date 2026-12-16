@@ -109,9 +109,16 @@ test.describe('Offline and Core UI Flows', () => {
     // Default 90-day Daily window renders recent Dec 2026 transactions immediately
     await expect(page.locator('text=Bonus')).toBeVisible()
 
-    // Filter by year preset button 2024 (queries across all time outside default window)
-    await page.getByRole('button', { name: '2024', exact: true }).click()
-    await expect(page.locator('text=2024').first()).toBeVisible()
+    // Filter by year preset button 2024 (in Filter modal on phones, inline on desktop)
+    const viewportWidth = page.viewportSize()?.width ?? 1280
+    if (viewportWidth < 768) {
+      await page.getByRole('button', { name: /filters/i }).first().click()
+      await page.getByRole('button', { name: '2024', exact: true }).click()
+      await page.getByRole('button', { name: /done/i }).click()
+    } else {
+      await page.getByRole('button', { name: '2024', exact: true }).click()
+    }
+    await expect(page.locator('#main-content section').getByText(/2024/).first()).toBeVisible()
     await expect(page.locator('text=Old Cafe')).toBeVisible()
     await expect(page.locator('text=Bonus')).toHaveCount(0)
 

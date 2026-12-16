@@ -4,14 +4,17 @@ import { useTranslation } from 'react-i18next'
 import {
   Bookmark,
   CheckSquare,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Download,
+  MoreVertical,
   Search,
   SlidersHorizontal,
+  Sparkles,
   Trash2,
 } from 'lucide-react'
-import { Amount, Button, Card, useScrollDirection } from '../../../ui'
+import { Amount, Button, Card, Modal, useScrollDirection } from '../../../ui'
 import { ActivityViewTabs } from './ActivityViewTabs'
 import { cn } from '../../../lib/cn'
 import { formatMoney } from '../../../lib/money'
@@ -31,7 +34,9 @@ export interface DailyHeaderProps {
   searchQuery: string
   onToggleSearch: () => void
   hasActiveFilters: boolean
+  activeFilterCount?: number | undefined
   onOpenFilterModal: () => void
+  onOpenDuplicateScanner?: (() => void) | undefined
   bookmarks: TransactionBookmark[]
   onRefreshBookmarks: () => void
   onRemoveBookmark: (id: string) => void
@@ -39,6 +44,7 @@ export interface DailyHeaderProps {
   onToggleSelectMode: () => void
   hasTransactions: boolean
   onExportCSV: () => void
+  recordCount?: number | undefined
   incomeMinor: number
   expenseMinor: number
   netMinor: number
@@ -62,7 +68,9 @@ export function DailyHeader({
   searchQuery,
   onToggleSearch,
   hasActiveFilters,
+  activeFilterCount = 0,
   onOpenFilterModal,
+  onOpenDuplicateScanner,
   bookmarks,
   onRefreshBookmarks,
   onRemoveBookmark,
@@ -70,6 +78,7 @@ export function DailyHeader({
   onToggleSelectMode,
   hasTransactions,
   onExportCSV,
+  recordCount,
   incomeMinor,
   expenseMinor,
   netMinor,
@@ -85,6 +94,8 @@ export function DailyHeader({
   const { isHidden } = useScrollDirection('main-content')
   const [isMonthPickerOpen, setIsMonthPickerOpen] = useState(false)
   const [isBookmarksOpen, setIsBookmarksOpen] = useState(false)
+  const [isMoreOpen, setIsMoreOpen] = useState(false)
+  const [showMobileBookmarks, setShowMobileBookmarks] = useState(false)
   const [pickerYear, setPickerYear] = useState(() => Number(monthCursor.split('-')[0]) || 2026)
   const pickerRef = useRef<HTMLDivElement>(null)
   const bookmarksRef = useRef<HTMLDivElement>(null)
@@ -113,7 +124,7 @@ export function DailyHeader({
     <div
       data-testid="daily-sticky-header"
       className={cn(
-        'sticky top-0 z-20 -mx-4 sm:-mx-5 lg:-mx-7 px-4 sm:px-5 lg:px-7 pt-2 pb-2.5 bg-surface border-b border-border/70 space-y-2 transition-transform duration-200 motion-reduce:transition-none will-change-transform',
+        'sticky top-0 z-20 -mx-4 sm:-mx-5 lg:-mx-7 px-4 sm:px-5 lg:px-7 pt-1.5 md:pt-2 pb-1.5 md:pb-2.5 bg-surface border-b border-border/70 space-y-1.5 md:space-y-2 transition-transform duration-200 motion-reduce:transition-none will-change-transform',
         isHidden ? '-translate-y-full pointer-events-none' : 'translate-y-0',
       )}
     >
@@ -146,6 +157,7 @@ export function DailyHeader({
               }
             >
               <span className="truncate">{isYearlyView ? monthCursor.slice(0, 4) : monthCursorLabel}</span>
+              <ChevronDown size={13} aria-hidden="true" className="shrink-0 text-text-muted" />
               {isMonthFiltered && (
                 <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-primary inline-block shrink-0" />
               )}
@@ -246,13 +258,44 @@ export function DailyHeader({
             variant={hasActiveFilters ? 'primary' : 'outline'}
             size="sm"
             onClick={onOpenFilterModal}
-            aria-label={t('transactions.filter', 'Filters')}
+            aria-label={
+              activeFilterCount > 0
+                ? t('transactions.filterCountAria', {
+                    count: activeFilterCount,
+                    defaultValue: 'Filters ({{count}} active)',
+                  })
+                : t('transactions.filter', 'Filters')
+            }
             className="relative w-8 h-8 sm:w-auto sm:h-9 p-0 sm:px-2.5 shrink-0 before:content-[''] before:absolute before:-inset-1.5"
           >
             <SlidersHorizontal size={15} aria-hidden="true" />
+            {activeFilterCount > 0 && (
+              <span
+                aria-hidden="true"
+                data-testid="active-filter-badge"
+                className="ml-1 inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-primary-foreground/20 text-[10px] font-bold leading-none"
+              >
+                {activeFilterCount}
+              </span>
+            )}
           </Button>
 
-          <div className="relative shrink-0" ref={bookmarksRef}>
+          {/* Phone Overflow Menu trigger (< md) */}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              onRefreshBookmarks()
+              setShowMobileBookmarks(false)
+              setIsMoreOpen(true)
+            }}
+            aria-label={t('transactions.moreActions', 'More actions')}
+            className="relative w-8 h-8 p-0 shrink-0 md:hidden before:content-[''] before:absolute before:-inset-1.5"
+          >
+            <MoreVertical size={15} aria-hidden="true" />
+          </Button>
+
+          <div className="relative shrink-0 hidden md:block" ref={bookmarksRef}>
             <Button
               variant={isBookmarksOpen ? 'secondary' : 'outline'}
               size="sm"
@@ -324,16 +367,6 @@ export function DailyHeader({
                 variant={isSelectMode ? 'secondary' : 'outline'}
                 size="sm"
                 onClick={onToggleSelectMode}
-                aria-label={isSelectMode ? t('common.done', 'Done') : t('common.select', 'Select')}
-                title={isSelectMode ? t('common.done', 'Done') : t('common.select', 'Select')}
-                className="relative w-8 h-8 p-0 shrink-0 md:hidden before:content-[''] before:absolute before:-inset-1.5"
-              >
-                <CheckSquare size={15} aria-hidden="true" />
-              </Button>
-              <Button
-                variant={isSelectMode ? 'secondary' : 'outline'}
-                size="sm"
-                onClick={onToggleSelectMode}
                 className="h-9 text-xs px-2.5 hidden md:inline-flex"
               >
                 {isSelectMode ? t('common.done', 'Done') : t('common.select', 'Select')}
@@ -346,7 +379,7 @@ export function DailyHeader({
                 aria-label={t('transactions.exportCSV', 'Export CSV')}
                 className="h-9 px-2.5 hidden md:inline-flex"
               >
-                <Download size={15} />
+                <Download size={15} aria-hidden="true" />
               </Button>
             </>
           )}
@@ -358,10 +391,10 @@ export function DailyHeader({
         </div>
       </div>
 
-      {/* Row 2 on Desktop / Row 3 on Mobile: Context-Scoped 3-Column Summary Strip */}
+      {/* Summary Strip: compact single ~52px bar on phones, full card header on desktop */}
       <Card variant="hero" className="p-0 overflow-hidden">
         {summaryLabel && (
-          <div className="flex items-center justify-between px-3.5 py-1.5 bg-surface-elevated/60 border-b border-border/50 text-xs">
+          <div className="hidden md:flex items-center justify-between px-3.5 py-1.5 bg-surface-elevated/60 border-b border-border/50 text-xs">
             <span className="font-semibold uppercase tracking-wider text-text-muted truncate">
               {summaryLabel}
             </span>
@@ -378,9 +411,14 @@ export function DailyHeader({
             )}
           </div>
         )}
-        <div className="grid grid-cols-3 divide-x divide-border/60 text-center">
-          <div className="px-1.5 py-2 sm:px-4 min-w-0">
-            <span className="text-xs font-medium text-text-muted block truncate">
+        <div
+          className={cn(
+            'grid divide-x divide-border/60 text-center items-center',
+            onToggleSummaryScope ? 'grid-cols-[1fr_1fr_1fr_auto] md:grid-cols-3' : 'grid-cols-3',
+          )}
+        >
+          <div className="px-1.5 py-1 md:py-2 sm:px-4 min-w-0">
+            <span className="text-[11px] md:text-xs font-medium text-text-muted block truncate leading-tight">
               {t('reports.income', 'Income')}
             </span>
             <Amount
@@ -388,11 +426,11 @@ export function DailyHeader({
               currency={baseCurrency}
               tone="neutral"
               showSign={false}
-              className="text-[clamp(11px,3.2vw,15px)] font-extrabold text-blue-500 block mt-0.5 tabular-nums whitespace-nowrap"
+              className="text-[clamp(11px,3vw,15px)] font-extrabold text-blue-500 block mt-0.5 tabular-nums whitespace-nowrap"
             />
           </div>
-          <div className="px-1.5 py-2 sm:px-4 min-w-0">
-            <span className="text-xs font-medium text-text-muted block truncate">
+          <div className="px-1.5 py-1 md:py-2 sm:px-4 min-w-0">
+            <span className="text-[11px] md:text-xs font-medium text-text-muted block truncate leading-tight">
               {t('reports.expenses', 'Expenses')}
             </span>
             <Amount
@@ -400,11 +438,11 @@ export function DailyHeader({
               currency={baseCurrency}
               tone="neutral"
               showSign={false}
-              className="text-[clamp(11px,3.2vw,15px)] font-extrabold text-rose-500 block mt-0.5 tabular-nums whitespace-nowrap"
+              className="text-[clamp(11px,3vw,15px)] font-extrabold text-rose-500 block mt-0.5 tabular-nums whitespace-nowrap"
             />
           </div>
-          <div className="px-1.5 py-2 sm:px-4 min-w-0">
-            <span className="text-xs font-medium text-text-muted block truncate">
+          <div className="px-1.5 py-1 md:py-2 sm:px-4 min-w-0">
+            <span className="text-[11px] md:text-xs font-medium text-text-muted block truncate leading-tight">
               {t('accounts.totalShort', 'Total')}
             </span>
             <Amount
@@ -412,11 +450,147 @@ export function DailyHeader({
               currency={baseCurrency}
               tone={netMinor < 0 ? 'expense' : 'neutral'}
               showSign={true}
-              className="text-[clamp(11px,3.2vw,15px)] font-extrabold text-text block mt-0.5 tabular-nums whitespace-nowrap"
+              className="text-[clamp(11px,3vw,15px)] font-extrabold text-text block mt-0.5 tabular-nums whitespace-nowrap"
             />
           </div>
+          {onToggleSummaryScope && (
+            <div className="px-2 py-1 md:hidden shrink-0 flex items-center justify-center">
+              <button
+                type="button"
+                onClick={onToggleSummaryScope}
+                data-testid="mobile-summary-scope-toggle"
+                aria-label={
+                  summaryScope === 'day'
+                    ? t('transactions.showMonthTotals', 'Switch to Month')
+                    : t('transactions.showTodayTotals', 'Switch to Today')
+                }
+                className="relative px-2 py-1 rounded-lg bg-surface-overlay border border-border text-[11px] font-semibold text-primary hover:bg-primary/10 whitespace-nowrap before:content-[''] before:absolute before:-inset-y-1.5 before:-inset-x-1"
+              >
+                {summaryScope === 'day'
+                  ? t('transactions.scopeToday', 'Today')
+                  : t('transactions.scopeMonth', 'Month')}
+              </button>
+            </div>
+          )}
         </div>
       </Card>
+
+      {/* Mobile Overflow Actions Modal (< md) */}
+      <Modal
+        isOpen={isMoreOpen}
+        onClose={() => setIsMoreOpen(false)}
+        title={t('transactions.moreActions', 'More actions')}
+        size="sm"
+      >
+        <div className="space-y-2 py-1">
+          {typeof recordCount === 'number' && (
+            <p className="text-xs text-text-muted px-1 pb-1 border-b border-border/60">
+              {recordCount.toLocaleString()} {t('transactions.records', 'records')}
+            </p>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setShowMobileBookmarks((v) => !v)}
+            className="w-full min-h-[44px] flex items-center justify-between px-3 py-2 rounded-xl hover:bg-surface-overlay text-sm font-medium text-text transition-colors"
+          >
+            <span className="flex items-center gap-2.5">
+              <Bookmark size={16} aria-hidden="true" className="text-amber-500" />
+              <span>{t('transactions.bookmarks', 'Bookmarks')}</span>
+            </span>
+            <span className="text-xs text-text-muted">{bookmarks.length}</span>
+          </button>
+
+          {showMobileBookmarks && (
+            <div className="mx-2 p-2 rounded-xl bg-surface-overlay/70 border border-border/60 space-y-1">
+              {bookmarks.length === 0 ? (
+                <p className="text-xs text-text-muted text-center py-2">
+                  {t('transactions.noBookmarks', 'No saved templates yet')}
+                </p>
+              ) : (
+                bookmarks.map((bm) => (
+                  <div key={bm.id} className="flex items-center justify-between gap-2 px-2 py-1 rounded-lg">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsMoreOpen(false)
+                        navigate(`/transactions/new?type=${bm.type}`)
+                      }}
+                      className="min-w-0 flex-1 text-left"
+                    >
+                      <div className="truncate text-xs font-semibold text-text">{bm.label}</div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onRemoveBookmark(bm.id)}
+                      aria-label={t('common.delete', 'Delete')}
+                      className="min-h-[36px] min-w-[36px] flex items-center justify-center text-text-muted hover:text-danger"
+                    >
+                      <Trash2 size={14} aria-hidden="true" />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+
+          {hasTransactions && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMoreOpen(false)
+                  onToggleSelectMode()
+                }}
+                className="w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-surface-overlay text-sm font-medium text-text transition-colors"
+              >
+                <CheckSquare size={16} aria-hidden="true" className="text-primary" />
+                <span>
+                  {isSelectMode ? t('common.done', 'Done') : t('common.select', 'Select')}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMoreOpen(false)
+                  onExportCSV()
+                }}
+                className="w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-surface-overlay text-sm font-medium text-text transition-colors"
+              >
+                <Download size={16} aria-hidden="true" className="text-primary" />
+                <span>{t('transactions.exportCSV', 'Export CSV')}</span>
+              </button>
+            </>
+          )}
+
+          {onOpenDuplicateScanner && (
+            <button
+              type="button"
+              onClick={() => {
+                setIsMoreOpen(false)
+                onOpenDuplicateScanner()
+              }}
+              className="w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-surface-overlay text-sm font-medium text-text transition-colors"
+            >
+              <Sparkles size={16} aria-hidden="true" className="text-primary" />
+              <span>{t('transactions.scanForDuplicates', 'Scan for Duplicates')}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              setIsMoreOpen(false)
+              navigate('/transactions/trash')
+            }}
+            className="w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-surface-overlay text-sm font-medium text-text transition-colors"
+          >
+            <Trash2 size={16} aria-hidden="true" className="text-text-muted" />
+            <span>{t('transactions.recentlyDeleted', 'Recently deleted')}</span>
+          </button>
+        </div>
+      </Modal>
     </div>
   )
 }
