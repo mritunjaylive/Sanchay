@@ -412,11 +412,6 @@ html[lang='hi'] body {
     @apply min-h-touch min-w-touch flex items-center justify-center;
   }
 
-  .glass-card {
-    @apply bg-surface-elevated/90 backdrop-blur-md border border-border rounded-xl;
-    box-shadow: var(--shadow-xs);
-  }
-
   /* Clean monochrome primary text (kept class name for backward compat) */
   .gradient-text {
     color: hsl(var(--color-text));
@@ -468,40 +463,95 @@ html[lang='hi'] body {
   }
 
   .glass {
-    background: hsl(var(--color-surface-elevated) / var(--glass-alpha, 0.907));
-    -webkit-backdrop-filter: blur(var(--glass-blur, 20px)) saturate(165%);
-    backdrop-filter: blur(var(--glass-blur, 20px)) saturate(165%);
-    border: 1px solid hsl(var(--color-text) / 0.08);
+    background: hsl(var(--color-surface-elevated) / var(--glass-alpha, 0.708));
+    -webkit-backdrop-filter: blur(var(--glass-blur, 20px)) saturate(170%);
+    backdrop-filter: blur(var(--glass-blur, 20px)) saturate(170%);
+    border: 1px solid hsl(var(--color-text) / 0.1);
+    box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.22);
+  }
+
+  .dark .glass {
+    border-color: hsl(0 0% 100% / 0.1);
+    box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.08);
   }
 
   .glass-card {
     background: linear-gradient(
       135deg,
-      hsl(var(--color-primary) / 0.14),
-      hsl(var(--color-surface-elevated) / var(--glass-card-alpha, 0.862)) 58%
+      hsl(var(--color-primary) / 0.16),
+      hsl(var(--color-surface-elevated) / var(--glass-card-alpha, 0.753)) 58%
     );
-    -webkit-backdrop-filter: blur(var(--glass-blur, 20px)) saturate(165%);
-    backdrop-filter: blur(var(--glass-blur, 20px)) saturate(165%);
-    border: 1px solid hsl(var(--color-primary) / 0.24);
+    -webkit-backdrop-filter: blur(var(--glass-blur, 20px)) saturate(170%);
+    backdrop-filter: blur(var(--glass-blur, 20px)) saturate(170%);
+    border: 1px solid hsl(var(--color-primary) / 0.28);
+    box-shadow: var(--shadow-xs), inset 0 1px 0 hsl(0 0% 100% / 0.24);
+  }
+
+  .dark .glass-card {
+    box-shadow: var(--shadow-xs), inset 0 1px 0 hsl(0 0% 100% / 0.09);
   }
 
   .glass-strong {
-    background: hsl(var(--color-surface-elevated) / var(--glass-strong-alpha, 0.938));
-    -webkit-backdrop-filter: blur(calc(var(--glass-blur, 20px) * 1.15)) saturate(170%);
-    backdrop-filter: blur(calc(var(--glass-blur, 20px) * 1.15)) saturate(170%);
-    border: 1px solid hsl(var(--color-text) / 0.1);
+    background: hsl(var(--color-surface-elevated) / var(--glass-strong-alpha, 0.798));
+    -webkit-backdrop-filter: blur(calc(var(--glass-blur, 20px) * 1.15)) saturate(175%);
+    backdrop-filter: blur(calc(var(--glass-blur, 20px) * 1.15)) saturate(175%);
+    border: 1px solid hsl(var(--color-text) / 0.12);
+    box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.24);
+  }
+
+  .dark .glass-strong {
+    border-color: hsl(0 0% 100% / 0.12);
+    box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.09);
+  }
+
+  /* Lightweight translucent surface for non-fixed / repeated cards: zero backdrop-filter GPU cost */
+  .glass-lite {
+    background: hsl(var(--color-surface-elevated) / var(--glass-lite-alpha, 0.888));
+    border: 1px solid hsl(var(--color-border) / 0.85);
+    box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.2);
+  }
+
+  .dark .glass-lite {
+    border-color: hsl(0 0% 100% / 0.09);
+    box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.06);
   }
 
   .ambient-backdrop {
     background-image:
-      radial-gradient(60rem 36rem at 8% -6%, hsl(var(--color-primary) / 0.11), transparent 65%),
-      radial-gradient(48rem 32rem at 92% 18%, hsl(var(--color-primary) / 0.08), transparent 60%),
-      radial-gradient(40rem 30rem at 50% 105%, hsl(var(--color-primary) / 0.06), transparent 65%);
+      radial-gradient(62rem 38rem at 6% -4%, hsl(var(--color-primary) / 0.17), transparent 64%),
+      radial-gradient(50rem 34rem at 94% 16%, hsl(var(--color-primary) / 0.13), transparent 58%),
+      radial-gradient(44rem 32rem at 48% 104%, hsl(var(--color-primary) / 0.10), transparent 64%);
+  }
+
+  .dark .ambient-backdrop {
+    background-image:
+      radial-gradient(62rem 38rem at 6% -4%, hsl(var(--color-primary) / 0.22), transparent 64%),
+      radial-gradient(50rem 34rem at 94% 16%, hsl(var(--color-primary) / 0.16), transparent 58%),
+      radial-gradient(44rem 32rem at 48% 104%, hsl(var(--color-primary) / 0.12), transparent 64%);
+  }
+
+  html[data-glass-backdrop='vivid'] .ambient-backdrop {
+    background-image:
+      radial-gradient(64rem 40rem at 6% -4%, hsl(var(--color-primary) / 0.29), transparent 62%),
+      radial-gradient(52rem 36rem at 94% 18%, hsl(var(--color-primary) / 0.22), transparent 58%),
+      radial-gradient(46rem 34rem at 45% 102%, hsl(var(--color-primary) / 0.18), transparent 62%);
+  }
+
+  .dark[data-glass-backdrop='vivid'] .ambient-backdrop {
+    background-image:
+      radial-gradient(64rem 40rem at 6% -4%, hsl(var(--color-primary) / 0.34), transparent 62%),
+      radial-gradient(52rem 36rem at 94% 18%, hsl(var(--color-primary) / 0.26), transparent 58%),
+      radial-gradient(46rem 34rem at 45% 102%, hsl(var(--color-primary) / 0.20), transparent 62%);
+  }
+
+  html[data-glass-backdrop='none'] .ambient-backdrop {
+    display: none;
   }
 
   html[data-glass='off'] .glass,
   html[data-glass='off'] .glass-card,
-  html[data-glass='off'] .glass-strong {
+  html[data-glass='off'] .glass-strong,
+  html[data-glass='off'] .glass-lite {
     background: hsl(var(--color-surface-elevated));
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
@@ -521,7 +571,8 @@ html[lang='hi'] body {
 
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     .glass,
-    .glass-strong {
+    .glass-strong,
+    .glass-lite {
       background: hsl(var(--color-surface-elevated) / 0.98);
     }
 
@@ -536,7 +587,8 @@ html[lang='hi'] body {
 
   @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
     .glass,
-    .glass-strong {
+    .glass-strong,
+    .glass-lite {
       background: hsl(var(--color-surface-elevated));
       -webkit-backdrop-filter: none;
       backdrop-filter: none;

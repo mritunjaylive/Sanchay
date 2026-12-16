@@ -50,61 +50,82 @@ describe('Configurable glassmorphism tokens, settings, and accessibility', () =>
     useSettingsStore.getState().resetGlass()
   })
 
-  it('computes solid fallback tokens when disabled and enforces safe WCAG AA contrast floor at 0% opacity', () => {
-    const offTokens = computeGlassTokens(false, 70, 20)
+  it('computes linear transparency tokens (0% solid -> 100% frosted floor) and solid fallback when disabled', () => {
+    const offTokens = computeGlassTokens(false, 45, 20, 'vivid')
     expect(offTokens).toEqual({
       dataGlass: 'off',
+      dataGlassBackdrop: 'none',
       glassAlpha: 1,
       glassCardAlpha: 1,
       glassStrongAlpha: 1,
+      glassLiteAlpha: 1,
       glassBlurPx: 0,
     })
 
-    const minOn = computeGlassTokens(true, 0, 20)
-    expect(minOn.dataGlass).toBe('on')
-    expect(minOn.glassAlpha).toBeGreaterThanOrEqual(0.72)
-    expect(minOn.glassStrongAlpha).toBeGreaterThanOrEqual(0.82)
+    const opaqueOn = computeGlassTokens(true, 0, 20, 'subtle')
+    expect(opaqueOn.glassAlpha).toBe(1)
+    expect(opaqueOn.glassCardAlpha).toBe(1)
+    expect(opaqueOn.glassStrongAlpha).toBe(1)
 
-    // Light theme over ambient primary radial glow (#d4e6e4) and blurred scrolled content (#bebec0)
+    const maxTransOn = computeGlassTokens(true, 100, 24, 'vivid')
+    expect(maxTransOn.dataGlass).toBe('on')
+    expect(maxTransOn.dataGlassBackdrop).toBe('vivid')
+    expect(maxTransOn.glassAlpha).toBeCloseTo(0.35, 3)
+    expect(maxTransOn.glassCardAlpha).toBeCloseTo(0.45, 3)
+    expect(maxTransOn.glassStrongAlpha).toBeCloseTo(0.55, 3)
+    expect(maxTransOn.glassLiteAlpha).toBeCloseTo(0.75, 3)
+
+    // Light & dark contrast over ambient glow at hero card floor (0.45) and bar default (0.708)
+    const defaultTokens = computeGlassTokens(true, 45, 20)
     const lightSurface: [number, number, number] = [255, 255, 255]
     const lightGlowBg: [number, number, number] = [212, 230, 228]
     const lightInkText: [number, number, number] = [9, 9, 11]
     const lightMutedText: [number, number, number] = [100, 100, 108]
     const lightBlurredRowBg = blendOver(lightInkText, 0.25, lightSurface)
 
-    const blendedCardLight = blendOver(lightSurface, minOn.glassCardAlpha, lightGlowBg)
+    const blendedCardLight = blendOver(lightSurface, maxTransOn.glassCardAlpha, lightGlowBg)
     expect(contrastRatio(blendedCardLight, lightMutedText)).toBeGreaterThanOrEqual(4.5)
     expect(contrastRatio(blendedCardLight, lightInkText)).toBeGreaterThanOrEqual(7)
 
-    const blendedBarOverInk = blendOver(lightSurface, minOn.glassAlpha, lightInkText)
-    expect(contrastRatio(blendedBarOverInk, lightInkText)).toBeGreaterThanOrEqual(7)
-    const blendedBarOverBlurredRow = blendOver(lightSurface, minOn.glassAlpha, lightBlurredRowBg)
+    const blendedBarOverBlurredRow = blendOver(lightSurface, defaultTokens.glassAlpha, lightBlurredRowBg)
     expect(contrastRatio(blendedBarOverBlurredRow, lightMutedText)).toBeGreaterThanOrEqual(4.5)
 
-    // Dark theme over ambient primary radial glow (#243836) with muted text (#a1a1aa)
     const darkSurface: [number, number, number] = [24, 24, 27]
     const darkGlowBg: [number, number, number] = [36, 56, 54]
     const darkMutedText: [number, number, number] = [161, 161, 170]
-    const blendedDark = blendOver(darkSurface, minOn.glassAlpha, darkGlowBg)
+    const blendedDark = blendOver(darkSurface, maxTransOn.glassAlpha, darkGlowBg)
     expect(contrastRatio(blendedDark, darkMutedText)).toBeGreaterThanOrEqual(4.5)
   })
 
-  it('clamps opacity and blur values cleanly in settingsStore and supports reset', () => {
+  it('clamps transparency, blur, and backdrop cleanly in settingsStore, supports reset, and migrates v1 glassOpacity', async () => {
     const store = useSettingsStore.getState()
     store.setGlassEnabled(false)
-    store.setGlassOpacity(140)
+    store.setGlassTransparency(140)
     store.setGlassBlur(-10)
+    store.setGlassBackdrop('vivid')
 
     expect(useSettingsStore.getState().glassEnabled).toBe(false)
-    expect(useSettingsStore.getState().glassOpacity).toBe(100)
+    expect(useSettingsStore.getState().glassTransparency).toBe(100)
     expect(useSettingsStore.getState().glassBlur).toBe(0)
+    expect(useSettingsStore.getState().glassBackdrop).toBe('vivid')
 
     store.resetGlass()
-    expect(useSettingsStore.getState().glassOpacity).toBe(70)
+    expect(useSettingsStore.getState().glassTransparency).toBe(45)
     expect(useSettingsStore.getState().glassBlur).toBe(20)
+    expect(useSettingsStore.getState().glassBackdrop).toBe('subtle')
+
+    // Test Zustand v1 -> v2 migration helper
+    const persistApi = useSettingsStore.persist
+    const migrateFn = persistApi.getOptions().migrate
+    expect(migrateFn).toBeDefined()
+    const migratedDefault = await migrateFn!({ glassOpacity: 70 }, 1) as Record<string, unknown>
+    expect(migratedDefault.glassTransparency).toBe(45)
+    expect(migratedDefault.glassBackdrop).toBe('subtle')
+    const migratedCustom = await migrateFn!({ glassOpacity: 20 }, 1) as Record<string, unknown>
+    expect(migratedCustom.glassTransparency).toBe(80)
   })
 
-  it('syncs CSS vars via ThemeProvider, renders accessible sliders, and passes axe-core audit', async () => {
+  it('syncs CSS vars via ThemeProvider, shows high-transparency & disabled notes, and passes axe-core audit', async () => {
     const { container } = render(
       <ThemeProvider>
         <BasicSettings
@@ -131,23 +152,27 @@ describe('Configurable glassmorphism tokens, settings, and accessibility', () =>
     )
 
     expect(document.documentElement.getAttribute('data-glass')).toBe('on')
+    expect(document.documentElement.getAttribute('data-glass-backdrop')).toBe('subtle')
     expect(document.documentElement.style.getPropertyValue('--glass-blur')).toBe('20px')
 
-    const opacitySlider = screen.getByTestId('glass-opacity-slider') as HTMLInputElement
+    const transparencySlider = screen.getByTestId('glass-transparency-slider') as HTMLInputElement
     const blurSlider = screen.getByTestId('glass-blur-slider') as HTMLInputElement
-    expect(opacitySlider.getAttribute('aria-valuemin')).toBe('0')
-    expect(opacitySlider.getAttribute('aria-valuemax')).toBe('100')
+    expect(transparencySlider.getAttribute('aria-valuemin')).toBe('0')
+    expect(transparencySlider.getAttribute('aria-valuemax')).toBe('100')
 
-    fireEvent.change(opacitySlider, { target: { value: '35' } })
+    fireEvent.change(transparencySlider, { target: { value: '90' } })
     fireEvent.change(blurSlider, { target: { value: '12' } })
-    expect(useSettingsStore.getState().glassOpacity).toBe(35)
+    expect(useSettingsStore.getState().glassTransparency).toBe(90)
     expect(useSettingsStore.getState().glassBlur).toBe(12)
     expect(document.documentElement.style.getPropertyValue('--glass-blur')).toBe('12px')
+    expect(screen.getByTestId('glass-high-transparency-warning')).toBeInTheDocument()
 
     fireEvent.click(screen.getByTestId('glass-toggle'))
     expect(useSettingsStore.getState().glassEnabled).toBe(false)
     expect(document.documentElement.getAttribute('data-glass')).toBe('off')
-    expect(opacitySlider.disabled).toBe(true)
+    expect(document.documentElement.getAttribute('data-glass-backdrop')).toBe('none')
+    expect(transparencySlider.disabled).toBe(true)
+    expect(screen.getByTestId('glass-disabled-note')).toBeInTheDocument()
 
     fireEvent.click(screen.getByTestId('glass-toggle'))
     expect(useSettingsStore.getState().glassEnabled).toBe(true)

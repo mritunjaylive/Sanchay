@@ -166,3 +166,116 @@ test.describe('Offline and Core UI Flows', () => {
     expect(seriousOrCritical).toEqual([])
   })
 })
+
+test.describe('Glassmorphism Sliders, Visual Diff & Max-Transparency Contrast', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  test.beforeEach(async ({ page }) => {
+    await clearDatabase(page)
+    await seedTestUser(page, { onboarded: true, baseCurrency: 'INR' })
+    await seedAccounts(page, [{ id: 'acc-glass', name: 'HDFC Bank', openingBalanceMinor: 185000 }])
+    await seedTransactions(page, [
+      { id: 'tx-g1', accountId: 'acc-glass', type: 'expense', amountMinor: 42000, occurredOn: '2026-12-10', payee: 'Coffee House' },
+      { id: 'tx-g2', accountId: 'acc-glass', type: 'income', amountMinor: 850000, occurredOn: '2026-12-09', payee: 'Salary Credit' },
+    ])
+  })
+
+  test('Transparency 0% vs 100%, blur, and backdrop visibly change dock/header pixels and CSS tokens', async ({ page }) => {
+    await page.goto('/settings')
+    await expect(page.getByTestId('glass-settings-section')).toBeVisible()
+
+    // Select Vivid backdrop & 0% transparency (opaque tinted surface)
+    await page.getByTestId('glass-backdrop-selector').getByRole('tab', { name: 'Vivid' }).click()
+    const transSlider = page.getByTestId('glass-transparency-slider')
+    const blurSlider = page.getByTestId('glass-blur-slider')
+
+    await transSlider.fill('0')
+    await expect.poll(() =>
+      page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--glass-alpha').trim()),
+    ).toBe('1')
+
+    const appHeader = page.locator('header').first()
+    const headerShotOpaque = await appHeader.screenshot()
+    const dockShotOpaque = await page.getByRole('navigation', { name: /main navigation/i }).screenshot()
+
+    // Crank Transparency to 100% and Blur to 40px
+    await transSlider.fill('100')
+    await blurSlider.fill('40')
+
+    await expect(page.getByTestId('glass-high-transparency-warning')).toBeVisible()
+    const cssTokens = await page.evaluate(() => ({
+      dataGlass: document.documentElement.getAttribute('data-glass'),
+      dataBackdrop: document.documentElement.getAttribute('data-glass-backdrop'),
+      alpha: getComputedStyle(document.documentElement).getPropertyValue('--glass-alpha').trim(),
+      cardAlpha: getComputedStyle(document.documentElement).getPropertyValue('--glass-card-alpha').trim(),
+      strongAlpha: getComputedStyle(document.documentElement).getPropertyValue('--glass-strong-alpha').trim(),
+      blur: getComputedStyle(document.documentElement).getPropertyValue('--glass-blur').trim(),
+    }))
+    expect(cssTokens).toEqual({
+      dataGlass: 'on',
+      dataBackdrop: 'vivid',
+      alpha: '0.35',
+      cardAlpha: '0.45',
+      strongAlpha: '0.55',
+      blur: '40px',
+    })
+
+    const headerShotTranslucent = await appHeader.screenshot()
+    const dockShotTranslucent = await page.getByRole('navigation', { name: /main navigation/i }).screenshot()
+    expect(Buffer.compare(headerShotOpaque, headerShotTranslucent)).not.toBe(0)
+    expect(Buffer.compare(dockShotOpaque, dockShotTranslucent)).not.toBe(0)
+
+    // Turn off Glass -> verifies disabled explanation banner
+    await page.getByTestId('glass-toggle').click()
+    await expect(page.getByTestId('glass-disabled-note')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.getAttribute('data-glass'))).toBe('off')
+  })
+
+  test('Max transparency (100% + vivid backdrop) passes axe-core color-contrast across Home, Transactions, Accounts, and Settings in light & dark modes', async ({
+    page,
+  }) => {
+    const axeSource = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8')
+    const routes = ['/home', '/transactions', '/accounts', '/settings']
+
+    for (const themeMode of ['light', 'dark'] as const) {
+      await page.goto('/settings')
+      await page.evaluate((thm) => {
+        const raw = localStorage.getItem('sanchay-settings')
+        const parsed = raw ? JSON.parse(raw) : { state: {}, version: 2 }
+        parsed.state = {
+          ...(parsed.state || {}),
+          theme: thm,
+          glassEnabled: true,
+          glassTransparency: 100,
+          glassBlur: 24,
+          glassBackdrop: 'vivid',
+        }
+        parsed.version = 2
+        localStorage.setItem('sanchay-settings', JSON.stringify(parsed))
+        sessionStorage.setItem('sanchay_start_applied', '1')
+      }, themeMode)
+
+      for (const route of routes) {
+        await page.goto(route)
+        await page.waitForTimeout(250)
+        await page.evaluate(() => {
+          const main = document.getElementById('main-content')
+          if (main) main.scrollTop = 120
+        })
+        await page.addScriptTag({ content: axeSource })
+        const violations = await page.evaluate(async () => {
+          const w = window as unknown as {
+            axe: {
+              run: (opts?: unknown) => Promise<{
+                violations: Array<{ id: string; impact: string; nodes: Array<{ html: string; failureSummary?: string }> }>
+              }>
+            }
+          }
+          const res = await w.axe.run({ runOnly: ['color-contrast'] })
+          return res.violations
+        })
+        expect(violations, `Contrast failures on ${route} (${themeMode})`).toEqual([])
+      }
+    }
+  })
+})

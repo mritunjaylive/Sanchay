@@ -108,10 +108,12 @@ export default function SettingsScreen() {
     setAnimationsEnabled,
     glassEnabled,
     setGlassEnabled,
-    glassOpacity,
-    setGlassOpacity,
+    glassTransparency,
+    setGlassTransparency,
     glassBlur,
     setGlassBlur,
+    glassBackdrop,
+    setGlassBackdrop,
     resetGlass,
     timeInputMode,
     setTimeInputMode,
@@ -730,10 +732,12 @@ export default function SettingsScreen() {
             setStartScreen={setStartScreen}
             glassEnabled={glassEnabled}
             setGlassEnabled={setGlassEnabled}
-            glassOpacity={glassOpacity}
-            setGlassOpacity={setGlassOpacity}
+            glassTransparency={glassTransparency}
+            setGlassTransparency={setGlassTransparency}
             glassBlur={glassBlur}
             setGlassBlur={setGlassBlur}
+            glassBackdrop={glassBackdrop}
+            setGlassBackdrop={setGlassBackdrop}
             resetGlass={resetGlass}
             query={searchQuery}
           />

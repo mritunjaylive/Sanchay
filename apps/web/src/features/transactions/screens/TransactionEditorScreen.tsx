@@ -461,7 +461,7 @@ export default function TransactionEditorScreen() {
       </div>
 
       {/* Bottom Action Bar: fixed on mobile, sticky inside container on desktop so it never overlaps sidebars */}
-      <div className="fixed bottom-0 inset-x-0 md:sticky md:bottom-0 bg-surface/95 backdrop-blur-md border-t border-border/60 p-3.5 pb-[max(env(safe-area-inset-bottom),0.875rem)] z-30 md:rounded-2xl md:border md:shadow-md">
+      <div className="fixed bottom-0 inset-x-0 md:sticky md:bottom-0 glass border-x-0 border-b-0 border-t border-border/60 p-3.5 pb-[max(env(safe-area-inset-bottom),0.875rem)] z-30 md:rounded-2xl md:border md:shadow-md">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-2.5">
           <span className="hidden lg:inline text-[11px] text-text-muted shrink-0">
             Ctrl+Enter {t('common.save', 'Save')} · Ctrl+Shift+Enter{' '}

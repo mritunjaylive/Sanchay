@@ -223,7 +223,7 @@ export function DesktopSidebar({
         data-collapsed={sidebarCollapsed ? 'true' : 'false'}
         className={cn(
           'hidden lg:flex flex-col fixed left-0 top-[calc(3.5rem+env(safe-area-inset-top))] bottom-0 z-20',
-          'bg-surface-elevated border-r border-border transition-[width] duration-200',
+          'glass-lite border-y-0 border-l-0 border-r border-border transition-[width] duration-200',
           'w-[72px]',
           isExpanded ? 'xl:w-60' : 'xl:w-[72px]',
         )}
@@ -302,7 +302,7 @@ export function DesktopSidebar({
                 onNavigate={onCloseDrawer}
               />
 
-              <div className="p-3 border-t border-border bg-surface/60 space-y-2.5 pb-[max(env(safe-area-inset-bottom),0.75rem)]">
+              <div className="p-3 border-t border-border/70 bg-surface-overlay/45 space-y-2.5 pb-[max(env(safe-area-inset-bottom),0.75rem)]">
                 {onOpenCommandPalette && (
                   <button
                     type="button"

@@ -26,7 +26,7 @@ export function BulkActionBar({
 
   return (
     <div
-      className={`sticky z-20 p-3 bg-primary/10 border border-primary/25 backdrop-blur-md rounded-xl flex items-center justify-between text-sm animate-in fade-in duration-150 transition-[top] duration-200 motion-reduce:transition-none ${
+      className={`sticky z-20 p-3 glass-strong border border-primary/30 rounded-xl flex items-center justify-between text-sm animate-in fade-in duration-150 transition-[top] duration-200 motion-reduce:transition-none ${
         hidden ? 'top-2' : 'top-[10.5rem] md:top-[7.5rem]'
       }`}
     >

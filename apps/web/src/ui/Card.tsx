@@ -2,7 +2,7 @@ import React from 'react'
 import { cn } from '../lib/cn'
 
 export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
-  variant?: 'default' | 'hero' | 'interactive' | 'outline' | 'elevated' | 'glass'
+  variant?: 'default' | 'hero' | 'interactive' | 'outline' | 'elevated' | 'glass' | 'glassLite'
 }
 
 export function Card({ className, variant = 'default', children, ...props }: CardProps) {
@@ -14,6 +14,7 @@ export function Card({ className, variant = 'default', children, ...props }: Car
     outline: 'bg-transparent border border-border rounded-2xl',
     elevated: 'bg-surface-elevated border border-border rounded-2xl shadow-sm',
     glass: 'glass rounded-3xl shadow-lg',
+    glassLite: 'glass-lite rounded-2xl shadow-xs',
   }
 
   return (

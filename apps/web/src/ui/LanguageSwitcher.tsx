@@ -21,7 +21,7 @@ export function LanguageSwitcher({ variant = 'pill', className = '' }: LanguageS
 
   if (variant === 'buttons') {
     return (
-      <div className={`inline-flex items-center gap-1.5 p-1 bg-surface-elevated/80 backdrop-blur-sm border border-border rounded-xl ${className}`}>
+      <div className={`inline-flex items-center gap-1.5 p-1 glass-lite rounded-xl ${className}`}>
         <button
           type="button"
           onClick={() => setLanguage('en')}
@@ -51,7 +51,7 @@ export function LanguageSwitcher({ variant = 'pill', className = '' }: LanguageS
   }
 
   return (
-    <div className={`inline-flex items-center gap-2 p-1 bg-surface-elevated/70 backdrop-blur-sm border border-border rounded-full shadow-sm ${className}`}>
+    <div className={`inline-flex items-center gap-2 p-1 glass-lite rounded-full shadow-sm ${className}`}>
       <div className="pl-2 pr-1 text-text-muted flex items-center gap-1.5">
         <Globe size={14} className="text-primary" />
         <span className="text-xs font-medium uppercase tracking-wider hidden sm:inline">Lang</span>

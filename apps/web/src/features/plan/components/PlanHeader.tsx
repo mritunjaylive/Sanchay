@@ -32,7 +32,7 @@ export function PlanHeader({ rightElement }: PlanHeaderProps) {
   return (
     <div
       className={cn(
-        'sticky top-0 z-20 -mx-3 sm:mx-0 px-3 sm:px-0 py-2 bg-surface/95 backdrop-blur-md flex items-center justify-between gap-2 pb-2.5 border-b border-border transition-transform duration-200 motion-reduce:transition-none will-change-transform',
+        'sticky top-0 z-20 -mx-3 sm:mx-0 px-3 sm:px-0 py-2 glass border-x-0 border-t-0 flex items-center justify-between gap-2 pb-2.5 border-b border-border transition-transform duration-200 motion-reduce:transition-none will-change-transform',
         isHidden ? '-translate-y-full pointer-events-none' : 'translate-y-0',
       )}
     >

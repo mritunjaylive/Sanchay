@@ -290,7 +290,7 @@ export default function AccountsScreen() {
               currency={baseCurrency}
               tone="neutral"
               showSign={false}
-              className="text-[clamp(11px,3.2vw,15px)] font-extrabold text-blue-500 block mt-0.5 tabular-nums whitespace-nowrap"
+              className="text-[clamp(11px,3.2vw,15px)] font-extrabold text-blue-600 dark:text-blue-400 block mt-0.5 tabular-nums whitespace-nowrap"
             />
           </div>
           <div className="px-1.5 py-2 sm:px-4 min-w-0">
@@ -302,7 +302,7 @@ export default function AccountsScreen() {
               currency={baseCurrency}
               tone="neutral"
               showSign={false}
-              className="text-[clamp(11px,3.2vw,15px)] font-extrabold text-rose-500 block mt-0.5 tabular-nums whitespace-nowrap"
+              className="text-[clamp(11px,3.2vw,15px)] font-extrabold text-rose-600 dark:text-rose-400 block mt-0.5 tabular-nums whitespace-nowrap"
             />
           </div>
           <div className="px-1.5 py-2 sm:px-4 min-w-0">

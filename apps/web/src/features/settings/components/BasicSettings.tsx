@@ -1,13 +1,15 @@
 import React, { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, Palette, Pencil, RotateCcw, Sparkles, User } from 'lucide-react'
+import { AlertTriangle, Check, Palette, Pencil, RotateCcw, Sparkles, User } from 'lucide-react'
 import type { Theme } from '@sanchay/shared'
 import { Avatar, Badge, Button, Card, Input, SegmentedControl, Select } from '../../../ui'
+import { isLowEndAndroidDevice } from '../../../lib/platform'
 import {
   DEFAULT_CUSTOM_ACCENT,
   useSettingsStore,
   type Accent,
   type FontScale,
+  type GlassBackdrop,
   type StartScreen,
 } from '../stores/settingsStore'
 
@@ -42,10 +44,12 @@ export interface BasicSettingsProps {
   setStartScreen: (screen: StartScreen) => void
   glassEnabled?: boolean
   setGlassEnabled?: (enabled: boolean) => void
-  glassOpacity?: number
-  setGlassOpacity?: (opacity: number) => void
+  glassTransparency?: number
+  setGlassTransparency?: (transparency: number) => void
   glassBlur?: number
   setGlassBlur?: (blur: number) => void
+  glassBackdrop?: GlassBackdrop
+  setGlassBackdrop?: (backdrop: GlassBackdrop) => void
   resetGlass?: () => void
   query?: string
 }
@@ -77,29 +81,36 @@ export function BasicSettings({
   setStartScreen,
   glassEnabled: glassEnabledProp,
   setGlassEnabled: setGlassEnabledProp,
-  glassOpacity: glassOpacityProp,
-  setGlassOpacity: setGlassOpacityProp,
+  glassTransparency: glassTransparencyProp,
+  setGlassTransparency: setGlassTransparencyProp,
   glassBlur: glassBlurProp,
   setGlassBlur: setGlassBlurProp,
+  glassBackdrop: glassBackdropProp,
+  setGlassBackdrop: setGlassBackdropProp,
   resetGlass: resetGlassProp,
   query = '',
 }: BasicSettingsProps) {
   const { t } = useTranslation()
   const storeGlassEnabled = useSettingsStore((s) => s.glassEnabled)
   const storeSetGlassEnabled = useSettingsStore((s) => s.setGlassEnabled)
-  const storeGlassOpacity = useSettingsStore((s) => s.glassOpacity)
-  const storeSetGlassOpacity = useSettingsStore((s) => s.setGlassOpacity)
+  const storeGlassTransparency = useSettingsStore((s) => s.glassTransparency)
+  const storeSetGlassTransparency = useSettingsStore((s) => s.setGlassTransparency)
   const storeGlassBlur = useSettingsStore((s) => s.glassBlur)
   const storeSetGlassBlur = useSettingsStore((s) => s.setGlassBlur)
+  const storeGlassBackdrop = useSettingsStore((s) => s.glassBackdrop)
+  const storeSetGlassBackdrop = useSettingsStore((s) => s.setGlassBackdrop)
   const storeResetGlass = useSettingsStore((s) => s.resetGlass)
 
   const glassEnabled = glassEnabledProp ?? storeGlassEnabled
   const setGlassEnabled = setGlassEnabledProp ?? storeSetGlassEnabled
-  const glassOpacity = glassOpacityProp ?? storeGlassOpacity
-  const setGlassOpacity = setGlassOpacityProp ?? storeSetGlassOpacity
+  const glassTransparency = glassTransparencyProp ?? storeGlassTransparency
+  const setGlassTransparency = setGlassTransparencyProp ?? storeSetGlassTransparency
   const glassBlur = glassBlurProp ?? storeGlassBlur
   const setGlassBlur = setGlassBlurProp ?? storeSetGlassBlur
+  const glassBackdrop = glassBackdropProp ?? storeGlassBackdrop
+  const setGlassBackdrop = setGlassBackdropProp ?? storeSetGlassBackdrop
   const resetGlass = resetGlassProp ?? storeResetGlass
+  const lowEndAndroid = isLowEndAndroidDevice()
 
   const q = query.trim().toLowerCase()
   const [customHexInput, setCustomHexInput] = useState(customAccentColor || DEFAULT_CUSTOM_ACCENT)
@@ -117,7 +128,7 @@ export function BasicSettings({
 
   const showProfile = matchesQuery(q, 'profile name avatar account email edit')
   const showTheme = matchesQuery(q, 'theme appearance dark light system mode color accent brand')
-  const showGlass = matchesQuery(q, 'glass translucency blur opacity frosted background readability')
+  const showGlass = matchesQuery(q, 'glass translucency transparency blur opacity frosted background readability')
   const showTextSize = matchesQuery(q, 'text size font scale readability zoom')
   const showLocale = matchesQuery(q, 'language hindi english currency inr usd eur gbp start screen daily home calendar')
 
@@ -342,29 +353,51 @@ export function BasicSettings({
                 </div>
               </div>
 
+              {!glassEnabled && (
+                <div
+                  data-testid="glass-disabled-note"
+                  className="rounded-xl border border-border bg-surface-overlay/60 px-3 py-2 text-xs text-text-muted"
+                >
+                  <p>
+                    {t(
+                      'settings.glassDisabledNote',
+                      'Turn on Glass above to adjust transparency, blur, and ambient background.',
+                    )}
+                  </p>
+                  {lowEndAndroid && (
+                    <p className="mt-1 text-text-secondary font-medium">
+                      {t(
+                        'settings.glassLowEndDefaultNote',
+                        'Turned off by default on this device to keep scrolling fast.',
+                      )}
+                    </p>
+                  )}
+                </div>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
-                    <label htmlFor="glass-opacity-slider" className="font-medium text-text">
-                      {t('settings.glassOpacity', 'Opacity')}
+                    <label htmlFor="glass-transparency-slider" className="font-medium text-text">
+                      {t('settings.glassTransparency', 'Transparency')}
                     </label>
-                    <span className="font-mono tabular-nums text-text-muted">{glassOpacity}%</span>
+                    <span className="font-mono tabular-nums text-text-muted">{glassTransparency}%</span>
                   </div>
                   <input
-                    id="glass-opacity-slider"
-                    data-testid="glass-opacity-slider"
+                    id="glass-transparency-slider"
+                    data-testid="glass-transparency-slider"
                     type="range"
                     min={0}
                     max={100}
                     step={5}
-                    value={glassOpacity}
+                    value={glassTransparency}
                     disabled={!glassEnabled}
-                    onChange={(e) => setGlassOpacity(Number(e.target.value))}
-                    aria-label={t('settings.glassOpacity', 'Opacity')}
+                    onChange={(e) => setGlassTransparency(Number(e.target.value))}
+                    aria-label={t('settings.glassTransparency', 'Transparency')}
                     aria-valuemin={0}
                     aria-valuemax={100}
-                    aria-valuenow={glassOpacity}
-                    aria-valuetext={`${glassOpacity}%`}
+                    aria-valuenow={glassTransparency}
+                    aria-valuetext={`${glassTransparency}%`}
                     className="w-full accent-primary cursor-pointer disabled:opacity-40"
                   />
                 </div>
@@ -372,7 +405,7 @@ export function BasicSettings({
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
                     <label htmlFor="glass-blur-slider" className="font-medium text-text">
-                      {t('settings.glassBlur', 'Blur strength')}
+                      {t('settings.glassBlur', 'Blur')}
                     </label>
                     <span className="font-mono tabular-nums text-text-muted">{glassBlur}px</span>
                   </div>
@@ -386,7 +419,7 @@ export function BasicSettings({
                     value={glassBlur}
                     disabled={!glassEnabled}
                     onChange={(e) => setGlassBlur(Number(e.target.value))}
-                    aria-label={t('settings.glassBlur', 'Blur strength')}
+                    aria-label={t('settings.glassBlur', 'Blur')}
                     aria-valuemin={0}
                     aria-valuemax={40}
                     aria-valuenow={glassBlur}
@@ -396,30 +429,83 @@ export function BasicSettings({
                 </div>
               </div>
 
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-text block">
+                  {t('settings.glassBackdropLabel', 'Background')}
+                </label>
+                <div data-testid="glass-backdrop-selector" className={glassEnabled ? '' : 'opacity-45 pointer-events-none'}>
+                  <SegmentedControl
+                    value={glassBackdrop}
+                    onChange={(v) => setGlassBackdrop(v as GlassBackdrop)}
+                    options={[
+                      { value: 'none', label: t('settings.glassBackdropNone', 'None') },
+                      { value: 'subtle', label: t('settings.glassBackdropSubtle', 'Subtle') },
+                      { value: 'vivid', label: t('settings.glassBackdropVivid', 'Vivid') },
+                    ]}
+                    size="sm"
+                    className="w-full max-w-xs"
+                  />
+                </div>
+              </div>
+
+              {glassEnabled && glassTransparency > 80 && (
+                <div
+                  data-testid="glass-high-transparency-warning"
+                  role="note"
+                  className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-text"
+                >
+                  <AlertTriangle size={14} className="text-warning shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>
+                    {t(
+                      'settings.glassHighTransparencyWarning',
+                      'High transparency may reduce text readability over bright or busy content.',
+                    )}
+                  </span>
+                </div>
+              )}
+
               <div
                 data-testid="glass-preview"
-                className="relative overflow-hidden rounded-2xl border border-border p-3 bg-surface"
-                style={{
-                  backgroundImage:
-                    'radial-gradient(14rem 8rem at 15% 20%, hsl(var(--color-primary) / 0.25), transparent 70%), radial-gradient(12rem 8rem at 85% 80%, hsl(var(--color-primary) / 0.18), transparent 70%)',
-                }}
+                className="relative overflow-hidden rounded-2xl border border-border p-3 bg-surface space-y-2"
               >
-                <div className="glass rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0"
+                  style={
+                    !glassEnabled || glassBackdrop === 'none'
+                      ? undefined
+                      : {
+                          backgroundImage:
+                            glassBackdrop === 'vivid'
+                              ? 'radial-gradient(16rem 10rem at 12% 20%, hsl(var(--color-primary) / 0.55), transparent 65%), radial-gradient(14rem 10rem at 88% 75%, hsl(var(--color-primary) / 0.42), transparent 65%), linear-gradient(120deg, hsl(var(--color-primary) / 0.16), transparent 60%)'
+                              : 'radial-gradient(15rem 9rem at 15% 20%, hsl(var(--color-primary) / 0.30), transparent 68%), radial-gradient(13rem 9rem at 85% 80%, hsl(var(--color-primary) / 0.22), transparent 68%)',
+                        }
+                  }
+                />
+                {/* Background strip visible underneath glass bar */}
+                <div
+                  aria-hidden="true"
+                  className="flex items-center justify-between px-2 text-xs font-semibold text-primary/80 select-none"
+                >
+                  <span>{t('settings.textSizePreview', 'Sample grocery expense')}</span>
+                  <span className="tabular-nums">−₹240.00</span>
+                </div>
+                <div className="relative glass rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3">
                   <span className="text-xs font-semibold text-text">
                     {glassEnabled
                       ? t('settings.glassPreviewLabel', 'Frosted surface preview')
                       : t('settings.glassPreviewOff', 'Solid surface (glass off)')}
                   </span>
                   <span className="text-xs font-mono tabular-nums text-text-muted">
-                    {glassEnabled ? `${glassOpacity}% · ${glassBlur}px` : 'OFF'}
+                    {glassEnabled ? `${glassTransparency}% · ${glassBlur}px` : 'OFF'}
                   </span>
                 </div>
               </div>
 
-              <p className="text-[11px] text-text-muted">
+              <p className="text-xs text-text-muted">
                 {t(
                   'settings.glassContrastNote',
-                  'Minimum opacity preserves readable contrast across light and dark themes.',
+                  'Higher transparency lets more background color and motion show through.',
                 )}
               </p>
             </div>

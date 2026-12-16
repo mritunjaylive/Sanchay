@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../../db/db'
 import { transactionRepo, type DeletedDiagnostics } from '../../../db/repositories/transactionRepo'
-import { isLowEndAndroidDevice } from '../../../lib/platform'
+import { getLowEndAndroidReason, isLowEndAndroidDevice } from '../../../lib/platform'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { useSyncStore } from '../stores/syncStore'
 import { useAuthStore } from '../../auth/stores/authStore'
@@ -62,7 +62,11 @@ export function SyncDiagnosticsModal({ isOpen, onClose }: SyncDiagnosticsModalPr
   )
 
   const glassEnabled = useSettingsStore((s) => s.glassEnabled)
+  const glassTransparency = useSettingsStore((s) => s.glassTransparency)
+  const glassBlur = useSettingsStore((s) => s.glassBlur)
+  const glassBackdrop = useSettingsStore((s) => s.glassBackdrop)
   const isLowEndDevice = isLowEndAndroidDevice()
+  const lowEndReason = getLowEndAndroidReason() ?? (glassEnabled ? 'enabled' : 'user_disabled')
   const navWithDeviceInfo =
     typeof navigator !== 'undefined'
       ? (navigator as Navigator & { deviceMemory?: number })
@@ -100,7 +104,11 @@ export function SyncDiagnosticsModal({ isOpen, onClose }: SyncDiagnosticsModalPr
       trash: trashDiagnostics,
       glass: {
         enabled: glassEnabled,
+        transparency: glassTransparency,
+        blur: glassBlur,
+        backdrop: glassBackdrop,
         isLowEndAndroid: isLowEndDevice,
+        reason: lowEndReason,
         deviceMemory: navWithDeviceInfo?.deviceMemory ?? null,
         hardwareConcurrency: navWithDeviceInfo?.hardwareConcurrency ?? null,
       },
@@ -378,7 +386,8 @@ export function SyncDiagnosticsModal({ isOpen, onClose }: SyncDiagnosticsModalPr
                 </p>
               )}
               <p>
-                Glass: {glassEnabled ? 'on' : 'off'} (lowEndAndroid={String(isLowEndDevice)}, mem=
+                Glass: {glassEnabled ? 'on' : 'off'} ({glassTransparency}% · {glassBlur}px ·{' '}
+                {glassBackdrop}, reason={lowEndReason}, lowEndAndroid={String(isLowEndDevice)}, mem=
                 {navWithDeviceInfo?.deviceMemory ?? 'n/a'}, cores=
                 {navWithDeviceInfo?.hardwareConcurrency ?? 'n/a'})
               </p>
