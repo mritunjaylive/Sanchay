@@ -69,6 +69,7 @@
     "goodAfternoon": "शुभ दोपहर",
     "goodEvening": "शुभ संध्या",
     "totalNetWorth": "कुल संपत्ति",
+    "thirtyDayChange": "30 दिन का बदलाव",
     "safeToSpend": "सुरक्षित खर्च सीमा",
     "safeToSpendPerDay": "{{amount}} / दिन",
     "daysRemaining": "इस चक्र में {{days}} दिन शेष",

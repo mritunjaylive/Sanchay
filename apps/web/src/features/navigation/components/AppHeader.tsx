@@ -87,6 +87,7 @@ export function AppHeader({
 
         <button
           type="button"
+          data-testid="balance-toggle-btn"
           onClick={() => setHideBalances(!hideBalances)}
           aria-label={
             hideBalances

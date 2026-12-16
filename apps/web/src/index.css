@@ -495,11 +495,17 @@ html[lang='hi'] body {
 
 @layer utilities {
   .text-hero {
-    font-size: clamp(2.5rem, 11vw, 3.75rem);
-    line-height: 1;
-    font-weight: 900;
-    letter-spacing: -0.04em;
+    font-size: 1.75rem;
+    line-height: 2.1rem;
+    font-weight: 800;
+    letter-spacing: -0.025em;
     font-variant-numeric: tabular-nums;
+  }
+  @screen sm {
+    .text-hero {
+      font-size: 2rem;
+      line-height: 2.35rem;
+    }
   }
 
   .glass {

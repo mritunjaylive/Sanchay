@@ -69,6 +69,7 @@
     "goodAfternoon": "Good afternoon",
     "goodEvening": "Good evening",
     "totalNetWorth": "Total Net Worth",
+    "thirtyDayChange": "30d change",
     "safeToSpend": "Safe to spend",
     "safeToSpendPerDay": "{{amount}} / day",
     "daysRemaining": "{{days}} days left in period",
