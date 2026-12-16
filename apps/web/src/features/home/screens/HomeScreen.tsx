@@ -50,17 +50,9 @@ import type { RecurringRule, Account, Category } from '@sanchay/shared'
 export default function HomeScreen() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { hideBalances, baseCurrency, locale, startScreen, useMarketValueInNetWorth } =
+  const { hideBalances, baseCurrency, locale, useMarketValueInNetWorth } =
     useSettingsStore()
   const [forecastExpanded, setForecastExpanded] = useState(false)
-
-  useEffect(() => {
-    if (startScreen === 'home') return
-    if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('sanchay_start_applied')) return
-    if (typeof sessionStorage !== 'undefined') sessionStorage.setItem('sanchay_start_applied', '1')
-    if (startScreen === 'daily') navigate('/transactions', { replace: true })
-    else if (startScreen === 'calendar') navigate('/calendar', { replace: true })
-  }, [startScreen, navigate])
   const profile = useAuthStore((s) => s.profile)
   const userId = useAuthStore((s) => s.session?.user?.id ?? s.profile?.userId ?? null)
   const cachedSummary = useMemo(() => readHomeSummaryCache(userId), [userId])

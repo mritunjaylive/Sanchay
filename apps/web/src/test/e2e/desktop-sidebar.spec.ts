@@ -85,4 +85,27 @@ test.describe('Step 4 — Desktop Persistent Collapsible Sidebar', () => {
     await page.getByRole('button', { name: 'Close', exact: true }).click()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   })
+
+  test('tapping Home in the mobile drawer navigates cleanly on the first tap from /transactions, /accounts, and /settings', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobile-chrome', 'Mobile drawer first-tap test')
+    await page.setViewportSize({ width: 390, height: 844 })
+
+    for (const startRoute of ['/transactions', '/accounts', '/settings']) {
+      await page.goto(startRoute, { waitUntil: 'domcontentloaded' })
+      await page.getByRole('button', { name: /open navigation menu/i }).click()
+      const drawer = page.getByRole('dialog', { name: /navigation/i })
+      await expect(drawer).toBeVisible()
+
+      await drawer.getByRole('link', { name: 'Home' }).click()
+      await page.waitForURL('**/home')
+      await expect(page.getByText('Total Net Worth')).toBeVisible()
+      await expect(drawer).toBeHidden()
+
+      // Verify no sentinel stayed behind and Back returns straight to startRoute
+      await page.goBack()
+      await page.waitForURL(`**${startRoute}`)
+    }
+  })
 })

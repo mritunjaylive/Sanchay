@@ -22,6 +22,7 @@ import {
   type NavItem,
 } from '../config/navigationConfig'
 import { MOBILE_DOCK_MEDIA_QUERY, useMediaQuery } from '../../../ui/useMediaQuery'
+import { markNavigationOverlayClose } from '../../../ui/useBackClose'
 
 export interface DesktopSidebarProps {
   isDrawerOpen?: boolean
@@ -48,11 +49,27 @@ function SidebarNavItem({
   const Icon = item.icon
   const label = t(item.titleKey, item.defaultLabel)
   const customActive = item.matchFn ? item.matchFn(pathname, startScreen) : undefined
+  const isSameRoute = pathname === item.to || (pathname === '/' && startScreen === 'daily' && item.to === '/transactions') || (pathname === '/' && startScreen === 'home' && item.to === '/home')
+  const replaceDrawerSentinel =
+    isDrawer &&
+    !isSameRoute &&
+    typeof window !== 'undefined' &&
+    Boolean((window.history.state as { overlayCloseSentinel?: boolean } | null)?.overlayCloseSentinel)
 
   return (
     <NavLink
       to={item.to}
-      {...(onNavigate ? { onClick: onNavigate } : {})}
+      replace={replaceDrawerSentinel}
+      onClick={
+        onNavigate
+          ? () => {
+              if (!isSameRoute) {
+                markNavigationOverlayClose()
+              }
+              onNavigate()
+            }
+          : undefined
+      }
       aria-label={label}
       title={!isExpanded && !isDrawer ? label : undefined}
       className={({ isActive }) => {

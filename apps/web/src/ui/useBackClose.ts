@@ -12,9 +12,11 @@ import { useEffect, useRef } from 'react'
 interface OverlayEntry {
   id: number
   onClose: () => void
+  pushedHref: string
 }
 
 let ignoreExitGuardUntil = 0
+let skipNextOverlayPop = false
 let nextOverlayId = 1
 const overlayStack: OverlayEntry[] = []
 let pendingProgrammaticBacks = 0
@@ -23,6 +25,15 @@ let globalListenerAttached = false
 
 export function markProgrammaticOverlayClose() {
   ignoreExitGuardUntil = Date.now() + 350
+}
+
+/**
+ * Call right before closing an overlay alongside route navigation so cleanup does not
+ * issue an asynchronous `window.history.back()` that races the new route transition.
+ */
+export function markNavigationOverlayClose() {
+  skipNextOverlayPop = true
+  markProgrammaticOverlayClose()
 }
 
 export function shouldIgnoreExitGuardPopstate(): boolean {
@@ -41,6 +52,7 @@ export function resetBackCloseForTests() {
   overlayStack.length = 0
   pendingProgrammaticBacks = 0
   ignoreExitGuardUntil = 0
+  skipNextOverlayPop = false
   if (pendingResetTimer !== null) {
     window.clearTimeout(pendingResetTimer)
     pendingResetTimer = null
@@ -101,9 +113,11 @@ export function useBackClose(isOpen: boolean, onClose: () => void): { overlayId:
   useEffect(() => {
     if (!isOpen) return
 
+    const pushedHref = window.location.href
     const entry: OverlayEntry = {
       id: overlayId,
       onClose: () => onCloseRef.current(),
+      pushedHref,
     }
     overlayStack.push(entry)
     syncGlobalPopStateListener()
@@ -115,12 +129,20 @@ export function useBackClose(isOpen: boolean, onClose: () => void): { overlayId:
 
     return () => {
       const idx = overlayStack.findIndex((item) => item.id === overlayId)
+      const wasSkippedByNavigation = skipNextOverlayPop
+      skipNextOverlayPop = false
       if (idx !== -1) {
-        overlayStack.splice(idx, 1)
+        const [removed] = overlayStack.splice(idx, 1)
         const state = window.history.state as
           | { overlayCloseSentinel?: boolean; overlayId?: number }
           | null
-        if (state?.overlayCloseSentinel && state.overlayId === overlayId) {
+        const sameHref = removed ? window.location.href === removed.pushedHref : false
+        if (
+          !wasSkippedByNavigation &&
+          sameHref &&
+          state?.overlayCloseSentinel &&
+          state.overlayId === overlayId
+        ) {
           pendingProgrammaticBacks += 1
           schedulePendingBackReset()
           markProgrammaticOverlayClose()

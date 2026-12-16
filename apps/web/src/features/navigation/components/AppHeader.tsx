@@ -27,6 +27,11 @@ export function AppHeader({
   const navigate = useNavigate()
   const hideBalances = useSettingsStore((s) => s.hideBalances)
   const setHideBalances = useSettingsStore((s) => s.setHideBalances)
+  const startScreen = useSettingsStore((s) => s.startScreen)
+  const homeTitle =
+    startScreen === 'home'
+      ? t('nav.goHome', 'Sanchay Home')
+      : t('nav.goToStart', 'Go to start screen')
 
   return (
     <header className="sticky top-0 z-30 flex items-center justify-between gap-1.5 sm:gap-2 px-2.5 sm:px-5 h-[calc(3.25rem+env(safe-area-inset-top))] sm:h-[calc(3.5rem+env(safe-area-inset-top))] pt-safe border-x-0 border-t-0 glass shrink-0">
@@ -45,8 +50,9 @@ export function AppHeader({
         <button
           type="button"
           onClick={() => navigate('/')}
-          aria-label={t('nav.goHome', 'Sanchay Home')}
-          className="flex items-center gap-1.5 sm:gap-2 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg"
+          aria-label={homeTitle}
+          title={homeTitle}
+          className="flex items-center gap-1.5 sm:gap-2 px-1.5 py-1 -ml-1 rounded-lg hover:bg-surface-overlay/70 active:scale-[0.98] transition-all shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           <Logo size={24} className="rounded-md shrink-0" />
           <BrandName className="whitespace-nowrap shrink-0 text-[15px] sm:text-base font-extrabold text-text" />
