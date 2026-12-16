@@ -556,32 +556,50 @@ html[lang='hi'] body {
     box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.06);
   }
 
-  .ambient-backdrop {
-    background-image:
+  :root,
+  html[data-glass-backdrop='subtle'] {
+    --ambient-gradient:
       radial-gradient(62rem 38rem at 6% -4%, hsl(var(--color-primary) / 0.17), transparent 64%),
       radial-gradient(50rem 34rem at 94% 16%, hsl(var(--color-primary) / 0.13), transparent 58%),
       radial-gradient(44rem 32rem at 48% 104%, hsl(var(--color-primary) / 0.10), transparent 64%);
   }
 
-  .dark .ambient-backdrop {
-    background-image:
+  .dark,
+  .dark[data-glass-backdrop='subtle'] {
+    --ambient-gradient:
       radial-gradient(62rem 38rem at 6% -4%, hsl(var(--color-primary) / 0.22), transparent 64%),
       radial-gradient(50rem 34rem at 94% 16%, hsl(var(--color-primary) / 0.16), transparent 58%),
       radial-gradient(44rem 32rem at 48% 104%, hsl(var(--color-primary) / 0.12), transparent 64%);
   }
 
-  html[data-glass-backdrop='vivid'] .ambient-backdrop {
-    background-image:
+  html[data-glass-backdrop='vivid'] {
+    --ambient-gradient:
       radial-gradient(64rem 40rem at 6% -4%, hsl(var(--color-primary) / 0.29), transparent 62%),
       radial-gradient(52rem 36rem at 94% 18%, hsl(var(--color-primary) / 0.22), transparent 58%),
       radial-gradient(46rem 34rem at 45% 102%, hsl(var(--color-primary) / 0.18), transparent 62%);
   }
 
-  .dark[data-glass-backdrop='vivid'] .ambient-backdrop {
-    background-image:
+  html.dark[data-glass-backdrop='vivid'] {
+    --ambient-gradient:
       radial-gradient(64rem 40rem at 6% -4%, hsl(var(--color-primary) / 0.34), transparent 62%),
       radial-gradient(52rem 36rem at 94% 18%, hsl(var(--color-primary) / 0.26), transparent 58%),
       radial-gradient(46rem 34rem at 45% 102%, hsl(var(--color-primary) / 0.20), transparent 62%);
+  }
+
+  html[data-glass-backdrop='none'],
+  html[data-glass='off'] {
+    --ambient-gradient: none;
+  }
+
+  .ambient-backdrop {
+    background-image: var(--ambient-gradient);
+  }
+
+  /* Page-matched sticky corner cap: matches viewport backdrop so scrolled rows never peek behind rounded top corners */
+  .sticky-card-cap {
+    background-color: hsl(var(--color-surface));
+    background-image: var(--ambient-gradient);
+    background-attachment: fixed;
   }
 
   html[data-glass-backdrop='none'] .ambient-backdrop {

@@ -1,5 +1,58 @@
 import { test, expect } from '@playwright/test'
+import zlib from 'node:zlib'
 import { seedTestUser, seedAccounts, seedTransactions, clearDatabase } from './helpers/seed'
+
+/** Decode an 8-bit PNG buffer and return [r, g, b] at physical pixel (x, y). */
+function readPngPixelRgb(png: Buffer, x: number, y: number): [number, number, number] {
+  let offset = 8
+  let width = 0
+  let colorType = 6
+  const idatChunks: Buffer[] = []
+  while (offset < png.length) {
+    const length = png.readUInt32BE(offset)
+    const type = png.toString('ascii', offset + 4, offset + 8)
+    const data = png.subarray(offset + 8, offset + 8 + length)
+    if (type === 'IHDR') {
+      width = data.readUInt32BE(0)
+      colorType = data[9]!
+    } else if (type === 'IDAT') {
+      idatChunks.push(data)
+    } else if (type === 'IEND') {
+      break
+    }
+    offset += 12 + length
+  }
+  const bpp = colorType === 6 ? 4 : 3
+  const stride = 1 + width * bpp
+  const raw = zlib.inflateSync(Buffer.concat(idatChunks))
+  // Reconstruct scanlines up to y to resolve Up/Average/Paeth filters cleanly
+  const decoded = Buffer.alloc(raw.length)
+  for (let row = 0; row <= y; row++) {
+    const rowStart = row * stride
+    const filter = raw[rowStart]!
+    for (let i = 1; i < stride; i++) {
+      const idx = rowStart + i
+      const val = raw[idx]!
+      const left = i > bpp ? decoded[idx - bpp]! : 0
+      const up = row > 0 ? decoded[idx - stride]! : 0
+      const upLeft = row > 0 && i > bpp ? decoded[idx - stride - bpp]! : 0
+      let recon = val
+      if (filter === 1) recon = (val + left) & 0xff
+      else if (filter === 2) recon = (val + up) & 0xff
+      else if (filter === 3) recon = (val + ((left + up) >> 1)) & 0xff
+      else if (filter === 4) {
+        const p = left + up - upLeft
+        const pa = Math.abs(p - left)
+        const pb = Math.abs(p - up)
+        const pc = Math.abs(p - upLeft)
+        recon = (val + (pa <= pb && pa <= pc ? left : pb <= pc ? up : upLeft)) & 0xff
+      }
+      decoded[idx] = recon
+    }
+  }
+  const pxOffset = y * stride + 1 + x * bpp
+  return [decoded[pxOffset]!, decoded[pxOffset + 1]!, decoded[pxOffset + 2]!]
+}
 
 test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
   test.beforeEach(async ({ page }) => {
@@ -233,9 +286,17 @@ test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
   })
 
   test('Day group cards have rounded corners, spacing, and overflow clipping on mobile and tablet', async ({ page }) => {
-    await seedTransactions(page, [
-      { id: 'tx-round-1', accountId: 'acc-bank', amountMinor: 25000, type: 'expense', payee: 'Card Rounding Check' },
-    ])
+    await seedTransactions(
+      page,
+      Array.from({ length: 12 }, (_, i) => ({
+        id: `tx-round-${i + 1}`,
+        accountId: 'acc-bank',
+        amountMinor: 25000 + i * 100,
+        type: 'expense' as const,
+        occurredOn: '2026-12-16',
+        payee: `Card Rounding Check ${i + 1}`,
+      })),
+    )
     await page.goto('/transactions')
     await expect(page.locator('#main-content section').first()).toBeVisible()
 
@@ -247,13 +308,16 @@ test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
       await page.setViewportSize(vp)
       const cardStats = await page.evaluate(() => {
         const section = document.querySelector('#main-content section')
-        const header = section?.children[0] as HTMLElement | undefined
+        const header = section?.querySelector('[data-testid="day-group-header"]') as HTMLElement | null
         const rowsBox = section?.children[1] as HTMLElement | undefined
         if (!header || !rowsBox) return null
         const headerStyle = getComputedStyle(header)
+        const beforeStyle = getComputedStyle(header, '::before')
         const rowsStyle = getComputedStyle(rowsBox)
         return {
           headerTopLeftRadius: parseFloat(headerStyle.borderTopLeftRadius || '0'),
+          headerTopRightRadius: parseFloat(headerStyle.borderTopRightRadius || '0'),
+          beforeContent: beforeStyle.content,
           rowsBottomLeftRadius: parseFloat(rowsStyle.borderBottomLeftRadius || '0'),
           rowsOverflow: rowsStyle.overflow,
           horizontalOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -261,9 +325,46 @@ test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
       })
       expect(cardStats).not.toBeNull()
       expect(cardStats!.headerTopLeftRadius).toBeGreaterThanOrEqual(12)
+      expect(cardStats!.headerTopRightRadius).toBeGreaterThanOrEqual(12)
+      expect(cardStats!.beforeContent).toBe('none')
       expect(cardStats!.rowsBottomLeftRadius).toBeGreaterThanOrEqual(12)
       expect(cardStats!.rowsOverflow).toBe('hidden')
       expect(cardStats!.horizontalOverflow).toBeLessThanOrEqual(0)
+    }
+
+    // Pixel check at rest (scrollTop = 0) and while stuck (scrollTop > 200) on 390x844
+    await page.setViewportSize({ width: 390, height: 844 })
+    const dpr = await page.evaluate(() => window.devicePixelRatio || 1)
+    for (const scrollY of [0, 220]) {
+      await page.evaluate((y) => {
+        const main = document.getElementById('main-content')!
+        main.scrollTop = y
+        main.dispatchEvent(new Event('scroll'))
+      }, scrollY)
+      await page.waitForTimeout(250)
+
+      const box = await page.getByTestId('day-group-header').first().boundingBox()
+      expect(box).not.toBeNull()
+      const png = await page.screenshot()
+      const outerCornerRgb = readPngPixelRgb(
+        png,
+        Math.round((box!.x + 1) * dpr),
+        Math.round((box!.y + 1) * dpr),
+      )
+      const pageMarginRgb = readPngPixelRgb(
+        png,
+        Math.max(1, Math.round((box!.x - 6) * dpr)),
+        Math.round((box!.y + 1) * dpr),
+      )
+      const maxDelta = Math.max(
+        Math.abs(outerCornerRgb[0] - pageMarginRgb[0]),
+        Math.abs(outerCornerRgb[1] - pageMarginRgb[1]),
+        Math.abs(outerCornerRgb[2] - pageMarginRgb[2]),
+      )
+      expect(
+        maxDelta,
+        `Top-left corner pixel ${outerCornerRgb} should match page margin ${pageMarginRgb} at scrollTop=${scrollY}`,
+      ).toBeLessThanOrEqual(10)
     }
   })
 
