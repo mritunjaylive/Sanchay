@@ -365,7 +365,7 @@ export function BasicSettings({
                     )}
                   </p>
                   {lowEndAndroid && (
-                    <p className="mt-1 text-text-secondary font-medium">
+                    <p className="mt-1 text-text-muted font-medium">
                       {t(
                         'settings.glassLowEndDefaultNote',
                         'Turned off by default on this device to keep scrolling fast.',

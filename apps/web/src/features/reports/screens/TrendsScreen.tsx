@@ -217,7 +217,7 @@ export default function TrendsScreen() {
           <Amount
             minor={totals.netSavings}
             currency={baseCurrency}
-            tone={totals.netSavings >= 0 ? 'income' : 'danger'}
+            tone={totals.netSavings >= 0 ? 'income' : 'expense'}
             showSign={totals.netSavings < 0}
             size="lg"
             className="font-black block"

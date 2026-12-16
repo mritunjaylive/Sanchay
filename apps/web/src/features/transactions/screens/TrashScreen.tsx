@@ -654,7 +654,7 @@ export default function TrashScreen() {
       </div>
 
       {/* Clear local-vs-sync explanation */}
-      <div className="flex items-start gap-2.5 p-3 sm:p-3.5 rounded-2xl bg-surface-elevated border border-border text-xs text-text-secondary leading-relaxed">
+      <div className="flex items-start gap-2.5 p-3 sm:p-3.5 rounded-2xl bg-surface-elevated border border-border text-xs text-text-muted leading-relaxed">
         <Info size={16} className="text-primary shrink-0 mt-0.5" aria-hidden="true" />
         <p>
           {t(
@@ -887,7 +887,7 @@ export default function TrashScreen() {
         title={t('transactions.chooseRestoreAccountTitle', 'Choose an active account')}
       >
         <div className="space-y-4">
-          <p className="text-xs text-text-secondary leading-relaxed">
+          <p className="text-xs text-text-muted leading-relaxed">
             {t(
               'transactions.chooseRestoreAccountDesc',
               'The original account for one or more selected transactions was deleted. Pick an active account to restore them into.',

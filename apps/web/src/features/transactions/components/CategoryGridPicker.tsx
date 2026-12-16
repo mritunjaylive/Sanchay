@@ -46,7 +46,7 @@ export function CategoryGridPicker({
         <div className="flex items-center gap-2">
           <Link
             to={`/categories?kind=${type}`}
-            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-text-secondary hover:text-primary"
+            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-text-muted hover:text-primary"
             title={t('categories.manageCategories', 'Manage categories')}
           >
             <Pencil size={12} />

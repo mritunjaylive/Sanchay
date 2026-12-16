@@ -451,7 +451,7 @@ export function DailyHeader({
               currency={baseCurrency}
               tone="neutral"
               showSign={false}
-              className="text-[13px] sm:text-base font-extrabold text-rose-600 dark:text-rose-400 block mt-0.5 tabular-nums break-words leading-tight"
+              className="text-[13px] sm:text-base font-extrabold text-expense block mt-0.5 tabular-nums break-words leading-tight"
             />
           </div>
           <div className="px-1.5 py-1 md:py-2 sm:px-4 min-w-0">

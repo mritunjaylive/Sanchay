@@ -152,7 +152,7 @@ export function MoreOptionsPanel({
 
             <Link
               to="/bills"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-border bg-surface text-text-secondary hover:border-primary hover:text-primary"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-border bg-surface text-text-muted hover:border-primary hover:text-primary"
               title={t('transactions.repInstHint', 'Repeat or Installment rule')}
             >
               <Repeat size={13} />

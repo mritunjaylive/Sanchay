@@ -205,7 +205,7 @@ export function AmountSection({
                     ? 'text-income'
                     : type === 'transfer'
                       ? 'text-amber-500'
-                      : 'text-rose-500',
+                      : 'text-expense',
                 )}
                 placeholder="0"
               />

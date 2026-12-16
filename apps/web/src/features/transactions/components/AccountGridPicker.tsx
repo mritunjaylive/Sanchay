@@ -93,7 +93,7 @@ export function AccountGridPicker({
         <div className="flex items-center gap-2">
           <Link
             to="/accounts"
-            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-text-secondary hover:text-primary"
+            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-text-muted hover:text-primary"
           >
             <Pencil size={12} />
             <span>{t('common.edit', 'Edit')}</span>
@@ -152,7 +152,7 @@ export function AccountGridPicker({
               }}
               aria-label={t('transactions.swapAccounts', 'Swap From and To accounts')}
               title={t('transactions.swapAccounts', 'Swap From and To accounts')}
-              className="p-2 rounded-xl border border-border bg-surface hover:bg-surface-overlay hover:border-primary/50 text-text-secondary hover:text-primary transition-colors shrink-0"
+              className="p-2 rounded-xl border border-border bg-surface hover:bg-surface-overlay hover:border-primary/50 text-text-muted hover:text-primary transition-colors shrink-0"
             >
               <ArrowUpDown size={15} />
             </button>

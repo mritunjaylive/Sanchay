@@ -125,7 +125,7 @@ export default function ForecastScreen() {
 
   const kindIcon = (kind: string) => {
     if (kind === 'card_due') return <CreditCard size={15} className="text-amber-500" />
-    if (kind === 'loan_emi') return <Building size={15} className="text-rose-500" />
+    if (kind === 'loan_emi') return <Building size={15} className="text-expense" />
     return <Receipt size={15} className="text-primary" />
   }
 
@@ -178,7 +178,7 @@ export default function ForecastScreen() {
         <Amount
           minor={forecast.safeToSpendMinor}
           currency={baseCurrency}
-          tone={forecast.safeToSpendMinor >= 0 ? 'income' : 'danger'}
+          tone={forecast.safeToSpendMinor >= 0 ? 'income' : 'expense'}
           showSign={forecast.safeToSpendMinor < 0}
           size="display"
           className="font-black block"
@@ -205,7 +205,7 @@ export default function ForecastScreen() {
             <Amount
               minor={forecast.upcomingObligationsMinor}
               currency={baseCurrency}
-              tone={forecast.upcomingObligationsMinor > 0 ? 'danger' : 'neutral'}
+              tone={forecast.upcomingObligationsMinor > 0 ? 'expense' : 'neutral'}
               showSign={false}
               size="lg"
               className="text-base sm:text-lg font-bold block mt-0.5 tabular-nums break-words"

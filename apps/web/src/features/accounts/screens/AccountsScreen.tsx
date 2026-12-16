@@ -370,7 +370,7 @@ export default function AccountsScreen() {
                 <Amount
                   minor={totalLiabilitiesMinor}
                   currency={baseCurrency}
-                  tone="danger"
+                  tone="expense"
                   showSign={false}
                   className="text-sm sm:text-base font-bold block mt-0.5 tabular-nums"
                 />
@@ -395,7 +395,7 @@ export default function AccountsScreen() {
                   <Amount
                     minor={creditOverview.totalBilledBase}
                     currency={baseCurrency}
-                    tone={creditOverview.totalBilledBase > 0 ? 'danger' : 'neutral'}
+                    tone={creditOverview.totalBilledBase > 0 ? 'expense' : 'neutral'}
                     showSign={false}
                     className="font-bold"
                   />
@@ -419,7 +419,7 @@ export default function AccountsScreen() {
                   <Amount
                     minor={creditOverview.totalUsedBase}
                     currency={baseCurrency}
-                    tone={creditOverview.totalUsedBase > 0 ? 'danger' : 'neutral'}
+                    tone={creditOverview.totalUsedBase > 0 ? 'expense' : 'neutral'}
                     showSign={false}
                     className="font-extrabold"
                   />

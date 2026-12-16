@@ -566,7 +566,7 @@ export function QuickAddModal({
       ? 'text-income'
       : type === 'transfer'
         ? 'text-amber-500'
-        : 'text-rose-500'
+        : 'text-expense'
 
   return (
     <Modal
@@ -587,7 +587,7 @@ export function QuickAddModal({
               const active = type === tabType
               const activeClass =
                 tabType === 'expense'
-                  ? 'bg-rose-500/15 text-rose-500 border-rose-500/40'
+                  ? 'bg-expense/15 text-expense border-expense/40'
                   : tabType === 'income'
                     ? 'bg-income/15 text-income border-income/40'
                     : 'bg-amber-500/15 text-amber-500 border-amber-500/40'

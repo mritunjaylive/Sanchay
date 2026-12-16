@@ -287,7 +287,7 @@ export default function CalendarScreen() {
               currency={baseCurrency}
               tone="neutral"
               showSign={false}
-              className="text-sm sm:text-base font-extrabold text-rose-600 dark:text-rose-400 block mt-0.5 tabular-nums break-words"
+              className="text-sm sm:text-base font-extrabold text-expense block mt-0.5 tabular-nums break-words"
             />
           </div>
           <div className="px-1.5 py-2 sm:px-4 min-w-0">

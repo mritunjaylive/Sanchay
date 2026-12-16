@@ -40,7 +40,7 @@ export default function TransactionEditorScreen() {
       ? 'border-income text-income'
       : form.type === 'transfer'
         ? 'border-amber-500 text-amber-500'
-        : 'border-rose-500 text-rose-500'
+        : 'border-expense text-expense'
 
   return (
     <Page width="narrow" className="max-w-4xl space-y-4 pb-24 md:pb-6">
@@ -65,7 +65,7 @@ export default function TransactionEditorScreen() {
             <button
               type="button"
               onClick={() => form.setIsBookmarksOpen((v) => !v)}
-              className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface-elevated px-2.5 py-1.5 text-xs font-semibold text-text-secondary hover:text-text hover:bg-surface-overlay"
+              className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface-elevated px-2.5 py-1.5 text-xs font-semibold text-text-muted hover:text-text hover:bg-surface-overlay"
               aria-label={t('transactions.bookmarks', 'Bookmarks')}
               title={t('transactions.bookmarks', 'Bookmarks')}
             >
@@ -84,7 +84,7 @@ export default function TransactionEditorScreen() {
               <button
                 type="button"
                 onClick={form.handleSaveBookmark}
-                className="rounded-lg border border-border bg-surface-elevated p-1.5 text-text-secondary hover:text-amber-500 hover:bg-surface-overlay"
+                className="rounded-lg border border-border bg-surface-elevated p-1.5 text-text-muted hover:text-amber-500 hover:bg-surface-overlay"
                 title={t('transactions.saveBookmark', 'Save as template')}
                 aria-label={t('transactions.saveBookmark', 'Save as template')}
               >
@@ -196,7 +196,7 @@ export default function TransactionEditorScreen() {
           {
             value: 'expense',
             label: t('transaction.expense', 'Expense'),
-            activeCls: 'border-rose-500 bg-rose-500/10 text-rose-500',
+            activeCls: 'border-expense bg-expense/10 text-expense',
           },
           {
             value: 'transfer',
@@ -230,7 +230,7 @@ export default function TransactionEditorScreen() {
                 'h-10 rounded-xl border text-xs sm:text-sm font-semibold transition-all',
                 isSelected
                   ? tab.activeCls
-                  : 'border-border bg-surface text-text-secondary hover:bg-surface-overlay hover:text-text',
+                  : 'border-border bg-surface text-text-muted hover:bg-surface-overlay hover:text-text',
               )}
             >
               {tab.label}
@@ -308,7 +308,7 @@ export default function TransactionEditorScreen() {
                         form.adjustmentSign === signVal
                           ? signVal === '+'
                             ? 'bg-income/15 text-income'
-                            : 'bg-rose-500/15 text-rose-500'
+                            : 'bg-expense/15 text-expense'
                           : 'text-text-muted hover:text-text',
                       )}
                     >

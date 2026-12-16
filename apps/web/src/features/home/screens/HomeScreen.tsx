@@ -548,7 +548,7 @@ export default function HomeScreen() {
               <Amount
                 minor={displaySummary.netSavingsMinor}
                 currency={displayCurrency}
-                tone={displaySummary.netSavingsMinor >= 0 ? 'income' : 'danger'}
+                tone={displaySummary.netSavingsMinor >= 0 ? 'income' : 'expense'}
                 showSign={true}
                 className="text-xl font-extrabold tracking-tight"
               />
@@ -686,7 +686,7 @@ export default function HomeScreen() {
                       <Amount
                         minor={cashflowForecast.safeToSpendMinor}
                         currency={baseCurrency}
-                        tone={cashflowForecast.safeToSpendMinor >= 0 ? 'income' : 'danger'}
+                        tone={cashflowForecast.safeToSpendMinor >= 0 ? 'income' : 'expense'}
                         showSign={cashflowForecast.safeToSpendMinor < 0}
                         size="lg"
                         className="font-extrabold"

@@ -279,7 +279,7 @@ export default function PeopleScreen() {
                 <Amount
                   minor={summary.totalYouOweMinor}
                   currency={baseCurrency}
-                  tone={summary.totalYouOweMinor > 0 ? 'danger' : 'neutral'}
+                  tone={summary.totalYouOweMinor > 0 ? 'expense' : 'neutral'}
                   showSign={false}
                   size="lg"
                   className="text-lg sm:text-xl font-extrabold block tabular-nums whitespace-nowrap"

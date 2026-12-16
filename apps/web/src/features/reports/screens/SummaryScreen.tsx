@@ -292,7 +292,7 @@ export default function SummaryScreen() {
             <Amount
               minor={summary.netSavingsMinor}
               currency={baseCurrency}
-              tone={summary.netSavingsMinor >= 0 ? 'income' : 'danger'}
+              tone={summary.netSavingsMinor >= 0 ? 'income' : 'expense'}
               showSign={summary.netSavingsMinor < 0}
               size="lg"
               className="font-black block"

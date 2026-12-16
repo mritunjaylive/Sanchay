@@ -203,7 +203,7 @@ export default function TransactionListScreen() {
                       <span className="text-right text-[13px] sm:text-sm font-bold font-mono tabular-nums break-words text-income">
                         +{formatMoney(m.incomeMinor, list.baseCurrency, list.locale)}
                       </span>
-                      <span className="text-right text-[13px] sm:text-sm font-bold font-mono tabular-nums break-words text-rose-600 dark:text-rose-400">
+                      <span className="text-right text-[13px] sm:text-sm font-bold font-mono tabular-nums break-words text-expense">
                         -{formatMoney(m.expenseMinor, list.baseCurrency, list.locale)}
                       </span>
                     </button>
@@ -233,7 +233,7 @@ export default function TransactionListScreen() {
                     <span className="text-xs text-text-muted block">
                       {t('reports.expenses', 'Expenses')}
                     </span>
-                    <span className="text-lg font-extrabold text-rose-500 tabular-nums">
+                    <span className="text-lg font-extrabold text-expense tabular-nums">
                       {formatMoney(list.headerSummary.expenseMinor, list.baseCurrency, list.locale)}
                     </span>
                   </div>
@@ -264,7 +264,7 @@ export default function TransactionListScreen() {
                         <span className="text-right text-[13px] sm:text-sm font-bold font-mono tabular-nums break-words text-income">
                           +{formatMoney(m.incomeMinor, list.baseCurrency, list.locale)}
                         </span>
-                        <span className="text-right text-[13px] sm:text-sm font-bold font-mono tabular-nums break-words text-rose-600 dark:text-rose-400">
+                        <span className="text-right text-[13px] sm:text-sm font-bold font-mono tabular-nums break-words text-expense">
                           -{formatMoney(m.expenseMinor, list.baseCurrency, list.locale)}
                         </span>
                       </button>
@@ -355,7 +355,7 @@ export default function TransactionListScreen() {
                                 {parts.dayNum}
                               </span>
                               {parts.dayName && (
-                                <span className="px-1.5 sm:px-2 py-0.5 rounded-md bg-surface-overlay text-xs font-semibold text-text-secondary truncate min-w-0 max-w-[5rem]">
+                                <span className="px-1.5 sm:px-2 py-0.5 rounded-md bg-surface-overlay text-xs font-semibold text-text-muted truncate min-w-0 max-w-[5rem]">
                                   {parts.dayName}
                                 </span>
                               )}
@@ -484,7 +484,7 @@ export default function TransactionListScreen() {
                   <Amount
                     minor={list.headerSummary.netMinor}
                     currency={list.baseCurrency}
-                    tone={list.headerSummary.netMinor >= 0 ? 'income' : 'danger'}
+                    tone={list.headerSummary.netMinor >= 0 ? 'income' : 'expense'}
                     showSign={true}
                     className="font-bold text-sm"
                   />

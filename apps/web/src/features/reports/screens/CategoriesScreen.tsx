@@ -253,7 +253,7 @@ export default function CategoriesScreen() {
           className={cn(
             'flex items-center justify-between gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 transition-colors border-l border-border/60',
             kind === 'expense'
-              ? 'border-b-rose-500 bg-rose-500/8 text-rose-500'
+              ? 'border-b-expense bg-expense/8 text-expense'
               : 'border-b-transparent text-text-muted hover:text-text',
           )}
         >

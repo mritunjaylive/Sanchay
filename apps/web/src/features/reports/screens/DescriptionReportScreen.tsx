@@ -185,7 +185,7 @@ export default function DescriptionReportScreen() {
           className={cn(
             'px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 transition-colors',
             kind === 'expense'
-              ? 'border-rose-500 bg-rose-500/8 text-rose-500'
+              ? 'border-expense bg-expense/8 text-expense'
               : 'border-transparent text-text-muted hover:text-text',
           )}
         >

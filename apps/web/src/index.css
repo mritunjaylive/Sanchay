@@ -122,9 +122,9 @@ html[lang='hi'] body {
   --color-danger: 0 82% 43%;
   --color-danger-foreground: 0 0% 100%;
 
-  /* Money Color Rule: Income = emerald, Expense = crisp ink black */
+  /* Money Color Rule: Income = emerald, Expense = red, Transfers/neutral = text color, Danger = errors/overdue/over-budget */
   --color-income: 156 64% 29%;
-  --color-expense: 240 10% 4%;
+  --color-expense: 0 82% 43%;
 
   --nav-height: 52px;
   --tab-bar-height: 64px;
@@ -165,7 +165,7 @@ html[lang='hi'] body {
   --color-danger-foreground: 0 0% 0%;
 
   --color-income: 156 62% 48%;
-  --color-expense: 0 0% 98%;
+  --color-expense: 0 82% 65%;
 
   --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.5);
   --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.6), inset 0 1px 0 rgb(255 255 255 / 0.03);

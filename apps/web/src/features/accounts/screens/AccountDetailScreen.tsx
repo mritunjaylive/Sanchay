@@ -404,12 +404,12 @@ export default function AccountDetailScreen() {
               <Amount
                 minor={isCreditCard && cardSummary ? cardSummary.owedMinor : currentBalance}
                 currency={account.currency}
-                tone={!isCreditCard && currentBalance < 0 ? 'danger' : 'neutral'}
+                tone={!isCreditCard && currentBalance < 0 ? 'expense' : 'neutral'}
                 showSign={!isCreditCard && currentBalance < 0}
                 size="display"
                 className={cn(
                   'font-extrabold',
-                  !isCreditCard && currentBalance < 0 ? 'text-danger' : 'text-text',
+                  !isCreditCard && currentBalance < 0 ? 'text-expense' : 'text-text',
                 )}
               />
             </div>
@@ -441,7 +441,7 @@ export default function AccountDetailScreen() {
                 <Amount
                   minor={cardSummary.payableMinor}
                   currency={account.currency}
-                  tone={cardSummary.payableMinor > 0 ? 'danger' : 'neutral'}
+                  tone={cardSummary.payableMinor > 0 ? 'expense' : 'neutral'}
                   showSign={false}
                   size="lg"
                   className="font-bold block mt-0.5"
@@ -545,7 +545,7 @@ export default function AccountDetailScreen() {
                 <Amount
                   minor={invValuation.gainLossMinor}
                   currency={account.currency}
-                  tone={invValuation.gainLossMinor >= 0 ? 'income' : 'danger'}
+                  tone={invValuation.gainLossMinor >= 0 ? 'income' : 'expense'}
                   showSign={true}
                   size="lg"
                   className="font-bold"
@@ -554,7 +554,7 @@ export default function AccountDetailScreen() {
                   <span
                     className={cn(
                       'text-xs font-semibold',
-                      invValuation.gainLossMinor >= 0 ? 'text-emerald-500' : 'text-rose-500',
+                      invValuation.gainLossMinor >= 0 ? 'text-income' : 'text-expense',
                     )}
                   >
                     ({invValuation.gainLossMinor >= 0 ? '+' : ''}
