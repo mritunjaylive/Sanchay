@@ -118,41 +118,45 @@ export function DailyHeader({
       )}
     >
       <h1 className="sr-only">{t('transactions.title', 'Transactions')}</h1>
-      {/* Row 1 on Desktop (Switcher | Tabs | Actions); stacked Row 1 + Row 2 on Mobile */}
+      {/* Row 1 on Desktop (Switcher | Tabs | Actions); non-wrapping Row 1 + Tabs Row 2 on Mobile */}
       <div className="flex flex-wrap md:flex-nowrap items-center justify-between gap-x-2 gap-y-2 md:gap-3">
-        <div className="relative shrink-0 order-1" ref={pickerRef}>
-          <div className="flex items-center min-h-[40px] bg-surface-elevated border border-border rounded-xl p-0.5">
+        <div
+          data-testid="daily-top-row"
+          className="flex flex-nowrap items-center justify-between gap-1.5 w-full min-w-0 md:contents"
+        >
+        <div className="relative min-w-0 shrink order-1 md:shrink-0" ref={pickerRef}>
+          <div className="inline-flex max-w-full items-center min-h-[36px] bg-surface-elevated border border-border rounded-xl p-0.5">
             <button
               type="button"
               onClick={() => onStepMonth(-1)}
-              className="min-w-[44px] min-h-[44px] sm:w-9 sm:h-9 flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay active:scale-95 transition-transform"
+              className="relative w-8 h-8 sm:w-9 sm:h-9 shrink-0 flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay active:scale-95 transition-transform before:content-[''] before:absolute before:-inset-1.5"
               aria-label={t('common.previousMonth', 'Previous month')}
             >
-              <ChevronLeft size={17} aria-hidden="true" />
+              <ChevronLeft size={16} aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={() => setIsMonthPickerOpen((v) => !v)}
               aria-expanded={isMonthPickerOpen}
-              className="px-1.5 sm:px-2.5 min-h-[44px] text-sm sm:text-base font-bold text-text hover:text-primary flex items-center gap-1 whitespace-nowrap"
+              className="relative min-w-0 px-1 sm:px-2 min-h-[36px] text-xs sm:text-sm font-bold text-text hover:text-primary flex items-center gap-1 whitespace-nowrap before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0"
               title={
                 isYearlyView
                   ? t('transactions.jumpYear', 'Select year')
                   : t('transactions.jumpMonthYear', 'Jump to month / year')
               }
             >
-              <span>{isYearlyView ? monthCursor.slice(0, 4) : monthCursorLabel}</span>
+              <span className="truncate">{isYearlyView ? monthCursor.slice(0, 4) : monthCursorLabel}</span>
               {isMonthFiltered && (
-                <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-primary inline-block" />
+                <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-primary inline-block shrink-0" />
               )}
             </button>
             <button
               type="button"
               onClick={() => onStepMonth(1)}
-              className="min-w-[44px] min-h-[44px] sm:w-9 sm:h-9 flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay active:scale-95 transition-transform"
+              className="relative w-8 h-8 sm:w-9 sm:h-9 shrink-0 flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay active:scale-95 transition-transform before:content-[''] before:absolute before:-inset-1.5"
               aria-label={t('common.nextMonth', 'Next month')}
             >
-              <ChevronRight size={17} aria-hidden="true" />
+              <ChevronRight size={16} aria-hidden="true" />
             </button>
           </div>
 
@@ -228,17 +232,13 @@ export function DailyHeader({
           )}
         </div>
 
-        <div className="order-3 w-full md:order-2 md:w-auto md:flex-1 md:max-w-md md:flex md:justify-center">
-          <ActivityViewTabs />
-        </div>
-
-        <div className="order-2 md:order-3 flex items-center gap-1 sm:gap-1.5 shrink-0">
+        <div className="order-2 md:order-3 flex flex-nowrap items-center gap-1 sm:gap-1.5 shrink-0">
           <Button
             variant={isSearchVisible || searchQuery ? 'secondary' : 'outline'}
             size="sm"
             onClick={onToggleSearch}
             aria-label={t('common.search', 'Search')}
-            className="min-w-[44px] min-h-[44px] sm:w-auto sm:h-9 p-0 sm:px-2.5"
+            className="relative w-8 h-8 sm:w-auto sm:h-9 p-0 sm:px-2.5 shrink-0 before:content-[''] before:absolute before:-inset-1.5"
           >
             <Search size={15} aria-hidden="true" />
           </Button>
@@ -247,12 +247,12 @@ export function DailyHeader({
             size="sm"
             onClick={onOpenFilterModal}
             aria-label={t('transactions.filter', 'Filters')}
-            className="min-w-[44px] min-h-[44px] sm:w-auto sm:h-9 p-0 sm:px-2.5"
+            className="relative w-8 h-8 sm:w-auto sm:h-9 p-0 sm:px-2.5 shrink-0 before:content-[''] before:absolute before:-inset-1.5"
           >
             <SlidersHorizontal size={15} aria-hidden="true" />
           </Button>
 
-          <div className="relative" ref={bookmarksRef}>
+          <div className="relative shrink-0" ref={bookmarksRef}>
             <Button
               variant={isBookmarksOpen ? 'secondary' : 'outline'}
               size="sm"
@@ -262,7 +262,7 @@ export function DailyHeader({
               }}
               title={t('transactions.bookmarks', 'Bookmarks')}
               aria-label={t('transactions.bookmarks', 'Bookmarks')}
-              className="min-w-[44px] min-h-[44px] sm:w-auto sm:h-9 p-0 sm:px-2.5"
+              className="relative w-8 h-8 sm:w-auto sm:h-9 p-0 sm:px-2.5 shrink-0 before:content-[''] before:absolute before:-inset-1.5"
             >
               <Bookmark
                 size={15}
@@ -326,7 +326,7 @@ export function DailyHeader({
                 onClick={onToggleSelectMode}
                 aria-label={isSelectMode ? t('common.done', 'Done') : t('common.select', 'Select')}
                 title={isSelectMode ? t('common.done', 'Done') : t('common.select', 'Select')}
-                className="min-w-[44px] min-h-[44px] p-0 md:hidden"
+                className="relative w-8 h-8 p-0 shrink-0 md:hidden before:content-[''] before:absolute before:-inset-1.5"
               >
                 <CheckSquare size={15} aria-hidden="true" />
               </Button>
@@ -350,6 +350,11 @@ export function DailyHeader({
               </Button>
             </>
           )}
+        </div>
+        </div>
+
+        <div className="order-3 w-full md:order-2 md:w-auto md:flex-1 md:max-w-md md:flex md:justify-center">
+          <ActivityViewTabs />
         </div>
       </div>
 

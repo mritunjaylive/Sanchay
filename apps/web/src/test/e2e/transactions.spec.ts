@@ -120,4 +120,62 @@ test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
 
     await expect(page.getByText('Vintage Archive').first()).toBeVisible()
   })
+
+  test('top header row remains on a single non-wrapping line on narrow phones (360px and 320px Hindi + xlarge)', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobile-chrome', 'Phone layout regression test')
+    await seedTransactions(page, [
+      { id: 'tx-row-fit', accountId: 'acc-bank', amountMinor: 5000, type: 'expense', payee: 'Tea' },
+    ])
+
+    await page.setViewportSize({ width: 360, height: 800 })
+    await page.goto('/transactions')
+    const topRow = page.getByTestId('daily-top-row')
+    await expect(topRow).toBeVisible()
+
+    const boxCheck360 = await topRow.evaluate((el) => {
+      const items = Array.from(el.querySelectorAll('button')).filter(
+        (b) => b.getBoundingClientRect().width > 0,
+      )
+      const centers = items.map((b) => {
+        const r = b.getBoundingClientRect()
+        return r.top + r.height / 2
+      })
+      const minC = Math.min(...centers)
+      const maxC = Math.max(...centers)
+      const docOverflow = document.documentElement.scrollWidth > document.documentElement.clientWidth
+      return { count: items.length, maxDeltaY: maxC - minC, docOverflow }
+    })
+    expect(boxCheck360.count).toBeGreaterThanOrEqual(4)
+    expect(boxCheck360.maxDeltaY).toBeLessThan(8)
+    expect(boxCheck360.docOverflow).toBe(false)
+
+    // Verify 320px compact phone with Hindi locale and xlarge font scale
+    await page.evaluate(() => {
+      localStorage.setItem(
+        'sanchay-settings',
+        JSON.stringify({ state: { fontScale: 'xlarge', locale: 'hi-IN' }, version: 0 }),
+      )
+      localStorage.setItem('i18nextLng', 'hi')
+    })
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.reload()
+    await expect(page.getByTestId('daily-top-row')).toBeVisible()
+    const boxCheck320 = await page.getByTestId('daily-top-row').evaluate((el) => {
+      const items = Array.from(el.querySelectorAll('button')).filter(
+        (b) => b.getBoundingClientRect().width > 0,
+      )
+      const centers = items.map((b) => {
+        const r = b.getBoundingClientRect()
+        return r.top + r.height / 2
+      })
+      const minC = Math.min(...centers)
+      const maxC = Math.max(...centers)
+      const docOverflow = document.documentElement.scrollWidth > document.documentElement.clientWidth
+      return { count: items.length, maxDeltaY: maxC - minC, docOverflow }
+    })
+    expect(boxCheck320.maxDeltaY).toBeLessThan(8)
+    expect(boxCheck320.docOverflow).toBe(false)
+  })
 })
