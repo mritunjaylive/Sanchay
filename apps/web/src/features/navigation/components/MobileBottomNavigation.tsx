@@ -27,6 +27,7 @@ function TabBarItem({ item, to, forceActive }: TabBarItemProps) {
     <NavLink
       to={to}
       replace
+      onClick={() => lightTap()}
       className={({ isActive }) => {
         const active = forceActive ?? isActive
         return cn(

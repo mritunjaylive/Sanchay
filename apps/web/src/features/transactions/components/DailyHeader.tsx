@@ -280,7 +280,7 @@ export function DailyHeader({
             )}
           </Button>
 
-          {/* Phone Overflow Menu trigger (< md) */}
+          {/* Phone & Tablet Overflow Menu trigger (< lg) */}
           <Button
             variant="outline"
             size="sm"
@@ -290,12 +290,12 @@ export function DailyHeader({
               setIsMoreOpen(true)
             }}
             aria-label={t('transactions.moreActions', 'More actions')}
-            className="relative w-8 h-8 p-0 shrink-0 md:hidden before:content-[''] before:absolute before:-inset-1.5"
+            className="relative w-8 h-8 sm:w-9 sm:h-9 p-0 shrink-0 lg:hidden before:content-[''] before:absolute before:-inset-1.5"
           >
             <MoreVertical size={15} aria-hidden="true" />
           </Button>
 
-          <div className="relative shrink-0 hidden md:block" ref={bookmarksRef}>
+          <div className="relative shrink-0 hidden lg:block" ref={bookmarksRef}>
             <Button
               variant={isBookmarksOpen ? 'secondary' : 'outline'}
               size="sm"
@@ -367,7 +367,7 @@ export function DailyHeader({
                 variant={isSelectMode ? 'secondary' : 'outline'}
                 size="sm"
                 onClick={onToggleSelectMode}
-                className="h-9 text-xs px-2.5 hidden md:inline-flex"
+                className="h-9 text-xs px-2.5 hidden lg:inline-flex"
               >
                 {isSelectMode ? t('common.done', 'Done') : t('common.select', 'Select')}
               </Button>
@@ -377,7 +377,7 @@ export function DailyHeader({
                 onClick={onExportCSV}
                 title={t('transactions.exportCSV', 'Export CSV')}
                 aria-label={t('transactions.exportCSV', 'Export CSV')}
-                className="h-9 px-2.5 hidden md:inline-flex"
+                className="h-9 px-2.5 hidden lg:inline-flex"
               >
                 <Download size={15} aria-hidden="true" />
               </Button>
@@ -390,7 +390,7 @@ export function DailyHeader({
             onClick={() => navigate('/transactions/trash')}
             title={t('transactions.recentlyDeleted', 'Recently deleted')}
             aria-label={t('transactions.recentlyDeleted', 'Recently deleted')}
-            className="h-9 px-2.5 hidden md:inline-flex"
+            className="h-9 px-2.5 hidden lg:inline-flex"
           >
             <Trash2 size={15} aria-hidden="true" />
           </Button>
@@ -437,7 +437,7 @@ export function DailyHeader({
               currency={baseCurrency}
               tone="neutral"
               showSign={false}
-              className="text-[clamp(11px,3vw,15px)] font-extrabold text-blue-500 block mt-0.5 tabular-nums whitespace-nowrap"
+              className="text-[clamp(11px,3vw,15px)] font-extrabold text-income block mt-0.5 tabular-nums whitespace-nowrap"
             />
           </div>
           <div className="px-1.5 py-1 md:py-2 sm:px-4 min-w-0">

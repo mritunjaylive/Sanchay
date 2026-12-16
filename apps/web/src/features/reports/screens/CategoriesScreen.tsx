@@ -235,7 +235,7 @@ export default function CategoriesScreen() {
           className={cn(
             'flex items-center justify-between gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 transition-colors',
             kind === 'income'
-              ? 'border-blue-500 bg-blue-500/8 text-blue-500'
+              ? 'border-income bg-income/10 text-income'
               : 'border-transparent text-text-muted hover:text-text',
           )}
         >

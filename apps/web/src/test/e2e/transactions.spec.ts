@@ -282,7 +282,7 @@ test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
     // Permanently delete second item
     const purgeRow = page.getByTestId('trash-row-tx-trash-purge')
     await purgeRow.getByRole('button', { name: /delete forever/i }).click()
-    await page.getByRole('button', { name: /delete forever/i }).last().click()
+    await page.getByRole('dialog').getByRole('button', { name: /delete forever/i }).click()
     await expect(page.getByText('Purge Dinner')).toHaveCount(0)
     await expect(page.getByText('Trash is empty')).toBeVisible()
 

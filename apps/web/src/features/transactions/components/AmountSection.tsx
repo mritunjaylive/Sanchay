@@ -202,7 +202,7 @@ export function AmountSection({
                 className={cn(
                   'w-full bg-transparent text-2xl sm:text-3xl font-extrabold tabular-nums tracking-tight border-none outline-none',
                   type === 'income'
-                    ? 'text-blue-500'
+                    ? 'text-income'
                     : type === 'transfer'
                       ? 'text-amber-500'
                       : 'text-rose-500',

@@ -37,7 +37,7 @@ export default function TransactionEditorScreen() {
 
   const typeAccentColor =
     form.type === 'income'
-      ? 'border-blue-500 text-blue-500'
+      ? 'border-income text-income'
       : form.type === 'transfer'
         ? 'border-amber-500 text-amber-500'
         : 'border-rose-500 text-rose-500'
@@ -191,7 +191,7 @@ export default function TransactionEditorScreen() {
           {
             value: 'income',
             label: t('transaction.income', 'Income'),
-            activeCls: 'border-blue-500 bg-blue-500/10 text-blue-500',
+            activeCls: 'border-income bg-income/10 text-income',
           },
           {
             value: 'expense',
@@ -307,7 +307,7 @@ export default function TransactionEditorScreen() {
                         'px-3 py-1 rounded-md text-xs font-semibold transition-colors',
                         form.adjustmentSign === signVal
                           ? signVal === '+'
-                            ? 'bg-blue-500/15 text-blue-500'
+                            ? 'bg-income/15 text-income'
                             : 'bg-rose-500/15 text-rose-500'
                           : 'text-text-muted hover:text-text',
                       )}

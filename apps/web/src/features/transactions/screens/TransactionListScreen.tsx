@@ -63,18 +63,20 @@ export default function TransactionListScreen() {
 
   if (list.isLoading) {
     return (
-      <Page width="default" className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="h-8 w-36 bg-surface-elevated animate-pulse rounded-lg" />
-          <div className="h-9 w-24 bg-surface-elevated animate-pulse rounded-xl" />
-        </div>
-        <SkeletonCard className="h-14" />
-        <div className="space-y-3 pt-2">
-          <SkeletonRow />
-          <SkeletonRow />
-          <SkeletonRow />
-          <SkeletonRow />
-        </div>
+      <Page width="wide" className="space-y-3 px-4 sm:px-5 lg:px-7">
+        <SkeletonCard className="h-28 rounded-2xl" />
+        {[0, 1].map((idx) => (
+          <div key={idx} className="rounded-2xl border border-border overflow-hidden">
+            <div className="flex items-center justify-between px-4 py-2.5 bg-surface-elevated border-b border-border">
+              <div className="h-4 w-28 skeleton-shimmer rounded-md" />
+              <div className="h-3.5 w-20 skeleton-shimmer rounded-md" />
+            </div>
+            <div className="bg-surface divide-y divide-border/50">
+              <SkeletonRow />
+              <SkeletonRow />
+            </div>
+          </div>
+        ))}
       </Page>
     )
   }
@@ -198,7 +200,7 @@ export default function TransactionListScreen() {
                           {m.count} {t('transactions.records', 'records')}
                         </span>
                       </div>
-                      <span className="text-right text-[clamp(11px,3.2vw,14px)] font-bold font-mono tabular-nums whitespace-nowrap text-blue-500">
+                      <span className="text-right text-[clamp(11px,3.2vw,14px)] font-bold font-mono tabular-nums whitespace-nowrap text-income">
                         +{formatMoney(m.incomeMinor, list.baseCurrency, list.locale)}
                       </span>
                       <span className="text-right text-[clamp(11px,3.2vw,14px)] font-bold font-mono tabular-nums whitespace-nowrap text-rose-500">
@@ -223,7 +225,7 @@ export default function TransactionListScreen() {
                     <span className="text-xs text-text-muted block">
                       {t('reports.income', 'Income')}
                     </span>
-                    <span className="text-lg font-extrabold text-blue-500 tabular-nums">
+                    <span className="text-lg font-extrabold text-income tabular-nums">
                       {formatMoney(list.headerSummary.incomeMinor, list.baseCurrency, list.locale)}
                     </span>
                   </div>
@@ -259,7 +261,7 @@ export default function TransactionListScreen() {
                         <span className="text-xs font-bold text-text whitespace-nowrap min-w-0">
                           {formatMonthShort(m.ym, list.locale)}
                         </span>
-                        <span className="text-right text-[clamp(11px,3.2vw,14px)] font-bold font-mono tabular-nums whitespace-nowrap text-blue-500">
+                        <span className="text-right text-[clamp(11px,3.2vw,14px)] font-bold font-mono tabular-nums whitespace-nowrap text-income">
                           +{formatMoney(m.incomeMinor, list.baseCurrency, list.locale)}
                         </span>
                         <span className="text-right text-[clamp(11px,3.2vw,14px)] font-bold font-mono tabular-nums whitespace-nowrap text-rose-500">
@@ -338,37 +340,47 @@ export default function TransactionListScreen() {
                           style={{ top: isHeaderHidden ? '0px' : `${dailyHeaderHeight}px` }}
                           className="sticky z-10 flex items-center justify-between gap-2 px-3.5 sm:px-4 py-2.5 bg-surface-elevated border border-border rounded-t-2xl before:content-[''] before:absolute before:-top-px before:inset-x-[-1px] before:h-5 before:bg-surface before:-z-10 transition-[top] duration-200 motion-reduce:transition-none"
                         >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span className="text-sm font-bold text-text tabular-nums">
+                          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 overflow-hidden">
+                            <span className="text-sm font-bold text-text tabular-nums shrink-0">
                               {parts.dayNum}
                             </span>
                             {parts.dayName && (
-                              <span className="px-2 py-0.5 rounded-md bg-surface-overlay text-xs font-semibold text-text-secondary">
+                              <span className="px-1.5 sm:px-2 py-0.5 rounded-md bg-surface-overlay text-xs font-semibold text-text-secondary shrink-0">
                                 {parts.dayName}
                               </span>
                             )}
-                            <span className="text-xs font-medium text-text-muted tabular-nums">
+                            <span className="text-xs font-medium text-text-muted tabular-nums truncate min-w-0">
                               {parts.monthYear}
                             </span>
                           </div>
-                          <div className="flex items-center gap-3 text-xs font-semibold tabular-nums shrink-0">
+                          <div className="flex items-center gap-2 sm:gap-3 text-xs font-semibold tabular-nums shrink-0 max-w-[52%]">
                             {group.dayIncomeMinor > 0 && (
-                              <Amount
-                                minor={group.dayIncomeMinor}
-                                currency={list.baseCurrency}
-                                tone="income"
-                                showSign={false}
-                                className="text-xs font-semibold tabular-nums"
-                              />
+                              <span
+                                aria-label={`${t('reports.income', 'Income')}: ${formatMoney(group.dayIncomeMinor, list.baseCurrency, list.locale)}`}
+                                className="truncate"
+                              >
+                                <Amount
+                                  minor={group.dayIncomeMinor}
+                                  currency={list.baseCurrency}
+                                  tone="income"
+                                  showSign={false}
+                                  className="text-xs font-semibold tabular-nums"
+                                />
+                              </span>
                             )}
                             {group.dayExpenseMinor > 0 && (
-                              <Amount
-                                minor={group.dayExpenseMinor}
-                                currency={list.baseCurrency}
-                                tone="expense"
-                                showSign={false}
-                                className="text-xs font-semibold tabular-nums"
-                              />
+                              <span
+                                aria-label={`${t('reports.expenses', 'Expenses')}: ${formatMoney(group.dayExpenseMinor, list.baseCurrency, list.locale)}`}
+                                className="truncate"
+                              >
+                                <Amount
+                                  minor={group.dayExpenseMinor}
+                                  currency={list.baseCurrency}
+                                  tone="expense"
+                                  showSign={false}
+                                  className="text-xs font-semibold tabular-nums"
+                                />
+                              </span>
                             )}
                           </div>
                         </div>

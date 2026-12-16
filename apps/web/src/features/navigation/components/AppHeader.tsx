@@ -59,7 +59,7 @@ export function AppHeader({
         </button>
 
         {pageTitle && (
-          <div className="hidden md:flex items-center gap-2 text-xs text-text-muted min-w-0">
+          <div className="hidden lg:flex items-center gap-2 text-xs text-text-muted min-w-0">
             <span className="text-border">/</span>
             <span className="font-medium truncate">{pageTitle}</span>
           </div>

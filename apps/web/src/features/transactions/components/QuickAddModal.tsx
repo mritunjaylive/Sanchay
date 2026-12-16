@@ -563,7 +563,7 @@ export function QuickAddModal({
 
   const typeAccent =
     type === 'income'
-      ? 'text-blue-500'
+      ? 'text-income'
       : type === 'transfer'
         ? 'text-amber-500'
         : 'text-rose-500'
@@ -589,7 +589,7 @@ export function QuickAddModal({
                 tabType === 'expense'
                   ? 'bg-rose-500/15 text-rose-500 border-rose-500/40'
                   : tabType === 'income'
-                    ? 'bg-blue-500/15 text-blue-500 border-blue-500/40'
+                    ? 'bg-income/15 text-income border-income/40'
                     : 'bg-amber-500/15 text-amber-500 border-amber-500/40'
               return (
                 <button
