@@ -40,7 +40,7 @@ export default function HelpScreen() {
   const faqs = [
     {
       q: 'Does Sanchay work completely offline?',
-      a: 'Yes! Sanchay is built offline-first using IndexedDB. Every transaction, account balance, budget, and report works with zero internet connection. When you reconnect, data seamlessly synchronizes to your secure cloud account.',
+      a: 'Yes! Sanchay works completely offline, saving your ledger locally on this device. Every transaction, account balance, budget, and report works with zero internet connection. When you reconnect, data synchronizes privately to your cloud account.',
     },
     {
       q: 'How does cloud sync resolve conflicting edits?',
@@ -202,7 +202,7 @@ export default function HelpScreen() {
             An offline-first, open-standard personal finance PWA designed for lightning-fast money tracking, smart budget rollover, and clean privacy.
           </p>
           <div className="pt-4 text-[11px] text-text-muted border-t border-border/50">
-            Version {appVersion} • Built with React, TypeScript, Dexie & Supabase
+            Version {appVersion} • Private offline-first ledger with optional cloud sync
           </div>
 
           {/* Project Contact */}

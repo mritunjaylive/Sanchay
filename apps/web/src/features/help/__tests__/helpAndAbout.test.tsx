@@ -110,4 +110,38 @@ describe('Version consistency and Sanchay project contact email', () => {
       }),
     )
   })
+
+  it('omits internal framework/stack jargon from user-facing Settings About, Help, and Onboarding copy while preserving unencrypted storage disclosure', () => {
+    const stackPattern = /\b(dexie(?:\.js)?|supabase|indexeddb|react|vite|tailwind|capacitor|typescript)\b/i
+
+    for (const file of ['en.json', 'hi.json']) {
+      const jsonPath = path.resolve(process.cwd(), 'src/i18n/locales', file)
+      const data = JSON.parse(readFileSync(jsonPath, 'utf8')) as {
+        settings: Record<string, unknown>
+        help: Record<string, unknown>
+        onboarding: Record<string, unknown>
+      }
+
+      for (const section of [data.settings, data.help, data.onboarding]) {
+        for (const [k, val] of Object.entries(section)) {
+          if (typeof val === 'string') {
+            expect(val, `${file}:${k}`).not.toMatch(stackPattern)
+          }
+        }
+      }
+
+      expect(String(data.settings.pinPrivacyScreenNote)).toMatch(/unencrypted|अनएन्क्रिप्टेड/i)
+      expect(String(data.settings.pinModalDesc)).toMatch(/unencrypted|अनएन्क्रिप्टेड/i)
+    }
+
+    const { container } = render(
+      <MemoryRouter>
+        <HelpScreen />
+      </MemoryRouter>,
+    )
+    expect(container.textContent).not.toMatch(stackPattern)
+
+    fireEvent.click(screen.getByRole('button', { name: /About Sanchay/i }))
+    expect(container.textContent).not.toMatch(stackPattern)
+  })
 })

@@ -104,7 +104,7 @@ export function SecuritySettings({
               <span className="text-[11px] text-text-subtle block mt-0.5">
                 {t(
                   'settings.pinPrivacyScreenNote',
-                  'Privacy screen for shared devices — local IndexedDB data remains unencrypted on-device.',
+                  'Privacy screen for shared devices — local financial data remains unencrypted on-device.',
                 )}
               </span>
             </div>

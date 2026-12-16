@@ -848,7 +848,10 @@ export default function SettingsScreen() {
               <Logo size={44} className="rounded-xl" />
               <BrandName className="text-2xl text-text" />
               <p className="text-xs text-text-muted max-w-sm">
-                Offline-first personal finance with Dexie.js local storage and Supabase cloud sync.
+                {t(
+                  'settings.aboutTagline',
+                  'Offline-first personal finance with local on-device storage and optional cloud sync.',
+                )}
               </p>
               <Badge variant="neutral" size="sm" className="font-mono text-xs">
                 Version {appVersion}
@@ -1003,7 +1006,7 @@ export default function SettingsScreen() {
           <p className="text-xs text-text-muted leading-relaxed">
             {t(
               'settings.pinModalDesc',
-              'Choose a 4 to 6 digit privacy-screen PIN. Your PIN is hashed locally using PBKDF2, while stored IndexedDB records remain unencrypted on this device.',
+              'Choose a 4 to 6 digit privacy-screen PIN. Your PIN is hashed locally using PBKDF2, while stored local records remain unencrypted on this device.',
             )}
           </p>
 
