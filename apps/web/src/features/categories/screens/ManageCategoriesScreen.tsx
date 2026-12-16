@@ -220,10 +220,11 @@ export default function ManageCategoriesScreen() {
   }
 
   return (
-    <Page width="default" className="space-y-6 pb-20">
+    <Page width="default" className="space-y-3 sm:space-y-5 pb-20">
       <PageHeader
         title={t('categories.manageTitle', 'Manage Categories')}
         subtitle={t('categories.manageSubtitle', 'Organize Expense, Income, and Transfer categories')}
+        hideSubtitleOnMobile
         backTo="/settings"
         actions={
           <Button

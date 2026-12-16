@@ -406,4 +406,48 @@ test.describe('Responsive Scaling, Zero Overflow & Hide-on-Scroll', () => {
       expect(shownClasses).not.toContain('-translate-y-full')
     })
   }
+
+  test('Compact phone layout (360x800): unclipped PlanHeader tabs, empty Bills deduplicated CTA, Accounts single hero & overflow menu, mobile Loan cards', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 })
+
+    // 1. PlanHeader: all 4 tabs visible inside 360px & empty Bills has no zero-hero or duplicate CTA
+    await page.goto('/bills')
+    await expect(page.getByRole('navigation', { name: 'Plan navigation' })).toBeVisible()
+    const planNav = page.getByRole('navigation', { name: 'Plan navigation' })
+    for (const tabLabel of ['Budgets', 'Bills', 'Goals', 'Loans']) {
+      const tab = planNav.getByRole('link', { name: tabLabel })
+      await expect(tab).toBeVisible()
+      const box = await tab.boundingBox()
+      expect(box).not.toBeNull()
+      expect(box!.x + box!.width).toBeLessThanOrEqual(360)
+    }
+    await expect(page.getByText('Upcoming Bills', { exact: true })).toHaveCount(0)
+    await expect(page.getByText('No upcoming bills')).toBeVisible()
+    await expect(page.getByRole('button', { name: /add rule/i })).toHaveCount(1)
+
+    // 2. Accounts: title & New Account share top header row; single Net Worth hero; overflow menu opens Reorder/Show Archived
+    await page.goto('/accounts')
+    await expect(page.getByRole('heading', { name: 'Accounts' })).toBeVisible()
+    const titleBox = await page.getByRole('heading', { name: 'Accounts' }).boundingBox()
+    const newBtnBox = await page.getByRole('button', { name: /new account/i }).boundingBox()
+    expect(titleBox).not.toBeNull()
+    expect(newBtnBox).not.toBeNull()
+    expect(Math.abs(titleBox!.y - newBtnBox!.y)).toBeLessThan(28)
+    await expect(page.getByTestId('accounts-net-worth-card')).toHaveCount(1)
+    await expect(page.getByText('Assets', { exact: true })).toHaveCount(1)
+
+    await page.getByRole('button', { name: /more account actions/i }).click()
+    await expect(page.getByRole('menuitem', { name: /reorder/i })).toBeVisible()
+    await expect(page.getByRole('menuitem', { name: /show archived/i })).toBeVisible()
+
+    // 3. Loans: stacked mobile schedule cards render cleanly with zero horizontal overflow
+    await page.goto('/loans')
+    await expect(page.getByTestId('loan-schedule-mobile')).toBeVisible()
+    const loanOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    )
+    expect(loanOverflow).toBe(false)
+  })
 })

@@ -340,7 +340,7 @@ export default function LoansScreen() {
   }
 
   return (
-    <Page width="default" className="space-y-5 pb-16">
+    <Page width="default" className="space-y-3 sm:space-y-5 pb-20 sm:pb-16">
       <PlanHeader />
       {/* Header */}
       <PageHeader
@@ -362,11 +362,9 @@ export default function LoansScreen() {
 
       {loanAccounts.length === 0 ? (
         <EmptyState
-          icon={<Building size={28} />}
+          icon={<Building size={24} />}
           title="No active loans"
           description="Track home loans, car loans, education debt, or money lent to friends with full amortization schedules."
-          actionLabel="New Loan"
-          onAction={openNewLoanModal}
         />
       ) : (
         <div className="space-y-6 stagger-in">
@@ -491,13 +489,52 @@ export default function LoansScreen() {
               </Card>
 
               {/* Amortization Schedule Preview */}
-              <Card className="p-5 space-y-4 rounded-2xl">
+              <Card className="p-3.5 sm:p-5 space-y-3 sm:space-y-4 rounded-2xl">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold text-text">Amortization Schedule</h3>
                   <span className="text-xs text-text-muted">{schedule.length} installments</span>
                 </div>
 
-                <div className="overflow-x-auto no-scrollbar -mx-5 px-5">
+                {/* Mobile stacked installment cards (< sm) — avoids clipped columns */}
+                <div className="sm:hidden space-y-2" data-testid="loan-schedule-mobile">
+                  {schedule.slice(0, 12).map((row) => (
+                    <div
+                      key={row.installmentNumber}
+                      className="rounded-xl border border-border/60 bg-surface-overlay/35 px-3 py-2.5 space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-text-muted tabular-nums">
+                          #{row.installmentNumber} · {row.dueDate}
+                        </span>
+                        <span className="text-sm font-bold text-text tabular-nums">
+                          {formatMoney(row.emiMinor, selectedAccount.currency, locale)}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2 pt-1 border-t border-border/40 text-xs tabular-nums">
+                        <div className="min-w-0">
+                          <span className="text-text-muted block">Principal</span>
+                          <span className="font-semibold text-success block truncate">
+                            {formatMoney(row.principalPartMinor, selectedAccount.currency, locale)}
+                          </span>
+                        </div>
+                        <div className="min-w-0">
+                          <span className="text-text-muted block">Interest</span>
+                          <span className="font-semibold text-danger block truncate">
+                            {formatMoney(row.interestPartMinor, selectedAccount.currency, locale)}
+                          </span>
+                        </div>
+                        <div className="min-w-0 text-right">
+                          <span className="text-text-muted block">Balance</span>
+                          <span className="font-semibold text-text block truncate">
+                            {formatMoney(row.outstandingAfterMinor, selectedAccount.currency, locale)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="hidden sm:block overflow-x-auto no-scrollbar -mx-5 px-5">
                   <table className="w-full text-left text-xs">
                     <thead>
                       <tr className="border-b border-border/60 text-text-muted uppercase text-xs tracking-wider">

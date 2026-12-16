@@ -2,7 +2,7 @@ import React, { useState, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
-import { ArrowUpDown, Plus, Wallet } from 'lucide-react'
+import { ArrowUpDown, MoreVertical, Plus, Wallet } from 'lucide-react'
 import { db } from '../../../db/db'
 import { useAllTransactions } from '../../../db/transactionStore'
 import { accountRepo } from '../../../db/repositories/accountRepo'
@@ -13,7 +13,6 @@ import { getCreditCardSummary } from '../../../domain/creditCards'
 import { useFxRatesMap } from '../../fx/hooks/useFxRatesMap'
 import { FxUnavailableNotice } from '../../fx/components/CurrencyMigrationGate'
 import { formatMoney } from '../../../lib/money'
-import { cn } from '../../../lib/cn'
 import {
   Page,
   PageHeader,
@@ -23,7 +22,6 @@ import {
   ProgressBar,
   EmptyState,
   SkeletonCard,
-  useScrollDirection,
 } from '../../../ui'
 import {
   AccountGroupSection,
@@ -41,12 +39,12 @@ export default function AccountsScreen() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const user = useAuthStore((s) => s.session?.user)
-  const { isHidden } = useScrollDirection('main-content')
   const { baseCurrency, locale, accountGroupOrder, setAccountGroupOrder, useMarketValueInNetWorth } =
     useSettingsStore()
 
   const [showArchived, setShowArchived] = useState(false)
   const [isReorderMode, setIsReorderMode] = useState(false)
+  const [isActionsMenuOpen, setIsActionsMenuOpen] = useState(false)
   const [isModalOpen, setIsModalOpen] = useState(false)
 
   const accounts = useLiveQuery(() => db.accounts.orderBy('sortOrder').toArray(), [])
@@ -225,7 +223,7 @@ export default function AccountsScreen() {
   }
 
   return (
-    <Page width="wide" className="space-y-5 pb-16">
+    <Page width="wide" className="space-y-3 sm:space-y-5 pb-20 sm:pb-16">
       <PageHeader
         title={t('accounts.title', 'Accounts')}
         subtitle={t(
@@ -234,7 +232,7 @@ export default function AccountsScreen() {
         )}
         hideSubtitleOnMobile
         actions={
-          <div className="flex flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar whitespace-nowrap -mx-1 px-1 py-0.5 max-w-full">
+          <div className="relative flex items-center gap-1.5 sm:gap-2">
             <Button
               variant="primary"
               size="sm"
@@ -250,7 +248,7 @@ export default function AccountsScreen() {
                 size="sm"
                 leftIcon={<ArrowUpDown size={14} />}
                 onClick={() => setIsReorderMode((v) => !v)}
-                className="shrink-0"
+                className="hidden sm:inline-flex shrink-0"
               >
                 {isReorderMode
                   ? t('common.done', 'Done')
@@ -261,70 +259,86 @@ export default function AccountsScreen() {
               variant="outline"
               size="sm"
               onClick={() => setShowArchived(!showArchived)}
-              className="shrink-0"
+              className="hidden sm:inline-flex shrink-0"
             >
               {showArchived
                 ? t('accounts.hideArchived', 'Hide Archived')
                 : t('accounts.showArchived', 'Show Archived')}
             </Button>
+
+            {/* Mobile overflow menu for secondary actions so header stays on one compact row */}
+            <div className="relative sm:hidden">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-label={t('accounts.moreActions', 'More account actions')}
+                aria-expanded={isActionsMenuOpen}
+                onClick={() => setIsActionsMenuOpen((v) => !v)}
+                className="min-h-[44px] min-w-[44px] px-2.5"
+              >
+                <MoreVertical size={16} aria-hidden="true" />
+              </Button>
+              {isActionsMenuOpen && (
+                <>
+                  <button
+                    type="button"
+                    aria-label={t('common.close', 'Close')}
+                    onClick={() => setIsActionsMenuOpen(false)}
+                    className="fixed inset-0 z-30 bg-transparent cursor-default"
+                  />
+                  <div
+                    role="menu"
+                    className="absolute right-0 top-full mt-1.5 z-40 min-w-[180px] glass-strong rounded-xl p-1.5 shadow-lg space-y-0.5"
+                  >
+                    {filteredAccounts.length > 0 && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setIsReorderMode((v) => !v)
+                          setIsActionsMenuOpen(false)
+                        }}
+                        className="w-full min-h-[44px] flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-text hover:bg-surface-overlay text-left"
+                      >
+                        <ArrowUpDown size={15} className="text-text-muted shrink-0" />
+                        <span>
+                          {isReorderMode
+                            ? t('common.done', 'Done')
+                            : t('accounts.reorder', 'Reorder')}
+                        </span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setShowArchived(!showArchived)
+                        setIsActionsMenuOpen(false)
+                      }}
+                      className="w-full min-h-[44px] flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-text hover:bg-surface-overlay text-left"
+                    >
+                      <span>
+                        {showArchived
+                          ? t('accounts.hideArchived', 'Hide Archived')
+                          : t('accounts.showArchived', 'Show Archived')}
+                      </span>
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
           </div>
         }
       />
 
       <FxUnavailableNotice missingCurrencies={missingFxCurrencies} baseCurrency={baseCurrency} />
 
-      {/* Pinned 3-Column Assets | Liabilities | Total Strip (hides on scroll down on mobile) */}
-      <Card
-        className={cn(
-          'p-0 overflow-hidden sticky top-0 z-20 shadow-xs transition-transform duration-200 motion-reduce:transition-none will-change-transform',
-          isHidden ? '-translate-y-full pointer-events-none' : 'translate-y-0',
-        )}
-      >
-        <div className="grid grid-cols-3 divide-x divide-border/60 text-center">
-          <div className="px-1.5 py-2 sm:px-4 min-w-0">
-            <span className="text-xs font-medium text-text-muted block truncate">
-              {t('accounts.assetsShort', 'Assets')}
-            </span>
-            <Amount
-              minor={totalAssetsMinor}
-              currency={baseCurrency}
-              tone="neutral"
-              showSign={false}
-              className="text-[clamp(11px,3.2vw,15px)] font-extrabold text-blue-600 dark:text-blue-400 block mt-0.5 tabular-nums whitespace-nowrap"
-            />
-          </div>
-          <div className="px-1.5 py-2 sm:px-4 min-w-0">
-            <span className="text-xs font-medium text-text-muted block truncate">
-              {t('accounts.liabilitiesShort', 'Liabilities')}
-            </span>
-            <Amount
-              minor={totalLiabilitiesMinor}
-              currency={baseCurrency}
-              tone="neutral"
-              showSign={false}
-              className="text-[clamp(11px,3.2vw,15px)] font-extrabold text-rose-600 dark:text-rose-400 block mt-0.5 tabular-nums whitespace-nowrap"
-            />
-          </div>
-          <div className="px-1.5 py-2 sm:px-4 min-w-0">
-            <span className="text-xs font-medium text-text-muted block truncate">
-              {t('accounts.totalShort', 'Total')}
-            </span>
-            <Amount
-              minor={netWorthMinor}
-              currency={baseCurrency}
-              tone="neutral"
-              showSign={false}
-              className="text-[clamp(11px,3.2vw,15px)] font-extrabold text-text block mt-0.5 tabular-nums whitespace-nowrap"
-            />
-          </div>
-        </div>
-      </Card>
-
       {/* Balanced Desktop Workbench (Compact Grouped Ledger + Sticky Credit Rail) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Summary & Credit Rail (Top on mobile, 2-col on tablet, sticky right rail on desktop) */}
-        <aside className="lg:col-span-4 lg:order-2 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-4 lg:sticky lg:top-4 stagger-in">
-          <Card variant="hero" className="p-4 space-y-3 overflow-hidden">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-5 items-start">
+        {/* Summary & Credit Rail (Single compact card on mobile, sticky rail on desktop) */}
+        <aside className="lg:col-span-4 lg:order-2 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-3 sm:gap-4 lg:sticky lg:top-4 stagger-in">
+          <Card variant="hero" data-testid="accounts-net-worth-card" className="p-3.5 sm:p-4 space-y-2.5 sm:space-y-3 overflow-hidden">
             <div>
               <span className="text-xs font-semibold uppercase tracking-wider text-text-muted block">
                 {t('home.totalNetWorth', 'Net Worth')}
@@ -333,12 +347,12 @@ export default function AccountsScreen() {
                 minor={netWorthMinor}
                 currency={baseCurrency}
                 showSign={false}
-                className="text-2xl font-extrabold text-text block mt-0.5 tabular-nums whitespace-nowrap"
+                className="text-2xl sm:text-[26px] font-extrabold text-text block mt-0.5 tabular-nums whitespace-nowrap"
               />
             </div>
-            <div className="grid grid-cols-2 gap-3 pt-2.5 border-t border-border/60 text-xs">
+            <div className="grid grid-cols-2 gap-3 pt-2 border-t border-border/60 text-xs sm:text-sm">
               <div className="min-w-0">
-                <span className="text-text-muted block truncate">
+                <span className="text-xs text-text-muted block truncate">
                   {t('accounts.totalAssets', 'Total Assets')}
                 </span>
                 <Amount
@@ -346,11 +360,11 @@ export default function AccountsScreen() {
                   currency={baseCurrency}
                   tone="income"
                   showSign={false}
-                  className="text-[clamp(11px,3.2vw,14px)] font-bold block mt-0.5 tabular-nums whitespace-nowrap"
+                  className="text-sm sm:text-base font-bold block mt-0.5 tabular-nums"
                 />
               </div>
               <div className="min-w-0">
-                <span className="text-text-muted block truncate">
+                <span className="text-xs text-text-muted block truncate">
                   {t('accounts.totalLiabilities', 'Total Liabilities')}
                 </span>
                 <Amount
@@ -358,14 +372,14 @@ export default function AccountsScreen() {
                   currency={baseCurrency}
                   tone="danger"
                   showSign={false}
-                  className="text-[clamp(11px,3.2vw,14px)] font-bold block mt-0.5 tabular-nums whitespace-nowrap"
+                  className="text-sm sm:text-base font-bold block mt-0.5 tabular-nums"
                 />
               </div>
             </div>
           </Card>
 
           {creditOverview && (
-            <Card className="p-4 space-y-3 rounded-2xl">
+            <Card className="p-3.5 sm:p-4 space-y-2.5 sm:space-y-3 rounded-2xl">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
                   {t('accounts.creditOverview', 'Credit & PayLater')}
@@ -445,8 +459,6 @@ export default function AccountsScreen() {
               icon={<Wallet size={28} />}
               title={t('accounts.noAssets', 'No accounts yet')}
               description="Add your checking accounts, cash wallets, credit cards, or loans to track balances."
-              actionLabel={t('accounts.newAccount', 'New Account')}
-              onAction={() => setIsModalOpen(true)}
             />
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-3.5 items-start">

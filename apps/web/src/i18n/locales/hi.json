@@ -483,6 +483,7 @@
     "assetsGroup": "परिसंपत्तियां और नकद",
     "liabilitiesGroup": "क्रेडिट कार्ड और ऋण",
     "newAccount": "नया खाता",
+    "moreActions": "अन्य खाता विकल्प",
     "editAccount": "खाता संपादित करें",
     "showArchived": "संग्रहीत दिखाएं",
     "hideArchived": "संग्रहीत छिपाएं",
@@ -675,6 +676,7 @@
   "accounts": {
     "title": "खाते",
     "newAccount": "नया खाता",
+    "moreActions": "अन्य खाता विकल्प",
     "accountName": "खाता नाम",
     "accountNamePlaceholder": "जैसे HDFC Bank, Cash Wallet",
     "openingBalance": "प्रारंभिक शेष",

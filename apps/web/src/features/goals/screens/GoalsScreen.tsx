@@ -150,12 +150,13 @@ export default function GoalsScreen() {
   }
 
   return (
-    <Page width="default" className="space-y-5 pb-16">
+    <Page width="default" className="space-y-3 sm:space-y-5 pb-20 sm:pb-16">
       <PlanHeader />
       {/* Header */}
       <PageHeader
         title={t('goals.title', 'Savings Goals')}
         subtitle={t('goals.subtitle', 'Set targets for emergency fund, vacations, gadgets, or investments')}
+        hideSubtitleOnMobile
         actions={
           <Button
             variant="primary"
@@ -233,11 +234,9 @@ export default function GoalsScreen() {
       {/* Goals Grid */}
       {goals.length === 0 ? (
         <EmptyState
-          icon={<Target size={28} />}
+          icon={<Target size={24} />}
           title={t('goals.noGoals', 'No active savings goals')}
           description="Start saving with purpose. Create a goal to track your progress and see required monthly contributions."
-          actionLabel={t('goals.createGoal', 'New Goal')}
-          onAction={() => setIsModalOpen(true)}
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 stagger-in">

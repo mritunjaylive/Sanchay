@@ -468,6 +468,7 @@
     "assetsGroup": "Assets & Cash",
     "liabilitiesGroup": "Credit Cards & Loans",
     "newAccount": "New Account",
+    "moreActions": "More account actions",
     "editAccount": "Edit Account",
     "showArchived": "Show Archived",
     "hideArchived": "Hide Archived",
@@ -675,6 +676,7 @@
   "accounts": {
     "title": "Accounts",
     "newAccount": "New Account",
+    "moreActions": "More account actions",
     "accountName": "Account Name",
     "accountNamePlaceholder": "e.g. HDFC Bank, Cash Wallet",
     "openingBalance": "Opening Balance",
