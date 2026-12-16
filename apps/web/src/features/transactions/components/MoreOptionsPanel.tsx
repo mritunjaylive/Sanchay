@@ -43,6 +43,11 @@ export interface MoreOptionsPanelProps {
   onApplyReceiptDate: (d: string) => void
   onApplyReceiptPayee: (p: string) => void
   onCollapseKeypad: () => void
+  topSlot?: React.ReactNode
+  toggleLabel?: string | undefined
+  toggleHint?: string | undefined
+  toggleTestId?: string | undefined
+  activeCountExtra?: number | undefined
 }
 
 export function MoreOptionsPanel({
@@ -78,10 +83,16 @@ export function MoreOptionsPanel({
   onApplyReceiptDate,
   onApplyReceiptPayee,
   onCollapseKeypad,
+  topSlot,
+  toggleLabel,
+  toggleHint,
+  toggleTestId,
+  activeCountExtra = 0,
 }: MoreOptionsPanelProps) {
   const { t } = useTranslation()
 
   const activeBadgeCount =
+    activeCountExtra +
     selectedTagIds.length +
     (isSplitMode ? 1 : 0) +
     (receiptPreviewUrl ? 1 : 0) +
@@ -92,14 +103,15 @@ export function MoreOptionsPanel({
     <Card className="p-0 overflow-hidden">
       <button
         type="button"
+        data-testid={toggleTestId ?? 'more-details-toggle'}
         onClick={onToggleOpen}
         aria-expanded={isOpen}
-        className="w-full px-4 py-3 flex items-center justify-between text-xs font-semibold text-text hover:bg-surface-overlay/60 transition-colors"
+        className="w-full min-h-[44px] px-4 py-3 flex items-center justify-between text-xs font-semibold text-text hover:bg-surface-overlay/60 transition-colors"
       >
         <div className="flex items-center gap-2 min-w-0">
-          <span>{t('transactions.moreOptions', 'More options')}</span>
+          <span>{toggleLabel ?? t('transactions.moreDetails', 'More details')}</span>
           <span className="text-xs font-normal text-text-muted truncate">
-            {t('transactions.moreOptionsHint', 'Tags · Split · FX · Receipt · Repeat')}
+            {toggleHint ?? t('transactions.moreDetailsHint', 'Date · Payee · Note · Details')}
           </span>
           {activeBadgeCount > 0 && (
             <span className="px-1.5 py-0.5 rounded-full bg-primary/15 text-primary text-xs font-bold">
@@ -112,6 +124,7 @@ export function MoreOptionsPanel({
 
       {isOpen && (
         <div className="p-4 pt-2 border-t border-border/50 space-y-4">
+          {topSlot}
           {/* Action Chips Row: Split + Attach Receipt + Recurrence */}
           <div className="flex flex-wrap items-center gap-2">
             {(type === 'expense' || type === 'income') && (

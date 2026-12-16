@@ -40,6 +40,7 @@ interface SettingsState {
   // Entry & display preferences
   startScreen: StartScreen
   inputOrder: InputOrder
+  quickAddShowDetails: boolean
   showDescriptionInList: boolean
   autocompleteEnabled: boolean
   swipeActionsEnabled: boolean
@@ -70,6 +71,7 @@ interface SettingsState {
   setSidebarCollapsed: (collapsed: boolean) => void
   setStartScreen: (screen: StartScreen) => void
   setInputOrder: (order: InputOrder) => void
+  setQuickAddShowDetails: (show: boolean) => void
   setShowDescriptionInList: (show: boolean) => void
   setAutocompleteEnabled: (enabled: boolean) => void
   setSwipeActionsEnabled: (enabled: boolean) => void
@@ -111,6 +113,7 @@ export const useSettingsStore = create<SettingsState>()(
       sidebarCollapsed: false,
       startScreen: 'daily',
       inputOrder: 'amount_first',
+      quickAddShowDetails: false,
       showDescriptionInList: true,
       autocompleteEnabled: true,
       swipeActionsEnabled: true,
@@ -143,6 +146,7 @@ export const useSettingsStore = create<SettingsState>()(
       setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
       setStartScreen: (startScreen) => set({ startScreen }),
       setInputOrder: (inputOrder) => set({ inputOrder }),
+      setQuickAddShowDetails: (quickAddShowDetails) => set({ quickAddShowDetails }),
       setShowDescriptionInList: (showDescriptionInList) => set({ showDescriptionInList }),
       setAutocompleteEnabled: (autocompleteEnabled) => set({ autocompleteEnabled }),
       setSwipeActionsEnabled: (swipeActionsEnabled) => set({ swipeActionsEnabled }),
@@ -184,6 +188,7 @@ export const useSettingsStore = create<SettingsState>()(
         sidebarCollapsed: state.sidebarCollapsed,
         startScreen: state.startScreen,
         inputOrder: state.inputOrder,
+        quickAddShowDetails: state.quickAddShowDetails,
         showDescriptionInList: state.showDescriptionInList,
         autocompleteEnabled: state.autocompleteEnabled,
         swipeActionsEnabled: state.swipeActionsEnabled,
@@ -202,7 +207,7 @@ export const useSettingsStore = create<SettingsState>()(
         dailyReminderTime: state.dailyReminderTime,
         billAlertsEnabled: state.billAlertsEnabled,
       }),
-      version: 2,
+      version: 3,
       migrate: (persistedState, version) => {
         if (!persistedState || typeof persistedState !== 'object') {
           return persistedState as SettingsState
@@ -226,6 +231,9 @@ export const useSettingsStore = create<SettingsState>()(
           ) {
             record.glassBackdrop = DEFAULT_GLASS_BACKDROP
           }
+        }
+        if (version < 3 && typeof record.quickAddShowDetails !== 'boolean') {
+          record.quickAddShowDetails = false
         }
         return record as unknown as SettingsState
       },

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import zlib from 'node:zlib'
-import { seedTestUser, seedAccounts, seedTransactions, clearDatabase } from './helpers/seed'
+import { seedTestUser, seedAccounts, seedTransactions, clearDatabase, TEST_USER_ID } from './helpers/seed'
 
 /** Decode an 8-bit PNG buffer and return [r, g, b] at physical pixel (x, y). */
 function readPngPixelRgb(png: Buffer, x: number, y: number): [number, number, number] {
@@ -72,7 +72,8 @@ test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
     const amountInput = page.getByTestId('tx-amount-input')
     await amountInput.fill('450.50')
 
-    // Fill payee
+    // Expand More details to enter Payee
+    await page.getByTestId('more-details-toggle').click()
     await page.getByLabel(/payee/i).fill('Grocery Mart')
 
     // Save
@@ -82,6 +83,56 @@ test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
     // Navigates back to transactions list
     await page.waitForURL('**/transactions')
     await expect(page.locator('text=450.50').or(page.locator('text=450')).first()).toBeVisible()
+  })
+
+  test('adds an expense in 4 taps (amount, category chip, account, Save) at 390px without expanding More details', async ({
+    page,
+  }) => {
+    await page.evaluate(async (userId) => {
+      const win = window as unknown as {
+        __SANCHAY_DB__?: { categories: { bulkPut: (rows: unknown[]) => Promise<void> } }
+      }
+      const now = new Date().toISOString()
+      await win.__SANCHAY_DB__?.categories.bulkPut([
+        {
+          id: 'cat-quick-coffee',
+          userId,
+          name: 'Coffee',
+          kind: 'expense',
+          parentId: null,
+          icon: 'coffee',
+          color: '#10b981',
+          sortOrder: 0,
+          systemKey: null,
+          archivedAt: null,
+          createdAt: now,
+          updatedAt: now,
+          deletedAt: null,
+          serverSeq: null,
+          version: 1,
+        },
+      ])
+    }, TEST_USER_ID)
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/transactions/new?type=expense')
+
+    // More details starts collapsed; Amount is first in viewport
+    await expect(page.getByTestId('more-details-toggle')).toHaveAttribute('aria-expanded', 'false')
+
+    // 1) Amount
+    await page.getByTestId('tx-amount-input').fill('185')
+    // 2) Category chip (1 tap)
+    await page.getByTestId('editor-category-chip-cat-quick-coffee').click()
+    // 3) Account (1 tap)
+    await page.getByTestId('from-account-acc-wallet').click()
+    // 4) Save (1 tap, reachable pinned at bottom)
+    const saveBtn = page.getByTestId('tx-save')
+    await expect(saveBtn).toBeVisible()
+    await saveBtn.click()
+
+    await page.waitForURL('**/transactions')
+    await expect(page.getByText('-₹185.00').first()).toBeVisible()
   })
 
   test('can perform transfer between accounts: balances change, net worth unchanged', async ({ page }) => {
@@ -374,15 +425,17 @@ test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
       { id: 'tx-trash-purge', accountId: 'acc-bank', amountMinor: 34000, type: 'expense', payee: 'Purge Dinner' },
     ])
 
-    // Soft-delete both via editor delete action or transactions list
+    // Soft-delete both via editor More menu delete action
     await page.goto('/transactions/tx-trash-restore')
-    await page.getByRole('button', { name: /delete/i }).click()
-    await page.getByRole('button', { name: /^delete$/i }).last().click()
+    await page.getByTestId('editor-more-menu').click()
+    await page.getByRole('menuitem', { name: /delete/i }).click()
+    await page.getByRole('dialog').getByRole('button', { name: /^delete$/i }).click()
     await page.waitForURL('**/transactions')
 
     await page.goto('/transactions/tx-trash-purge')
-    await page.getByRole('button', { name: /delete/i }).click()
-    await page.getByRole('button', { name: /^delete$/i }).last().click()
+    await page.getByTestId('editor-more-menu').click()
+    await page.getByRole('menuitem', { name: /delete/i }).click()
+    await page.getByRole('dialog').getByRole('button', { name: /^delete$/i }).click()
     await page.waitForURL('**/transactions')
 
     // Open Trash

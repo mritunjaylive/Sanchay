@@ -1,13 +1,14 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { CategoryFormModal } from '../../categories/components/CategoryFormModal'
 import { formatMoney } from '../../../lib/money'
 import { removeBookmark } from '../lib/bookmarks'
-import { Page, PageHeader, Button, Input, Card, Modal, confirmDialog } from '../../../ui'
+import { Page, PageHeader, Button, Input, Card, Modal, TimeInput, confirmDialog } from '../../../ui'
 import { AmountSection } from '../components/AmountSection'
 import { BookmarkPillsBar } from '../components/BookmarkPillsBar'
 import { CategoryGridPicker } from '../components/CategoryGridPicker'
+import { QuickCategoryChips } from '../components/QuickCategoryChips'
 import { AccountGridPicker } from '../components/AccountGridPicker'
 import { MoreOptionsPanel } from '../components/MoreOptionsPanel'
 import { useTransactionForm } from '../hooks/useTransactionForm'
@@ -16,6 +17,7 @@ import {
   Copy,
   Sparkles,
   ClipboardPaste,
+  MoreVertical,
   Plus,
   Bookmark,
 } from 'lucide-react'
@@ -26,6 +28,23 @@ export default function TransactionEditorScreen() {
   const { id } = useParams<{ id: string }>()
   const { t } = useTranslation()
   const form = useTransactionForm(id)
+  const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false)
+  const [vvBottomInsetPx, setVvBottomInsetPx] = useState(0)
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.visualViewport) return
+    const vv = window.visualViewport
+    const update = () => {
+      setVvBottomInsetPx(Math.max(0, Math.round(window.innerHeight - (vv.height + vv.offsetTop))))
+    }
+    update()
+    vv.addEventListener('resize', update)
+    vv.addEventListener('scroll', update)
+    return () => {
+      vv.removeEventListener('resize', update)
+      vv.removeEventListener('scroll', update)
+    }
+  }, [])
 
   const headerTypeTitle = form.isEditing
     ? t('nav.editTransaction', 'Edit Transaction')
@@ -42,6 +61,18 @@ export default function TransactionEditorScreen() {
         ? 'border-amber-500 text-amber-500'
         : 'border-expense text-expense'
 
+  const dateHintLabel =
+    form.occurredOn === form.todayStr
+      ? t('common.today', 'Today')
+      : form.occurredOn === form.yesterdayStr
+        ? t('common.yesterday', 'Yesterday')
+        : form.occurredOn
+  const detailsHint = [dateHintLabel, form.payee.trim() || null].filter(Boolean).join(' · ')
+  const detailsExtraCount =
+    (form.occurredOn !== form.todayStr ? 1 : 0) +
+    (form.payee.trim() ? 1 : 0) +
+    (form.note.trim() ? 1 : 0)
+
   return (
     <Page width="narrow" className="max-w-4xl space-y-4 pb-24 md:pb-6">
       <PageHeader
@@ -56,7 +87,7 @@ export default function TransactionEditorScreen() {
               leftIcon={<ClipboardPaste size={13} />}
               onClick={() => void form.handlePasteSms()}
               aria-label={t('transactions.pasteSmsUpi', 'Paste SMS / UPI')}
-              className="text-xs h-8"
+              className="text-xs min-h-[44px] sm:min-h-[36px]"
             >
               <span className="hidden sm:inline">{t('transactions.pasteSmsUpi', 'Paste SMS / UPI')}</span>
               <span className="sm:hidden">SMS</span>
@@ -64,118 +95,152 @@ export default function TransactionEditorScreen() {
 
             <button
               type="button"
-              onClick={() => form.setIsBookmarksOpen((v) => !v)}
-              className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface-elevated px-2.5 py-1.5 text-xs font-semibold text-text-muted hover:text-text hover:bg-surface-overlay"
-              aria-label={t('transactions.bookmarks', 'Bookmarks')}
-              title={t('transactions.bookmarks', 'Bookmarks')}
+              data-testid="editor-more-menu"
+              aria-expanded={isMoreMenuOpen}
+              aria-haspopup="menu"
+              onClick={() => {
+                setIsMoreMenuOpen((v) => !v)
+                form.setIsBookmarksOpen(false)
+              }}
+              className="inline-flex items-center gap-1 rounded-xl border border-border bg-surface-elevated px-3 py-1.5 min-h-[44px] sm:min-h-[36px] text-xs font-semibold text-text hover:bg-surface-overlay transition-colors"
             >
-              <Bookmark
-                size={14}
-                className={form.bookmarks.length > 0 ? 'text-amber-500 fill-amber-500/20' : ''}
-              />
-              {form.bookmarks.length > 0 && (
-                <span className="rounded-full bg-surface-overlay px-1.5 text-xs tabular-nums">
-                  {form.bookmarks.length}
-                </span>
-              )}
+              <MoreVertical size={14} />
+              <span>{t('transactions.more', 'More')}</span>
             </button>
 
-            {!form.isEditing && (
-              <button
-                type="button"
-                onClick={form.handleSaveBookmark}
-                className="rounded-lg border border-border bg-surface-elevated p-1.5 text-text-muted hover:text-amber-500 hover:bg-surface-overlay"
-                title={t('transactions.saveBookmark', 'Save as template')}
-                aria-label={t('transactions.saveBookmark', 'Save as template')}
-              >
-                <Plus size={14} />
-              </button>
-            )}
-
-            {form.isEditing && (
+            {isMoreMenuOpen && (
               <>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => void form.handleDuplicate()}
-                  title={t('transaction.duplicate', 'Duplicate')}
+                <button
+                  type="button"
+                  aria-label={t('common.close', 'Close')}
+                  onClick={() => {
+                    setIsMoreMenuOpen(false)
+                    form.setIsBookmarksOpen(false)
+                  }}
+                  className="fixed inset-0 z-40 cursor-default bg-transparent"
+                  tabIndex={-1}
+                />
+                <div
+                  role="menu"
+                  className="absolute right-0 top-12 sm:top-10 z-50 w-64 rounded-xl border border-border bg-surface-elevated p-1.5 shadow-xl space-y-1"
                 >
-                  <Copy size={16} />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => void form.handleDelete()}
-                  title={t('transaction.delete', 'Delete')}
-                >
-                  <Trash2 size={16} className="text-danger" />
-                </Button>
-              </>
-            )}
-
-            {form.isBookmarksOpen && (
-              <div className="absolute right-0 top-10 z-50 w-64 rounded-xl border border-border bg-surface-elevated p-2 shadow-xl">
-                <div className="flex items-center justify-between px-2 py-1">
-                  <span className="text-xs font-semibold text-text-muted">
-                    {t('transactions.bookmarks', 'Bookmarks')}
-                  </span>
                   <button
                     type="button"
-                    onClick={form.handleSaveBookmark}
-                    className="text-xs font-semibold text-primary hover:underline"
+                    role="menuitem"
+                    onClick={() => form.setIsBookmarksOpen(!form.isBookmarksOpen)}
+                    className="w-full min-h-[44px] flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-text hover:bg-surface-overlay text-left"
                   >
-                    + {t('transactions.saveBookmark', 'Save')}
+                    <span className="inline-flex items-center gap-2">
+                      <Bookmark
+                        size={14}
+                        className={form.bookmarks.length > 0 ? 'text-amber-500 fill-amber-500/20' : 'text-text-muted'}
+                      />
+                      <span>{t('transactions.bookmarks', 'Bookmarks')}</span>
+                    </span>
+                    <span className="text-xs text-text-muted tabular-nums">
+                      {form.bookmarks.length}
+                    </span>
                   </button>
-                </div>
-                {form.bookmarks.length === 0 ? (
-                  <p className="px-2 py-3 text-center text-xs text-text-muted">
-                    {t('transactions.noBookmarks', 'No saved templates yet')}
-                  </p>
-                ) : (
-                  <div className="mt-1 max-h-52 space-y-1 overflow-y-auto">
-                    {form.bookmarks.map((bm) => (
-                      <div
-                        key={bm.id}
-                        className="flex items-center justify-between gap-1 rounded-lg px-2 py-1.5 hover:bg-surface-overlay"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => form.handleApplyBookmark(bm)}
-                          className="min-w-0 flex-1 text-left"
-                        >
-                          <div className="truncate text-xs font-semibold text-text">{bm.label}</div>
-                          <div className="text-xs capitalize text-text-muted">
-                            {bm.type} ·{' '}
-                            {bm.amountMinor > 0
-                              ? formatMoney(bm.amountMinor, form.txCurrency, form.locale)
-                              : '--'}
+
+                  {form.isBookmarksOpen && (
+                    <div className="mx-1 mb-1 rounded-lg border border-border/60 bg-surface p-1.5 max-h-48 overflow-y-auto space-y-1">
+                      {form.bookmarks.length === 0 ? (
+                        <p className="px-2 py-2 text-center text-xs text-text-muted">
+                          {t('transactions.noBookmarks', 'No saved templates yet')}
+                        </p>
+                      ) : (
+                        form.bookmarks.map((bm) => (
+                          <div
+                            key={bm.id}
+                            className="flex items-center justify-between gap-1 rounded-lg px-2 py-1 hover:bg-surface-overlay"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => {
+                                form.handleApplyBookmark(bm)
+                                setIsMoreMenuOpen(false)
+                              }}
+                              className="min-w-0 flex-1 text-left"
+                            >
+                              <div className="truncate text-xs font-semibold text-text">{bm.label}</div>
+                              <div className="text-xs capitalize text-text-muted">
+                                {bm.type} ·{' '}
+                                {bm.amountMinor > 0
+                                  ? formatMoney(bm.amountMinor, form.txCurrency, form.locale)
+                                  : '--'}
+                              </div>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const confirmed = await confirmDialog({
+                                  title: t('transactions.deleteBookmarkTitle', 'Delete Saved Template'),
+                                  message: t('transactions.deleteBookmarkConfirm', {
+                                    label: bm.label,
+                                    defaultValue: `Delete saved template "${bm.label}"?`,
+                                  }),
+                                  confirmLabel: t('common.delete', 'Delete'),
+                                  variant: 'danger',
+                                })
+                                if (!confirmed) return
+                                form.setBookmarks(removeBookmark(bm.id, form.user?.id))
+                              }}
+                              className="p-1.5 text-text-muted hover:text-danger"
+                              aria-label={t('common.delete', 'Delete')}
+                            >
+                              <Trash2 size={13} />
+                            </button>
                           </div>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            const confirmed = await confirmDialog({
-                              title: t('transactions.deleteBookmarkTitle', 'Delete Saved Template'),
-                              message: t('transactions.deleteBookmarkConfirm', {
-                                label: bm.label,
-                                defaultValue: `Delete saved template "${bm.label}"?`,
-                              }),
-                              confirmLabel: t('common.delete', 'Delete'),
-                              variant: 'danger',
-                            })
-                            if (!confirmed) return
-                            form.setBookmarks(removeBookmark(bm.id, form.user?.id))
-                          }}
-                          className="p-1 text-text-muted hover:text-danger"
-                          aria-label={t('common.delete', 'Delete')}
-                        >
-                          <Trash2 size={12} />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+                        ))
+                      )}
+                    </div>
+                  )}
+
+                  {!form.isEditing && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        form.handleSaveBookmark()
+                        setIsMoreMenuOpen(false)
+                      }}
+                      className="w-full min-h-[44px] flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-text hover:bg-surface-overlay text-left"
+                    >
+                      <Plus size={14} className="text-primary" />
+                      <span>{t('transactions.saveTemplate', 'Save as template')}</span>
+                    </button>
+                  )}
+
+                  {form.isEditing && (
+                    <>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setIsMoreMenuOpen(false)
+                          void form.handleDuplicate()
+                        }}
+                        className="w-full min-h-[44px] flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-text hover:bg-surface-overlay text-left"
+                      >
+                        <Copy size={14} className="text-text-muted" />
+                        <span>{t('transaction.duplicate', 'Duplicate')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setIsMoreMenuOpen(false)
+                          void form.handleDelete()
+                        }}
+                        className="w-full min-h-[44px] flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-danger hover:bg-danger/10 text-left"
+                      >
+                        <Trash2 size={14} />
+                        <span>{t('transaction.delete', 'Delete')}</span>
+                      </button>
+                    </>
+                  )}
+                </div>
+              </>
             )}
           </div>
         }
@@ -250,22 +315,15 @@ export default function TransactionEditorScreen() {
         />
       )}
 
-      {/* Main Editor Grid: Fast Core Fields in Exact Ergonomic Order */}
+      {/* Main Editor Grid: Amount -> Category -> Account -> More Details (matching Quick Add) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         <div className="lg:col-span-6 space-y-4">
-          {/* 2. Date & Time + 3. Amount */}
+          {/* 2. Amount first (matches Quick Add) */}
           <AmountSection
             type={form.type}
             typeAccentColor={typeAccentColor}
             activeField={form.activeField}
             setActiveField={form.setActiveField}
-            occurredOn={form.occurredOn}
-            setOccurredOn={form.setOccurredOn}
-            occurredTime={form.occurredTime}
-            setOccurredTime={form.setOccurredTime}
-            todayStr={form.todayStr}
-            yesterdayStr={form.yesterdayStr}
-            timeInputMode={form.timeInputMode}
             amountExpr={form.amountExpr}
             setAmountExpr={form.setAmountExpr}
             addQuickAmount={form.addQuickAmount}
@@ -290,105 +348,84 @@ export default function TransactionEditorScreen() {
             }}
           />
 
-          {/* Payee & Note (Core Text Fields) */}
-          <Card className="p-4 sm:p-5 space-y-3">
-            {form.type === 'adjustment' && (
-              <div className="pb-2.5 border-b border-border/50 flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-text-muted">
-                  {t('transactions.adjustmentDirection', 'Adjustment Type')}
-                </span>
-                <div className="inline-flex rounded-lg border border-border bg-surface p-0.5">
-                  {(['+', '-'] as const).map((signVal) => (
-                    <button
-                      key={signVal}
-                      type="button"
-                      onClick={() => form.setAdjustmentSign(signVal)}
-                      className={cn(
-                        'px-3 py-1 rounded-md text-xs font-semibold transition-colors',
-                        form.adjustmentSign === signVal
-                          ? signVal === '+'
-                            ? 'bg-income/15 text-income'
-                            : 'bg-expense/15 text-expense'
-                          : 'text-text-muted hover:text-text',
-                      )}
-                    >
-                      {signVal === '+'
-                        ? t('accounts.modeAddMoney', '+ Add')
-                        : t('accounts.modeDeductMoney', '- Deduct')}
-                    </button>
-                  ))}
-                </div>
+          {form.type === 'adjustment' && (
+            <Card className="p-4 flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-text-muted">
+                {t('transactions.adjustmentDirection', 'Adjustment Type')}
+              </span>
+              <div className="inline-flex rounded-lg border border-border bg-surface p-0.5">
+                {(['+', '-'] as const).map((signVal) => (
+                  <button
+                    key={signVal}
+                    type="button"
+                    onClick={() => form.setAdjustmentSign(signVal)}
+                    className={cn(
+                      'px-3 py-1 rounded-md text-xs font-semibold transition-colors',
+                      form.adjustmentSign === signVal
+                        ? signVal === '+'
+                          ? 'bg-income/15 text-income'
+                          : 'bg-expense/15 text-expense'
+                        : 'text-text-muted hover:text-text',
+                    )}
+                  >
+                    {signVal === '+'
+                      ? t('accounts.modeAddMoney', '+ Add')
+                      : t('accounts.modeDeductMoney', '- Deduct')}
+                  </button>
+                ))}
               </div>
-            )}
+            </Card>
+          )}
 
-            <div>
-              <Input
-                label={
-                  form.type === 'income'
-                    ? t('transactions.payer', 'Payer / Source')
-                    : t('transaction.payee', 'Payee / Merchant')
-                }
-                placeholder="e.g. Swiggy, Amazon, Salary"
-                value={form.payee}
-                onFocus={() => {
-                  form.setActiveField('payee')
-                  form.collapseKeypad()
-                }}
-                onChange={(e) => form.handlePayeeChange(e.target.value)}
-                className="h-9 text-sm"
-              />
-              {form.payeeSuggestions.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5 pt-1.5">
-                  <span className="text-xs text-text-muted flex items-center gap-1">
-                    <Sparkles size={12} /> {t('common.suggested', 'Suggested:')}
-                  </span>
-                  {form.payeeSuggestions.map((sug) => (
-                    <button
-                      key={sug}
-                      type="button"
-                      onClick={() => form.handlePayeeChange(sug)}
-                      className="text-xs px-2.5 py-0.5 rounded-full bg-surface-overlay text-text hover:bg-primary/20 hover:text-primary transition-colors font-medium"
-                    >
-                      {sug}
-                    </button>
-                  ))}
-                </div>
+          {/* 3. Category: 6-8 ranked one-tap chips + All -> CategoryGridPicker */}
+          {form.type !== 'adjustment' && (
+            <div className="space-y-2.5">
+              <Card className="p-3.5 sm:p-4">
+                <QuickCategoryChips
+                  type={form.type}
+                  rankedCategories={form.quickCategories}
+                  allCategories={form.relevantCategories}
+                  selectedCategoryId={form.categoryId}
+                  isAllOpen={form.isCategoryGridOpen}
+                  onToggleAll={() => form.setIsCategoryGridOpen((v) => !v)}
+                  onSelectCategory={(catId) => {
+                    form.userTouchedCategoryRef.current = true
+                    form.setCategoryId(catId)
+                    form.setIsCategoryGridOpen(false)
+                    if (!form.isEditing) {
+                      form.setActiveField('account')
+                      form.setIsAccountGridOpen(true)
+                    }
+                  }}
+                  testIdPrefix="editor-category"
+                />
+              </Card>
+
+              {form.isCategoryGridOpen && (
+                <CategoryGridPicker
+                  type={form.type}
+                  categories={form.relevantCategories}
+                  selectedCategoryId={form.categoryId}
+                  isOpen={form.isCategoryGridOpen}
+                  onToggleOpen={() => form.setIsCategoryGridOpen((v) => !v)}
+                  onSelectCategory={(catId) => {
+                    form.userTouchedCategoryRef.current = true
+                    form.setCategoryId(catId)
+                    form.setIsCategoryGridOpen(false)
+                    if (!form.isEditing) {
+                      form.setActiveField('account')
+                      form.setIsAccountGridOpen(true)
+                    }
+                  }}
+                  onOpenNewCategory={() => form.setIsNewCatModalOpen(true)}
+                />
               )}
             </div>
-
-            <Input
-              label={t('common.note', 'Note (Optional)')}
-              placeholder={t('transactions.notePlaceholder', 'Add remarks or details…')}
-              value={form.note}
-              onFocus={() => {
-                form.setActiveField('note')
-                form.collapseKeypad()
-              }}
-              onChange={(e) => form.handleNoteChange(e.target.value)}
-              className="h-9 text-sm"
-            />
-          </Card>
+          )}
         </div>
 
-        {/* 4. Category Grid & 5. Grouped Account Grid */}
+        {/* 4. Account & 5. More Details (Date, Time, Payee, Note, Tags, Split, Receipt, FX) */}
         <div className="lg:col-span-6 space-y-4">
-          <CategoryGridPicker
-            type={form.type}
-            categories={form.relevantCategories}
-            selectedCategoryId={form.categoryId}
-            isOpen={form.isCategoryGridOpen}
-            onToggleOpen={() => form.setIsCategoryGridOpen((v) => !v)}
-            onSelectCategory={(catId) => {
-              form.userTouchedCategoryRef.current = true
-              form.setCategoryId(catId)
-              if (!form.isEditing) {
-                form.setActiveField('account')
-                form.setIsAccountGridOpen(true)
-              }
-            }}
-            onOpenNewCategory={() => form.setIsNewCatModalOpen(true)}
-          />
-
           <AccountGridPicker
             type={form.type}
             accounts={form.accounts ?? []}
@@ -422,10 +459,125 @@ export default function TransactionEditorScreen() {
             onCollapseKeypad={form.collapseKeypad}
           />
 
-          {/* 6. Collapsible More Options (Tags, Split, Custom FX, Receipt, Recurrence) */}
           <MoreOptionsPanel
             isOpen={form.isMoreOptionsOpen}
-            onToggleOpen={() => form.setIsMoreOptionsOpen((v) => !v)}
+            onToggleOpen={form.toggleMoreOptions}
+            toggleTestId="more-details-toggle"
+            toggleLabel={t('transactions.moreDetails', 'More details')}
+            toggleHint={detailsHint}
+            activeCountExtra={detailsExtraCount}
+            topSlot={
+              <div className="space-y-3 pb-3 border-b border-border/50">
+                {/* Date & Time */}
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <span className="text-xs font-medium text-text-muted">
+                      {t('transaction.date', 'Date')}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => form.setOccurredOn(form.todayStr)}
+                        className={cn(
+                          'px-2 py-0.5 rounded text-xs font-medium border',
+                          form.occurredOn === form.todayStr
+                            ? 'border-primary bg-primary/10 text-primary'
+                            : 'border-border text-text-muted hover:text-text',
+                        )}
+                      >
+                        {t('common.today', 'Today')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => form.setOccurredOn(form.yesterdayStr)}
+                        className={cn(
+                          'px-2 py-0.5 rounded text-xs font-medium border',
+                          form.occurredOn === form.yesterdayStr
+                            ? 'border-primary bg-primary/10 text-primary'
+                            : 'border-border text-text-muted hover:text-text',
+                        )}
+                      >
+                        {t('common.yesterday', 'Yesterday')}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div
+                    className={cn(
+                      'grid gap-2',
+                      form.timeInputMode === 'off' ? 'grid-cols-1' : 'grid-cols-2',
+                    )}
+                  >
+                    <Input
+                      type="date"
+                      aria-label={t('transaction.date', 'Date')}
+                      value={form.occurredOn}
+                      onFocus={() => form.setActiveField('date')}
+                      onChange={(e) => form.setOccurredOn(e.target.value)}
+                      className="h-9 text-xs"
+                      required
+                    />
+                    {form.timeInputMode !== 'off' && (
+                      <TimeInput
+                        aria-label={t('transaction.time', 'Time')}
+                        value={form.occurredTime}
+                        onFocus={() => form.setActiveField('date')}
+                        onChange={form.setOccurredTime}
+                        className="h-9 text-xs"
+                      />
+                    )}
+                  </div>
+                </div>
+
+                {/* Payee & Note */}
+                <div>
+                  <Input
+                    label={
+                      form.type === 'income'
+                        ? t('transactions.payer', 'Payer / Source')
+                        : t('transaction.payee', 'Payee / Merchant')
+                    }
+                    placeholder="e.g. Swiggy, Amazon, Salary"
+                    value={form.payee}
+                    onFocus={() => {
+                      form.setActiveField('payee')
+                      form.collapseKeypad()
+                    }}
+                    onChange={(e) => form.handlePayeeChange(e.target.value)}
+                    className="h-9 text-sm"
+                  />
+                  {form.payeeSuggestions.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1.5">
+                      <span className="text-xs text-text-muted flex items-center gap-1">
+                        <Sparkles size={12} /> {t('common.suggested', 'Suggested:')}
+                      </span>
+                      {form.payeeSuggestions.map((sug) => (
+                        <button
+                          key={sug}
+                          type="button"
+                          onClick={() => form.handlePayeeChange(sug)}
+                          className="text-xs px-2.5 py-0.5 rounded-full bg-surface-overlay text-text hover:bg-primary/20 hover:text-primary transition-colors font-medium"
+                        >
+                          {sug}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <Input
+                  label={t('common.note', 'Note (Optional)')}
+                  placeholder={t('transactions.notePlaceholder', 'Add remarks or details…')}
+                  value={form.note}
+                  onFocus={() => {
+                    form.setActiveField('note')
+                    form.collapseKeypad()
+                  }}
+                  onChange={(e) => form.handleNoteChange(e.target.value)}
+                  className="h-9 text-sm"
+                />
+              </div>
+            }
             type={form.type}
             tags={form.tags}
             selectedTagIds={form.selectedTagIds}
@@ -460,8 +612,11 @@ export default function TransactionEditorScreen() {
         </div>
       </div>
 
-      {/* Bottom Action Bar: fixed on mobile, sticky inside container on desktop so it never overlaps sidebars */}
-      <div className="fixed bottom-0 inset-x-0 md:sticky md:bottom-0 glass border-x-0 border-b-0 border-t border-border/60 p-3.5 pb-[max(env(safe-area-inset-bottom),0.875rem)] z-30 md:rounded-2xl md:border md:shadow-md">
+      {/* Bottom Action Bar: fixed above keyboard on mobile, sticky inside container on desktop */}
+      <div
+        style={vvBottomInsetPx > 0 ? { bottom: `${vvBottomInsetPx}px` } : undefined}
+        className="fixed bottom-0 inset-x-0 md:sticky md:bottom-0 glass border-x-0 border-b-0 border-t border-border/60 p-3.5 pb-[max(env(safe-area-inset-bottom),0.875rem)] z-30 md:rounded-2xl md:border md:shadow-md"
+      >
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-2.5">
           <span className="hidden lg:inline text-xs text-text-muted shrink-0">
             Ctrl+Enter {t('common.save', 'Save')} · Ctrl+Shift+Enter{' '}

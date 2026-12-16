@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { cn } from '../lib/cn'
 import { X } from 'lucide-react'
@@ -10,8 +10,10 @@ export interface ModalProps {
   title?: string
   description?: string
   children: React.ReactNode
+  footer?: React.ReactNode
   size?: 'sm' | 'md' | 'lg' | 'xl'
   className?: string
+  bodyClassName?: string
 }
 
 export function Modal({
@@ -20,8 +22,10 @@ export function Modal({
   title,
   description,
   children,
+  footer,
   size = 'md',
   className,
+  bodyClassName,
 }: ModalProps) {
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
@@ -29,6 +33,27 @@ export function Modal({
   const { overlayId } = useBackClose(isOpen, () => onCloseRef.current())
   const dialogRef = useRef<HTMLDivElement>(null)
   const previousFocusRef = useRef<HTMLElement | null>(null)
+  const [viewportMetrics, setViewportMetrics] = useState<{ maxHeightPx: number; bottomInsetPx: number } | null>(null)
+
+  useEffect(() => {
+    if (!isOpen || typeof window === 'undefined' || !window.visualViewport) {
+      setViewportMetrics(null)
+      return
+    }
+    const vv = window.visualViewport
+    const updateMetrics = () => {
+      const bottomInsetPx = Math.max(0, Math.round(window.innerHeight - (vv.height + vv.offsetTop)))
+      const maxHeightPx = Math.max(280, Math.round(vv.height * 0.92))
+      setViewportMetrics({ maxHeightPx, bottomInsetPx })
+    }
+    updateMetrics()
+    vv.addEventListener('resize', updateMetrics)
+    vv.addEventListener('scroll', updateMetrics)
+    return () => {
+      vv.removeEventListener('resize', updateMetrics)
+      vv.removeEventListener('scroll', updateMetrics)
+    }
+  }, [isOpen])
 
   useEffect(() => {
     if (!isOpen) return
@@ -119,23 +144,32 @@ export function Modal({
         tabIndex={-1}
         aria-labelledby={title ? 'modal-title' : undefined}
         aria-describedby={description ? 'modal-desc' : undefined}
+        style={
+          viewportMetrics
+            ? {
+                maxHeight: `${viewportMetrics.maxHeightPx}px`,
+                marginBottom:
+                  viewportMetrics.bottomInsetPx > 0 ? `${viewportMetrics.bottomInsetPx}px` : undefined,
+              }
+            : undefined
+        }
         className={cn(
           'relative z-10 w-full glass-strong border-t sm:border border-border/80',
-          'rounded-t-3xl sm:rounded-2xl shadow-xl flex flex-col',
-          'max-h-[85dvh] overflow-y-auto',
+          'rounded-t-3xl sm:rounded-2xl shadow-xl flex flex-col overflow-hidden',
+          'max-h-[85dvh]',
           'animate-in slide-in-from-bottom sm:zoom-in-95 duration-200 outline-none',
-          'pb-[max(env(safe-area-inset-bottom),0.75rem)] sm:pb-0',
+          footer ? '' : 'pb-[max(env(safe-area-inset-bottom),0.75rem)] sm:pb-0',
           sizeClasses[size],
           className,
         )}
       >
         {/* Mobile Drag Indicator Handle */}
-        <div className="sm:hidden pt-2.5 pb-1 flex justify-center">
+        <div className="sm:hidden pt-2.5 pb-1 flex justify-center shrink-0">
           <div className="w-12 h-1.5 bg-border rounded-full" />
         </div>
 
         {(title || description) && (
-          <div className="flex items-start justify-between px-5 py-3.5 sm:py-4 border-b border-border/70">
+          <div className="flex items-start justify-between px-5 py-3.5 sm:py-4 border-b border-border/70 shrink-0">
             <div>
               {title && (
                 <h2 id="modal-title" className="text-lg font-bold text-text leading-snug">
@@ -151,7 +185,7 @@ export function Modal({
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 -mr-1.5 rounded-xl text-text-muted hover:text-text hover:bg-surface-overlay transition-colors"
+              className="min-h-[44px] min-w-[44px] -mr-2 -my-1.5 inline-flex items-center justify-center rounded-xl text-text-muted hover:text-text hover:bg-surface-overlay transition-colors"
               aria-label="Close dialog"
             >
               <X size={18} />
@@ -160,7 +194,14 @@ export function Modal({
         )}
 
         {/* Modal Scrollable Body */}
-        <div className="p-5 overflow-y-auto flex-1">{children}</div>
+        <div className={cn('p-5 overflow-y-auto flex-1', bodyClassName)}>{children}</div>
+
+        {/* Pinned Footer (always reachable above virtual keyboard) */}
+        {footer && (
+          <div className="shrink-0 border-t border-border/70 bg-surface-elevated/95 px-4 sm:px-5 py-3 pb-[max(env(safe-area-inset-bottom),0.75rem)]">
+            {footer}
+          </div>
+        )}
       </div>
     </div>,
     document.body,

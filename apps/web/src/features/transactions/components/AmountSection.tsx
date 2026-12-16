@@ -1,7 +1,7 @@
 import React from 'react'
 import { useTranslation } from 'react-i18next'
 import { AlertTriangle, Calculator, X } from 'lucide-react'
-import { Card, Input, Keypad, TimeInput } from '../../../ui'
+import { Card, Keypad } from '../../../ui'
 import { formatMoney } from '../../../lib/money'
 import { cn } from '../../../lib/cn'
 import type { EditorField } from '../hooks/useTransactionForm'
@@ -12,13 +12,6 @@ export interface AmountSectionProps {
   typeAccentColor: string
   activeField: EditorField
   setActiveField: (f: EditorField) => void
-  occurredOn: string
-  setOccurredOn: (d: string) => void
-  occurredTime: string
-  setOccurredTime: (t: string) => void
-  todayStr: string
-  yesterdayStr: string
-  timeInputMode: 'input_only_desc' | 'always_show' | 'off'
   amountExpr: string
   setAmountExpr: (v: string) => void
   addQuickAmount: (delta: number) => void
@@ -44,13 +37,6 @@ export function AmountSection({
   typeAccentColor,
   activeField,
   setActiveField,
-  occurredOn,
-  setOccurredOn,
-  occurredTime,
-  setOccurredTime,
-  todayStr,
-  yesterdayStr,
-  timeInputMode,
   amountExpr,
   setAmountExpr,
   addQuickAmount,
@@ -70,93 +56,14 @@ export function AmountSection({
 }: AmountSectionProps) {
   const { t } = useTranslation()
 
-  const formattedDateChip = React.useMemo(() => {
-    if (!occurredOn) return ''
-    const parts = occurredOn.split('-')
-    if (parts.length !== 3) return occurredOn
-    const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]))
-    const dayName = d.toLocaleDateString(locale || 'en', { weekday: 'short' })
-    return `${parts[2]}/${parts[1]}/${parts[0]!.slice(2)} (${dayName})`
-  }, [occurredOn, locale])
-
   return (
     <div className="space-y-3">
-      <Card className="p-4 sm:p-5 divide-y divide-border/50 space-y-0">
-        {/* Date & Time */}
-        <div
-          onFocusCapture={() => setActiveField('date')}
-          className={cn(
-            'pb-3 transition-colors',
-            activeField === 'date' && 'border-b-2 ' + typeAccentColor.split(' ')[0],
-          )}
-        >
-          <div className="flex items-center justify-between gap-2 mb-1.5">
-            <div className="flex items-center gap-2">
-              <span className="w-16 text-xs font-medium text-text-muted shrink-0">
-                {t('transaction.date', 'Date')}
-              </span>
-              <span className="text-xs font-semibold text-text">{formattedDateChip}</span>
-            </div>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => setOccurredOn(todayStr)}
-                className={cn(
-                  'px-2 py-0.5 rounded text-xs font-medium border',
-                  occurredOn === todayStr
-                    ? 'border-primary bg-primary/10 text-primary'
-                    : 'border-border text-text-muted hover:text-text',
-                )}
-              >
-                {t('common.today', 'Today')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setOccurredOn(yesterdayStr)}
-                className={cn(
-                  'px-2 py-0.5 rounded text-xs font-medium border',
-                  occurredOn === yesterdayStr
-                    ? 'border-primary bg-primary/10 text-primary'
-                    : 'border-border text-text-muted hover:text-text',
-                )}
-              >
-                {t('common.yesterday', 'Yesterday')}
-              </button>
-            </div>
-          </div>
-
-          <div
-            className={cn(
-              'grid gap-2',
-              timeInputMode === 'off' ? 'grid-cols-1' : 'grid-cols-2',
-            )}
-          >
-            <Input
-              type="date"
-              aria-label={t('transaction.date', 'Date')}
-              value={occurredOn}
-              onFocus={() => setActiveField('date')}
-              onChange={(e) => setOccurredOn(e.target.value)}
-              className="h-9 text-xs"
-              required
-            />
-            {timeInputMode !== 'off' && (
-              <TimeInput
-                aria-label={t('transaction.time', 'Time')}
-                value={occurredTime}
-                onFocus={() => setActiveField('date')}
-                onChange={setOccurredTime}
-                className="h-9 text-xs"
-              />
-            )}
-          </div>
-        </div>
-
-        {/* Amount Input + Quick Amount Chips + Desktop Keypad Toggle */}
+      <Card className="p-4 sm:p-5 space-y-0">
+        {/* Amount Input + Quick Amount Chips + Calculator Toggle */}
         <div
           onFocusCapture={() => setActiveField('amount')}
           className={cn(
-            'pt-3 transition-colors',
+            'transition-colors',
             activeField === 'amount' && 'border-b-2 pb-3 ' + typeAccentColor.split(' ')[0],
           )}
         >
