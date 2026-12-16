@@ -802,6 +802,8 @@
     "sync": "Sync",
     "about": "About",
     "help": "Help & Support",
+    "helpGuideTitle": "Help & Guide",
+    "helpGuideDesc": "FAQs, privacy policy, and support tickets",
     "themeLabel": "Theme",
     "theme": {
       "light": "Light",
@@ -1027,7 +1029,12 @@
     "uniqueDescriptions": "unique descriptions / merchants"
   },
   "help": {
-    "title": "Help & Guide"
+    "title": "Help & Guide",
+    "supportTicketsTitle": "Help & Support",
+    "ticketSubmitted": "Support ticket submitted. We will reply shortly.",
+    "backToTickets": "Back to Tickets",
+    "closeTicket": "Close Ticket",
+    "reopenTicket": "Reopen Ticket"
   },
   "goals": {
     "deleteConfirm": "Delete this goal?",

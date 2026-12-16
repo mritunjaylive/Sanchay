@@ -1,16 +1,41 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '../../auth/stores/authStore'
-import { Page, PageHeader, Card, CardHeader, CardTitle, CardContent, Button, Logo, BrandName, Avatar } from '../../../ui'
-import { HelpCircle, Shield, FileText, Info, ChevronDown, ChevronUp, Github, Globe, Mail, ArrowLeft } from 'lucide-react'
+import { Page, PageHeader, Card, CardTitle, Logo, BrandName, Avatar } from '../../../ui'
+import { HelpCircle, Shield, FileText, Info, ChevronDown, ChevronUp, Github, Globe, Mail, ArrowLeft, MessageSquare } from 'lucide-react'
+import { SupportTickets } from '../components/SupportTickets'
+
+type HelpTab = 'faq' | 'support' | 'privacy' | 'terms' | 'about'
+
+const VALID_HELP_TABS = new Set<HelpTab>(['faq', 'support', 'privacy', 'terms', 'about'])
 
 export default function HelpScreen() {
   const { t } = useTranslation()
   const session = useAuthStore((s) => s.session)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tabParam = searchParams.get('tab') as HelpTab | null
   const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.1.0'
-  const [activeTab, setActiveTab] = useState<'faq' | 'privacy' | 'terms' | 'about'>('faq')
+  const [activeTab, setActiveTab] = useState<HelpTab>(() =>
+    tabParam && VALID_HELP_TABS.has(tabParam) ? tabParam : 'faq',
+  )
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0)
+
+  useEffect(() => {
+    if (tabParam && VALID_HELP_TABS.has(tabParam) && tabParam !== activeTab) {
+      setActiveTab(tabParam)
+    }
+  }, [tabParam, activeTab])
+
+  const selectTab = (next: HelpTab) => {
+    setActiveTab(next)
+    setSearchParams((prev) => {
+      const updated = new URLSearchParams(prev)
+      if (next === 'faq') updated.delete('tab')
+      else updated.set('tab', next)
+      return updated
+    }, { replace: true })
+  }
 
   const faqs = [
     {
@@ -57,6 +82,7 @@ export default function HelpScreen() {
       <div className="flex bg-surface-elevated border border-border rounded-xl p-1 overflow-x-auto no-scrollbar">
         {([
           { id: 'faq', label: 'Frequently Asked Questions', icon: HelpCircle },
+          { id: 'support', label: 'Support & Tickets', icon: MessageSquare },
           { id: 'privacy', label: 'Privacy Policy', icon: Shield },
           { id: 'terms', label: 'Terms of Service', icon: FileText },
           { id: 'about', label: 'About Sanchay', icon: Info },
@@ -67,7 +93,7 @@ export default function HelpScreen() {
             <button
               key={tab.id}
               type="button"
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => selectTab(tab.id)}
               className={`flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg whitespace-nowrap transition-all ${
                 isActive
                   ? 'bg-primary text-primary-foreground shadow-xs'
@@ -80,6 +106,8 @@ export default function HelpScreen() {
           )
         })}
       </div>
+
+      {activeTab === 'support' && <SupportTickets />}
 
       {activeTab === 'faq' && (
         <div className="space-y-4">

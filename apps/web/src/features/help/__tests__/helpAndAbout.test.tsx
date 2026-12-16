@@ -1,8 +1,22 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+
+const mockInsert = vi.fn(async () => ({ error: null }))
+vi.mock('../../../lib/supabase', () => ({
+  supabase: {
+    from: vi.fn(() => ({
+      select: vi.fn(() => ({
+        eq: vi.fn(() => ({
+          order: vi.fn(async () => ({ data: [], error: null })),
+        })),
+      })),
+      insert: mockInsert,
+    })),
+  },
+}))
 
 vi.mock('../../../pwa/register', () => ({
   registerSW: () => {},
@@ -15,7 +29,7 @@ vi.mock('../../../pwa/register', () => ({
 import '../../../i18n/i18n'
 import { useAuthStore } from '../../auth/stores/authStore'
 import HelpScreen from '../screens/HelpScreen'
-import { HelpSupportSection } from '../../settings/components/HelpSupportSection'
+import SettingsScreen from '../../settings/screens/SettingsScreen'
 
 describe('Version consistency and Sanchay project contact email', () => {
   beforeEach(() => {
@@ -63,10 +77,37 @@ describe('Version consistency and Sanchay project contact email', () => {
     expect(screen.getByText(/Developer & Creator/i)).toBeInTheDocument()
   })
 
-  it('shows sanchay@mritunjaylive.in as project contact email in Settings Help & Support', () => {
-    render(<HelpSupportSection />)
+  it('renders Support & Tickets inside HelpScreen, allows submitting a ticket, and redirects /settings?tab=help', async () => {
+    useAuthStore.setState({
+      session: { user: { id: 'u-1', email: 'user@example.com' } } as never,
+    })
 
-    const contactLink = screen.getByRole('link', { name: 'sanchay@mritunjaylive.in' })
+    render(
+      <MemoryRouter initialEntries={['/settings?tab=help']}>
+        <Routes>
+          <Route path="/settings" element={<SettingsScreen />} />
+          <Route path="/help" element={<HelpScreen />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    // Redirected from /settings?tab=help -> /help?tab=support
+    const contactLink = await screen.findByRole('link', { name: 'sanchay@mritunjaylive.in' })
     expect(contactLink).toHaveAttribute('href', 'mailto:sanchay@mritunjaylive.in')
+
+    fireEvent.change(screen.getByPlaceholderText(/Subject/i), { target: { value: 'Sync help' } })
+    fireEvent.change(screen.getByPlaceholderText(/Describe your issue/i), {
+      target: { value: 'Testing ticket form inside /help' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /Submit Ticket/i }))
+    expect(await screen.findByText(/Support ticket submitted/i)).toBeInTheDocument()
+
+    expect(mockInsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        user_id: 'u-1',
+        subject: 'Sync help',
+        message: 'Testing ticket form inside /help',
+      }),
+    )
   })
 })

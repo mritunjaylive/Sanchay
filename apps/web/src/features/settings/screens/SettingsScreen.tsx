@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useAuthStore } from '../../auth/stores/authStore'
@@ -41,7 +41,6 @@ import { BasicSettings } from '../components/BasicSettings'
 import { AdvancedSettings } from '../components/AdvancedSettings'
 import { SecuritySettings } from '../components/SecuritySettings'
 import { DataBackupSettings } from '../components/DataBackupSettings'
-import { HelpSupportSection } from '../components/HelpSupportSection'
 import { DecryptBackupModal } from '../components/DecryptBackupModal'
 import { useBackupRestore } from '../hooks/useBackupRestore'
 import {
@@ -56,20 +55,24 @@ import {
   Sliders,
   Shield,
   Database,
-  HelpCircle,
   Info,
   Search,
   X,
   AlertTriangle,
   Download,
   CheckCircle2,
+  ExternalLink,
 } from 'lucide-react'
 
-type SettingsTab = 'basic' | 'advanced' | 'security' | 'data' | 'help' | 'about'
+type SettingsTab = 'basic' | 'advanced' | 'security' | 'data' | 'about'
+
+const VALID_SETTINGS_TABS = new Set<SettingsTab>(['basic', 'advanced', 'security', 'data', 'about'])
 
 export default function SettingsScreen() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const requestedTab = searchParams.get('tab')
   const user = useAuthStore((s) => s.session?.user)
   const profile = useAuthStore((s) => s.profile)
   const signOut = useAuthStore((s) => s.signOut)
@@ -128,7 +131,19 @@ export default function SettingsScreen() {
     setBillAlertsEnabled,
   } = useSettingsStore()
 
-  const [activeTab, setActiveTab] = useState<SettingsTab>('basic')
+  const [activeTab, setActiveTab] = useState<SettingsTab>(() =>
+    requestedTab && VALID_SETTINGS_TABS.has(requestedTab as SettingsTab)
+      ? (requestedTab as SettingsTab)
+      : 'basic',
+  )
+
+  useEffect(() => {
+    if (requestedTab === 'help') {
+      navigate('/help?tab=support', { replace: true })
+    } else if (requestedTab && VALID_SETTINGS_TABS.has(requestedTab as SettingsTab)) {
+      setActiveTab(requestedTab as SettingsTab)
+    }
+  }, [requestedTab, navigate])
   const [searchQuery, setSearchQuery] = useState('')
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false)
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false)
@@ -595,7 +610,6 @@ export default function SettingsScreen() {
     { id: 'advanced' as const, label: t('settings.advancedTab', 'Advanced'), icon: Sliders },
     { id: 'security' as const, label: t('settings.privacy', 'Security'), icon: Shield },
     { id: 'data' as const, label: t('settings.syncAndData', 'Data & Sync'), icon: Database },
-    { id: 'help' as const, label: t('settings.help', 'Help & Support'), icon: HelpCircle },
     { id: 'about' as const, label: t('settings.about', 'About'), icon: Info },
   ]
 
@@ -603,10 +617,7 @@ export default function SettingsScreen() {
   const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.1.0'
   const showAboutSearch =
     !isSearching ||
-    'about version developer sanchay contact support github email'.includes(searchQuery.trim().toLowerCase())
-  const showHelpSearch =
-    !isSearching ||
-    'help support ticket bug message contact admin email'.includes(searchQuery.trim().toLowerCase())
+    'about version developer sanchay contact support help faq guide github email'.includes(searchQuery.trim().toLowerCase())
 
   return (
     <Page width="default" className="space-y-5 pb-12">
@@ -862,10 +873,29 @@ export default function SettingsScreen() {
               <p className="text-text-muted">Website: mritunjaylive.in</p>
               <p className="text-text-muted">Email: mritunjay@mritunjaylive.in</p>
             </div>
+
+            <div className="p-4 rounded-lg bg-surface border border-border flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold text-text">
+                  {t('settings.helpGuideTitle', 'Help & Guide')}
+                </p>
+                <p className="text-[11px] text-text-muted">
+                  {t('settings.helpGuideDesc', 'FAQs, privacy policy, and support tickets')}
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                rightIcon={<ExternalLink size={13} aria-hidden="true" />}
+                onClick={() => navigate('/help')}
+                className="h-8 text-xs shrink-0"
+              >
+                {t('common.open', 'Open')}
+              </Button>
+            </div>
           </Card>
         )}
-
-        {(isSearching ? showHelpSearch : activeTab === 'help') && <HelpSupportSection />}
       </div>
 
       {/* Modals */}
