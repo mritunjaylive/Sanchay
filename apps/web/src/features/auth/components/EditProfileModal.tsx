@@ -168,7 +168,7 @@ export function EditProfileModal({ isOpen, onClose }: EditProfileModalProps) {
               </Button>
             )}
           </div>
-          <span className="text-[11px] text-text-muted mt-1.5">
+          <span className="text-xs text-text-muted mt-1.5">
             {t('profile.sizeLimitNote', 'JPG, PNG, or WebP. Maximum file size: 100 KB.')}
           </span>
         </div>
@@ -192,7 +192,7 @@ export function EditProfileModal({ isOpen, onClose }: EditProfileModalProps) {
             disabled
             className="opacity-75 cursor-not-allowed bg-surface/50"
           />
-          <p className="text-[11px] text-text-muted mt-1">
+          <p className="text-xs text-text-muted mt-1">
             {t('profile.emailManaged', 'Email is associated with your authentication account.')}
           </p>
         </div>

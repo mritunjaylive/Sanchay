@@ -654,7 +654,7 @@ export function QuickAddModal({
 
             {isBookmarksOpen && (
               <div className="absolute right-0 top-9 z-40 w-64 rounded-xl border border-border bg-surface-elevated p-2 shadow-2xl">
-                <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                <div className="px-2 py-1 text-xs font-semibold text-text-muted">
                   {t('transactions.bookmarks', 'Bookmarks')}
                 </div>
                 {bookmarks.length === 0 ? (
@@ -676,7 +676,7 @@ export function QuickAddModal({
                           <div className="truncate text-xs font-medium text-text">
                             {bm.label}
                           </div>
-                          <div className="text-[10px] text-text-muted">
+                          <div className="text-xs text-text-muted">
                             {bm.type} · {bm.amountMinor > 0 ? formatMoney(bm.amountMinor, txCurrency, locale) : '--'}
                           </div>
                         </button>
@@ -833,7 +833,7 @@ export function QuickAddModal({
                           ),
                         )
                       }
-                      className="rounded-lg border border-border bg-surface px-2 py-0.5 text-[11px] font-medium hover:border-primary"
+                      className="rounded-lg border border-border bg-surface px-2 py-0.5 text-xs font-medium hover:border-primary"
                     >
                       {t('transactions.payBilled', 'Pay Billed')}
                     </button>
@@ -848,7 +848,7 @@ export function QuickAddModal({
                         ),
                       )
                     }
-                    className="rounded-lg border border-border bg-surface px-2 py-0.5 text-[11px] font-medium hover:border-primary"
+                    className="rounded-lg border border-border bg-surface px-2 py-0.5 text-xs font-medium hover:border-primary"
                   >
                     {t('transactions.payFull', 'Pay Full')}
                   </button>
@@ -1020,7 +1020,7 @@ export function QuickAddModal({
 
         {/* Footer actions */}
         <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-3">
-          <span className="hidden text-[11px] text-text-muted sm:inline">
+          <span className="hidden text-xs text-text-muted sm:inline">
             Ctrl+Enter {t('common.save', 'Save')} · Ctrl+Shift+Enter {t('transactions.continueShort', 'Next')}
           </span>
           <div className="ml-auto flex items-center gap-2">

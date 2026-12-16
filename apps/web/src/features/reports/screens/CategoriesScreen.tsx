@@ -274,7 +274,7 @@ export default function CategoriesScreen() {
         <div className="space-y-6 stagger-in">
           {/* Total Hero Banner */}
           <Card variant="hero" className="p-5 flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-text-muted">
+            <span className="text-xs font-bold text-text-muted">
               Total {kind === 'expense' ? 'Spent' : 'Earned'}
             </span>
             <Amount
@@ -283,7 +283,7 @@ export default function CategoriesScreen() {
               tone={kind === 'expense' ? 'neutral' : 'income'}
               showSign={false}
               size="lg"
-              className="font-black"
+              className="font-bold"
             />
           </Card>
 
@@ -321,10 +321,10 @@ export default function CategoriesScreen() {
 
                   {/* Donut Center Label */}
                   <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center px-4">
-                    <span className="text-xs uppercase font-bold text-text-muted tracking-wider">
+                    <span className="text-xs font-bold text-text-muted">
                       {breakdown.length} Categories
                     </span>
-                    <span className="text-base font-black text-text mt-0.5 truncate max-w-[120px]">
+                    <span className="text-base font-bold text-text mt-0.5 truncate max-w-[120px]">
                       {formatMoney(totalAmount, baseCurrency, locale)}
                     </span>
                   </div>
@@ -334,7 +334,7 @@ export default function CategoriesScreen() {
               {/* Category Breakdown List */}
               <Card className="md:col-span-7 p-5 rounded-2xl divide-y divide-border/40 space-y-3">
                 <div className="flex items-center justify-between pb-2">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-text-muted">
+                  <h3 className="text-xs font-bold text-text-muted">
                     Ranked Breakdown
                   </h3>
                   <span className="text-xs text-text-muted">100% Total</span>
@@ -399,7 +399,7 @@ export default function CategoriesScreen() {
             <Card className="p-0 rounded-2xl overflow-hidden">
               <div className="overflow-x-auto">
               <table className="w-full text-xs text-left">
-                <thead className="bg-surface-overlay text-text-muted uppercase text-xs tracking-wider border-b border-border/50">
+                <thead className="bg-surface-overlay text-text-muted text-xs border-b border-border/50">
                   <tr>
                     <th className="p-3.5">Category</th>
                     <th className="p-3.5">Transactions</th>
@@ -419,7 +419,7 @@ export default function CategoriesScreen() {
                       </td>
                       <td className="p-3.5 text-text-muted">{item.transactionCount}</td>
                       <td className="p-3.5 font-medium">{item.percentage}%</td>
-                      <td className="p-3.5 text-right font-black">
+                      <td className="p-3.5 text-right font-bold">
                         {formatMoney(item.amountMinor, baseCurrency, locale)}
                       </td>
                     </tr>

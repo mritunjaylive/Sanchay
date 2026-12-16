@@ -284,7 +284,7 @@ export default function BudgetsScreen() {
         <Card variant="hero" className="lg:col-span-4 lg:sticky lg:top-4 p-4 sm:p-5">
           <div className="flex items-center justify-between gap-4">
             <div className="space-y-2 min-w-0">
-              <span className="text-xs font-semibold uppercase tracking-wider text-text-muted block">
+              <span className="text-xs font-semibold text-text-muted block">
                 {t('budgets.overallBudget', 'Total Budget Overview')}
               </span>
               <div className="flex items-baseline gap-2 flex-wrap">
@@ -293,7 +293,7 @@ export default function BudgetsScreen() {
                   currency={baseCurrency}
                   showSign={false}
                   size="lg"
-                  className="font-extrabold text-text"
+                  className="font-bold text-text"
                 />
                 <span className="text-xs font-semibold text-text-muted">
                   {t('budget.remaining', 'remaining')}
@@ -347,10 +347,10 @@ export default function BudgetsScreen() {
                 }
               >
                 <div className="text-center">
-                  <span className="text-xs font-extrabold text-text block">
+                  <span className="text-xs font-bold text-text block">
                     {aggregate.percentUsed}%
                   </span>
-                  <span className="text-xs uppercase tracking-wider text-text-muted block">
+                  <span className="text-xs text-text-muted block">
                     used
                   </span>
                 </div>

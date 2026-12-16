@@ -337,7 +337,7 @@ export default function BillsScreen() {
       {((rules?.length ?? 0) > 0 || upcomingOccurrences.length > 0) && (
         <Card variant="hero" className="p-3.5 sm:p-5 flex items-center justify-between gap-3">
           <div>
-            <span className="text-xs font-semibold uppercase tracking-wider text-text-muted block">
+            <span className="text-xs font-semibold text-text-muted block">
               Upcoming Bills
             </span>
             <span className="text-xl sm:text-2xl font-extrabold text-text block mt-0.5">
@@ -386,7 +386,7 @@ export default function BillsScreen() {
             {/* Overdue Section */}
             {overdueBills.length > 0 && (
               <div className="space-y-3">
-                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-danger px-1">
+                <div className="flex items-center gap-2 text-xs font-bold text-danger px-1">
                   <AlertCircle size={16} />
                   <span>Overdue ({overdueBills.length})</span>
                 </div>
@@ -424,7 +424,7 @@ export default function BillsScreen() {
                             currency={account?.currency ?? baseCurrency}
                             tone="danger"
                             showSign={false}
-                            className="text-base font-extrabold"
+                            className="text-base font-bold"
                           />
 
                           <div className="flex items-center gap-2">
@@ -456,7 +456,7 @@ export default function BillsScreen() {
             {/* Upcoming Due Section */}
             {dueSoonBills.length > 0 && (
               <div className="space-y-3">
-                <div className="text-xs font-semibold uppercase tracking-wider text-text-muted px-1">
+                <div className="text-xs font-semibold text-text-muted px-1">
                   Upcoming in next 30 days ({dueSoonBills.length})
                 </div>
 

@@ -153,7 +153,7 @@ export const AccountGroupSection: React.FC<AccountGroupSectionProps> = ({
       </div>
 
       {group.isCreditTwoCol && (
-        <div className="hidden sm:grid sm:grid-cols-[minmax(0,1fr)_120px_120px] items-center gap-2 px-4 py-2 border-b border-border/40 bg-surface-overlay/40 text-xs font-semibold uppercase tracking-wider text-text-muted">
+        <div className="hidden sm:grid sm:grid-cols-[minmax(0,1fr)_120px_120px] items-center gap-2 px-4 py-2 border-b border-border/40 bg-surface-overlay/40 text-xs font-semibold text-text-muted">
           <span>{group.title}</span>
           <span className="text-right">{t('accounts.balancePayable', 'Balance Payable')}</span>
           <span className="text-right">{t('accounts.outstBalance', 'Outst. Balance')}</span>
@@ -348,7 +348,7 @@ export const AccountGroupSection: React.FC<AccountGroupSectionProps> = ({
                       {account.name}
                     </span>
                     {account.currency !== baseCurrency && (
-                      <span className="text-xs font-mono uppercase px-1.5 rounded bg-surface-overlay text-text-muted">
+                      <span className="text-xs font-mono px-1.5 rounded bg-surface-overlay text-text-muted">
                         {account.currency}
                       </span>
                     )}

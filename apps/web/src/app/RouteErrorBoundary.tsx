@@ -80,7 +80,7 @@ export function RouteErrorBoundary() {
             <summary className="text-xs text-text-muted cursor-pointer hover:text-text font-mono">
               Technical Details
             </summary>
-            <pre className="mt-2 p-3 bg-surface rounded-lg text-[11px] font-mono text-danger overflow-x-auto whitespace-pre-wrap">
+            <pre className="mt-2 p-3 bg-surface rounded-lg text-xs font-mono text-danger overflow-x-auto whitespace-pre-wrap">
               {error.stack || error.message}
             </pre>
           </details>

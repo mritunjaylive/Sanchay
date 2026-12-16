@@ -173,7 +173,7 @@ export default function BudgetReportScreen() {
           {viewMode === 'visual' ? (
             <Card className="p-6 rounded-2xl space-y-4">
               <div className="flex items-center justify-between pb-2 border-b border-border/40 text-xs">
-                <span className="font-bold text-text-muted uppercase tracking-wider">
+                <span className="font-bold text-text-muted">
                   Limits vs Actual Spending
                 </span>
                 <div className="flex items-center gap-3 font-semibold text-text">
@@ -231,7 +231,7 @@ export default function BudgetReportScreen() {
             <Card className="p-0 rounded-2xl overflow-hidden">
               <div className="overflow-x-auto">
               <table className="w-full text-xs text-left">
-                <thead className="bg-surface-overlay text-text-muted uppercase text-xs tracking-wider border-b border-border/50">
+                <thead className="bg-surface-overlay text-text-muted text-xs border-b border-border/50">
                   <tr>
                     <th className="p-3.5">Category</th>
                     <th className="p-3.5">Budget</th>
@@ -258,7 +258,7 @@ export default function BudgetReportScreen() {
                           {formatMoney(item.spentMinor, baseCurrency, locale)}
                         </td>
                         <td
-                          className={`p-3.5 font-black ${
+                          className={`p-3.5 font-bold ${
                             item.remainingMinor < 0 ? 'text-danger' : 'text-success'
                           }`}
                         >

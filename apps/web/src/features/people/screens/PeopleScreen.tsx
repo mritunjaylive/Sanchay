@@ -253,11 +253,11 @@ export default function PeopleScreen() {
         <div className="space-y-2.5 stagger-in">
           <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
             <Card variant="hero" className="p-3 space-y-1 overflow-hidden">
-              <span className="text-xs font-semibold uppercase tracking-wider text-text-muted block truncate">
+              <span className="text-xs font-semibold text-text-muted block truncate">
                 {t('people.owedToYou', 'Owed to You')}
               </span>
               {hideBalances ? (
-                <span className="text-lg font-extrabold text-text block">••••••</span>
+                <span className="text-lg font-bold text-text block">••••••</span>
               ) : (
                 <Amount
                   minor={summary.totalOwedToYouMinor}
@@ -265,16 +265,16 @@ export default function PeopleScreen() {
                   tone="income"
                   showSign={false}
                   size="lg"
-                  className="text-lg sm:text-xl font-extrabold block tabular-nums whitespace-nowrap"
+                  className="text-lg sm:text-xl font-bold block tabular-nums whitespace-nowrap"
                 />
               )}
             </Card>
             <Card variant="hero" className="p-3 space-y-1 overflow-hidden">
-              <span className="text-xs font-semibold uppercase tracking-wider text-text-muted block truncate">
+              <span className="text-xs font-semibold text-text-muted block truncate">
                 {t('people.youOwe', 'You Owe')}
               </span>
               {hideBalances ? (
-                <span className="text-lg font-extrabold text-text block">••••••</span>
+                <span className="text-lg font-bold text-text block">••••••</span>
               ) : (
                 <Amount
                   minor={summary.totalYouOweMinor}
@@ -282,17 +282,17 @@ export default function PeopleScreen() {
                   tone={summary.totalYouOweMinor > 0 ? 'expense' : 'neutral'}
                   showSign={false}
                   size="lg"
-                  className="text-lg sm:text-xl font-extrabold block tabular-nums whitespace-nowrap"
+                  className="text-lg sm:text-xl font-bold block tabular-nums whitespace-nowrap"
                 />
               )}
             </Card>
           </div>
           <Card variant="hero" className="p-3 flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+            <span className="text-xs font-semibold text-text-muted">
               {t('people.netBalance', 'Net IOU Balance')}
             </span>
             {hideBalances ? (
-              <span className="text-base font-extrabold text-text">••••••</span>
+              <span className="text-base font-bold text-text">••••••</span>
             ) : (
               <Amount
                 minor={summary.netBalanceMinor}
@@ -306,7 +306,7 @@ export default function PeopleScreen() {
                 }
                 showSign={true}
                 size="lg"
-                className="text-lg sm:text-xl font-extrabold tabular-nums whitespace-nowrap"
+                className="text-lg sm:text-xl font-bold tabular-nums whitespace-nowrap"
               />
             )}
           </Card>
@@ -386,7 +386,7 @@ export default function PeopleScreen() {
                               : 'neutral'
                         }
                         showSign={false}
-                        className="font-extrabold text-sm tabular-nums"
+                        className="font-bold text-sm tabular-nums"
                       />
                     )}
                     {item.netMinor !== 0 && (

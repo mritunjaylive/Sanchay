@@ -281,7 +281,7 @@ export function CategorizationRulesModal({ isOpen, onClose }: CategorizationRule
                   {t('rules.testRule', 'Test Rule')}
                 </span>
                 {(testPayee.trim() || testNote.trim()) && (
-                  <Badge variant={testMatched ? 'success' : 'neutral'} size="sm" className="text-[10px]">
+                  <Badge variant={testMatched ? 'success' : 'neutral'} size="sm" className="text-xs">
                     {testMatched
                       ? t('rules.testMatched', 'Matched')
                       : t('rules.testNoMatch', 'Does not match')}
@@ -364,16 +364,16 @@ export function CategorizationRulesModal({ isOpen, onClose }: CategorizationRule
                           >
                             {rule.name}
                           </span>
-                          <Badge variant="neutral" size="sm" className="text-[10px]">
+                          <Badge variant="neutral" size="sm" className="text-xs">
                             #{rule.priority}
                           </Badge>
                           {!rule.enabled && (
-                            <Badge variant="warning" size="sm" className="text-[10px]">
+                            <Badge variant="warning" size="sm" className="text-xs">
                               {t('rules.paused', 'Paused')}
                             </Badge>
                           )}
                         </div>
-                        <p className="text-[11px] text-text-muted truncate">
+                        <p className="text-xs text-text-muted truncate">
                           {rule.matchField} {rule.matchType.replace('_', ' ')} &quot;{rule.pattern}&quot;
                           {catName ? ` → ${catName}` : ''}
                           {accName ? ` (${accName})` : ''}

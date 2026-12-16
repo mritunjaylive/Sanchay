@@ -115,7 +115,7 @@ export function AdminTicketsPanel() {
                                 Support Tickets &amp; Ban Appeals ({tickets.length})
                             </h2>
                             {counts.open > 0 && (
-                                <span className="rounded-full border border-warning/30 bg-warning/15 px-2 py-0.5 text-[11px] font-semibold text-warning">
+                                <span className="rounded-full border border-warning/30 bg-warning/15 px-2 py-0.5 text-xs font-semibold text-warning">
                                     {counts.open} open
                                 </span>
                             )}
@@ -199,7 +199,7 @@ export function AdminTicketsPanel() {
 
                                     <div className="flex shrink-0 gap-1.5">
                                         <span
-                                            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                                            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
                                                 t.type === 'ban_appeal'
                                                     ? 'border-danger/30 bg-danger/15 text-danger'
                                                     : 'border-primary/30 bg-primary/15 text-primary'
@@ -213,7 +213,7 @@ export function AdminTicketsPanel() {
                                             {t.type === 'ban_appeal' ? 'Ban Appeal' : 'Help'}
                                         </span>
                                         <span
-                                            className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${statusCfg.cls}`}
+                                            className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${statusCfg.cls}`}
                                         >
                                             {statusCfg.label}
                                         </span>

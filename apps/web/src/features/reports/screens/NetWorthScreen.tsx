@@ -141,7 +141,7 @@ export default function NetWorthScreen() {
       {/* Hero Net Worth Card */}
       <Card variant="hero" className="p-6 rounded-3xl relative overflow-hidden space-y-4">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+          <span className="text-xs font-semibold text-text-muted">
             Current Net Worth
           </span>
           <div className="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
@@ -155,7 +155,7 @@ export default function NetWorthScreen() {
           tone="neutral"
           showSign={currentNW.netWorth < 0}
           size="display"
-          className="font-black block"
+          className="font-bold block"
         />
 
         <div className="grid grid-cols-2 gap-4 pt-4 border-t border-border/40 text-xs">
@@ -166,7 +166,7 @@ export default function NetWorthScreen() {
               currency={baseCurrency}
               tone="income"
               showSign={false}
-              className="block mt-0.5 text-base sm:text-lg font-extrabold tabular-nums break-words"
+              className="block mt-0.5 text-base sm:text-lg font-bold tabular-nums break-words"
             />
           </div>
           <div className="min-w-0">
@@ -176,7 +176,7 @@ export default function NetWorthScreen() {
               currency={baseCurrency}
               tone="danger"
               showSign={false}
-              className="block mt-0.5 text-base sm:text-lg font-extrabold tabular-nums break-words"
+              className="block mt-0.5 text-base sm:text-lg font-bold tabular-nums break-words"
             />
           </div>
         </div>
@@ -193,7 +193,7 @@ export default function NetWorthScreen() {
           {viewMode === 'visual' ? (
             <Card className="p-6 rounded-2xl space-y-4">
               <div className="flex items-center justify-between pb-2 border-b border-border/40 text-xs">
-                <span className="font-bold text-text-muted uppercase tracking-wider">
+                <span className="font-bold text-text-muted">
                   6-Month Valuation Trajectory
                 </span>
                 <span className="text-text-muted font-medium">Month-end balances</span>
@@ -249,7 +249,7 @@ export default function NetWorthScreen() {
             <Card className="p-0 rounded-2xl overflow-hidden">
               <div className="overflow-x-auto">
               <table className="w-full text-xs text-left">
-                <thead className="bg-surface-overlay text-text-muted uppercase text-xs tracking-wider border-b border-border/50">
+                <thead className="bg-surface-overlay text-text-muted text-xs border-b border-border/50">
                   <tr>
                     <th className="p-3.5">Month</th>
                     <th className="p-3.5">Assets</th>
@@ -267,7 +267,7 @@ export default function NetWorthScreen() {
                       <td className="p-3.5 text-danger font-semibold">
                         {formatMoney(row.liabilities, baseCurrency, locale)}
                       </td>
-                      <td className="p-3.5 text-right font-black">
+                      <td className="p-3.5 text-right font-bold">
                         {formatMoney(row.netWorth, baseCurrency, locale)}
                       </td>
                     </tr>

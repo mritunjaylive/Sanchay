@@ -200,7 +200,7 @@ export function BasicSettings({
           {showTheme && (
             <>
               <div className="space-y-2.5">
-                <label className="text-xs font-semibold text-text uppercase tracking-wider block">
+                <label className="text-xs font-semibold text-text block">
                   {t('settings.appearance', 'Appearance Mode')}
                 </label>
                 <SegmentedControl
@@ -219,14 +219,14 @@ export function BasicSettings({
               <div className="space-y-3 pt-4 border-t border-border/60">
                 <div className="flex items-center justify-between">
                   <div>
-                    <span className="text-xs font-semibold text-text uppercase tracking-wider block">
+                    <span className="text-xs font-semibold text-text block">
                       {t('settings.brandAccent', 'Brand Accent Color')}
                     </span>
                     <span className="text-xs text-text-muted">
                       {t('settings.brandAccentHint', 'Used as the single active highlight across light & dark surfaces.')}
                     </span>
                   </div>
-                  <span className="text-xs font-mono text-text-muted uppercase">
+                  <span className="text-xs font-mono text-text-muted">
                     {accent === 'custom' ? customAccentColor : accent || 'teal'}
                   </span>
                 </div>
@@ -293,7 +293,7 @@ export function BasicSettings({
                       onChange={(e) => handleCustomHexChange(e.target.value)}
                       placeholder="#0F766E"
                       maxLength={7}
-                      className="w-28 h-9 font-mono text-xs uppercase"
+                      className="w-28 h-9 font-mono text-xs"
                     />
                     <Button
                       type="button"
@@ -314,7 +314,7 @@ export function BasicSettings({
             <div className="space-y-3 pt-4 border-t border-border/60" data-testid="glass-settings-section">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <label className="text-xs font-semibold text-text uppercase tracking-wider flex items-center gap-1.5">
+                  <label className="text-xs font-semibold text-text flex items-center gap-1.5">
                     <Sparkles size={13} className="text-primary" aria-hidden="true" />
                     {t('settings.glassTitle', 'Glass & Translucency')}
                   </label>
@@ -514,7 +514,7 @@ export function BasicSettings({
           {showTextSize && (
             <div className="space-y-2.5 pt-4 border-t border-border/60">
               <div>
-                <label className="text-xs font-semibold text-text uppercase tracking-wider block">
+                <label className="text-xs font-semibold text-text block">
                   {t('settings.textSize', 'Text Size')}
                 </label>
                 <p className="text-xs text-text-muted mt-0.5">

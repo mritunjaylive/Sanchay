@@ -149,7 +149,7 @@ export function DuplicateScannerModal({ isOpen, onClose }: DuplicateScannerModal
                       <Badge
                         variant={cand.confidence === 'high' ? 'danger' : 'warning'}
                         size="sm"
-                        className="text-[10px] uppercase"
+                        className="text-xs"
                       >
                         {cand.confidence === 'high'
                           ? t('transactions.highConfidence', 'High Match')
@@ -172,10 +172,10 @@ export function DuplicateScannerModal({ isOpen, onClose }: DuplicateScannerModal
                         className="p-2.5 rounded-lg border border-border/70 bg-surface-elevated space-y-1"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[10px] font-bold uppercase text-text-muted">
+                          <span className="text-xs font-bold text-text-muted">
                             {label} · {tx.source}
                           </span>
-                          <span className="font-mono text-[11px] text-text-muted">
+                          <span className="font-mono text-xs text-text-muted">
                             {tx.occurredOn}
                             {tx.occurredTime ? ` ${tx.occurredTime}` : ''}
                           </span>
@@ -183,12 +183,12 @@ export function DuplicateScannerModal({ isOpen, onClose }: DuplicateScannerModal
                         <div className="font-semibold text-text truncate">
                           {tx.payee?.trim() || cat || acc?.name || tx.type}
                         </div>
-                        <div className="text-[11px] text-text-muted truncate">
+                        <div className="text-xs text-text-muted truncate">
                           {acc?.name}
                           {cat ? ` · ${cat}` : ''}
                         </div>
                         {tx.note && (
-                          <div className="text-[11px] text-text-muted italic truncate">
+                          <div className="text-xs text-text-muted italic truncate">
                             {tx.note}
                           </div>
                         )}

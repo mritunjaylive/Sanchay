@@ -234,7 +234,7 @@ export default function TransactionListScreen() {
                         currency={list.baseCurrency}
                         tone="income"
                         showSign={true}
-                        className="text-lg font-extrabold tabular-nums"
+                        className="text-lg font-bold tabular-nums"
                       />
                     </span>
                   </div>
@@ -250,7 +250,7 @@ export default function TransactionListScreen() {
                         currency={list.baseCurrency}
                         tone="expense"
                         showSign={true}
-                        className="text-lg font-extrabold tabular-nums"
+                        className="text-lg font-bold tabular-nums"
                       />
                     </span>
                   </div>
@@ -273,7 +273,7 @@ export default function TransactionListScreen() {
                         }
                         showSign={true}
                         className={cn(
-                          'text-lg font-extrabold tabular-nums',
+                          'text-lg font-bold tabular-nums',
                           list.headerSummary.netMinor < 0 ? 'text-expense' : 'text-text',
                         )}
                       />
@@ -484,7 +484,7 @@ export default function TransactionListScreen() {
           >
             <Card className="p-4 rounded-2xl space-y-3">
               <div className="flex items-center justify-between pb-2 border-b border-border/60">
-                <span className="text-xs font-semibold uppercase tracking-wider text-text-muted truncate">
+                <span className="text-xs font-semibold text-text-muted truncate">
                   {list.headerSummary.label}
                 </span>
                 <span className="text-xs font-mono text-text-muted shrink-0">
@@ -529,7 +529,7 @@ export default function TransactionListScreen() {
             {list.railChartData.length > 1 && (
               <Card className="p-4 rounded-2xl space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+                  <span className="text-xs font-semibold text-text-muted">
                     {t('transactions.dailyPulse', 'Daily Cashflow Pulse')}
                   </span>
                   <span className="text-xs text-text-muted font-mono">
@@ -571,7 +571,7 @@ export default function TransactionListScreen() {
             )}
 
             <Card className="p-4 rounded-2xl space-y-3">
-              <span className="text-xs font-semibold uppercase tracking-wider text-text-muted block">
+              <span className="text-xs font-semibold text-text-muted block">
                 {t('transactions.quickType', 'Quick Filter')}
               </span>
               <div className="grid grid-cols-2 gap-1.5">

@@ -5,46 +5,36 @@ import { describe, expect, it } from 'vitest'
 const SRC_ROOT = path.resolve(__dirname, '../..')
 
 /**
- * Documented allowlist of pre-existing sub-12px classes (`text-[9px]`, `text-[10px]`, `text-[11px]`)
- * for compact micro-indicators (`<kbd>`, desktop sidebar section eyebrows, unread count dots,
- * internal admin/diagnostics log views, dense picker metadata).
- *
- * Counts are strict upper bounds: adding a new sub-12px font size or using sub-12px text
- * in any primary phone UI fails this test immediately.
+ * Documented strict allowlist for sub-12px classes (`text-[9px]`, `text-[10px]`, `text-[11px]`).
+ * Only genuine tiny circular micro-indicators / badges are permitted here.
  */
 const SMALL_FONT_ALLOWLIST: Record<string, number> = {
-  'src/app/RouteErrorBoundary.tsx': 1,
-  'src/features/accounts/components/AccountFormModal.tsx': 2,
-  'src/features/admin/components/AdminTicketsPanel.tsx': 3,
-  'src/features/admin/screens/AdminDashboardScreen.tsx': 7,
-  'src/features/admin/screens/AdminTicketDetailScreen.tsx': 4,
-  'src/features/auth/components/EditProfileModal.tsx': 2,
-  'src/features/auth/components/UserProfileMenu.tsx': 3,
-  'src/features/help/components/SupportTickets.tsx': 3,
-  'src/features/help/screens/HelpScreen.tsx': 1,
-  'src/features/import/components/CsvPreviewPanel.tsx': 7,
-  'src/features/import/components/MmbakPreviewPanel.tsx': 1,
-  'src/features/navigation/components/AppHeader.tsx': 1,
-  'src/features/navigation/components/DesktopSidebar.tsx': 4,
-  'src/features/notifications/components/NotificationCenter.tsx': 2,
-  'src/features/onboarding/screens/OnboardingScreen.tsx': 2,
-  'src/features/reports/screens/CalendarScreen.tsx': 1,
-  'src/features/reports/screens/DescriptionReportScreen.tsx': 3,
-  'src/features/settings/components/CategorizationRulesModal.tsx': 4,
-  'src/features/sync/components/SyncDiagnosticsModal.tsx': 5,
-  'src/features/transactions/components/AccountGridPicker.tsx': 6,
-  'src/features/transactions/components/AmountSection.tsx': 4,
-  'src/features/transactions/components/BulkEditModal.tsx': 1,
-  'src/features/transactions/components/CategoryGridPicker.tsx': 3,
-  'src/features/transactions/components/DailyHeader.tsx': 1,
-  'src/features/transactions/components/DuplicateScannerModal.tsx': 5,
-  'src/features/transactions/components/MoreOptionsPanel.tsx': 7,
-  'src/features/transactions/components/QuickAddModal.tsx': 5,
-  'src/features/transactions/screens/TransactionEditorScreen.tsx': 5,
+  // 24x24px circular avatar initials (`xs` size)
   'src/ui/Avatar.tsx': 1,
-  'src/ui/Chip.tsx': 1,
-  'src/ui/CommandPalette.tsx': 3,
-  'src/ui/SearchableSelect.tsx': 3,
+  // 16px circular unread notification count badge dot
+  'src/features/notifications/components/NotificationCenter.tsx': 1,
+}
+
+/**
+ * Documented allowlist for non-tracked uppercase ISO currency codes and import source identifiers.
+ * Note: `uppercase` combined with `tracking-*` is completely banned (0 allowed).
+ */
+const UPPERCASE_ALLOWLIST: Record<string, number> = {
+  'src/features/accounts/screens/AccountDetailScreen.tsx': 1,
+  'src/features/import/screens/ImportScreen.tsx': 1,
+}
+
+/**
+ * Documented allowlist for heavy weights (`font-extrabold`, `font-black`):
+ * restricted strictly to the `display` amount token, auth splash headline,
+ * and single hero KPI figures.
+ */
+const HEAVY_FONT_ALLOWLIST: Record<string, number> = {
+  'src/ui/Amount.tsx': 1,
+  'src/app/AuthShell.tsx': 1,
+  'src/features/accounts/screens/AccountsScreen.tsx': 1,
+  'src/features/bills/screens/BillsScreen.tsx': 1,
+  'src/features/goals/screens/GoalsScreen.tsx': 1,
 }
 
 function collectSourceFiles(dir: string): string[] {
@@ -64,6 +54,43 @@ function collectSourceFiles(dir: string): string[] {
     }
   }
   return results
+}
+
+function checkAllowlist(
+  regex: RegExp,
+  allowlist: Record<string, number>,
+  perLine = false,
+): string[] {
+  const webRoot = path.resolve(SRC_ROOT, '..')
+  const files = collectSourceFiles(SRC_ROOT)
+  const violations: string[] = []
+
+  for (const filePath of files) {
+    const content = fs.readFileSync(filePath, 'utf8')
+    const rel = path.relative(webRoot, filePath).replace(/\\/g, '/')
+
+    if (perLine) {
+      const lines = content.split(/\r?\n/)
+      lines.forEach((line, idx) => {
+        if (regex.test(line)) {
+          violations.push(`${rel}:${idx + 1}`)
+        }
+      })
+      continue
+    }
+
+    const matches = content.match(regex)
+    if (!matches || matches.length === 0) continue
+
+    const allowedMax = allowlist[rel]
+    if (allowedMax === undefined) {
+      violations.push(`${rel}: found ${matches.length} (not in allowlist)`)
+    } else if (matches.length > allowedMax) {
+      violations.push(`${rel}: found ${matches.length} > allowed ${allowedMax}`)
+    }
+  }
+
+  return violations
 }
 
 describe('Typography & Phone Legibility Static Guard', () => {
@@ -88,26 +115,18 @@ describe('Typography & Phone Legibility Static Guard', () => {
     expect(clampViolations).toEqual([])
   })
 
-  it('prevents any new or expanded sub-12px classes beyond the strict documented allowlist', () => {
-    const webRoot = path.resolve(SRC_ROOT, '..')
-    const files = collectSourceFiles(SRC_ROOT)
-    const sub12Regex = /text-\[(?:9|10|11)px\]/g
-    const unallowlistedOrExceeded: string[] = []
+  it('prevents sub-12px classes outside strict micro-badge allowlist', () => {
+    expect(checkAllowlist(/text-\[(?:9|10|11)px\]/g, SMALL_FONT_ALLOWLIST)).toEqual([])
+  })
 
-    for (const filePath of files) {
-      const content = fs.readFileSync(filePath, 'utf8')
-      const matches = content.match(sub12Regex)
-      if (!matches || matches.length === 0) continue
+  it('bans uppercase + wide letter-spacing on labels (hurts Devanagari & hierarchy)', () => {
+    expect(
+      checkAllowlist(/(?=.*\buppercase\b)(?=.*\btracking-)/, {}, true),
+    ).toEqual([])
+    expect(checkAllowlist(/\buppercase\b/g, UPPERCASE_ALLOWLIST)).toEqual([])
+  })
 
-      const rel = path.relative(webRoot, filePath).replace(/\\/g, '/')
-      const allowedMax = SMALL_FONT_ALLOWLIST[rel]
-      if (allowedMax === undefined) {
-        unallowlistedOrExceeded.push(`${rel}: found ${matches.length} (not in allowlist)`)
-      } else if (matches.length > allowedMax) {
-        unallowlistedOrExceeded.push(`${rel}: found ${matches.length} > allowed ${allowedMax}`)
-      }
-    }
-
-    expect(unallowlistedOrExceeded).toEqual([])
+  it('restricts font-extrabold and font-black strictly to single-hero figures', () => {
+    expect(checkAllowlist(/\bfont-(?:extrabold|black)\b/g, HEAVY_FONT_ALLOWLIST)).toEqual([])
   })
 })

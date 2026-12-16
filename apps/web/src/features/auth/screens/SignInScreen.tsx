@@ -151,7 +151,7 @@ export default function SignInScreen() {
         <div className="flex justify-center lg:justify-start mb-3 lg:hidden">
           <Logo size={48} className="shadow-md rounded-2xl" />
         </div>
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-text">
+        <h1 className="text-2xl sm:text-3xl font-bold text-text">
           {t('auth.welcomeBack', 'Welcome back')}
         </h1>
         <p className="text-sm text-text-muted mt-1">{t('auth.signInSubtitle', 'Sign in to access your offline-first financial accounts')}</p>
@@ -283,7 +283,7 @@ export default function SignInScreen() {
         <div className="absolute inset-0 flex items-center">
           <div className="w-full border-t border-border" />
         </div>
-        <span className="relative px-3 bg-surface-elevated text-xs uppercase tracking-wider text-text-muted">
+        <span className="relative px-3 bg-surface-elevated text-xs text-text-muted">
           {t('common.or', 'or')}
         </span>
       </div>

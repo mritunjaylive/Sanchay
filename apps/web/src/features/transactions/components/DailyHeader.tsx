@@ -183,7 +183,7 @@ export function DailyHeader({
                 >
                   <ChevronLeft size={16} />
                 </button>
-                <span className="text-sm font-extrabold text-text tabular-nums">{pickerYear}</span>
+                <span className="text-sm font-bold text-text tabular-nums">{pickerYear}</span>
                 <button
                   type="button"
                   onClick={() => setPickerYear((y) => y + 1)}
@@ -273,7 +273,7 @@ export function DailyHeader({
               <span
                 aria-hidden="true"
                 data-testid="active-filter-badge"
-                className="ml-1 inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-primary-foreground/20 text-[10px] font-bold leading-none"
+                className="ml-1 inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-primary-foreground/20 text-xs font-bold leading-none"
               >
                 {activeFilterCount}
               </span>
@@ -315,7 +315,7 @@ export function DailyHeader({
             </Button>
             {isBookmarksOpen && (
               <div className="absolute right-0 top-11 z-50 w-64 rounded-xl border border-border bg-surface-elevated p-2 shadow-xl">
-                <div className="px-2 py-1 text-xs font-semibold uppercase tracking-wider text-text-muted">
+                <div className="px-2 py-1 text-xs font-semibold text-text-muted">
                   {t('transactions.bookmarks', 'Bookmarks')}
                 </div>
                 {bookmarks.length === 0 ? (
@@ -406,7 +406,7 @@ export function DailyHeader({
       <Card variant="default" className="p-0 overflow-hidden bg-surface-elevated/75 border-primary/20">
         {summaryLabel && (
           <div className="hidden md:flex items-center justify-between px-3.5 py-1.5 bg-surface-elevated/60 border-b border-border/50 text-xs">
-            <span className="font-semibold uppercase tracking-wider text-text-muted truncate">
+            <span className="font-semibold text-text-muted truncate">
               {summaryLabel}
             </span>
             {onToggleSummaryScope && (
@@ -442,7 +442,7 @@ export function DailyHeader({
               currency={baseCurrency}
               tone="income"
               showSign={true}
-              className="text-[13px] sm:text-base font-extrabold text-income block mt-0.5 tabular-nums break-words leading-tight"
+              className="text-[13px] sm:text-base font-bold text-income block mt-0.5 tabular-nums break-words leading-tight"
             />
           </div>
           <div
@@ -457,7 +457,7 @@ export function DailyHeader({
               currency={baseCurrency}
               tone="expense"
               showSign={true}
-              className="text-[13px] sm:text-base font-extrabold text-expense block mt-0.5 tabular-nums break-words leading-tight"
+              className="text-[13px] sm:text-base font-bold text-expense block mt-0.5 tabular-nums break-words leading-tight"
             />
           </div>
           <div
@@ -473,7 +473,7 @@ export function DailyHeader({
               tone={netMinor > 0 ? 'income' : netMinor < 0 ? 'expense' : 'neutral'}
               showSign={true}
               className={cn(
-                'text-[13px] sm:text-base font-extrabold block mt-0.5 tabular-nums break-words leading-tight',
+                'text-[13px] sm:text-base font-bold block mt-0.5 tabular-nums break-words leading-tight',
                 netMinor < 0 ? 'text-expense' : 'text-text',
               )}
             />

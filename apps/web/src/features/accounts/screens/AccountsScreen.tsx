@@ -340,7 +340,7 @@ export default function AccountsScreen() {
         <aside className="lg:col-span-4 lg:order-2 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-3 sm:gap-4 lg:sticky lg:top-4 stagger-in">
           <Card variant="hero" data-testid="accounts-net-worth-card" className="p-3.5 sm:p-4 space-y-2.5 sm:space-y-3 overflow-hidden">
             <div>
-              <span className="text-xs font-semibold uppercase tracking-wider text-text-muted block">
+              <span className="text-xs font-semibold text-text-muted block">
                 {t('home.totalNetWorth', 'Net Worth')}
               </span>
               <Amount
@@ -381,7 +381,7 @@ export default function AccountsScreen() {
           {creditOverview && (
             <Card className="p-3.5 sm:p-4 space-y-2.5 sm:space-y-3 rounded-2xl">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+                <span className="text-xs font-semibold text-text-muted">
                   {t('accounts.creditOverview', 'Credit & PayLater')}
                 </span>
                 <span className="text-xs font-mono text-text-muted">
@@ -421,7 +421,7 @@ export default function AccountsScreen() {
                     currency={baseCurrency}
                     tone={creditOverview.totalUsedBase > 0 ? 'expense' : 'neutral'}
                     showSign={false}
-                    className="font-extrabold"
+                    className="font-bold"
                   />
                 </div>
               </div>

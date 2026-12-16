@@ -398,7 +398,7 @@ export default function LoansScreen() {
                     <h2 className="text-base sm:text-lg font-bold text-text truncate mb-1">
                       {selectedAccount.name}
                     </h2>
-                    <span className="text-xs font-semibold uppercase tracking-wider text-text-muted block">
+                    <span className="text-xs font-semibold text-text-muted block">
                       Outstanding Principal
                     </span>
                     <Amount
@@ -407,7 +407,7 @@ export default function LoansScreen() {
                       tone="danger"
                       showSign={false}
                       size="display"
-                      className="font-extrabold block mt-1"
+                      className="font-bold block mt-1"
                     />
                     <span className="text-xs text-text-muted mt-1 block">
                       Original: {formatMoney(selectedTerms.principalMinor, selectedAccount.currency, locale)} •{' '}
@@ -537,7 +537,7 @@ export default function LoansScreen() {
                 <div className="hidden sm:block overflow-x-auto no-scrollbar -mx-5 px-5">
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="border-b border-border/60 text-text-muted uppercase text-xs tracking-wider">
+                      <tr className="border-b border-border/60 text-text-muted text-xs">
                         <th className="py-2.5 pr-3">#</th>
                         <th className="py-2.5 px-3">Date</th>
                         <th className="py-2.5 px-3">EMI</th>

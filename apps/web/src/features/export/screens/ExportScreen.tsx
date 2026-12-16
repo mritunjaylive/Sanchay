@@ -205,7 +205,7 @@ export default function ExportScreen() {
       {/* Filter Criteria */}
       <Card className="p-4 sm:p-5 space-y-4">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+          <span className="text-xs font-semibold text-text-muted">
             {t('export.filterSection', 'Filter Export Scope')}
           </span>
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
@@ -278,7 +278,7 @@ export default function ExportScreen() {
             <span className="text-xs text-text-muted block truncate">
               {t('reports.income', 'Income')}
             </span>
-            <span className="text-sm sm:text-base font-extrabold text-income tabular-nums break-words block mt-0.5">
+            <span className="text-sm sm:text-base font-bold text-income tabular-nums break-words block mt-0.5">
               {formatMoney(dataset.totalIncomeBaseMinor, baseCurrency, locale)}
             </span>
           </div>
@@ -286,7 +286,7 @@ export default function ExportScreen() {
             <span className="text-xs text-text-muted block truncate">
               {t('reports.expenses', 'Expenses')}
             </span>
-            <span className="text-sm sm:text-base font-extrabold text-expense tabular-nums break-words block mt-0.5">
+            <span className="text-sm sm:text-base font-bold text-expense tabular-nums break-words block mt-0.5">
               {formatMoney(dataset.totalExpenseBaseMinor, baseCurrency, locale)}
             </span>
           </div>
@@ -294,7 +294,7 @@ export default function ExportScreen() {
             <span className="text-xs text-text-muted block truncate">
               {t('accounts.totalShort', 'Net')}
             </span>
-            <span className="text-sm sm:text-base font-extrabold text-text tabular-nums break-words block mt-0.5">
+            <span className="text-sm sm:text-base font-bold text-text tabular-nums break-words block mt-0.5">
               {formatMoney(dataset.netBaseMinor, baseCurrency, locale)}
             </span>
           </div>

@@ -146,7 +146,7 @@ export function AdvancedSettings({
 
       {showCategories && (
         <div className="space-y-3 pt-4 border-t border-border/60">
-          <span className="text-xs font-semibold text-text uppercase tracking-wider block">
+          <span className="text-xs font-semibold text-text block">
             {t('settings.categoryRepeatSection', 'Category & Tag Configuration')}
           </span>
           <div className="divide-y divide-border/60 border border-border rounded-xl overflow-hidden bg-surface">
@@ -215,7 +215,7 @@ export function AdvancedSettings({
 
       {showWorkflow && (
         <div className="space-y-3 pt-4 border-t border-border/60">
-          <span className="text-xs font-semibold text-text uppercase tracking-wider block">
+          <span className="text-xs font-semibold text-text block">
             {t('settings.entryPreferences', 'Entry & Workflow Preferences')}
           </span>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">

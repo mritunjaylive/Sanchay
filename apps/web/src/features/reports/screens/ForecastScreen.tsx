@@ -165,7 +165,7 @@ export default function ForecastScreen() {
       <FxUnavailableNotice missingCurrencies={missingFxCurrencies} baseCurrency={baseCurrency} />
       <Card variant="hero" className="p-6 rounded-3xl space-y-4 overflow-hidden">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+          <span className="text-xs font-semibold text-text-muted">
             {t('forecast.safeToSpendLabel', 'Safe to Spend ({{days}}-Day Horizon)', {
               days: horizonDays,
             })}
@@ -181,7 +181,7 @@ export default function ForecastScreen() {
           tone={forecast.safeToSpendMinor >= 0 ? 'income' : 'expense'}
           showSign={forecast.safeToSpendMinor < 0}
           size="display"
-          className="font-black block"
+          className="font-bold block"
         />
 
         <div className="grid grid-cols-2 gap-4 pt-4 border-t border-border/40 text-xs">

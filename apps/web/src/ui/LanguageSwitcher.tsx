@@ -54,7 +54,7 @@ export function LanguageSwitcher({ variant = 'pill', className = '' }: LanguageS
     <div className={`inline-flex items-center gap-2 p-1 glass-lite rounded-full shadow-sm ${className}`}>
       <div className="pl-2 pr-1 text-text-muted flex items-center gap-1.5">
         <Globe size={14} className="text-primary" />
-        <span className="text-xs font-medium uppercase tracking-wider hidden sm:inline">Lang</span>
+        <span className="text-xs font-medium hidden sm:inline">Lang</span>
       </div>
       <div className="flex items-center gap-1">
         <button

@@ -213,10 +213,10 @@ export default function DescriptionReportScreen() {
       {/* Period Total Banner */}
       <Card variant="hero" className="p-4 flex items-center justify-between">
         <div>
-          <span className="text-xs font-semibold uppercase tracking-wider text-text-muted block">
+          <span className="text-xs font-semibold text-text-muted block">
             {kind === 'expense' ? t('reports.totalExpenses', 'Total Expenses') : t('reports.totalIncome', 'Total Income')}
           </span>
-          <span className="text-[11px] text-text-muted">
+          <span className="text-xs text-text-muted">
             {breakdown.length} {t('reports.uniqueDescriptions', 'unique descriptions / merchants')}
           </span>
         </div>
@@ -226,7 +226,7 @@ export default function DescriptionReportScreen() {
           tone={kind === 'expense' ? 'expense' : 'income'}
           showSign={false}
           size="lg"
-          className="font-black"
+          className="font-bold"
         />
       </Card>
 
@@ -260,14 +260,14 @@ export default function DescriptionReportScreen() {
                 >
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="inline-flex min-w-[44px] items-center justify-center rounded-md bg-primary/12 text-primary px-1.5 py-0.5 text-[11px] font-bold tabular-nums shrink-0">
+                      <span className="inline-flex min-w-[44px] items-center justify-center rounded-md bg-primary/12 text-primary px-1.5 py-0.5 text-xs font-bold tabular-nums shrink-0">
                         {item.percentage}%
                       </span>
                       <div className="min-w-0">
                         <span className="text-sm font-bold text-text block truncate">
                           {item.label}
                         </span>
-                        <span className="text-[11px] text-text-muted">
+                        <span className="text-xs text-text-muted">
                           {item.count} {item.count === 1 ? 'transaction' : 'transactions'}
                         </span>
                       </div>

@@ -175,7 +175,7 @@ export default function TrendsScreen() {
       <div className="lg:col-span-4 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-3.5 stagger-in">
         <Card className="p-4 rounded-2xl space-y-2">
           <div className="flex items-center justify-between text-xs text-text-muted">
-            <span className="font-semibold uppercase tracking-wider">Avg Monthly Income</span>
+            <span className="font-semibold">Avg Monthly Income</span>
             <div className="w-7 h-7 rounded-lg bg-success/10 text-success flex items-center justify-center">
               <TrendingUp size={14} />
             </div>
@@ -186,13 +186,13 @@ export default function TrendsScreen() {
             tone="income"
             showSign={false}
             size="lg"
-            className="font-black block"
+            className="font-bold block"
           />
         </Card>
 
         <Card className="p-4 rounded-2xl space-y-2">
           <div className="flex items-center justify-between text-xs text-text-muted">
-            <span className="font-semibold uppercase tracking-wider">Avg Monthly Expense</span>
+            <span className="font-semibold">Avg Monthly Expense</span>
             <div className="w-7 h-7 rounded-lg bg-danger/10 text-danger flex items-center justify-center">
               <TrendingDown size={14} />
             </div>
@@ -203,13 +203,13 @@ export default function TrendsScreen() {
             tone="expense"
             showSign={totals.avgExpense > 0}
             size="lg"
-            className="font-black block"
+            className="font-bold block"
           />
         </Card>
 
         <Card className="p-4 rounded-2xl space-y-2">
           <div className="flex items-center justify-between text-xs text-text-muted">
-            <span className="font-semibold uppercase tracking-wider">{monthList.length}M Net Savings</span>
+            <span className="font-semibold">{monthList.length}M Net Savings</span>
             <div className="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
               <LineChart size={14} />
             </div>
@@ -220,7 +220,7 @@ export default function TrendsScreen() {
             tone={totals.netSavings >= 0 ? 'income' : 'expense'}
             showSign={totals.netSavings < 0}
             size="lg"
-            className="font-black block"
+            className="font-bold block"
           />
         </Card>
 
@@ -268,7 +268,7 @@ export default function TrendsScreen() {
             <Card className="p-6 rounded-2xl space-y-4">
               {/* Legend */}
               <div className="flex items-center justify-between text-xs pb-2 border-b border-border/40">
-                <span className="font-bold text-text-muted uppercase tracking-wider">
+                <span className="font-bold text-text-muted">
                   {monthList.length}-Month Trajectory
                 </span>
                 <div className="flex items-center gap-4 font-semibold">
@@ -342,7 +342,7 @@ export default function TrendsScreen() {
             <Card className="p-0 rounded-2xl overflow-hidden">
               <div className="overflow-x-auto">
               <table className="w-full text-xs text-left">
-                <thead className="bg-surface-overlay text-text-muted uppercase text-xs tracking-wider border-b border-border/50">
+                <thead className="bg-surface-overlay text-text-muted text-xs border-b border-border/50">
                   <tr>
                     <th className="p-3.5">Month</th>
                     <th className="p-3.5">Income</th>
@@ -368,7 +368,7 @@ export default function TrendsScreen() {
                         <td className="p-3.5 text-danger font-semibold">
                           -{formatMoney(item.expenseMinor, baseCurrency, locale)}
                         </td>
-                        <td className={`p-3.5 text-right font-black ${net >= 0 ? 'text-success' : 'text-danger'}`}>
+                        <td className={`p-3.5 text-right font-bold ${net >= 0 ? 'text-success' : 'text-danger'}`}>
                           {net >= 0 ? '+' : ''}{formatMoney(net, baseCurrency, locale)}
                         </td>
                       </tr>

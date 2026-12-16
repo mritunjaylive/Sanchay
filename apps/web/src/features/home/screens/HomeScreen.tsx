@@ -456,7 +456,7 @@ export default function HomeScreen() {
           <Card variant="hero" className="lg:col-span-5 p-5 flex flex-col justify-between">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <span className="text-xs font-semibold uppercase tracking-wider text-text-muted block">
+                <span className="text-xs font-semibold text-text-muted block">
                   {t('home.totalNetWorth', 'Total Net Worth')}
                 </span>
                 <div className="mt-1 flex items-baseline gap-2 flex-wrap">
@@ -536,7 +536,7 @@ export default function HomeScreen() {
           {/* 2. Monthly Cashflow & Safe-to-Spend Budget Pace */}
           <Card className="lg:col-span-4 p-4 flex flex-col justify-between gap-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+              <span className="text-xs font-semibold text-text-muted">
                 {t('reports.netSavings', 'Monthly Cashflow')}
               </span>
               <Badge variant={displaySummary.netSavingsMinor >= 0 ? 'success' : 'danger'} size="sm">
@@ -550,7 +550,7 @@ export default function HomeScreen() {
                 currency={displayCurrency}
                 tone={displaySummary.netSavingsMinor >= 0 ? 'income' : 'expense'}
                 showSign={true}
-                className="text-xl font-extrabold tracking-tight"
+                className="text-xl font-bold tracking-tight"
               />
               <div className="flex items-center gap-3 text-xs">
                 <Amount
@@ -611,7 +611,7 @@ export default function HomeScreen() {
           {/* 3. Upcoming Bills Queue (shows up to 3 bills) */}
           <Card className="md:col-span-2 lg:col-span-3 p-4 flex flex-col justify-between">
             <div className="flex items-center justify-between gap-2 mb-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-text-muted flex items-center gap-1.5">
+              <span className="text-xs font-semibold text-text-muted flex items-center gap-1.5">
                 <Receipt size={14} className="text-primary" aria-hidden="true" />
                 <span>{t('home.upcomingBills', 'Upcoming Bills')}</span>
               </span>
@@ -672,16 +672,16 @@ export default function HomeScreen() {
                   <div className="w-6 h-6 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
                     <ShieldCheck size={14} aria-hidden="true" />
                   </div>
-                  <span className="text-xs font-semibold uppercase tracking-wider text-text-muted whitespace-nowrap">
+                  <span className="text-xs font-semibold text-text-muted whitespace-nowrap">
                     {t('home.safeToSpend', 'Safe to Spend')}
                   </span>
-                  <span className="px-1.5 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-bold tracking-wider uppercase shrink-0">
+                  <span className="px-1.5 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-bold shrink-0">
                     30D
                   </span>
                 </div>
                 <div className="flex items-baseline gap-2.5 flex-wrap">
                     {hideBalances ? (
-                      <span className="text-lg font-extrabold text-text">••••••</span>
+                      <span className="text-lg font-bold text-text">••••••</span>
                     ) : (
                       <Amount
                         minor={cashflowForecast.safeToSpendMinor}
@@ -689,7 +689,7 @@ export default function HomeScreen() {
                         tone={cashflowForecast.safeToSpendMinor >= 0 ? 'income' : 'expense'}
                         showSign={cashflowForecast.safeToSpendMinor < 0}
                         size="lg"
-                        className="font-extrabold"
+                        className="font-bold"
                       />
                     )}
                     <span className="text-xs text-text-muted">
@@ -914,7 +914,7 @@ export default function HomeScreen() {
                           </div>
                           <div className="min-w-0">
                             <p className="text-[15px] font-semibold text-text truncate">{acc.name}</p>
-                            <span className="text-xs text-text-muted uppercase tracking-wider block">
+                            <span className="text-xs text-text-muted capitalize block">
                               {acc.kind.replace('_', ' ')}
                             </span>
                           </div>

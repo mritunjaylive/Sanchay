@@ -60,7 +60,7 @@ export function TransactionFilterModal({
       <div className="space-y-4 py-2">
         {onApplyPreset && (
           <div className="space-y-1.5 md:hidden">
-            <span className="text-xs font-semibold uppercase tracking-wider text-text-muted block">
+            <span className="text-xs font-semibold text-text-muted block">
               {t('transactions.dateRange', 'Date range')}
             </span>
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">

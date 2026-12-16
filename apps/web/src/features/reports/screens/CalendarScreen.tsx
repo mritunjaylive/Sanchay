@@ -261,7 +261,7 @@ export default function CalendarScreen() {
       {/* Active Month / Year 3-Column Summary Strip */}
       <CurrencyMigrationGate>
       <Card className="p-0 overflow-hidden">
-        <div className="px-3.5 py-1.5 bg-surface-elevated/60 border-b border-border/50 text-xs font-semibold uppercase tracking-wider text-text-muted">
+        <div className="px-3.5 py-1.5 bg-surface-elevated/60 border-b border-border/50 text-xs font-semibold text-text-muted">
           {viewMode === 'heatmap'
             ? `${heatmapYear} (${t('transactions.viewYearly', 'Yearly')})`
             : `${currentMonth} (${t('transactions.viewMonthly', 'Monthly')})`}
@@ -279,7 +279,7 @@ export default function CalendarScreen() {
               currency={baseCurrency}
               tone="income"
               showSign={true}
-              className="text-sm sm:text-base font-extrabold text-income block mt-0.5 tabular-nums break-words"
+              className="text-sm sm:text-base font-bold text-income block mt-0.5 tabular-nums break-words"
             />
           </div>
           <div
@@ -294,7 +294,7 @@ export default function CalendarScreen() {
               currency={baseCurrency}
               tone="expense"
               showSign={true}
-              className="text-sm sm:text-base font-extrabold text-expense block mt-0.5 tabular-nums break-words"
+              className="text-sm sm:text-base font-bold text-expense block mt-0.5 tabular-nums break-words"
             />
           </div>
           <div
@@ -316,7 +316,7 @@ export default function CalendarScreen() {
               }
               showSign={true}
               className={cn(
-                'text-sm sm:text-base font-extrabold block mt-0.5 tabular-nums break-words',
+                'text-sm sm:text-base font-bold block mt-0.5 tabular-nums break-words',
                 periodSummary.netMinor < 0 ? 'text-expense' : 'text-text',
               )}
             />
@@ -384,7 +384,7 @@ export default function CalendarScreen() {
         ) : (
         <Card className="lg:col-span-8 p-3 sm:p-4 space-y-3">
           {/* Day of Week Headers */}
-          <div className="grid grid-cols-7 gap-1 text-center text-xs font-bold text-text-muted uppercase pb-2 border-b border-border/50">
+          <div className="grid grid-cols-7 gap-1 text-center text-xs font-bold text-text-muted pb-2 border-b border-border/50">
             {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
               <div key={d}>{d}</div>
             ))}
@@ -427,7 +427,7 @@ export default function CalendarScreen() {
                         isToday
                           ? 'bg-primary text-primary-foreground shadow-xs'
                           : isSelected
-                          ? 'bg-surface-overlay text-text font-black'
+                          ? 'bg-surface-overlay text-text font-bold'
                           : 'text-text'
                       }`}
                     >
@@ -449,7 +449,7 @@ export default function CalendarScreen() {
                   </div>
 
                   {stats && (stats.incomeMinor > 0 || stats.expenseMinor > 0) ? (
-                    <div className="text-[10px] font-bold space-y-0.5 w-full hidden sm:block">
+                    <div className="text-xs font-bold space-y-0.5 w-full hidden sm:block">
                       {stats.incomeMinor > 0 && (
                         <div className="text-success truncate">
                           +{formatMoney(stats.incomeMinor, baseCurrency, locale)}
@@ -491,10 +491,10 @@ export default function CalendarScreen() {
         <Card className="lg:col-span-4 p-5 rounded-3xl space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-border/40">
             <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-text-muted block">
+              <span className="text-xs font-bold text-text-muted block">
                 Selected Day
               </span>
-              <h3 className="text-base font-black text-text">{formatDayLabel(selectedDate, locale)}</h3>
+              <h3 className="text-base font-bold text-text">{formatDayLabel(selectedDate, locale)}</h3>
               <span className="text-xs font-mono text-text-muted">{selectedDate}</span>
             </div>
             <div className="flex items-center gap-1.5">
@@ -521,7 +521,7 @@ export default function CalendarScreen() {
           {/* Day Totals Summary */}
           <div className="grid grid-cols-2 gap-3">
             <div className="p-3 rounded-2xl bg-surface-elevated border border-border/40">
-              <span className="text-xs font-bold uppercase tracking-wider text-text-muted block">
+              <span className="text-xs font-bold text-text-muted block">
                 Income
               </span>
               <Amount
@@ -530,11 +530,11 @@ export default function CalendarScreen() {
                 tone="income"
                 showSign={true}
                 size="sm"
-                className="font-black mt-0.5 block"
+                className="font-bold mt-0.5 block"
               />
             </div>
             <div className="p-3 rounded-2xl bg-surface-elevated border border-border/40">
-              <span className="text-xs font-bold uppercase tracking-wider text-text-muted block">
+              <span className="text-xs font-bold text-text-muted block">
                 Expense
               </span>
               <Amount
@@ -543,7 +543,7 @@ export default function CalendarScreen() {
                 tone="expense"
                 showSign={selectedDayTotals.expenseMinor > 0}
                 size="sm"
-                className="font-black mt-0.5 block"
+                className="font-bold mt-0.5 block"
               />
             </div>
           </div>

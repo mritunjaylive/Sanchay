@@ -638,13 +638,13 @@ export default function SettingsScreen() {
           />
         ) : (
           <div className="w-12 h-12 rounded-full bg-primary/15 flex items-center justify-center shrink-0">
-            <span className="text-lg font-extrabold text-primary">
+            <span className="text-lg font-bold text-primary">
               {displayName.charAt(0).toUpperCase()}
             </span>
           </div>
         )}
         <div className="min-w-0">
-          <span className="text-base font-extrabold text-text block truncate">{displayName}</span>
+          <span className="text-base font-bold text-text block truncate">{displayName}</span>
           {user?.email && (
             <span className="text-xs text-text-muted block truncate">{user.email}</span>
           )}

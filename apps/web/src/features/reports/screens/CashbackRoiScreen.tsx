@@ -128,7 +128,7 @@ export default function CashbackRoiScreen() {
       <FxUnavailableNotice missingCurrencies={missingFxCurrencies} baseCurrency={baseCurrency} />
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 stagger-in">
         <Card className="p-4 space-y-1 overflow-hidden">
-          <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+          <span className="text-xs font-semibold text-text-muted">
             {t('cashback.totalRewards', 'Total Cashback & Rewards')}
           </span>
           <Amount
@@ -137,11 +137,11 @@ export default function CashbackRoiScreen() {
             tone="income"
             showSign={true}
             size="lg"
-            className="text-lg sm:text-xl font-extrabold block tabular-nums break-words"
+            className="text-lg sm:text-xl font-bold block tabular-nums break-words"
           />
         </Card>
         <Card className="p-4 space-y-1 overflow-hidden">
-          <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+          <span className="text-xs font-semibold text-text-muted">
             {t('cashback.totalSpend', 'Card & Wallet Spend')}
           </span>
           <Amount
@@ -150,14 +150,14 @@ export default function CashbackRoiScreen() {
             tone="neutral"
             showSign={false}
             size="lg"
-            className="text-lg sm:text-xl font-extrabold block tabular-nums break-words"
+            className="text-lg sm:text-xl font-bold block tabular-nums break-words"
           />
         </Card>
         <Card className="p-4 space-y-1 overflow-hidden">
-          <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+          <span className="text-xs font-semibold text-text-muted">
             {t('cashback.effectiveYield', 'Effective Return Rate')}
           </span>
-          <span className="text-xl font-extrabold text-primary block tabular-nums">
+          <span className="text-xl font-bold text-primary block tabular-nums">
             {totals.overallRoi.toFixed(2)}%
           </span>
         </Card>

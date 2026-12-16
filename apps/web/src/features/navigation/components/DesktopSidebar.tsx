@@ -98,7 +98,7 @@ function SidebarNavItem({
       >
         <span className="block truncate">{label}</span>
         {item.hint && (
-          <span className="block text-[10px] text-text-subtle truncate">
+          <span className="block text-xs text-text-subtle truncate">
             {item.hint}
           </span>
         )}
@@ -158,7 +158,7 @@ function SidebarNavSections({
         {showSectionLabels && (
           <span
             className={cn(
-              'px-2.5 text-[10px] font-semibold uppercase tracking-wider text-text-subtle mb-1.5',
+              'px-2.5 text-xs font-semibold text-text-subtle mb-1.5',
               isDrawer ? 'block' : 'hidden xl:block',
             )}
           >
@@ -180,7 +180,7 @@ function SidebarNavSections({
         {showSectionLabels && (
           <span
             className={cn(
-              'px-2.5 text-[10px] font-semibold uppercase tracking-wider text-text-subtle mb-1.5',
+              'px-2.5 text-xs font-semibold text-text-subtle mb-1.5',
               isDrawer ? 'block' : 'hidden xl:block',
             )}
           >
@@ -313,7 +313,7 @@ export function DesktopSidebar({
                       <Search size={14} />
                       <span>{t('common.quickSearch', 'Quick Search')}</span>
                     </span>
-                    <kbd className="px-1.5 py-0.2 text-[10px] font-mono bg-surface-overlay border border-border rounded">
+                    <kbd className="px-1.5 py-0.2 text-xs font-mono bg-surface-overlay border border-border rounded">
                       ⌘K
                     </kbd>
                   </button>

@@ -201,7 +201,7 @@ export const AccountFormModal: React.FC<AccountFormModalProps> = ({
                   value={billedStr}
                   onChange={(e) => setBilledStr(e.target.value)}
                 />
-                <p className="text-[11px] text-text-muted mt-1 leading-snug">
+                <p className="text-xs text-text-muted mt-1 leading-snug">
                   {t('accounts.billedAmountHint', 'Already billed statement due, not yet paid')}
                 </p>
               </div>
@@ -214,7 +214,7 @@ export const AccountFormModal: React.FC<AccountFormModalProps> = ({
                   value={unbilledStr}
                   onChange={(e) => setUnbilledStr(e.target.value)}
                 />
-                <p className="text-[11px] text-text-muted mt-1 leading-snug">
+                <p className="text-xs text-text-muted mt-1 leading-snug">
                   {t('accounts.unbilledAmountHint', 'Current-cycle spends not yet billed')}
                 </p>
               </div>

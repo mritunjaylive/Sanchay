@@ -198,7 +198,7 @@ export function SupportTickets() {
           </button>
 
           <div className="flex items-center gap-2">
-            <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${statusCfg.cls}`}>
+            <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusCfg.cls}`}>
               {statusCfg.label}
             </span>
             {selectedTicket.status !== 'closed' ? (
@@ -369,7 +369,7 @@ export function SupportTickets() {
 
       {tickets.length > 0 && (
         <div className="space-y-2 border-t border-border pt-4">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+          <h3 className="text-xs font-semibold text-text-muted">
             Your Tickets ({tickets.length})
           </h3>
           {tickets.map((ticket) => {
@@ -384,7 +384,7 @@ export function SupportTickets() {
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-medium text-text">{ticket.subject}</span>
                   <span
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${statusCfg.cls}`}
+                    className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusCfg.cls}`}
                   >
                     {statusCfg.label}
                   </span>
@@ -392,7 +392,7 @@ export function SupportTickets() {
                 <p className="line-clamp-2 text-xs text-text-muted whitespace-pre-wrap">
                   {ticket.message}
                 </p>
-                <div className="flex items-center justify-between text-[11px] text-primary font-medium">
+                <div className="flex items-center justify-between text-xs text-primary font-medium">
                   <span className="inline-flex items-center gap-1">
                     <MessageSquare size={11} />
                     Open ticket conversation

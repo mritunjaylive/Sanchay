@@ -282,7 +282,7 @@ export function SearchableSelect({
                 groupedOptions.map((grp) => (
                   <div key={grp.group || '_default'} className="mb-1.5 last:mb-0">
                     {grp.group && (
-                      <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+                      <div className="px-2.5 py-1 text-xs font-semibold text-text-muted">
                         {grp.group}
                       </div>
                     )}
@@ -319,7 +319,7 @@ export function SearchableSelect({
                             <span className="min-w-0">
                               <span className="block truncate">{opt.label}</span>
                               {opt.subtitle && (
-                                <span className="block truncate text-[10px] text-text-muted">
+                                <span className="block truncate text-xs text-text-muted">
                                   {opt.subtitle}
                                 </span>
                               )}
@@ -327,7 +327,7 @@ export function SearchableSelect({
                           </span>
                           <span className="flex shrink-0 items-center gap-1.5">
                             {opt.rightLabel && (
-                              <span className="font-mono text-[11px] tabular-nums text-text-muted">
+                              <span className="font-mono text-xs tabular-nums text-text-muted">
                                 {opt.rightLabel}
                               </span>
                             )}

@@ -260,7 +260,7 @@ export function Keypad({
           type="button"
           onClick={handleClear}
           aria-label="Clear"
-          className="min-h-[46px] text-xs font-bold text-text-muted bg-surface-elevated hover:bg-surface-overlay border border-border rounded-xl transition-colors active:scale-95 uppercase tracking-wider"
+          className="min-h-[46px] text-xs font-bold text-text-muted bg-surface-elevated hover:bg-surface-overlay border border-border rounded-xl transition-colors active:scale-95"
         >
           C
         </button>

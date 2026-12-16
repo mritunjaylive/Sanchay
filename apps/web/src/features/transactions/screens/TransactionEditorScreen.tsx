@@ -116,13 +116,13 @@ export default function TransactionEditorScreen() {
             {form.isBookmarksOpen && (
               <div className="absolute right-0 top-10 z-50 w-64 rounded-xl border border-border bg-surface-elevated p-2 shadow-xl">
                 <div className="flex items-center justify-between px-2 py-1">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                  <span className="text-xs font-semibold text-text-muted">
                     {t('transactions.bookmarks', 'Bookmarks')}
                   </span>
                   <button
                     type="button"
                     onClick={form.handleSaveBookmark}
-                    className="text-[11px] font-semibold text-primary hover:underline"
+                    className="text-xs font-semibold text-primary hover:underline"
                   >
                     + {t('transactions.saveBookmark', 'Save')}
                   </button>
@@ -144,7 +144,7 @@ export default function TransactionEditorScreen() {
                           className="min-w-0 flex-1 text-left"
                         >
                           <div className="truncate text-xs font-semibold text-text">{bm.label}</div>
-                          <div className="text-[10px] capitalize text-text-muted">
+                          <div className="text-xs capitalize text-text-muted">
                             {bm.type} ·{' '}
                             {bm.amountMinor > 0
                               ? formatMoney(bm.amountMinor, form.txCurrency, form.locale)
@@ -339,7 +339,7 @@ export default function TransactionEditorScreen() {
               />
               {form.payeeSuggestions.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5 pt-1.5">
-                  <span className="text-[11px] text-text-muted flex items-center gap-1">
+                  <span className="text-xs text-text-muted flex items-center gap-1">
                     <Sparkles size={12} /> {t('common.suggested', 'Suggested:')}
                   </span>
                   {form.payeeSuggestions.map((sug) => (
@@ -463,7 +463,7 @@ export default function TransactionEditorScreen() {
       {/* Bottom Action Bar: fixed on mobile, sticky inside container on desktop so it never overlaps sidebars */}
       <div className="fixed bottom-0 inset-x-0 md:sticky md:bottom-0 glass border-x-0 border-b-0 border-t border-border/60 p-3.5 pb-[max(env(safe-area-inset-bottom),0.875rem)] z-30 md:rounded-2xl md:border md:shadow-md">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-2.5">
-          <span className="hidden lg:inline text-[11px] text-text-muted shrink-0">
+          <span className="hidden lg:inline text-xs text-text-muted shrink-0">
             Ctrl+Enter {t('common.save', 'Save')} · Ctrl+Shift+Enter{' '}
             {t('transaction.saveAndNew', 'Save & New')}
           </span>

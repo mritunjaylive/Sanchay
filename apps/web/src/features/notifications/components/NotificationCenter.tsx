@@ -187,7 +187,7 @@ export function NotificationCenter() {
                       {n.body}
                     </p>
 
-                    <div className="flex items-center justify-between mt-2 pt-1 text-[11px] text-text-subtle">
+                    <div className="flex items-center justify-between mt-2 pt-1 text-xs text-text-subtle">
                       <span>{new Date(n.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>
                     </div>
                   </button>

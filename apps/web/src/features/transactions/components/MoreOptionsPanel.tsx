@@ -98,11 +98,11 @@ export function MoreOptionsPanel({
       >
         <div className="flex items-center gap-2 min-w-0">
           <span>{t('transactions.moreOptions', 'More options')}</span>
-          <span className="text-[11px] font-normal text-text-muted truncate">
+          <span className="text-xs font-normal text-text-muted truncate">
             {t('transactions.moreOptionsHint', 'Tags · Split · FX · Receipt · Repeat')}
           </span>
           {activeBadgeCount > 0 && (
-            <span className="px-1.5 py-0.5 rounded-full bg-primary/15 text-primary text-[10px] font-bold">
+            <span className="px-1.5 py-0.5 rounded-full bg-primary/15 text-primary text-xs font-bold">
               {activeBadgeCount}
             </span>
           )}
@@ -177,7 +177,7 @@ export function MoreOptionsPanel({
                       {t('transactions.receiptLocalOnly', 'Receipt saved locally (not synced)')}
                     </p>
                     {receiptSuggestions?.engine === 'unavailable' && (
-                      <p className="text-[11px] text-text-muted">
+                      <p className="text-xs text-text-muted">
                         {t(
                           'transactions.ocrUnavailableNote',
                           'On-device TextDetector unavailable in this browser; enter total manually.',
@@ -389,7 +389,7 @@ export function MoreOptionsPanel({
           {/* Tags */}
           {tags && tags.length > 0 && (
             <div className="space-y-1.5">
-              <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider block">
+              <label className="text-xs font-medium text-text-muted block">
                 {t('transaction.tags', 'Tags')}
               </label>
               <div className="flex flex-wrap gap-1.5">
@@ -425,12 +425,12 @@ export function MoreOptionsPanel({
           {setPersonId && (
             <div className="space-y-2 pt-1 border-t border-border/40">
               <div className="flex items-center justify-between">
-                <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider">
+                <label className="text-xs font-medium text-text-muted">
                   {t('people.iouLabel', 'Split / IOU with Person')}
                 </label>
                 <Link
                   to="/people"
-                  className="text-[11px] font-semibold text-primary hover:underline"
+                  className="text-xs font-semibold text-primary hover:underline"
                 >
                   {t('people.managePeople', 'Manage People')}
                 </Link>
@@ -465,7 +465,7 @@ export function MoreOptionsPanel({
                       type="button"
                       onClick={() => setIouDirection(dir)}
                       className={cn(
-                        'px-2 py-1.5 rounded-lg border text-[11px] font-semibold transition-colors',
+                        'px-2 py-1.5 rounded-lg border text-xs font-semibold transition-colors',
                         (iouDirection ?? (type === 'income' ? 'borrowed' : 'lent')) === dir
                           ? 'border-primary bg-primary/10 text-primary'
                           : 'border-border bg-surface text-text-muted hover:text-text',

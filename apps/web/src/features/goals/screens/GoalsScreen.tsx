@@ -197,7 +197,7 @@ export default function GoalsScreen() {
         return (
           <Card variant="hero" className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <span className="text-xs font-semibold uppercase tracking-wider text-text-muted block">
+              <span className="text-xs font-semibold text-text-muted block">
                 Savings Goals
               </span>
               <Amount
@@ -270,7 +270,7 @@ export default function GoalsScreen() {
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <h3 className="font-extrabold text-base text-text truncate">{goal.name}</h3>
+                      <h3 className="font-bold text-base text-text truncate">{goal.name}</h3>
                       {isDone && (
                         <Badge variant="gold" size="sm" className="shrink-0 flex items-center gap-1 font-bold">
                           <CheckCircle2 size={12} />
@@ -313,7 +313,7 @@ export default function GoalsScreen() {
                       currency={goal.currency}
                       tone="income"
                       showSign={false}
-                      className="text-2xl font-extrabold block text-text"
+                      className="text-2xl font-bold block text-text"
                     />
                     <div className="text-xs text-text-muted">
                       Target:{' '}
@@ -333,7 +333,7 @@ export default function GoalsScreen() {
                       strokeWidth={6}
                       tone="gold"
                     >
-                      <span className="text-xs font-black text-text">
+                      <span className="text-xs font-bold text-text">
                         {Math.round(progress.percentComplete)}%
                       </span>
                     </ProgressRing>

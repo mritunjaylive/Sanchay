@@ -102,7 +102,7 @@ export function AmountSection({
                 type="button"
                 onClick={() => setOccurredOn(todayStr)}
                 className={cn(
-                  'px-2 py-0.5 rounded text-[11px] font-medium border',
+                  'px-2 py-0.5 rounded text-xs font-medium border',
                   occurredOn === todayStr
                     ? 'border-primary bg-primary/10 text-primary'
                     : 'border-border text-text-muted hover:text-text',
@@ -114,7 +114,7 @@ export function AmountSection({
                 type="button"
                 onClick={() => setOccurredOn(yesterdayStr)}
                 className={cn(
-                  'px-2 py-0.5 rounded text-[11px] font-medium border',
+                  'px-2 py-0.5 rounded text-xs font-medium border',
                   occurredOn === yesterdayStr
                     ? 'border-primary bg-primary/10 text-primary'
                     : 'border-border text-text-muted hover:text-text',
@@ -170,7 +170,7 @@ export function AmountSection({
                   key={delta}
                   type="button"
                   onClick={() => addQuickAmount(delta)}
-                  className="px-2 py-0.5 rounded-full border border-border bg-surface-overlay/70 hover:bg-primary/15 hover:border-primary/40 hover:text-primary text-[11px] font-semibold text-text tabular-nums transition-colors"
+                  className="px-2 py-0.5 rounded-full border border-border bg-surface-overlay/70 hover:bg-primary/15 hover:border-primary/40 hover:text-primary text-xs font-semibold text-text tabular-nums transition-colors"
                 >
                   +{delta}
                 </button>
@@ -200,7 +200,7 @@ export function AmountSection({
                 }}
                 onChange={(e) => setAmountExpr(e.target.value)}
                 className={cn(
-                  'w-full bg-transparent text-2xl sm:text-3xl font-extrabold tabular-nums tracking-tight border-none outline-none',
+                  'w-full bg-transparent text-2xl sm:text-3xl font-bold tabular-nums tracking-tight border-none outline-none',
                   type === 'income'
                     ? 'text-income'
                     : type === 'transfer'
@@ -243,7 +243,7 @@ export function AmountSection({
 
           {txCurrency !== baseCurrency && (
             <div className="mt-1.5 flex items-center gap-2 text-xs text-text-muted">
-              <span className="px-1.5 py-0.5 rounded bg-surface-overlay text-[10px] font-mono font-semibold uppercase">
+              <span className="px-1.5 py-0.5 rounded bg-surface-overlay text-xs font-mono font-semibold">
                 {txCurrency}
               </span>
               {approxBaseAmountMinor !== null && (
@@ -267,7 +267,7 @@ export function AmountSection({
       {showKeypad && (
         <Card className="p-3 sm:p-4 space-y-2 border-primary/40">
           <div className="flex items-center justify-between border-b border-border/50 pb-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+            <span className="text-xs font-semibold text-text-muted">
               {t('transactions.amountKeypad', 'Amount')}
             </span>
             <button

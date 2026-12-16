@@ -243,7 +243,7 @@ export default function SummaryScreen() {
           {/* Income */}
           <Card className="p-4 rounded-2xl relative overflow-hidden space-y-2">
             <div className="flex items-center justify-between text-text-muted text-xs">
-              <span className="font-semibold uppercase tracking-wider">{t('reports.totalIncome', 'Income')}</span>
+              <span className="font-semibold">{t('reports.totalIncome','Income')}</span>
               <div className="w-8 h-8 rounded-xl bg-success/10 text-success flex items-center justify-center">
                 <TrendingUp size={16} />
               </div>
@@ -254,14 +254,14 @@ export default function SummaryScreen() {
               tone="income"
               showSign={false}
               size="lg"
-              className="font-black block"
+              className="font-bold block"
             />
           </Card>
 
           {/* Expense */}
           <Card className="p-4 rounded-2xl relative overflow-hidden space-y-2">
             <div className="flex items-center justify-between text-text-muted text-xs">
-              <span className="font-semibold uppercase tracking-wider">{t('reports.totalExpense', 'Expense')}</span>
+              <span className="font-semibold">{t('reports.totalExpense','Expense')}</span>
               <div className="w-8 h-8 rounded-xl bg-danger/10 text-danger flex items-center justify-center">
                 <TrendingDown size={16} />
               </div>
@@ -272,14 +272,14 @@ export default function SummaryScreen() {
               tone="expense"
               showSign={summary.expenseMinor > 0}
               size="lg"
-              className="font-black block"
+              className="font-bold block"
             />
           </Card>
 
           {/* Net Savings */}
           <Card variant="hero" className="p-4 rounded-2xl space-y-2">
             <div className="flex items-center justify-between text-text-muted text-xs">
-              <span className="font-semibold uppercase tracking-wider">{t('reports.netSavings', 'Net Savings')}</span>
+              <span className="font-semibold">{t('reports.netSavings','Net Savings')}</span>
               <div className="flex items-center gap-1.5">
                 <Badge variant={summary.netSavingsMinor >= 0 ? 'success' : 'danger'} size="sm">
                   {summary.savingsRatePercent}%
@@ -295,7 +295,7 @@ export default function SummaryScreen() {
               tone={summary.netSavingsMinor >= 0 ? 'income' : 'expense'}
               showSign={summary.netSavingsMinor < 0}
               size="lg"
-              className="font-black block"
+              className="font-bold block"
             />
             <p className="text-xs text-text-muted">
               {summary.transactionCount} transactions recorded

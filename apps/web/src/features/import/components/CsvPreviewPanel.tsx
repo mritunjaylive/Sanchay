@@ -200,10 +200,10 @@ export function CsvPreviewPanel({
         <div className="pt-4 border-t border-border space-y-3">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div>
-              <span className="text-xs font-bold text-text uppercase tracking-wider block">
+              <span className="text-xs font-bold text-text block">
                 Account Mapping ({csvAccountAnalysis.accounts.length} CSV accounts)
               </span>
-              <span className="text-[11px] text-text-muted">
+              <span className="text-xs text-text-muted">
                 Each transaction routes to its matched account, or auto-creates a new account with the selected type.
               </span>
             </div>
@@ -224,10 +224,10 @@ export function CsvPreviewPanel({
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-xs font-semibold text-text truncate">{item.name}</span>
-                      <Badge variant="neutral" size="sm" className="text-[10px] font-mono">
+                      <Badge variant="neutral" size="sm" className="text-xs font-mono">
                         {item.currency}
                       </Badge>
-                      <span className="text-[11px] text-text-muted">
+                      <span className="text-xs text-text-muted">
                         {item.rowCount} {item.rowCount === 1 ? 'row' : 'rows'}
                       </span>
                     </div>
@@ -307,10 +307,10 @@ export function CsvPreviewPanel({
             <div className="pt-4 border-t border-border space-y-2.5">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div>
-                  <span className="text-xs font-bold text-text uppercase tracking-wider block">
+                  <span className="text-xs font-bold text-text block">
                     Category Mapping ({csvCategoryAnalysis.length} CSV categories)
                   </span>
-                  <span className="text-[11px] text-text-muted">
+                  <span className="text-xs text-text-muted">
                     {matchedCount} matched existing · {autoCreateCount} will be auto-created on
                     import
                   </span>
@@ -346,10 +346,10 @@ export function CsvPreviewPanel({
                           <span className="text-xs font-semibold text-text truncate">
                             {cat.name}
                           </span>
-                          <Badge variant="neutral" size="sm" className="text-[10px] capitalize">
+                          <Badge variant="neutral" size="sm" className="text-xs capitalize">
                             {cat.kind}
                           </Badge>
-                          <span className="text-[11px] text-text-muted">
+                          <span className="text-xs text-text-muted">
                             {cat.rowCount} {cat.rowCount === 1 ? 'row' : 'rows'}
                           </span>
                         </div>
@@ -392,7 +392,7 @@ export function CsvPreviewPanel({
         return (
           <div className="pt-4 border-t border-border space-y-2">
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <span className="text-xs font-bold text-text-muted uppercase tracking-wider">
+              <span className="text-xs font-bold text-text-muted">
                 Preview (First {Math.min(5, rows.length)} of {rows.length} rows)
               </span>
               {invalidDateCount > 0 && (
@@ -403,7 +403,7 @@ export function CsvPreviewPanel({
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-xs text-left">
-                <thead className="bg-surface-overlay text-text-muted text-[10px]">
+                <thead className="bg-surface-overlay text-text-muted text-xs">
                   <tr>
                     {headers.map((h, idx) => (
                       <th key={idx} className="p-2 border border-border/50">

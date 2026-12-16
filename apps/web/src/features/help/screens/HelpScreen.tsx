@@ -201,13 +201,13 @@ export default function HelpScreen() {
           <p className="text-xs text-text-muted max-w-md mx-auto">
             An offline-first, open-standard personal finance PWA designed for lightning-fast money tracking, smart budget rollover, and clean privacy.
           </p>
-          <div className="pt-4 text-[11px] text-text-muted border-t border-border/50">
+          <div className="pt-4 text-xs text-text-muted border-t border-border/50">
             Version {appVersion} • Private offline-first ledger with optional cloud sync
           </div>
 
           {/* Project Contact */}
           <div className="pt-5 border-t border-border text-left">
-            <h4 className="text-xs font-semibold text-text-muted uppercase tracking-wider mb-3">
+            <h4 className="text-xs font-semibold text-text-muted mb-3">
               Project Contact
             </h4>
             <div className="p-4 rounded-2xl bg-surface border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -227,7 +227,7 @@ export default function HelpScreen() {
 
           {/* Developer & Creator Details */}
           <div className="pt-6 border-t border-border text-left">
-            <h4 className="text-xs font-semibold text-text-muted uppercase tracking-wider mb-3">
+            <h4 className="text-xs font-semibold text-text-muted mb-3">
               Developer & Creator
             </h4>
             <div className="p-4 rounded-2xl bg-surface border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">

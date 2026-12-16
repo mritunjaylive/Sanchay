@@ -166,7 +166,7 @@ export function BulkEditModal({
             ]}
           />
           {!commonCategoryKind && selectedTxs && selectedTxs.length > 0 && (
-            <p className="text-[11px] text-text-muted mt-1">
+            <p className="text-xs text-text-muted mt-1">
               {t(
                 'transactions.bulkEditCategoryMixedHint',
                 'Select transactions of a single type (Expense, Income, or Transfer) to change category.',

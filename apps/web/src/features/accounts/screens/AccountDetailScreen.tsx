@@ -395,7 +395,7 @@ export default function AccountDetailScreen() {
       <Card variant="hero" className="p-6 sm:p-7 rounded-3xl relative overflow-hidden">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div>
-            <span className="text-xs font-semibold uppercase tracking-wider text-text-muted block">
+            <span className="text-xs font-semibold text-text-muted block">
               {isCreditCard
                 ? t('accounts.outstandingUsed', 'Outstanding Balance (Used)')
                 : t('accounts.currentBalance', 'Current Balance')}
@@ -408,7 +408,7 @@ export default function AccountDetailScreen() {
                 showSign={!isCreditCard && currentBalance < 0}
                 size="display"
                 className={cn(
-                  'font-extrabold',
+                  'font-bold',
                   !isCreditCard && currentBalance < 0 ? 'text-expense' : 'text-text',
                 )}
               />

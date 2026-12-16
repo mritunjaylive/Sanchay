@@ -135,17 +135,17 @@ export function UserProfileMenu() {
               <Avatar src={avatarUrl} name={displayName} size="md" className="ring-1 ring-border" />
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-semibold text-text truncate">{displayName}</p>
-                <p className="text-[11px] text-text-muted truncate">
+                <p className="text-xs text-text-muted truncate">
                   {user?.email || t('auth.offlineMode', 'Offline Account')}
                 </p>
                 <div className="mt-1 flex items-center gap-1.5">
                   {profile?.baseCurrency && (
-                    <Badge variant="neutral" size="sm" className="font-mono text-[10px]">
+                    <Badge variant="neutral" size="sm" className="font-mono text-xs">
                       {profile.baseCurrency}
                     </Badge>
                   )}
                   {profile?.locale && (
-                    <Badge variant="neutral" size="sm" className="text-[10px]">
+                    <Badge variant="neutral" size="sm" className="text-xs">
                       {profile.locale.toUpperCase()}
                     </Badge>
                   )}
