@@ -14,7 +14,14 @@ import type { Theme } from '@sanchay/shared'
 import { cn } from '../../../lib/cn'
 import { BrandName, Logo } from '../../../ui/Logo'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
-import { PRIMARY_NAV, TOOLS_NAV, type NavItem } from '../config/navigationConfig'
+import {
+  MOBILE_BOTTOM_TAB_PATH_SET,
+  MOBILE_DRAWER_EXTRA_TOOLS,
+  PRIMARY_NAV,
+  TOOLS_NAV,
+  type NavItem,
+} from '../config/navigationConfig'
+import { MOBILE_DOCK_MEDIA_QUERY, useMediaQuery } from '../../../ui/useMediaQuery'
 
 export interface DesktopSidebarProps {
   isDrawerOpen?: boolean
@@ -109,6 +116,17 @@ function SidebarNavSections({
   onNavigate?: (() => void) | undefined
 }) {
   const { t } = useTranslation()
+  const isPhoneDockViewport = useMediaQuery(MOBILE_DOCK_MEDIA_QUERY)
+  const dedupeForPhoneDock = isDrawer && isPhoneDockViewport
+  const primaryItems = dedupeForPhoneDock
+    ? PRIMARY_NAV.filter((item) => !MOBILE_BOTTOM_TAB_PATH_SET.has(item.to))
+    : PRIMARY_NAV
+  const toolsItems = dedupeForPhoneDock
+    ? [...MOBILE_DRAWER_EXTRA_TOOLS, ...TOOLS_NAV]
+    : TOOLS_NAV
+  const primarySectionLabel = dedupeForPhoneDock
+    ? t('nav.overview', 'Overview')
+    : t('nav.workspace', 'Workspace')
   const showSectionLabels = isDrawer || isExpanded
 
   return (
@@ -127,10 +145,10 @@ function SidebarNavSections({
               isDrawer ? 'block' : 'hidden xl:block',
             )}
           >
-            {t('nav.workspace', 'Workspace')}
+            {primarySectionLabel}
           </span>
         )}
-        {PRIMARY_NAV.map((item) => (
+        {primaryItems.map((item) => (
           <SidebarNavItem
             key={item.to}
             item={item}
@@ -152,7 +170,7 @@ function SidebarNavSections({
             {t('nav.tools', 'Tools')}
           </span>
         )}
-        {TOOLS_NAV.map((item) => (
+        {toolsItems.map((item) => (
           <SidebarNavItem
             key={item.to}
             item={item}

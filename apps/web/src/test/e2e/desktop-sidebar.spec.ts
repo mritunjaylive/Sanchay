@@ -58,22 +58,31 @@ test.describe('Step 4 — Desktop Persistent Collapsible Sidebar', () => {
     expect((await sidebar.boundingBox())?.width).toBeCloseTo(72, 0)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
-    // 768x1024: rail hidden, hamburger opens slide-over drawer, zero overflow
+    // 768x1024: rail hidden, hamburger opens slide-over drawer with full nav, zero overflow
     await page.setViewportSize({ width: 768, height: 1024 })
     await page.goto('/transactions', { waitUntil: 'domcontentloaded' })
     await expect(sidebar).toBeHidden()
     const menuBtn = page.getByRole('button', { name: /open navigation menu/i })
     await expect(menuBtn).toBeVisible()
     await menuBtn.click()
-    await expect(page.getByRole('dialog', { name: /navigation/i })).toBeVisible()
+    const tabletDrawer = page.getByRole('dialog', { name: /navigation/i })
+    await expect(tabletDrawer).toBeVisible()
+    await expect(tabletDrawer.getByRole('link', { name: 'Accounts' })).toBeVisible()
     await page.getByRole('button', { name: 'Close', exact: true }).click()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
-    // 390x844: mobile bottom navigation visible, sidebar hidden, zero overflow
+    // 390x844: mobile bottom navigation visible, sidebar hidden, drawer dedupes dock items, zero overflow
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/transactions', { waitUntil: 'domcontentloaded' })
     await expect(sidebar).toBeHidden()
     await expect(page.locator('nav[aria-label="Main navigation"]')).toBeVisible()
+    await menuBtn.click()
+    const phoneDrawer = page.getByRole('dialog', { name: /navigation/i })
+    await expect(phoneDrawer).toBeVisible()
+    await expect(phoneDrawer.getByRole('link', { name: 'Home' })).toBeVisible()
+    await expect(phoneDrawer.getByRole('link', { name: 'Accounts' })).toHaveCount(0)
+    await expect(phoneDrawer.getByRole('link', { name: 'Budget' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Close', exact: true }).click()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   })
 })
