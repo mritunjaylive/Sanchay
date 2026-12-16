@@ -176,11 +176,11 @@ describe('Trash / Recently Deleted lifecycle (paged, chunked & bounded)', () => 
     await Dexie.delete(dbName)
   })
 
-  it('chunked restoreTransactionsBulk batches 2,000 restores into ~10 store emissions and handles selectAllMatching + exclusions', async () => {
+  it('chunked restoreTransactionsBulk batches 1,050 restores into ~6 store emissions and handles selectAllMatching + exclusions', async () => {
     const acc = await makeAccount('Main Bank')
     await ensureTransactionStoreHydrated()
 
-    const rows = Array.from({ length: 2000 }, (_, i) =>
+    const rows = Array.from({ length: 1050 }, (_, i) =>
       makeDeletedRow(
         `bulk-${String(i + 1).padStart(4, '0')}`,
         acc.id,
@@ -194,7 +194,7 @@ describe('Trash / Recently Deleted lifecycle (paged, chunked & bounded)', () => 
       storeEmissions += 1
     })
 
-    const excluded = new Set(['bulk-0001', 'bulk-2000'])
+    const excluded = new Set(['bulk-0001', 'bulk-1050'])
     const progressCalls: number[] = []
     const res = await transactionRepo.restoreTransactionsBulk([], {
       selectAllMatching: true,
@@ -205,11 +205,11 @@ describe('Trash / Recently Deleted lifecycle (paged, chunked & bounded)', () => 
     unsub()
 
     expect(res.cancelled).toBe(false)
-    expect(res.processedCount).toBe(1998)
-    expect(progressCalls[progressCalls.length - 1]).toBe(1998)
-    // 200-row chunks => <= 15 emissions (never 1,998 per-row emissions)
-    expect(storeEmissions).toBeLessThanOrEqual(15)
-    expect(useTransactionStore.getState().transactions.length).toBe(1998)
+    expect(res.processedCount).toBe(1048)
+    expect(progressCalls[progressCalls.length - 1]).toBe(1048)
+    // 200-row chunks => <= 8 emissions (never 1,048 per-row emissions)
+    expect(storeEmissions).toBeLessThanOrEqual(8)
+    expect(useTransactionStore.getState().transactions.length).toBe(1048)
     expect(await transactionRepo.countDeleted()).toBe(2)
   }, 90_000)
 

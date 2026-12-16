@@ -424,8 +424,10 @@ export function DailyHeader({
         )}
         <div
           className={cn(
-            'grid divide-x divide-border/60 text-center items-center',
-            onToggleSummaryScope ? 'grid-cols-[1fr_1fr_1fr_auto] md:grid-cols-3' : 'grid-cols-3',
+            'grid divide-y divide-border/60 min-[380px]:divide-y-0 min-[380px]:divide-x text-center items-center',
+            onToggleSummaryScope
+              ? 'grid-cols-2 min-[380px]:grid-cols-[1fr_1fr_1fr_auto] md:grid-cols-3'
+              : 'grid-cols-2 min-[380px]:grid-cols-3',
           )}
         >
           <div className="px-1.5 py-1 md:py-2 sm:px-4 min-w-0">
@@ -437,10 +439,10 @@ export function DailyHeader({
               currency={baseCurrency}
               tone="neutral"
               showSign={false}
-              className="text-sm sm:text-base font-extrabold text-income block mt-0.5 tabular-nums break-words leading-tight"
+              className="text-[13px] sm:text-base font-extrabold text-income block mt-0.5 tabular-nums break-words leading-tight"
             />
           </div>
-          <div className="px-1.5 py-1 md:py-2 sm:px-4 min-w-0">
+          <div className="px-1.5 py-1 md:py-2 sm:px-4 min-w-0 border-l border-border/60 min-[380px]:border-l-0">
             <span className="text-xs font-medium text-text-muted block truncate leading-tight">
               {t('reports.expenses', 'Expenses')}
             </span>
@@ -449,7 +451,7 @@ export function DailyHeader({
               currency={baseCurrency}
               tone="neutral"
               showSign={false}
-              className="text-sm sm:text-base font-extrabold text-rose-600 dark:text-rose-400 block mt-0.5 tabular-nums break-words leading-tight"
+              className="text-[13px] sm:text-base font-extrabold text-rose-600 dark:text-rose-400 block mt-0.5 tabular-nums break-words leading-tight"
             />
           </div>
           <div className="px-1.5 py-1 md:py-2 sm:px-4 min-w-0">
@@ -461,11 +463,11 @@ export function DailyHeader({
               currency={baseCurrency}
               tone={netMinor < 0 ? 'expense' : 'neutral'}
               showSign={true}
-              className="text-sm sm:text-base font-extrabold text-text block mt-0.5 tabular-nums break-words leading-tight"
+              className="text-[13px] sm:text-base font-extrabold text-text block mt-0.5 tabular-nums break-words leading-tight"
             />
           </div>
           {onToggleSummaryScope && (
-            <div className="px-2 py-1 md:hidden shrink-0 flex items-center justify-center">
+            <div className="px-1.5 py-1 md:hidden shrink-0 flex items-center justify-center border-l border-border/60 min-[380px]:border-l-0">
               <button
                 type="button"
                 onClick={onToggleSummaryScope}
