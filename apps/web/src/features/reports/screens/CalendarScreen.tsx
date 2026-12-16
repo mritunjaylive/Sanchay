@@ -11,6 +11,7 @@ import { addOneMonth, subtractOneMonth, todayLocal } from '../../../domain/dates
 import { occurrences } from '../../../domain/recurrence'
 import { formatMoney } from '../../../lib/money'
 import { formatDayLabel } from '../../../lib/formatDayLabel'
+import { cn } from '../../../lib/cn'
 import {
   Page,
   PageHeader,
@@ -266,40 +267,58 @@ export default function CalendarScreen() {
             : `${currentMonth} (${t('transactions.viewMonthly', 'Monthly')})`}
         </div>
         <div className="grid grid-cols-3 divide-x divide-border/60 text-center">
-          <div className="px-1.5 py-2 sm:px-4 min-w-0">
+          <div
+            className="px-1.5 py-2 sm:px-4 min-w-0"
+            aria-label={`${t('reports.income', 'Income')}: ${formatMoney(periodSummary.incomeMinor, baseCurrency, locale)}`}
+          >
             <span className="text-xs font-medium text-text-muted block truncate">
               {t('reports.income', 'Income')}
             </span>
             <Amount
               minor={periodSummary.incomeMinor}
               currency={baseCurrency}
-              tone="neutral"
-              showSign={false}
+              tone="income"
+              showSign={true}
               className="text-sm sm:text-base font-extrabold text-income block mt-0.5 tabular-nums break-words"
             />
           </div>
-          <div className="px-1.5 py-2 sm:px-4 min-w-0">
+          <div
+            className="px-1.5 py-2 sm:px-4 min-w-0"
+            aria-label={`${t('reports.expenses', 'Expenses')}: ${formatMoney(periodSummary.expenseMinor, baseCurrency, locale)}`}
+          >
             <span className="text-xs font-medium text-text-muted block truncate">
               {t('reports.expenses', 'Expenses')}
             </span>
             <Amount
               minor={periodSummary.expenseMinor}
               currency={baseCurrency}
-              tone="neutral"
-              showSign={false}
+              tone="expense"
+              showSign={true}
               className="text-sm sm:text-base font-extrabold text-expense block mt-0.5 tabular-nums break-words"
             />
           </div>
-          <div className="px-1.5 py-2 sm:px-4 min-w-0">
+          <div
+            className="px-1.5 py-2 sm:px-4 min-w-0"
+            aria-label={`${t('accounts.totalShort', 'Total')}: ${formatMoney(periodSummary.netMinor, baseCurrency, locale)}`}
+          >
             <span className="text-xs font-medium text-text-muted block truncate">
               {t('accounts.totalShort', 'Total')}
             </span>
             <Amount
               minor={periodSummary.netMinor}
               currency={baseCurrency}
-              tone={periodSummary.netMinor < 0 ? 'expense' : 'neutral'}
+              tone={
+                periodSummary.netMinor > 0
+                  ? 'income'
+                  : periodSummary.netMinor < 0
+                    ? 'expense'
+                    : 'neutral'
+              }
               showSign={true}
-              className="text-sm sm:text-base font-extrabold text-text block mt-0.5 tabular-nums break-words"
+              className={cn(
+                'text-sm sm:text-base font-extrabold block mt-0.5 tabular-nums break-words',
+                periodSummary.netMinor < 0 ? 'text-expense' : 'text-text',
+              )}
             />
           </div>
         </div>
@@ -509,7 +528,7 @@ export default function CalendarScreen() {
                 minor={selectedDayTotals.incomeMinor}
                 currency={baseCurrency}
                 tone="income"
-                showSign={false}
+                showSign={true}
                 size="sm"
                 className="font-black mt-0.5 block"
               />

@@ -430,40 +430,52 @@ export function DailyHeader({
               : 'grid-cols-2 min-[380px]:grid-cols-3',
           )}
         >
-          <div className="px-1.5 py-1 md:py-2 sm:px-4 min-w-0">
+          <div
+            className="px-1.5 py-1 md:py-2 sm:px-4 min-w-0"
+            aria-label={`${t('reports.income', 'Income')}: ${formatMoney(incomeMinor, baseCurrency, locale)}`}
+          >
             <span className="text-xs font-medium text-text-muted block truncate leading-tight">
               {t('reports.income', 'Income')}
             </span>
             <Amount
               minor={incomeMinor}
               currency={baseCurrency}
-              tone="neutral"
-              showSign={false}
+              tone="income"
+              showSign={true}
               className="text-[13px] sm:text-base font-extrabold text-income block mt-0.5 tabular-nums break-words leading-tight"
             />
           </div>
-          <div className="px-1.5 py-1 md:py-2 sm:px-4 min-w-0 border-l border-border/60 min-[380px]:border-l-0">
+          <div
+            className="px-1.5 py-1 md:py-2 sm:px-4 min-w-0 border-l border-border/60 min-[380px]:border-l-0"
+            aria-label={`${t('reports.expenses', 'Expenses')}: ${formatMoney(expenseMinor, baseCurrency, locale)}`}
+          >
             <span className="text-xs font-medium text-text-muted block truncate leading-tight">
               {t('reports.expenses', 'Expenses')}
             </span>
             <Amount
               minor={expenseMinor}
               currency={baseCurrency}
-              tone="neutral"
-              showSign={false}
+              tone="expense"
+              showSign={true}
               className="text-[13px] sm:text-base font-extrabold text-expense block mt-0.5 tabular-nums break-words leading-tight"
             />
           </div>
-          <div className="px-1.5 py-1 md:py-2 sm:px-4 min-w-0">
+          <div
+            className="px-1.5 py-1 md:py-2 sm:px-4 min-w-0"
+            aria-label={`${t('accounts.totalShort', 'Total')}: ${formatMoney(netMinor, baseCurrency, locale)}`}
+          >
             <span className="text-xs font-medium text-text-muted block truncate leading-tight">
               {t('accounts.totalShort', 'Total')}
             </span>
             <Amount
               minor={netMinor}
               currency={baseCurrency}
-              tone={netMinor < 0 ? 'expense' : 'neutral'}
+              tone={netMinor > 0 ? 'income' : netMinor < 0 ? 'expense' : 'neutral'}
               showSign={true}
-              className="text-[13px] sm:text-base font-extrabold text-text block mt-0.5 tabular-nums break-words leading-tight"
+              className={cn(
+                'text-[13px] sm:text-base font-extrabold block mt-0.5 tabular-nums break-words leading-tight',
+                netMinor < 0 ? 'text-expense' : 'text-text',
+              )}
             />
           </div>
           {onToggleSummaryScope && (

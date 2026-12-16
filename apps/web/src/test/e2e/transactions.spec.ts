@@ -499,4 +499,40 @@ test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
     await page.getByRole('dialog').getByRole('button', { name: /empty trash/i }).click()
     await expect(page.getByText('Trash is empty')).toBeVisible({ timeout: 25000 })
   })
+
+  test('Day headers and summary strip show signed +income and -expense totals while keeping accessible text and 320px alignment', async ({
+    page,
+  }) => {
+    await seedTransactions(page, [
+      { id: 'tx-sign-inc', accountId: 'acc-bank', amountMinor: 25400, type: 'income', payee: 'Bonus' },
+      { id: 'tx-sign-exp', accountId: 'acc-bank', amountMinor: 45100, type: 'expense', payee: 'Groceries' },
+    ])
+
+    await page.setViewportSize({ width: 320, height: 640 })
+    await page.goto('/transactions')
+    const dayHeader = page.getByTestId('day-group-header').first()
+    await expect(dayHeader).toBeVisible()
+    await expect(dayHeader).toContainText('+₹254.00')
+    await expect(dayHeader).toContainText('-₹451.00')
+    await expect(dayHeader.getByLabel('Income: ₹254.00')).toBeVisible()
+    await expect(dayHeader.getByLabel('Expenses: ₹451.00')).toBeVisible()
+
+    const stickyHeader = page.getByTestId('daily-sticky-header')
+    await expect(stickyHeader).toContainText('+₹254.00')
+    await expect(stickyHeader).toContainText('-₹451.00')
+    await expect(stickyHeader).toContainText('-₹197.00')
+
+    // Ensure amounts in day header do not truncate or wrap at 320px
+    const amtBox = await dayHeader.evaluate((el) => {
+      const spans = Array.from(el.querySelectorAll('span')).filter((s) =>
+        /[+-]₹/.test(s.textContent || ''),
+      )
+      return spans.map((s) => ({
+        text: s.textContent,
+        clipped: s.scrollWidth > s.clientWidth + 1,
+      }))
+    })
+    expect(amtBox.length).toBeGreaterThanOrEqual(2)
+    expect(amtBox.every((a) => !a.clipped)).toBe(true)
+  })
 })

@@ -9,6 +9,7 @@ import {
   CHART_TOOLTIP_STYLE,
 } from '../../../ui/chartTheme'
 import { formatMoney } from '../../../lib/money'
+import { cn } from '../../../lib/cn'
 import { useReducedMotion } from '../../../lib/reducedMotion'
 import {
   Page,
@@ -225,24 +226,57 @@ export default function TransactionListScreen() {
                     <span className="text-xs text-text-muted block">
                       {t('reports.income', 'Income')}
                     </span>
-                    <span className="text-lg font-extrabold text-income tabular-nums">
-                      {formatMoney(list.headerSummary.incomeMinor, list.baseCurrency, list.locale)}
+                    <span
+                      aria-label={`${t('reports.income', 'Income')}: ${formatMoney(list.headerSummary.incomeMinor, list.baseCurrency, list.locale)}`}
+                    >
+                      <Amount
+                        minor={list.headerSummary.incomeMinor}
+                        currency={list.baseCurrency}
+                        tone="income"
+                        showSign={true}
+                        className="text-lg font-extrabold tabular-nums"
+                      />
                     </span>
                   </div>
                   <div className="p-3 rounded-xl bg-surface-elevated border border-border/50">
                     <span className="text-xs text-text-muted block">
                       {t('reports.expenses', 'Expenses')}
                     </span>
-                    <span className="text-lg font-extrabold text-expense tabular-nums">
-                      {formatMoney(list.headerSummary.expenseMinor, list.baseCurrency, list.locale)}
+                    <span
+                      aria-label={`${t('reports.expenses', 'Expenses')}: ${formatMoney(list.headerSummary.expenseMinor, list.baseCurrency, list.locale)}`}
+                    >
+                      <Amount
+                        minor={list.headerSummary.expenseMinor}
+                        currency={list.baseCurrency}
+                        tone="expense"
+                        showSign={true}
+                        className="text-lg font-extrabold tabular-nums"
+                      />
                     </span>
                   </div>
                   <div className="p-3 rounded-xl bg-surface-elevated border border-border/50">
                     <span className="text-xs text-text-muted block">
                       {t('accounts.totalShort', 'Net Total')}
                     </span>
-                    <span className="text-lg font-extrabold text-text tabular-nums">
-                      {formatMoney(list.headerSummary.netMinor, list.baseCurrency, list.locale)}
+                    <span
+                      aria-label={`${t('accounts.totalShort', 'Net Total')}: ${formatMoney(list.headerSummary.netMinor, list.baseCurrency, list.locale)}`}
+                    >
+                      <Amount
+                        minor={list.headerSummary.netMinor}
+                        currency={list.baseCurrency}
+                        tone={
+                          list.headerSummary.netMinor > 0
+                            ? 'income'
+                            : list.headerSummary.netMinor < 0
+                              ? 'expense'
+                              : 'neutral'
+                        }
+                        showSign={true}
+                        className={cn(
+                          'text-lg font-extrabold tabular-nums',
+                          list.headerSummary.netMinor < 0 ? 'text-expense' : 'text-text',
+                        )}
+                      />
                     </span>
                   </div>
                 </div>
@@ -373,7 +407,7 @@ export default function TransactionListScreen() {
                                     minor={group.dayIncomeMinor}
                                     currency={list.baseCurrency}
                                     tone="income"
-                                    showSign={false}
+                                    showSign={true}
                                     className="text-[13px] font-semibold tabular-nums"
                                   />
                                 </span>
@@ -387,7 +421,7 @@ export default function TransactionListScreen() {
                                     minor={group.dayExpenseMinor}
                                     currency={list.baseCurrency}
                                     tone="expense"
-                                    showSign={false}
+                                    showSign={true}
                                     className="text-[13px] font-semibold tabular-nums"
                                   />
                                 </span>
