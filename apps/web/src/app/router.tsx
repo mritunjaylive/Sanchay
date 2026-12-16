@@ -276,7 +276,12 @@ export const router = createBrowserRouter([
       { index: true, element: <StartScreenIndex />, handle: { titleKey: 'nav.daily' } },
       { path: 'home', element: <HomePage />, handle: { titleKey: 'nav.home' } },
       { path: 'transactions', element: <TransactionsPage />, handle: { titleKey: 'nav.transactions' } },
-      { path: 'transactions/trash', element: <TrashPage />, handle: { titleKey: 'nav.trash' } },
+      {
+        path: 'transactions/trash',
+        element: <TrashPage />,
+        errorElement: <RouteErrorBoundary />,
+        handle: { titleKey: 'nav.trash' },
+      },
       // P1-J: Editor routes get hideTabBar so AppShell hides the mobile tab bar
       {
         path: 'transactions/new',

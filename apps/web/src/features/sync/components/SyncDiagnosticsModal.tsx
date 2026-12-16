@@ -2,6 +2,9 @@ import React, { Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../../db/db'
+import { transactionRepo, type DeletedDiagnostics } from '../../../db/repositories/transactionRepo'
+import { isLowEndAndroidDevice } from '../../../lib/platform'
+import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { useSyncStore } from '../stores/syncStore'
 import { useAuthStore } from '../../auth/stores/authStore'
 const BanAppealModal = React.lazy(() =>
@@ -52,6 +55,19 @@ export function SyncDiagnosticsModal({ isOpen, onClose }: SyncDiagnosticsModalPr
     [] as OutboxEntry[],
   )
 
+  const trashDiagnostics = useLiveQuery(
+    () => transactionRepo.getDeletedDiagnostics(),
+    [isOpen],
+    null as DeletedDiagnostics | null,
+  )
+
+  const glassEnabled = useSettingsStore((s) => s.glassEnabled)
+  const isLowEndDevice = isLowEndAndroidDevice()
+  const navWithDeviceInfo =
+    typeof navigator !== 'undefined'
+      ? (navigator as Navigator & { deviceMemory?: number })
+      : null
+
   const isSyncing = status === 'syncing'
 
   const handleRetryNow = () => {
@@ -81,6 +97,13 @@ export function SyncDiagnosticsModal({ isOpen, onClose }: SyncDiagnosticsModalPr
       lastErrorDetail,
       failedCount: failedItems.length,
       blockedCount: blockedItems.length,
+      trash: trashDiagnostics,
+      glass: {
+        enabled: glassEnabled,
+        isLowEndAndroid: isLowEndDevice,
+        deviceMemory: navWithDeviceInfo?.deviceMemory ?? null,
+        hardwareConcurrency: navWithDeviceInfo?.hardwareConcurrency ?? null,
+      },
       failedItems: failedItems.map((f) => ({
         table: f.table,
         rowId: f.rowId,
@@ -342,6 +365,23 @@ export function SyncDiagnosticsModal({ isOpen, onClose }: SyncDiagnosticsModalPr
               <p>Pending outbox: {pendingCount}</p>
               <p>Failed items: {failedItems.length}</p>
               <p>Blocked items: {blockedItems.length}</p>
+              <p>
+                Trash deleted rows: {trashDiagnostics ? trashDiagnostics.totalDeleted : '...'}
+                {trashDiagnostics && trashDiagnostics.totalDeleted > 0
+                  ? ` (pending local: ${trashDiagnostics.pendingLocalDeletes}, synced: ${trashDiagnostics.estimatedSyncedTombstones})`
+                  : ''}
+              </p>
+              {trashDiagnostics?.oldestDeletedAt && (
+                <p>
+                  Trash deletedAt range: {trashDiagnostics.oldestDeletedAt} to{' '}
+                  {trashDiagnostics.newestDeletedAt}
+                </p>
+              )}
+              <p>
+                Glass: {glassEnabled ? 'on' : 'off'} (lowEndAndroid={String(isLowEndDevice)}, mem=
+                {navWithDeviceInfo?.deviceMemory ?? 'n/a'}, cores=
+                {navWithDeviceInfo?.hardwareConcurrency ?? 'n/a'})
+              </p>
               {lastErrorDetail && (
                 <pre className="mt-1 p-1 bg-surface rounded text-[10px] whitespace-pre-wrap overflow-x-auto">
                   {JSON.stringify(lastErrorDetail, null, 2)}

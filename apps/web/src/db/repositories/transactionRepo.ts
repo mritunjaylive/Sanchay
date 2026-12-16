@@ -7,9 +7,30 @@
  */
 
 import { db } from '../db'
-import { upsertWithOutbox, softDeleteWithOutbox } from '../outboxHelper'
+import {
+  upsertWithOutbox,
+  softDeleteWithOutbox,
+  bulkUpsertWithOutbox,
+  notifyOutboxWrite,
+} from '../outboxHelper'
 import { uuidv7 } from '../../lib/ids'
 import type { Transaction, TransactionTag, TransactionSplit, Attachment } from '@sanchay/shared'
+
+const TRASH_CHUNK_SIZE = 200
+const TRASH_CLEANUP_CAP_PER_RUN = 500
+
+export function yieldToMainThread(): Promise<void> {
+  if (typeof window === 'undefined') return Promise.resolve()
+  const w = window as unknown as {
+    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
+  }
+  if (typeof w.requestIdleCallback === 'function') {
+    return new Promise((resolve) => {
+      w.requestIdleCallback!(() => resolve(), { timeout: 30 })
+    })
+  }
+  return new Promise((resolve) => setTimeout(resolve, 0))
+}
 
 export interface TransactionSplitInput {
   categoryId: string | null
@@ -43,6 +64,43 @@ export interface RestoreTransactionOptions {
   clearMissingCategories?: boolean
 }
 
+export interface DeletedCursor {
+  deletedAt: string
+  id: string
+}
+
+export interface DeletedPageResult {
+  items: Transaction[]
+  nextCursor: DeletedCursor | null
+  hasMore: boolean
+}
+
+export interface DeletedDiagnostics {
+  totalDeleted: number
+  oldestDeletedAt: string | null
+  newestDeletedAt: string | null
+  pendingLocalDeletes: number
+  estimatedSyncedTombstones: number
+}
+
+export interface TrashBulkProgress {
+  processed: number
+  total: number
+}
+
+export interface TrashBulkOptions {
+  fallbackAccountId?: string | undefined
+  selectAllMatching?: boolean | undefined
+  excludedIds?: Set<string> | undefined
+  onProgress?: ((progress: TrashBulkProgress) => void) | undefined
+  signal?: AbortSignal | undefined
+}
+
+export interface TrashBulkResult {
+  processedCount: number
+  cancelled: boolean
+}
+
 export class MissingRestoreAccountError extends Error {
   readonly missingTransactionIds: string[]
   constructor(missingTransactionIds: string[]) {
@@ -57,11 +115,49 @@ export const transactionRepo = {
     return db.transactions.get(id)
   },
 
-  async listDeleted(): Promise<Transaction[]> {
-    const rows = await db.transactions.where('deletedAt').above('').toArray()
-    return rows
-      .filter((tx) => Boolean(tx.deletedAt))
-      .sort((a, b) => (b.deletedAt ?? '').localeCompare(a.deletedAt ?? ''))
+  async countDeleted(): Promise<number> {
+    return db.transactions.where('deletedAt').above('').count()
+  },
+
+  async getDeletedDiagnostics(): Promise<DeletedDiagnostics> {
+    const deletedColl = db.transactions.where('deletedAt').above('')
+    const [totalDeleted, oldest, newest, pendingLocalDeletes] = await Promise.all([
+      deletedColl.count(),
+      db.transactions.where('[deletedAt+id]').between(['', ''], ['\uffff', '\uffff'], false, true).first(),
+      db.transactions.where('[deletedAt+id]').between(['', ''], ['\uffff', '\uffff'], false, true).last(),
+      db.outbox.where('table').equals('transactions').filter((e) => e.op === 'delete').count(),
+    ])
+    return {
+      totalDeleted,
+      oldestDeletedAt: oldest?.deletedAt ?? null,
+      newestDeletedAt: newest?.deletedAt ?? null,
+      pendingLocalDeletes,
+      estimatedSyncedTombstones: Math.max(0, totalDeleted - pendingLocalDeletes),
+    }
+  },
+
+  async listDeletedPage(
+    cursor: DeletedCursor | null = null,
+    pageSize = 50,
+  ): Promise<DeletedPageResult> {
+    const upperBound: [string, string] = cursor
+      ? [cursor.deletedAt, cursor.id]
+      : ['\uffff', '\uffff']
+    const rows = await db.transactions
+      .where('[deletedAt+id]')
+      .between(['', ''], upperBound, false, !cursor)
+      .reverse()
+      .limit(pageSize + 1)
+      .toArray()
+
+    const filtered = rows.filter((tx) => Boolean(tx.deletedAt))
+    const hasMore = filtered.length > pageSize
+    const items = hasMore ? filtered.slice(0, pageSize) : filtered
+    const last = items[items.length - 1]
+    const nextCursor: DeletedCursor | null =
+      hasMore && last?.deletedAt ? { deletedAt: last.deletedAt, id: last.id } : null
+
+    return { items, nextCursor, hasMore }
   },
 
   async getTagsForTransaction(transactionId: string): Promise<string[]> {
@@ -365,109 +461,354 @@ export const transactionRepo = {
     )
   },
 
+  /**
+   * Restores deleted transactions in bounded chunks (`200` per short Dexie tx),
+   * batching account/category lookups once and yielding between chunks.
+   */
   async restoreTransactionsBulk(
     ids: string[],
-    fallback?: { accountId?: string },
-  ): Promise<number> {
-    const uniqueIds = Array.from(new Set(ids)).filter(Boolean)
-    if (uniqueIds.length === 0) return 0
+    options?: TrashBulkOptions | { accountId?: string },
+  ): Promise<TrashBulkResult> {
+    const normalizedOpts: TrashBulkOptions =
+      options && 'accountId' in options
+        ? options.accountId !== undefined
+          ? { fallbackAccountId: options.accountId }
+          : {}
+        : ((options as TrashBulkOptions | undefined) ?? {})
 
-    let restoredCount = 0
-    await db.transaction(
-      'rw',
-      [db.transactions, db.transactionTags, db.transactionSplits, db.accounts, db.categories, db.outbox],
-      async () => {
-        for (const id of uniqueIds) {
-          const tx = await db.transactions.get(id)
-          if (!tx || !tx.deletedAt) continue
+    const {
+      fallbackAccountId,
+      selectAllMatching = false,
+      excludedIds,
+      onProgress,
+      signal,
+    } = normalizedOpts
 
-          const acc = await db.accounts.get(tx.accountId)
-          const accountMissing = !acc || Boolean(acc.deletedAt)
-          let toAccountMissing = false
-          if (tx.toAccountId) {
-            const toAcc = await db.accounts.get(tx.toAccountId)
-            toAccountMissing = !toAcc || Boolean(toAcc.deletedAt)
+    const totalTarget = selectAllMatching
+      ? Math.max(0, (await this.countDeleted()) - (excludedIds?.size ?? 0))
+      : Array.from(new Set(ids)).filter(Boolean).length
+
+    if (totalTarget === 0) {
+      return { processedCount: 0, cancelled: false }
+    }
+
+    // Load small reference tables ONCE before streaming chunks
+    const [allAccounts, allCategories] = await Promise.all([
+      db.accounts.toArray(),
+      db.categories.toArray(),
+    ])
+    const activeAccountIds = new Set(allAccounts.filter((a) => !a.deletedAt).map((a) => a.id))
+    const activeCategoryIds = new Set(allCategories.filter((c) => !c.deletedAt).map((c) => c.id))
+
+    const fallbackValid = Boolean(fallbackAccountId && activeAccountIds.has(fallbackAccountId))
+    let processedCount = 0
+    let anyOutboxWritten = false
+
+    const processChunk = async (chunkIds: string[]) => {
+      if (chunkIds.length === 0) return
+
+      await db.transaction(
+        'rw',
+        [db.transactions, db.transactionSplits, db.transactionTags, db.outbox],
+        async () => {
+          const fetched = await db.transactions.bulkGet(chunkIds)
+          const deletedParents = fetched.filter((tx): tx is Transaction => Boolean(tx && tx.deletedAt))
+          if (deletedParents.length === 0) return
+
+          const now = new Date().toISOString()
+          const restoredParents: Transaction[] = []
+          const deletedAtByTxId = new Map<string, string>()
+
+          for (const existing of deletedParents) {
+            let accountId = existing.accountId
+            if (!activeAccountIds.has(accountId)) {
+              if (!fallbackValid || !fallbackAccountId) {
+                throw new MissingRestoreAccountError([existing.id])
+              }
+              accountId = fallbackAccountId
+            }
+
+            let toAccountId = existing.toAccountId
+            if (toAccountId && !activeAccountIds.has(toAccountId)) {
+              if (!fallbackValid || !fallbackAccountId) {
+                throw new MissingRestoreAccountError([existing.id])
+              }
+              toAccountId = fallbackAccountId
+            }
+
+            const categoryId =
+              existing.categoryId && activeCategoryIds.has(existing.categoryId)
+                ? existing.categoryId
+                : null
+
+            if (existing.deletedAt) deletedAtByTxId.set(existing.id, existing.deletedAt)
+            restoredParents.push({
+              ...existing,
+              accountId,
+              toAccountId,
+              categoryId,
+              deletedAt: null,
+              updatedAt: now,
+              version: (existing.version ?? 1) + 1,
+            })
           }
 
-          const options: RestoreTransactionOptions = {
-            validateAccount: true,
-            clearMissingCategories: true,
-          }
-          if (accountMissing) {
-            if (!fallback?.accountId) throw new MissingRestoreAccountError([id])
-            options.accountIdOverride = fallback.accountId
-          }
-          if (toAccountMissing) {
-            if (!fallback?.accountId) throw new MissingRestoreAccountError([id])
-            options.toAccountIdOverride = fallback.accountId
+          const parentIds = restoredParents.map((p) => p.id)
+          const [allSplits, allTags] = await Promise.all([
+            db.transactionSplits.where('transactionId').anyOf(parentIds).toArray(),
+            db.transactionTags.where('transactionId').anyOf(parentIds).toArray(),
+          ])
+
+          const restoredSplits: TransactionSplit[] = []
+          for (const split of allSplits) {
+            const txDelAt = deletedAtByTxId.get(split.transactionId)
+            if (txDelAt && split.deletedAt && split.deletedAt >= txDelAt) {
+              const splitCategoryId =
+                split.categoryId && activeCategoryIds.has(split.categoryId) ? split.categoryId : null
+              restoredSplits.push({
+                ...split,
+                categoryId: splitCategoryId,
+                deletedAt: null,
+                updatedAt: now,
+                version: (split.version ?? 1) + 1,
+              })
+            }
           }
 
-          await this.restore(id, options)
-          restoredCount += 1
+          const activeTagsByTx = new Map<string, Set<string>>()
+          for (const tagRow of allTags) {
+            if (!tagRow.deletedAt) {
+              let set = activeTagsByTx.get(tagRow.transactionId)
+              if (!set) {
+                set = new Set()
+                activeTagsByTx.set(tagRow.transactionId, set)
+              }
+              set.add(tagRow.tagId)
+            }
+          }
+
+          const restoredTags: TransactionTag[] = []
+          for (const tagRow of allTags) {
+            const txDelAt = deletedAtByTxId.get(tagRow.transactionId)
+            if (!txDelAt || !tagRow.deletedAt || tagRow.deletedAt < txDelAt) continue
+            let activeSet = activeTagsByTx.get(tagRow.transactionId)
+            if (!activeSet) {
+              activeSet = new Set()
+              activeTagsByTx.set(tagRow.transactionId, activeSet)
+            }
+            if (!activeSet.has(tagRow.tagId)) {
+              activeSet.add(tagRow.tagId)
+              restoredTags.push({
+                ...tagRow,
+                deletedAt: null,
+                updatedAt: now,
+                version: (tagRow.version ?? 1) + 1,
+              })
+            }
+          }
+
+          await bulkUpsertWithOutbox(db.transactions, 'transactions', restoredParents, true)
+          if (restoredSplits.length > 0) {
+            await bulkUpsertWithOutbox(db.transactionSplits, 'transaction_splits', restoredSplits, true)
+          }
+          if (restoredTags.length > 0) {
+            await bulkUpsertWithOutbox(db.transactionTags, 'transaction_tags', restoredTags, true)
+          }
+          anyOutboxWritten = true
+          processedCount += restoredParents.length
+        },
+      )
+    }
+
+    if (selectAllMatching) {
+      let cursor: DeletedCursor | null = null
+      while (true) {
+        if (signal?.aborted) {
+          if (anyOutboxWritten) notifyOutboxWrite()
+          return { processedCount, cancelled: true }
         }
-      },
-    )
-    return restoredCount
+        const upperBound: [string, string] = cursor
+          ? [cursor.deletedAt, cursor.id]
+          : ['\uffff', '\uffff']
+        const indexKeys = (await db.transactions
+          .where('[deletedAt+id]')
+          .between(['', ''], upperBound, false, !cursor)
+          .reverse()
+          .limit(TRASH_CHUNK_SIZE)
+          .keys()) as unknown as Array<[string, string]>
+
+        if (indexKeys.length === 0) break
+        const lastKey = indexKeys[indexKeys.length - 1]!
+        cursor = { deletedAt: String(lastKey[0]), id: String(lastKey[1]) }
+
+        const chunkIds = indexKeys
+          .map((k) => String(k[1]))
+          .filter((id) => !excludedIds?.has(id))
+
+        if (chunkIds.length > 0) {
+          await processChunk(chunkIds)
+          onProgress?.({ processed: processedCount, total: totalTarget })
+        }
+        if (indexKeys.length < TRASH_CHUNK_SIZE) break
+        await yieldToMainThread()
+      }
+    } else {
+      const uniqueIds = Array.from(new Set(ids)).filter(Boolean)
+      for (let i = 0; i < uniqueIds.length; i += TRASH_CHUNK_SIZE) {
+        if (signal?.aborted) {
+          if (anyOutboxWritten) notifyOutboxWrite()
+          return { processedCount, cancelled: true }
+        }
+        await processChunk(uniqueIds.slice(i, i + TRASH_CHUNK_SIZE))
+        onProgress?.({ processed: processedCount, total: totalTarget })
+        if (i + TRASH_CHUNK_SIZE < uniqueIds.length) {
+          await yieldToMainThread()
+        }
+      }
+    }
+
+    if (anyOutboxWritten) notifyOutboxWrite()
+    return { processedCount, cancelled: false }
   },
 
   /**
    * Permanently removes soft-deleted transactions and child rows from local IndexedDB
-   * without creating a new outbox entry. Any pending outbox `'delete'` is left intact
-   * so unsynced tombstones still reach the server on the next sync.
+   * in `200`-row chunks without allocating large arrays or creating new outbox rows.
    */
-  async purgeTransactionsLocally(ids: string[]): Promise<number> {
-    const uniqueIds = Array.from(new Set(ids)).filter(Boolean)
-    if (uniqueIds.length === 0) return 0
+  async purgeTransactionsLocally(
+    ids: string[],
+    options?: Pick<TrashBulkOptions, 'selectAllMatching' | 'excludedIds' | 'onProgress' | 'signal'>,
+  ): Promise<TrashBulkResult> {
+    const selectAllMatching = options?.selectAllMatching ?? false
+    const excludedIds = options?.excludedIds
+    const onProgress = options?.onProgress
+    const signal = options?.signal
 
-    await db.transaction(
-      'rw',
-      [db.transactions, db.transactionSplits, db.transactionTags, db.attachments, db.pendingUploads],
-      async () => {
-        const attachmentIds = (await db.attachments
-          .where('transactionId')
-          .anyOf(uniqueIds)
-          .primaryKeys()) as string[]
+    const totalTarget = selectAllMatching
+      ? Math.max(0, (await this.countDeleted()) - (excludedIds?.size ?? 0))
+      : Array.from(new Set(ids)).filter(Boolean).length
 
-        if (attachmentIds.length > 0) {
-          await db.pendingUploads.where('attachmentId').anyOf(attachmentIds).delete()
-          await db.attachments.where('transactionId').anyOf(uniqueIds).delete()
+    if (totalTarget === 0) {
+      return { processedCount: 0, cancelled: false }
+    }
+
+    let processedCount = 0
+
+    const purgeChunk = async (chunkIds: string[]) => {
+      if (chunkIds.length === 0) return
+      await db.transaction(
+        'rw',
+        [db.transactions, db.transactionSplits, db.transactionTags, db.attachments, db.pendingUploads],
+        async () => {
+          const attachmentIds = (await db.attachments
+            .where('transactionId')
+            .anyOf(chunkIds)
+            .primaryKeys()) as string[]
+
+          if (attachmentIds.length > 0) {
+            await db.pendingUploads.where('attachmentId').anyOf(attachmentIds).delete()
+            await db.attachments.where('transactionId').anyOf(chunkIds).delete()
+          }
+
+          await db.transactionSplits.where('transactionId').anyOf(chunkIds).delete()
+          await db.transactionTags.where('transactionId').anyOf(chunkIds).delete()
+          await db.transactions.bulkDelete(chunkIds)
+          processedCount += chunkIds.length
+        },
+      )
+    }
+
+    if (selectAllMatching) {
+      let cursor: DeletedCursor | null = null
+      while (true) {
+        if (signal?.aborted) {
+          return { processedCount, cancelled: true }
         }
+        const upperBound: [string, string] = cursor
+          ? [cursor.deletedAt, cursor.id]
+          : ['\uffff', '\uffff']
+        const indexKeys = (await db.transactions
+          .where('[deletedAt+id]')
+          .between(['', ''], upperBound, false, !cursor)
+          .reverse()
+          .limit(TRASH_CHUNK_SIZE)
+          .keys()) as unknown as Array<[string, string]>
 
-        await db.transactionSplits.where('transactionId').anyOf(uniqueIds).delete()
-        await db.transactionTags.where('transactionId').anyOf(uniqueIds).delete()
-        await db.transactions.bulkDelete(uniqueIds)
-      },
-    )
+        if (indexKeys.length === 0) break
+        const lastKey = indexKeys[indexKeys.length - 1]!
+        cursor = { deletedAt: String(lastKey[0]), id: String(lastKey[1]) }
 
-    return uniqueIds.length
+        const chunkIds = indexKeys
+          .map((k) => String(k[1]))
+          .filter((id) => !excludedIds?.has(id))
+
+        if (chunkIds.length > 0) {
+          await purgeChunk(chunkIds)
+          onProgress?.({ processed: processedCount, total: totalTarget })
+        }
+        if (indexKeys.length < TRASH_CHUNK_SIZE) break
+        await yieldToMainThread()
+      }
+    } else {
+      const uniqueIds = Array.from(new Set(ids)).filter(Boolean)
+      for (let i = 0; i < uniqueIds.length; i += TRASH_CHUNK_SIZE) {
+        if (signal?.aborted) {
+          return { processedCount, cancelled: true }
+        }
+        await purgeChunk(uniqueIds.slice(i, i + TRASH_CHUNK_SIZE))
+        onProgress?.({ processed: processedCount, total: totalTarget })
+        if (i + TRASH_CHUNK_SIZE < uniqueIds.length) {
+          await yieldToMainThread()
+        }
+      }
+    }
+
+    return { processedCount, cancelled: false }
   },
 
-  async emptyTrashLocally(): Promise<number> {
-    const deleted = await this.listDeleted()
-    return this.purgeTransactionsLocally(deleted.map((tx) => tx.id))
+  async emptyTrashLocally(
+    options?: Pick<TrashBulkOptions, 'onProgress' | 'signal'>,
+  ): Promise<TrashBulkResult> {
+    return this.purgeTransactionsLocally([], {
+      selectAllMatching: true,
+      ...(options?.onProgress ? { onProgress: options.onProgress } : {}),
+      ...(options?.signal ? { signal: options.signal } : {}),
+    })
   },
 
   async purgeExpiredDeletedTransactions(retentionDays = 90, now = new Date()): Promise<number> {
     const cutoffIso = new Date(now.getTime() - retentionDays * 86_400_000).toISOString()
-    const expired = await db.transactions
+    // Read ONLY up to a capped number of primary keys cleanly via the deletedAt index
+    const candidateIds = (await db.transactions
       .where('deletedAt')
       .between('', cutoffIso, false, true)
+      .limit(TRASH_CLEANUP_CAP_PER_RUN * 2)
+      .primaryKeys()) as string[]
+
+    if (candidateIds.length === 0) return 0
+
+    // Query pending outbox ONLY for those candidate IDs using the [table+rowId] compound index
+    const pendingEntries = await db.outbox
+      .where('[table+rowId]')
+      .anyOf(candidateIds.map((id) => ['transactions', id]))
       .toArray()
-    if (expired.length === 0) return 0
+    const pendingRowIds = new Set(pendingEntries.map((entry) => entry.rowId))
 
-    // Never purge a row that still has an unsynced outbox mutation waiting to push
-    const pendingTxOutbox = await db.outbox.where('table').equals('transactions').toArray()
-    const pendingRowIds = new Set(pendingTxOutbox.map((entry) => entry.rowId))
-
-    const eligibleIds = expired
-      .filter((tx) => Boolean(tx.deletedAt) && !pendingRowIds.has(tx.id))
-      .map((tx) => tx.id)
+    const eligibleIds = candidateIds
+      .filter((id) => !pendingRowIds.has(id))
+      .slice(0, TRASH_CLEANUP_CAP_PER_RUN)
 
     if (eligibleIds.length === 0) return 0
-    return this.purgeTransactionsLocally(eligibleIds)
+    const res = await this.purgeTransactionsLocally(eligibleIds)
+    return res.processedCount
   },
 
-  async runDailyTrashCleanupIfDue(retentionDays = 90, now = new Date()): Promise<number> {
+  async runDailyTrashCleanupIfDue(
+    retentionDays = 90,
+    now = new Date(),
+    isSyncBusy?: () => boolean,
+  ): Promise<number> {
+    if (isSyncBusy?.()) return 0
     const kvKey = 'trashCleanupLastRunAt'
     const lastRun = await db.kv.get(kvKey)
     if (typeof lastRun?.value === 'string') {
@@ -477,7 +818,11 @@ export const transactionRepo = {
       }
     }
     const purged = await this.purgeExpiredDeletedTransactions(retentionDays, now)
-    await db.kv.put({ key: kvKey, value: now.toISOString() })
+    // Only mark today complete once fewer than a full capped batch was purged;
+    // if capped at 500, remaining backlog can resume on the next idle launch.
+    if (purged < TRASH_CLEANUP_CAP_PER_RUN) {
+      await db.kv.put({ key: kvKey, value: now.toISOString() })
+    }
     return purged
   },
 

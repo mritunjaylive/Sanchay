@@ -291,4 +291,96 @@ test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
     await expect(page.getByText('Restore Coffee').first()).toBeVisible()
     await expect(page.getByText('Purge Dinner')).toHaveCount(0)
   })
+
+  test('Trash scales smoothly with 2,000 deleted rows: bounded DOM, paging/scroll, single restore/purge, and Empty Trash', async ({
+    page,
+  }) => {
+    await page.goto('/transactions', { waitUntil: 'domcontentloaded' })
+    await page.evaluate(async () => {
+      const req = indexedDB.open('sanchay')
+      const idb = await new Promise<IDBDatabase>((resolve, reject) => {
+        req.onsuccess = () => resolve(req.result)
+        req.onerror = () => reject(req.error)
+      })
+      const tx = idb.transaction(['transactions'], 'readwrite')
+      const store = tx.objectStore('transactions')
+      const deletedAt = '2026-12-05T10:00:00.000Z'
+      for (let i = 0; i < 2000; i++) {
+        store.put({
+          id: `00000000-0000-4000-9900-${String(i + 1).padStart(12, '0')}`,
+          userId: 'test-user-1',
+          type: 'expense',
+          accountId: 'acc-bank',
+          toAccountId: null,
+          amountMinor: 5000 + i,
+          toAmountMinor: null,
+          baseAmountMinor: 5000 + i,
+          fxRate: '1',
+          occurredOn: '2026-12-05',
+          occurredTime: '10:00',
+          categoryId: null,
+          payee: `Scale Trash ${i + 1}`,
+          note: null,
+          paymentMethod: null,
+          source: 'manual',
+          recurringRuleId: null,
+          recurringOccurrenceDate: null,
+          personId: null,
+          iouDirection: null,
+          adjustmentSign: null,
+          createdAt: deletedAt,
+          updatedAt: deletedAt,
+          deletedAt,
+          serverSeq: i + 1,
+          version: 2,
+        })
+      }
+      await new Promise<void>((resolve, reject) => {
+        tx.oncomplete = () => resolve()
+        tx.onerror = () => reject(tx.error)
+      })
+      idb.close()
+    })
+
+    const start = Date.now()
+    await page.goto('/transactions/trash')
+    await expect(page.getByTestId('trash-total-badge')).toHaveText(/2,?000/)
+    await expect(page.locator('[data-testid^="trash-row-"]').first()).toBeVisible()
+    const loadMs = Date.now() - start
+    expect(loadMs).toBeLessThan(8000)
+
+    const domStats = await page.evaluate(() => ({
+      renderedRows: document.querySelectorAll('[data-testid^="trash-row-"]').length,
+      totalDomNodes: document.querySelectorAll('*').length,
+    }))
+    expect(domStats.renderedRows).toBeLessThanOrEqual(35)
+    expect(domStats.totalDomNodes).toBeLessThan(2000)
+
+    // Scroll down to trigger page 2 load cleanly
+    await page.evaluate(() => {
+      const m = document.getElementById('main-content')
+      if (m) m.scrollTop = 2500
+    })
+    await page.waitForTimeout(250)
+    await page.evaluate(() => {
+      const m = document.getElementById('main-content')
+      if (m) m.scrollTop = 0
+    })
+
+    // Restore first visible row
+    const firstRow = page.locator('[data-testid^="trash-row-"]').first()
+    await firstRow.getByRole('button', { name: /^restore$/i }).click()
+    await expect(page.getByTestId('trash-total-badge')).toHaveText(/1,?999/)
+
+    // Purge next visible row
+    const nextRow = page.locator('[data-testid^="trash-row-"]').first()
+    await nextRow.getByRole('button', { name: /delete forever/i }).click()
+    await page.getByRole('dialog').getByRole('button', { name: /delete forever/i }).click()
+    await expect(page.getByTestId('trash-total-badge')).toHaveText(/1,?998/)
+
+    // Empty Trash with chunked progress -> Trash is empty
+    await page.getByRole('button', { name: /empty trash/i }).click()
+    await page.getByRole('dialog').getByRole('button', { name: /empty trash/i }).click()
+    await expect(page.getByText('Trash is empty')).toBeVisible({ timeout: 25000 })
+  })
 })

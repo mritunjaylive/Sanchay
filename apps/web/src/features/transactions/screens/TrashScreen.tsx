@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { useLiveQuery } from 'dexie-react-hooks'
+import { useVirtualizer } from '@tanstack/react-virtual'
 import {
   AlertTriangle,
   ArrowLeft,
@@ -16,14 +16,15 @@ import { db } from '../../../db/db'
 import {
   MissingRestoreAccountError,
   transactionRepo,
+  type DeletedCursor,
 } from '../../../db/repositories/transactionRepo'
 import { useAuthStore } from '../../auth/stores/authStore'
+import { useSettingsStore } from '../../settings/stores/settingsStore'
 import {
   Amount,
   Badge,
   Button,
   Card,
-  CategoryIcon,
   EmptyState,
   Modal,
   Page,
@@ -38,6 +39,7 @@ import { lightTap } from '../../../lib/haptics'
 import { cn } from '../../../lib/cn'
 
 const RETENTION_DAYS = 90
+const PAGE_SIZE = 50
 
 function daysRemaining(deletedAt: string | null | undefined, nowMs: number): number {
   if (!deletedAt) return RETENTION_DAYS
@@ -47,58 +49,323 @@ function daysRemaining(deletedAt: string | null | undefined, nowMs: number): num
   return Math.max(0, RETENTION_DAYS - elapsedDays)
 }
 
+interface TrashRowProps {
+  tx: Transaction
+  title: string
+  dayLabel: string
+  accountLabel: string
+  currency: string
+  daysLeft: number
+  accountMissing: boolean
+  categoryMissing: boolean
+  isChecked: boolean
+  isBusy: boolean
+  locale: string
+  restoreLabel: string
+  deleteForeverLabel: string
+  selectItemLabel: string
+  categoryRemovedLabel: string
+  accountDeletedBadgeLabel: string
+  deletesInDaysLabel: string
+  onToggleSelect: (id: string) => void
+  onRestoreOne: (tx: Transaction) => void
+  onPurgeOne: (id: string) => void
+  measureRef: (el: HTMLDivElement | null) => void
+  dataIndex: number
+}
+
+const TrashRow = React.memo(function TrashRow({
+  tx,
+  title,
+  dayLabel,
+  accountLabel,
+  currency,
+  daysLeft,
+  accountMissing,
+  categoryMissing,
+  isChecked,
+  isBusy,
+  restoreLabel,
+  deleteForeverLabel,
+  selectItemLabel,
+  categoryRemovedLabel,
+  accountDeletedBadgeLabel,
+  deletesInDaysLabel,
+  onToggleSelect,
+  onRestoreOne,
+  onPurgeOne,
+  measureRef,
+  dataIndex,
+}: TrashRowProps) {
+  const tone =
+    tx.type === 'income' ? 'income' : tx.type === 'expense' ? 'expense' : 'neutral'
+
+  return (
+    <div
+      ref={measureRef}
+      data-index={dataIndex}
+      data-testid={`trash-row-${tx.id}`}
+      className={cn(
+        'flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-3.5 sm:px-4 py-3 border-b border-border/50 last:border-b-0',
+        isChecked && 'bg-primary/5',
+      )}
+    >
+      <div className="flex items-start gap-2.5 min-w-0 flex-1">
+        <button
+          type="button"
+          onClick={() => onToggleSelect(tx.id)}
+          aria-label={selectItemLabel}
+          aria-pressed={isChecked}
+          className="min-h-[44px] min-w-[36px] flex items-center justify-center shrink-0 text-text-muted hover:text-primary"
+        >
+          {isChecked ? (
+            <CheckSquare size={18} className="text-primary" aria-hidden="true" />
+          ) : (
+            <Square size={18} aria-hidden="true" />
+          )}
+        </button>
+
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[15px] sm:text-sm font-semibold text-text truncate">
+              {title}
+            </span>
+            <Amount
+              minor={tx.amountMinor}
+              currency={currency}
+              tone={tone}
+              showSign={tx.type === 'income' || tx.type === 'expense'}
+              className="text-[15px] sm:text-sm font-bold shrink-0"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-text-muted">
+            <span>{dayLabel}</span>
+            <span aria-hidden="true">·</span>
+            <span>{accountLabel}</span>
+            {categoryMissing && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{categoryRemovedLabel}</span>
+              </>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+            <span className="text-xs text-text-subtle">
+              {deletesInDaysLabel.replace('{{count}}', String(daysLeft))}
+            </span>
+            {accountMissing && (
+              <Badge variant="warning" size="sm" className="inline-flex items-center gap-1">
+                <AlertTriangle size={11} aria-hidden="true" />
+                {accountDeletedBadgeLabel}
+              </Badge>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-end gap-2 shrink-0 pl-10 sm:pl-0">
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          disabled={isBusy}
+          leftIcon={<RotateCcw size={14} aria-hidden="true" />}
+          onClick={() => onRestoreOne(tx)}
+          className="min-h-[44px] sm:min-h-[40px]"
+        >
+          {restoreLabel}
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={isBusy}
+          onClick={() => onPurgeOne(tx.id)}
+          aria-label={deleteForeverLabel}
+          className="min-h-[44px] min-w-[44px] sm:min-h-[40px] sm:min-w-[40px] text-danger hover:bg-danger/10"
+        >
+          <Trash2 size={15} aria-hidden="true" />
+        </Button>
+      </div>
+    </div>
+  )
+})
+
 export default function TrashScreen() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const profile = useAuthStore((s) => s.profile)
+  const fontScale = useSettingsStore((s) => s.fontScale)
   const baseCurrency = profile?.baseCurrency ?? 'INR'
 
-  const [deletedItems, setDeletedItems] = useState<Transaction[] | undefined>(undefined)
+  const [items, setItems] = useState<Transaction[]>([])
+  const [totalCount, setTotalCount] = useState<number | null>(null)
+  const [nextCursor, setNextCursor] = useState<DeletedCursor | null>(null)
+  const [hasMore, setHasMore] = useState(false)
+  const [isInitialLoading, setIsInitialLoading] = useState(true)
+  const [isLoadingMore, setIsLoadingMore] = useState(false)
+
+  const [accountMap, setAccountMap] = useState<Map<string, Account>>(() => new Map())
+  const [activeAccounts, setActiveAccounts] = useState<Account[]>([])
+  const [categoryMap, setCategoryMap] = useState<Map<string, Category>>(() => new Map())
+
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set())
-  const [isBusy, setIsBusy] = useState(false)
+  const [selectAllMatching, setSelectAllMatching] = useState(false)
+  const [excludedIds, setExcludedIds] = useState<Set<string>>(() => new Set())
+
+  const [bulkProgress, setBulkProgress] = useState<{
+    action: 'restore' | 'purge'
+    processed: number
+    total: number
+  } | null>(null)
+  const abortControllerRef = useRef<AbortController | null>(null)
+
   const [fallbackModalState, setFallbackModalState] = useState<{
-    pendingIds: string[]
+    ids: string[]
+    useSelectAll: boolean
     selectedAccountId: string
   } | null>(null)
 
-  const refreshTrash = useCallback(async () => {
-    const items = await transactionRepo.listDeleted()
-    setDeletedItems(items)
-    setSelectedIds((prev) => {
-      if (prev.size === 0) return prev
-      const validIds = new Set(items.map((item) => item.id))
-      const next = new Set<string>()
-      for (const id of prev) {
-        if (validIds.has(id)) next.add(id)
-      }
-      return next
-    })
+  const listContainerRef = useRef<HTMLDivElement>(null)
+  const [scrollMargin, setScrollMargin] = useState(0)
+  const loadingMoreRef = useRef(false)
+  const nowMsRef = useRef(Date.now())
+
+  const loadReferenceMaps = useCallback(async () => {
+    const [accounts, categories] = await Promise.all([
+      db.accounts.toArray(),
+      db.categories.toArray(),
+    ])
+    const accMap = new Map<string, Account>()
+    const activeAccs: Account[] = []
+    for (const acc of accounts) {
+      accMap.set(acc.id, acc)
+      if (!acc.deletedAt) activeAccs.push(acc)
+    }
+    const catMap = new Map<string, Category>()
+    for (const cat of categories) {
+      if (!cat.deletedAt) catMap.set(cat.id, cat)
+    }
+    setAccountMap(accMap)
+    setActiveAccounts(activeAccs)
+    setCategoryMap(catMap)
   }, [])
 
+  const reloadFirstPage = useCallback(async () => {
+    setIsInitialLoading(true)
+    try {
+      const [count, firstPage] = await Promise.all([
+        transactionRepo.countDeleted(),
+        transactionRepo.listDeletedPage(null, PAGE_SIZE),
+      ])
+      nowMsRef.current = Date.now()
+      setTotalCount(count)
+      setItems(firstPage.items)
+      setNextCursor(firstPage.nextCursor)
+      setHasMore(firstPage.hasMore)
+      setSelectedIds(new Set())
+      setSelectAllMatching(false)
+      setExcludedIds(new Set())
+
+      if (import.meta.env?.DEV) {
+        const mem = (
+          performance as Performance & {
+            memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number }
+          }
+        ).memory
+        // eslint-disable-next-line no-console
+        console.debug('[TrashScreen] Loaded page 1', {
+          totalDeleted: count,
+          loadedItems: firstPage.items.length,
+          usedHeapMB: mem ? Math.round(mem.usedJSHeapSize / 1_048_576) : null,
+        })
+      }
+    } finally {
+      setIsInitialLoading(false)
+    }
+  }, [])
+
+  const loadNextPage = useCallback(async () => {
+    if (!hasMore || loadingMoreRef.current || !nextCursor) return
+    loadingMoreRef.current = true
+    setIsLoadingMore(true)
+    try {
+      const page = await transactionRepo.listDeletedPage(nextCursor, PAGE_SIZE)
+      setItems((prev) => [...prev, ...page.items])
+      setNextCursor(page.nextCursor)
+      setHasMore(page.hasMore)
+    } finally {
+      loadingMoreRef.current = false
+      setIsLoadingMore(false)
+    }
+  }, [hasMore, nextCursor])
+
   useEffect(() => {
-    void refreshTrash()
-  }, [refreshTrash])
-
-  const allAccounts = useLiveQuery(() => db.accounts.toArray(), [], [])
-  const allCategories = useLiveQuery(() => db.categories.toArray(), [], [])
-
-  const { activeAccounts, accountMap } = useMemo(() => {
-    const map = new Map<string, Account>()
-    const active: Account[] = []
-    for (const acc of allAccounts) {
-      map.set(acc.id, acc)
-      if (!acc.deletedAt) active.push(acc)
+    void loadReferenceMaps()
+    void reloadFirstPage()
+    return () => {
+      abortControllerRef.current?.abort()
     }
-    return { activeAccounts: active, accountMap: map }
-  }, [allAccounts])
+  }, [loadReferenceMaps, reloadFirstPage])
 
-  const categoryMap = useMemo(() => {
-    const map = new Map<string, Category>()
-    for (const cat of allCategories) {
-      if (!cat.deletedAt) map.set(cat.id, cat)
+  useLayoutEffect(() => {
+    const el = listContainerRef.current
+    const scrollParent = document.getElementById('main-content')
+    if (!el || !scrollParent) return
+
+    const updateMargin = () => {
+      const parentRect = scrollParent.getBoundingClientRect()
+      const elRect = el.getBoundingClientRect()
+      setScrollMargin(Math.max(0, elRect.top - parentRect.top + scrollParent.scrollTop))
     }
-    return map
-  }, [allCategories])
+
+    updateMargin()
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateMargin) : null
+    observer?.observe(scrollParent)
+    window.addEventListener('resize', updateMargin)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', updateMargin)
+    }
+  }, [isInitialLoading, items.length])
+
+  const virtualizer = useVirtualizer({
+    count: items.length,
+    getScrollElement: () =>
+      typeof document !== 'undefined' ? document.getElementById('main-content') : null,
+    estimateSize: () => 88,
+    overscan: 6,
+    scrollMargin,
+    initialRect: { width: 390, height: 800 },
+  })
+
+  useLayoutEffect(() => {
+    virtualizer.measure()
+  }, [fontScale, items.length, virtualizer])
+
+  const virtualItems = virtualizer.getVirtualItems()
+  const lastVirtualIndex = virtualItems[virtualItems.length - 1]?.index ?? 0
+
+  useEffect(() => {
+    if (hasMore && !isLoadingMore && items.length > 0 && lastVirtualIndex >= items.length - 10) {
+      void loadNextPage()
+    }
+  }, [hasMore, isLoadingMore, items.length, lastVirtualIndex, loadNextPage])
+
+  const paddingTop =
+    virtualItems.length > 0 ? Math.max(0, virtualItems[0]!.start - scrollMargin) : 0
+  const paddingBottom =
+    virtualItems.length > 0
+      ? Math.max(0, virtualizer.getTotalSize() - virtualItems[virtualItems.length - 1]!.end)
+      : 0
+
+  const resolvedTotal = totalCount ?? 0
+  const selectedCount = selectAllMatching
+    ? Math.max(0, resolvedTotal - excludedIds.size)
+    : selectedIds.size
+  const isBusy = bulkProgress !== null
 
   const hasMissingAccount = useCallback(
     (tx: Transaction): boolean => {
@@ -114,75 +381,128 @@ export default function TrashScreen() {
   )
 
   const performRestore = useCallback(
-    async (ids: string[], fallbackAccountId?: string) => {
-      if (ids.length === 0) return
-      setIsBusy(true)
+    async (ids: string[], useSelectAll: boolean, fallbackAccountId?: string) => {
+      const targetTotal = useSelectAll ? selectedCount : ids.length
+      if (targetTotal <= 0) return
+
+      const controller = new AbortController()
+      abortControllerRef.current = controller
+      setBulkProgress({ action: 'restore', processed: 0, total: targetTotal })
+
       try {
-        const restoredCount = await transactionRepo.restoreTransactionsBulk(
-          ids,
-          fallbackAccountId ? { accountId: fallbackAccountId } : undefined,
-        )
+        const result = await transactionRepo.restoreTransactionsBulk(ids, {
+          selectAllMatching: useSelectAll,
+          excludedIds: useSelectAll ? excludedIds : undefined,
+          fallbackAccountId,
+          signal: controller.signal,
+          onProgress: (prog) => {
+            setBulkProgress({ action: 'restore', ...prog })
+          },
+        })
         lightTap()
-        toast.success(
-          restoredCount === 1
-            ? t('transactions.restoredOne', 'Transaction restored.')
-            : t('transactions.restoredMany', {
-                count: restoredCount,
-                defaultValue: `Restored ${restoredCount} transactions.`,
-              }),
-        )
         setFallbackModalState(null)
-        await refreshTrash()
+        if (result.cancelled) {
+          toast.info(t('transactions.operationCancelled', 'Operation cancelled.'))
+        } else {
+          toast.success(
+            result.processedCount === 1
+              ? t('transactions.restoredOne', 'Transaction restored.')
+              : t('transactions.restoredMany', {
+                  count: result.processedCount,
+                  defaultValue: `Restored ${result.processedCount} transactions.`,
+                }),
+          )
+        }
+        await reloadFirstPage()
       } catch (err) {
         if (err instanceof MissingRestoreAccountError) {
-          const defaultAccId = activeAccounts[0]?.id ?? ''
-          setFallbackModalState({ pendingIds: ids, selectedAccountId: defaultAccId })
+          setFallbackModalState({
+            ids,
+            useSelectAll,
+            selectedAccountId: activeAccounts[0]?.id ?? '',
+          })
         } else {
           toast.error(t('transactions.restoreFailed', 'Could not restore transaction.'))
         }
       } finally {
-        setIsBusy(false)
+        abortControllerRef.current = null
+        setBulkProgress(null)
       }
     },
-    [activeAccounts, refreshTrash, t],
+    [activeAccounts, excludedIds, reloadFirstPage, selectedCount, t],
   )
 
-  const handleRestoreClick = useCallback(
-    (ids: string[]) => {
-      if (!deletedItems || ids.length === 0) return
-      const idSet = new Set(ids)
-      const needsFallback = deletedItems.some(
-        (tx) => idSet.has(tx.id) && hasMissingAccount(tx),
-      )
-      if (needsFallback) {
+  const handleRestoreOne = useCallback(
+    (tx: Transaction) => {
+      if (hasMissingAccount(tx)) {
         setFallbackModalState({
-          pendingIds: ids,
+          ids: [tx.id],
+          useSelectAll: false,
           selectedAccountId: activeAccounts[0]?.id ?? '',
         })
         return
       }
-      void performRestore(ids)
+      void performRestore([tx.id], false)
     },
-    [activeAccounts, deletedItems, hasMissingAccount, performRestore],
+    [activeAccounts, hasMissingAccount, performRestore],
   )
 
-  const handlePurgeIds = useCallback(
-    async (ids: string[], isAll = false) => {
-      if (ids.length === 0) return
+  const handleBulkRestore = useCallback(() => {
+    if (selectAllMatching) {
+      const loadedMissing = items.some((tx) => !excludedIds.has(tx.id) && hasMissingAccount(tx))
+      if (loadedMissing) {
+        setFallbackModalState({
+          ids: [],
+          useSelectAll: true,
+          selectedAccountId: activeAccounts[0]?.id ?? '',
+        })
+        return
+      }
+      void performRestore([], true)
+      return
+    }
+
+    const ids = Array.from(selectedIds)
+    const idSet = new Set(ids)
+    const needsFallback = items.some((tx) => idSet.has(tx.id) && hasMissingAccount(tx))
+    if (needsFallback) {
+      setFallbackModalState({
+        ids,
+        useSelectAll: false,
+        selectedAccountId: activeAccounts[0]?.id ?? '',
+      })
+      return
+    }
+    void performRestore(ids, false)
+  }, [
+    activeAccounts,
+    excludedIds,
+    hasMissingAccount,
+    items,
+    performRestore,
+    selectAllMatching,
+    selectedIds,
+  ])
+
+  const performPurge = useCallback(
+    async (ids: string[], useSelectAll: boolean, isEmptyAll = false) => {
+      const targetTotal = isEmptyAll ? resolvedTotal : useSelectAll ? selectedCount : ids.length
+      if (targetTotal <= 0) return
+
       const ok = await confirmDialog({
-        title: isAll
+        title: isEmptyAll
           ? t('transactions.emptyTrashTitle', 'Empty Trash?')
-          : ids.length === 1
+          : targetTotal === 1
             ? t('transactions.purgeOneTitle', 'Delete forever?')
             : t('transactions.purgeManyTitle', {
-                count: ids.length,
-                defaultValue: `Delete ${ids.length} items forever?`,
+                count: targetTotal,
+                defaultValue: `Delete ${targetTotal} items forever?`,
               }),
         message: t(
           'transactions.trashLocalExplain',
           'Removes permanently from this device; if synced, another device’s tombstone may still exist in cloud history until server retention clears.',
         ),
-        confirmLabel: isAll
+        confirmLabel: isEmptyAll
           ? t('transactions.emptyTrash', 'Empty Trash')
           : t('transactions.deleteForever', 'Delete forever'),
         cancelLabel: t('common.cancel', 'Cancel'),
@@ -190,51 +510,117 @@ export default function TrashScreen() {
       })
       if (!ok) return
 
-      setIsBusy(true)
+      const controller = new AbortController()
+      abortControllerRef.current = controller
+      setBulkProgress({ action: 'purge', processed: 0, total: targetTotal })
+
       try {
-        const count = isAll
-          ? await transactionRepo.emptyTrashLocally()
-          : await transactionRepo.purgeTransactionsLocally(ids)
+        const result = isEmptyAll
+          ? await transactionRepo.emptyTrashLocally({
+              signal: controller.signal,
+              onProgress: (prog) => setBulkProgress({ action: 'purge', ...prog }),
+            })
+          : await transactionRepo.purgeTransactionsLocally(ids, {
+              selectAllMatching: useSelectAll,
+              excludedIds: useSelectAll ? excludedIds : undefined,
+              signal: controller.signal,
+              onProgress: (prog) => setBulkProgress({ action: 'purge', ...prog }),
+            })
+
         lightTap()
-        toast.info(
-          t('transactions.purgedMany', {
-            count,
-            defaultValue: `Permanently removed ${count} ${count === 1 ? 'item' : 'items'} from this device.`,
-          }),
-        )
-        await refreshTrash()
+        if (result.cancelled) {
+          toast.info(t('transactions.operationCancelled', 'Operation cancelled.'))
+        } else {
+          toast.info(
+            t('transactions.purgedMany', {
+              count: result.processedCount,
+              defaultValue: `Permanently removed ${result.processedCount} items from this device.`,
+            }),
+          )
+        }
+        await reloadFirstPage()
       } finally {
-        setIsBusy(false)
+        abortControllerRef.current = null
+        setBulkProgress(null)
       }
     },
-    [refreshTrash, t],
+    [excludedIds, reloadFirstPage, resolvedTotal, selectedCount, t],
   )
 
-  const toggleSelect = (id: string) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
-  }
+  const handlePurgeOne = useCallback(
+    (id: string) => {
+      void performPurge([id], false, false)
+    },
+    [performPurge],
+  )
+
+  const handleToggleSelect = useCallback(
+    (id: string) => {
+      if (selectAllMatching) {
+        setExcludedIds((prev) => {
+          const next = new Set(prev)
+          if (next.has(id)) next.delete(id)
+          else next.add(id)
+          return next
+        })
+        return
+      }
+      setSelectedIds((prev) => {
+        const next = new Set(prev)
+        if (next.has(id)) next.delete(id)
+        else next.add(id)
+        return next
+      })
+    },
+    [selectAllMatching],
+  )
 
   const allSelected =
-    Boolean(deletedItems && deletedItems.length > 0 && selectedIds.size === deletedItems.length)
+    resolvedTotal > 0 &&
+    ((selectAllMatching && excludedIds.size === 0) ||
+      (!selectAllMatching && selectedIds.size === resolvedTotal))
 
   const toggleSelectAll = () => {
-    if (!deletedItems) return
     if (allSelected) {
+      setSelectAllMatching(false)
+      setExcludedIds(new Set())
       setSelectedIds(new Set())
     } else {
-      setSelectedIds(new Set(deletedItems.map((tx) => tx.id)))
+      setSelectAllMatching(true)
+      setExcludedIds(new Set())
+      setSelectedIds(new Set())
     }
   }
 
-  const nowMs = Date.now()
+  const labels = useMemo(
+    () => ({
+      restore: t('transactions.restore', 'Restore'),
+      deleteForever: t('transactions.deleteForever', 'Delete forever'),
+      selectItem: t('common.selectItem', 'Select item'),
+      categoryRemoved: t(
+        'transactions.uncategorizedOnRestore',
+        'Category removed (restores as Uncategorized)',
+      ),
+      accountDeletedBadge: t('transactions.accountMissingBadge', 'Account deleted'),
+      deletesInDays: t('transactions.autoDeletesInDays', 'Deletes in {{count}}d'),
+      untitled: t('transactions.untitled', 'Transaction'),
+      deletedAccount: t('transactions.deletedAccount', 'Deleted account'),
+    }),
+    [t],
+  )
+
+  const dayLabelCache = useMemo(() => {
+    const cache = new Map<string, string>()
+    for (const tx of items) {
+      if (!cache.has(tx.occurredOn)) {
+        cache.set(tx.occurredOn, formatDayLabel(tx.occurredOn, i18n.language))
+      }
+    }
+    return cache
+  }, [items, i18n.language])
 
   return (
-    <Page width="wide" className="pb-16 space-y-4">
+    <Page width="wide" className="pb-16 space-y-3 sm:space-y-4">
       <div className="flex items-center gap-2">
         <Button
           type="button"
@@ -242,22 +628,33 @@ export default function TrashScreen() {
           size="sm"
           onClick={() => navigate('/transactions')}
           aria-label={t('common.back', 'Back')}
-          className="min-h-[44px] min-w-[44px] px-2"
+          className="min-h-[44px] min-w-[44px] px-2 shrink-0"
         >
           <ArrowLeft size={18} aria-hidden="true" />
         </Button>
-        <PageHeader
-          title={t('transactions.recentlyDeleted', 'Recently deleted')}
-          subtitle={t(
-            'transactions.trashRetentionSubtitle',
-            'Items stay in Trash for 90 days before automatic local cleanup.',
+        <div className="min-w-0 flex-1 flex items-center justify-between gap-2">
+          <PageHeader
+            title={t('transactions.recentlyDeleted', 'Recently deleted')}
+            subtitle={t(
+              'transactions.trashRetentionSubtitle',
+              'Items stay in Trash for 90 days before automatic local cleanup.',
+            )}
+            className="mb-0 min-w-0"
+          />
+          {totalCount !== null && totalCount > 0 && (
+            <Badge
+              variant="neutral"
+              data-testid="trash-total-badge"
+              className="shrink-0 tabular-nums"
+            >
+              {totalCount.toLocaleString(i18n.language)}
+            </Badge>
           )}
-          className="mb-0 flex-1"
-        />
+        </div>
       </div>
 
       {/* Clear local-vs-sync explanation */}
-      <div className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-surface-elevated border border-border text-xs text-text-secondary leading-relaxed">
+      <div className="flex items-start gap-2.5 p-3 sm:p-3.5 rounded-2xl bg-surface-elevated border border-border text-xs text-text-secondary leading-relaxed">
         <Info size={16} className="text-primary shrink-0 mt-0.5" aria-hidden="true" />
         <p>
           {t(
@@ -267,15 +664,56 @@ export default function TrashScreen() {
         </p>
       </div>
 
-      {deletedItems === undefined ? (
+      {/* Cancellable bulk progress banner */}
+      {bulkProgress && (
+        <Card
+          data-testid="trash-progress-banner"
+          className="p-3.5 sm:p-4 rounded-2xl border border-primary/30 bg-primary/5 space-y-2"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs sm:text-sm font-semibold text-text tabular-nums">
+              {bulkProgress.action === 'restore'
+                ? t('transactions.restoringProgress', {
+                    processed: bulkProgress.processed.toLocaleString(),
+                    total: bulkProgress.total.toLocaleString(),
+                    defaultValue: `Restoring ${bulkProgress.processed.toLocaleString()} of ${bulkProgress.total.toLocaleString()}`,
+                  })
+                : t('transactions.deletingProgress', {
+                    processed: bulkProgress.processed.toLocaleString(),
+                    total: bulkProgress.total.toLocaleString(),
+                    defaultValue: `Deleting ${bulkProgress.processed.toLocaleString()} of ${bulkProgress.total.toLocaleString()}`,
+                  })}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => abortControllerRef.current?.abort()}
+              className="min-h-[36px] text-xs"
+            >
+              {t('common.cancel', 'Cancel')}
+            </Button>
+          </div>
+          <div className="w-full h-2 bg-surface-overlay rounded-full overflow-hidden">
+            <div
+              className="h-full bg-primary transition-all duration-150"
+              style={{
+                width: `${Math.min(100, Math.round((bulkProgress.processed / Math.max(1, bulkProgress.total)) * 100))}%`,
+              }}
+            />
+          </div>
+        </Card>
+      )}
+
+      {isInitialLoading ? (
         <Card className="p-0 overflow-hidden divide-y divide-border/60 rounded-2xl border border-border">
           <TransactionRowSkeleton />
           <TransactionRowSkeleton />
           <TransactionRowSkeleton />
         </Card>
-      ) : deletedItems.length === 0 ? (
+      ) : resolvedTotal === 0 || items.length === 0 ? (
         <EmptyState
-          icon={<Trash2 size={32} className="text-text-muted" aria-hidden="true" />}
+          icon={<Trash2 size={28} className="text-text-muted" aria-hidden="true" />}
           title={t('transactions.trashEmptyTitle', 'Trash is empty')}
           description={t(
             'transactions.trashEmptyDesc',
@@ -291,8 +729,9 @@ export default function TrashScreen() {
             <div className="flex items-center gap-2">
               <button
                 type="button"
+                disabled={isBusy}
                 onClick={toggleSelectAll}
-                className="min-h-[44px] inline-flex items-center gap-2 px-2 rounded-lg hover:bg-surface-overlay text-xs sm:text-sm font-semibold text-text"
+                className="min-h-[44px] inline-flex items-center gap-2 px-2 rounded-lg hover:bg-surface-overlay text-xs sm:text-sm font-semibold text-text disabled:opacity-50"
               >
                 {allSelected ? (
                   <CheckSquare size={17} className="text-primary" aria-hidden="true" />
@@ -302,21 +741,24 @@ export default function TrashScreen() {
                 <span>
                   {allSelected
                     ? t('common.deselectAll', 'Deselect all')
-                    : t('common.selectAll', 'Select all')}
+                    : t('transactions.selectAllCount', {
+                        count: resolvedTotal,
+                        defaultValue: `Select all ${resolvedTotal.toLocaleString()}`,
+                      })}
                 </span>
               </button>
-              {selectedIds.size > 0 && (
-                <Badge variant="neutral" className="text-xs">
+              {selectedCount > 0 && (
+                <Badge variant="neutral" className="text-xs tabular-nums">
                   {t('common.selectedCount', {
-                    count: selectedIds.size,
-                    defaultValue: `${selectedIds.size} selected`,
+                    count: selectedCount,
+                    defaultValue: `${selectedCount.toLocaleString()} selected`,
                   })}
                 </Badge>
               )}
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
-              {selectedIds.size > 0 && (
+              {selectedCount > 0 && (
                 <>
                   <Button
                     type="button"
@@ -324,7 +766,7 @@ export default function TrashScreen() {
                     size="sm"
                     disabled={isBusy}
                     leftIcon={<RotateCcw size={14} aria-hidden="true" />}
-                    onClick={() => handleRestoreClick(Array.from(selectedIds))}
+                    onClick={handleBulkRestore}
                     className="min-h-[40px]"
                   >
                     {t('transactions.restoreSelected', 'Restore selected')}
@@ -335,7 +777,13 @@ export default function TrashScreen() {
                     size="sm"
                     disabled={isBusy}
                     leftIcon={<Trash2 size={14} aria-hidden="true" />}
-                    onClick={() => void handlePurgeIds(Array.from(selectedIds))}
+                    onClick={() =>
+                      void performPurge(
+                        selectAllMatching ? [] : Array.from(selectedIds),
+                        selectAllMatching,
+                        false,
+                      )
+                    }
                     className="min-h-[40px]"
                   >
                     {t('transactions.deleteForever', 'Delete forever')}
@@ -348,7 +796,7 @@ export default function TrashScreen() {
                 size="sm"
                 disabled={isBusy}
                 leftIcon={<Trash2 size={14} aria-hidden="true" />}
-                onClick={() => void handlePurgeIds(deletedItems.map((tx) => tx.id), true)}
+                onClick={() => void performPurge([], true, true)}
                 className="min-h-[40px] text-danger border-danger/30 hover:bg-danger/10"
               >
                 {t('transactions.emptyTrash', 'Empty Trash')}
@@ -356,141 +804,83 @@ export default function TrashScreen() {
             </div>
           </Card>
 
-          {/* Deleted transaction items */}
-          <Card className="p-0 overflow-hidden divide-y divide-border/50 rounded-2xl border border-border">
-            {deletedItems.map((tx) => {
-              const cat = tx.categoryId ? categoryMap.get(tx.categoryId) : undefined
-              const account = accountMap.get(tx.accountId)
-              const toAccount = tx.toAccountId ? accountMap.get(tx.toAccountId) : undefined
-              const accountMissing = hasMissingAccount(tx)
-              const categoryMissing = Boolean(tx.categoryId && !cat)
-              const isChecked = selectedIds.has(tx.id)
-              const daysLeft = daysRemaining(tx.deletedAt, nowMs)
-              const tone =
-                tx.type === 'income'
-                  ? 'income'
-                  : tx.type === 'expense'
-                    ? 'expense'
-                    : 'neutral'
+          {/* Virtualized deleted items list */}
+          <Card className="p-0 overflow-hidden rounded-2xl border border-border">
+            <div
+              ref={listContainerRef}
+              style={{ paddingTop: `${paddingTop}px`, paddingBottom: `${paddingBottom}px` }}
+              className="relative"
+            >
+              {virtualItems.map((virtualRow) => {
+                const tx = items[virtualRow.index]
+                if (!tx) return null
+                const cat = tx.categoryId ? categoryMap.get(tx.categoryId) : undefined
+                const acc = accountMap.get(tx.accountId)
+                const toAcc = tx.toAccountId ? accountMap.get(tx.toAccountId) : undefined
+                const accMissing = hasMissingAccount(tx)
+                const catMissing = Boolean(tx.categoryId && !cat)
+                const isChecked = selectAllMatching
+                  ? !excludedIds.has(tx.id)
+                  : selectedIds.has(tx.id)
 
-              return (
-                <div
-                  key={tx.id}
-                  data-testid={`trash-row-${tx.id}`}
-                  className={cn(
-                    'flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-3.5 sm:px-4 py-3 transition-colors',
-                    isChecked && 'bg-primary/5',
-                  )}
+                const accountLabel =
+                  acc && !acc.deletedAt
+                    ? toAcc
+                      ? `${acc.name} -> ${toAcc.deletedAt ? labels.deletedAccount : toAcc.name}`
+                      : acc.name
+                    : labels.deletedAccount
+
+                return (
+                  <TrashRow
+                    key={tx.id}
+                    tx={tx}
+                    title={tx.payee || tx.note || cat?.name || labels.untitled}
+                    dayLabel={dayLabelCache.get(tx.occurredOn) ?? tx.occurredOn}
+                    accountLabel={accountLabel}
+                    currency={acc?.currency ?? baseCurrency}
+                    daysLeft={daysRemaining(tx.deletedAt, nowMsRef.current)}
+                    accountMissing={accMissing}
+                    categoryMissing={catMissing}
+                    isChecked={isChecked}
+                    isBusy={isBusy}
+                    locale={i18n.language}
+                    restoreLabel={labels.restore}
+                    deleteForeverLabel={labels.deleteForever}
+                    selectItemLabel={labels.selectItem}
+                    categoryRemovedLabel={labels.categoryRemoved}
+                    accountDeletedBadgeLabel={labels.accountDeletedBadge}
+                    deletesInDaysLabel={labels.deletesInDays}
+                    onToggleSelect={handleToggleSelect}
+                    onRestoreOne={handleRestoreOne}
+                    onPurgeOne={handlePurgeOne}
+                    measureRef={virtualizer.measureElement}
+                    dataIndex={virtualRow.index}
+                  />
+                )
+              })}
+            </div>
+
+            {hasMore && (
+              <div className="px-4 py-3 border-t border-border/60 flex items-center justify-center">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={isLoadingMore}
+                  onClick={() => void loadNextPage()}
+                  className="text-xs text-text-muted"
                 >
-                  <div className="flex items-start gap-3 min-w-0 flex-1">
-                    <button
-                      type="button"
-                      onClick={() => toggleSelect(tx.id)}
-                      aria-label={t('common.selectItem', 'Select item')}
-                      aria-pressed={isChecked}
-                      className="min-h-[44px] min-w-[36px] flex items-center justify-center shrink-0 text-text-muted hover:text-primary"
-                    >
-                      {isChecked ? (
-                        <CheckSquare size={18} className="text-primary" aria-hidden="true" />
-                      ) : (
-                        <Square size={18} aria-hidden="true" />
-                      )}
-                    </button>
-
-                    <div className="pt-0.5 shrink-0">
-                      <CategoryIcon
-                        icon={cat?.icon ?? null}
-                        name={cat?.name}
-                        color={cat?.color ?? null}
-                        kind={tx.type === 'income' ? 'income' : tx.type === 'transfer' ? 'transfer' : 'expense'}
-                        size="sm"
-                      />
-                    </div>
-
-                    <div className="min-w-0 flex-1 space-y-0.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-semibold text-text truncate">
-                          {tx.payee ||
-                            tx.note ||
-                            cat?.name ||
-                            t('transactions.untitled', 'Transaction')}
-                        </span>
-                        <Amount
-                          minor={tx.amountMinor}
-                          currency={account?.currency ?? baseCurrency}
-                          tone={tone}
-                          showSign={tx.type === 'income' || tx.type === 'expense'}
-                          className="text-sm font-bold shrink-0"
-                        />
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-text-muted">
-                        <span>{formatDayLabel(tx.occurredOn, i18n.language)}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>
-                          {account && !account.deletedAt
-                            ? toAccount
-                              ? `${account.name} -> ${toAccount.deletedAt ? t('transactions.deletedAccount', 'Deleted account') : toAccount.name}`
-                              : account.name
-                            : t('transactions.deletedAccount', 'Deleted account')}
-                        </span>
-                        {categoryMissing && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span>{t('transactions.uncategorizedOnRestore', 'Category removed (restores as Uncategorized)')}</span>
-                          </>
-                        )}
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                        <span className="text-[11px] text-text-subtle">
-                          {t('transactions.autoDeletesInDays', {
-                            count: daysLeft,
-                            defaultValue: `Deletes in ${daysLeft}d`,
-                          })}
-                        </span>
-                        {accountMissing && (
-                          <Badge variant="warning" className="text-[10px] inline-flex items-center gap-1">
-                            <AlertTriangle size={11} aria-hidden="true" />
-                            {t('transactions.accountMissingBadge', 'Account deleted')}
-                          </Badge>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-end gap-2 shrink-0 pl-11 sm:pl-0">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      disabled={isBusy}
-                      leftIcon={<RotateCcw size={14} aria-hidden="true" />}
-                      onClick={() => handleRestoreClick([tx.id])}
-                      className="min-h-[40px]"
-                    >
-                      {t('transactions.restore', 'Restore')}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      disabled={isBusy}
-                      onClick={() => void handlePurgeIds([tx.id])}
-                      aria-label={t('transactions.deleteForever', 'Delete forever')}
-                      className="min-h-[40px] min-w-[40px] text-danger hover:bg-danger/10"
-                    >
-                      <Trash2 size={15} aria-hidden="true" />
-                    </Button>
-                  </div>
-                </div>
-              )
-            })}
+                  {isLoadingMore
+                    ? t('transactions.loadingMore', 'Loading more…')
+                    : t('transactions.loadMore', 'Load more')}
+                </Button>
+              </div>
+            )}
           </Card>
         </>
       )}
 
-      {/* Fallback account picker modal when restoring orphan transaction(s) */}
+      {/* Fallback account picker modal */}
       <Modal
         isOpen={Boolean(fallbackModalState)}
         onClose={() => setFallbackModalState(null)}
@@ -528,21 +918,20 @@ export default function TrashScreen() {
           )}
 
           <div className="flex justify-end gap-2 pt-2 border-t border-border">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setFallbackModalState(null)}
-            >
+            <Button type="button" variant="outline" onClick={() => setFallbackModalState(null)}>
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button
               type="button"
               variant="primary"
-              disabled={!fallbackModalState?.selectedAccountId || activeAccounts.length === 0 || isBusy}
+              disabled={
+                !fallbackModalState?.selectedAccountId || activeAccounts.length === 0 || isBusy
+              }
               onClick={() => {
                 if (!fallbackModalState?.selectedAccountId) return
                 void performRestore(
-                  fallbackModalState.pendingIds,
+                  fallbackModalState.ids,
+                  fallbackModalState.useSelectAll,
                   fallbackModalState.selectedAccountId,
                 )
               }}

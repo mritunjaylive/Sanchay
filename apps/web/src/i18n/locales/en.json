@@ -442,7 +442,13 @@
     "chooseRestoreAccountDesc": "The original account for one or more selected transactions was deleted. Pick an active account to restore them into.",
     "noActiveAccountsForRestore": "You currently have no active accounts. Create or restore an account before restoring these transactions.",
     "restoreHere": "Restore to selected account",
-    "trashSettingsDesc": "Review, restore, or permanently remove deleted transactions (90-day local retention)"
+    "trashSettingsDesc": "Review, restore, or permanently remove deleted transactions (90-day local retention)",
+    "restoringProgress": "Restoring {{processed}} of {{total}}",
+    "deletingProgress": "Deleting {{processed}} of {{total}}",
+    "operationCancelled": "Operation cancelled.",
+    "loadingMore": "Loading more…",
+    "loadMore": "Load more",
+    "selectAllCount": "Select all {{count}}"
   },
   "account": {
     "kinds": {
