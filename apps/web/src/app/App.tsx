@@ -68,6 +68,9 @@ export default function App() {
     const scheduleHydrate = () => {
       if (disposed) return
       void ensureTransactionStoreHydrated()
+      void import('../db/repositories/transactionRepo')
+        .then(({ transactionRepo }) => transactionRepo.runDailyTrashCleanupIfDue(90))
+        .catch(() => {})
     }
     const w = window as unknown as {
       requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number

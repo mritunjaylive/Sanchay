@@ -60,7 +60,8 @@
     "collapseSidebar": "Collapse sidebar",
     "expandSidebar": "Expand sidebar",
     "goHome": "Sanchay Home",
-    "mainNavigation": "Main navigation"
+    "mainNavigation": "Main navigation",
+    "trash": "Recently deleted"
   },
   "home": {
     "goodMorning": "Good morning",
@@ -414,7 +415,33 @@
     "filterCountAria": "Filters ({{count}} active)",
     "transferAccounts": "Transfer Accounts",
     "viewYearly": "Yearly",
-    "yearlyOverview": "Year Summary"
+    "yearlyOverview": "Year Summary",
+    "trashRetentionSubtitle": "Items stay in Trash for 90 days before automatic local cleanup.",
+    "trashLocalExplain": "Removes permanently from this device; if synced, another device’s tombstone may still exist in cloud history until server retention clears.",
+    "trashEmptyTitle": "Trash is empty",
+    "trashEmptyDesc": "Deleted transactions will appear here for 90 days so you can restore them anytime.",
+    "backToTransactions": "Back to Transactions",
+    "restore": "Restore",
+    "restoreSelected": "Restore selected",
+    "deleteForever": "Delete forever",
+    "emptyTrash": "Empty Trash",
+    "emptyTrashTitle": "Empty Trash?",
+    "purgeOneTitle": "Delete forever?",
+    "purgeManyTitle": "Delete {{count}} items forever?",
+    "purgedMany": "Permanently removed {{count}} items from this device.",
+    "restoredOne": "Transaction restored.",
+    "restoredMany": "Restored {{count}} transactions.",
+    "restoreFailed": "Could not restore transaction.",
+    "untitled": "Transaction",
+    "deletedAccount": "Deleted account",
+    "uncategorizedOnRestore": "Category removed (restores as Uncategorized)",
+    "autoDeletesInDays": "Deletes in {{count}}d",
+    "accountMissingBadge": "Account deleted",
+    "chooseRestoreAccountTitle": "Choose an active account",
+    "chooseRestoreAccountDesc": "The original account for one or more selected transactions was deleted. Pick an active account to restore them into.",
+    "noActiveAccountsForRestore": "You currently have no active accounts. Create or restore an account before restoring these transactions.",
+    "restoreHere": "Restore to selected account",
+    "trashSettingsDesc": "Review, restore, or permanently remove deleted transactions (90-day local retention)"
   },
   "account": {
     "kinds": {
@@ -556,7 +583,11 @@
     "enable": "Enable",
     "enabled": "Enabled",
     "leaveUnchanged": "Leave unchanged",
-    "none": "-- None --"
+    "none": "-- None --",
+    "selectAll": "Select all",
+    "deselectAll": "Deselect all",
+    "selectItem": "Select item",
+    "selectedCount": "{{count}} selected"
   },
   "profile": {
     "editTitle": "Edit Profile",

@@ -1,7 +1,7 @@
 import React, { useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Bell, Clock, CopyCheck, Database, Download, KeyRound, RefreshCw, RotateCcw, Upload } from 'lucide-react'
+import { Bell, Clock, CopyCheck, Database, Download, KeyRound, RefreshCw, RotateCcw, Trash2, Upload } from 'lucide-react'
 import { Badge, Button, Card, Select, TimeInput } from '../../../ui'
 import type { BackupReminderDays } from '../stores/settingsStore'
 
@@ -72,7 +72,7 @@ export function DataBackupSettings({
 
   const showSyncBackup = matchesQuery(
     q,
-    'sync backup restore json encrypted sanchay.enc export import csv xlsx pdf mmbak duplicate scan cleanup receipt photos cloud storage',
+    'sync backup restore json encrypted sanchay.enc export import csv xlsx pdf mmbak duplicate scan cleanup trash recently deleted bin receipt photos cloud storage',
   )
   const showBackupReminder = matchesQuery(q, 'backup reminder schedule overdue days last backup')
   const showDailyReminder = matchesQuery(q, 'daily reminder notification push evening expense nudge time')
@@ -254,6 +254,30 @@ export function DataBackupSettings({
               className="h-8 text-xs shrink-0"
             >
               {t('transactions.scanForDuplicates', 'Scan for Duplicates')}
+            </Button>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 p-3.5 bg-surface rounded-lg border border-border">
+            <div>
+              <span className="text-xs font-semibold text-text block">
+                {t('transactions.recentlyDeleted', 'Recently deleted')}
+              </span>
+              <span className="text-[11px] text-text-muted">
+                {t(
+                  'transactions.trashSettingsDesc',
+                  'Review, restore, or permanently remove deleted transactions (90-day local retention)',
+                )}
+              </span>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              leftIcon={<Trash2 size={14} />}
+              onClick={() => navigate('/transactions/trash')}
+              className="h-8 text-xs shrink-0"
+            >
+              {t('common.open', 'Open')}
             </Button>
           </div>
         </>

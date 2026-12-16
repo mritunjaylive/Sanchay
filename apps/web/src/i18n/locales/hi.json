@@ -60,7 +60,8 @@
     "collapseSidebar": "साइडबार छोटा करें",
     "expandSidebar": "साइडबार बड़ा करें",
     "goHome": "संचय होम",
-    "mainNavigation": "मुख्य नेविगेशन"
+    "mainNavigation": "मुख्य नेविगेशन",
+    "trash": "हाल ही में हटाए गए"
   },
   "home": {
     "goodMorning": "शुभ प्रभात",
@@ -429,7 +430,33 @@
     "filterCountAria": "फ़िल्टर ({{count}} सक्रिय)",
     "transferAccounts": "स्थानांतरण खाते",
     "viewYearly": "वार्षिक",
-    "yearlyOverview": "वार्षिक सारांश"
+    "yearlyOverview": "वार्षिक सारांश",
+    "trashRetentionSubtitle": "स्वचालित स्थानीय सफाई से पहले आइटम 90 दिनों तक ट्रैश में रहते हैं।",
+    "trashLocalExplain": "इस डिवाइस से स्थायी रूप से हटाता है; यदि सिंक किया गया है, तो किसी अन्य डिवाइस का रिकॉर्ड सर्वर रिटेंशन साफ़ होने तक क्लाउड इतिहास में बना रह सकता है।",
+    "trashEmptyTitle": "ट्रैश खाली है",
+    "trashEmptyDesc": "हटाए गए लेन-देन यहां 90 दिनों तक दिखाई देंगे ताकि आप उन्हें कभी भी पुनर्स्थापित कर सकें।",
+    "backToTransactions": "लेन-देन पर वापस जाएं",
+    "restore": "पुनर्स्थापित करें",
+    "restoreSelected": "चयनित पुनर्स्थापित करें",
+    "deleteForever": "हमेशा के लिए हटाएं",
+    "emptyTrash": "ट्रैश खाली करें",
+    "emptyTrashTitle": "ट्रैश खाली करें?",
+    "purgeOneTitle": "हमेशा के लिए हटाएं?",
+    "purgeManyTitle": "{{count}} आइटम हमेशा के लिए हटाएं?",
+    "purgedMany": "इस डिवाइस से {{count}} आइटम स्थायी रूप से हटा दिए गए।",
+    "restoredOne": "लेन-देन पुनर्स्थापित किया गया।",
+    "restoredMany": "{{count}} लेन-देन पुनर्स्थापित किए गए।",
+    "restoreFailed": "लेन-देन पुनर्स्थापित नहीं किया जा सका।",
+    "untitled": "लेन-देन",
+    "deletedAccount": "हटाया गया खाता",
+    "uncategorizedOnRestore": "श्रेणी हटाई गई (बिना श्रेणी के पुनर्स्थापित होगा)",
+    "autoDeletesInDays": "{{count}} दिन में स्वतः हटेगा",
+    "accountMissingBadge": "खाता हटाया गया",
+    "chooseRestoreAccountTitle": "सक्रिय खाता चुनें",
+    "chooseRestoreAccountDesc": "चयनित एक या अधिक लेन-देन का मूल खाता हटाया जा चुका है। उन्हें पुनर्स्थापित करने के लिए एक सक्रिय खाता चुनें।",
+    "noActiveAccountsForRestore": "आपके पास वर्तमान में कोई सक्रिय खाता नहीं है। इन लेन-देन को पुनर्स्थापित करने से पहले कृपया एक खाता बनाएं या पुनर्स्थापित करें।",
+    "restoreHere": "चयनित खाते में पुनर्स्थापित करें",
+    "trashSettingsDesc": "हटाए गए लेन-देन की समीक्षा करें, पुनर्स्थापित करें या स्थायी रूप से हटाएं (90-दिन स्थानीय अवधारण)"
   },
   "account": {
     "kinds": {
@@ -571,7 +598,11 @@
     "enable": "सक्षम करें",
     "enabled": "सक्षम",
     "leaveUnchanged": "अपरिवर्तित रखें",
-    "none": "-- कोई नहीं --"
+    "none": "-- कोई नहीं --",
+    "selectAll": "सभी चुनें",
+    "deselectAll": "चयन हटाएं",
+    "selectItem": "आइटम चुनें",
+    "selectedCount": "{{count}} चयनित"
   },
   "sync": {
     "synced": "समन्वयित",

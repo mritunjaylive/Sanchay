@@ -36,9 +36,32 @@ export interface BulkUpdateUndoSnapshot {
   prevTagIds: string[]
 }
 
+export interface RestoreTransactionOptions {
+  accountIdOverride?: string
+  toAccountIdOverride?: string
+  validateAccount?: boolean
+  clearMissingCategories?: boolean
+}
+
+export class MissingRestoreAccountError extends Error {
+  readonly missingTransactionIds: string[]
+  constructor(missingTransactionIds: string[]) {
+    super('One or more deleted transactions reference a deleted or missing account.')
+    this.name = 'MissingRestoreAccountError'
+    this.missingTransactionIds = missingTransactionIds
+  }
+}
+
 export const transactionRepo = {
   async getById(id: string): Promise<Transaction | undefined> {
     return db.transactions.get(id)
+  },
+
+  async listDeleted(): Promise<Transaction[]> {
+    const rows = await db.transactions.where('deletedAt').above('').toArray()
+    return rows
+      .filter((tx) => Boolean(tx.deletedAt))
+      .sort((a, b) => (b.deletedAt ?? '').localeCompare(a.deletedAt ?? ''))
   },
 
   async getTagsForTransaction(transactionId: string): Promise<string[]> {
@@ -257,18 +280,45 @@ export const transactionRepo = {
     )
   },
 
-  async restore(id: string): Promise<void> {
+  async restore(id: string, options?: RestoreTransactionOptions): Promise<void> {
     await db.transaction(
       'rw',
-      [db.transactions, db.transactionTags, db.transactionSplits, db.outbox],
+      [db.transactions, db.transactionTags, db.transactionSplits, db.accounts, db.categories, db.outbox],
       async () => {
         const existing = await db.transactions.get(id)
         if (!existing) return
+
+        const resolvedAccountId = options?.accountIdOverride ?? existing.accountId
+        if (options?.validateAccount) {
+          const primaryAccount = await db.accounts.get(resolvedAccountId)
+          if (!primaryAccount || primaryAccount.deletedAt) {
+            throw new MissingRestoreAccountError([id])
+          }
+        }
+
+        let resolvedToAccountId = options?.toAccountIdOverride ?? existing.toAccountId
+        if (resolvedToAccountId && options?.validateAccount) {
+          const toAccount = await db.accounts.get(resolvedToAccountId)
+          if (!toAccount || toAccount.deletedAt) {
+            throw new MissingRestoreAccountError([id])
+          }
+        }
+
+        let resolvedCategoryId = existing.categoryId
+        if (resolvedCategoryId && options?.clearMissingCategories) {
+          const cat = await db.categories.get(resolvedCategoryId)
+          if (!cat || cat.deletedAt) {
+            resolvedCategoryId = null
+          }
+        }
 
         const txDeletedAt = existing.deletedAt
         const now = new Date().toISOString()
         const restored: Transaction = {
           ...existing,
+          accountId: resolvedAccountId,
+          toAccountId: resolvedToAccountId,
+          categoryId: resolvedCategoryId,
           deletedAt: null,
           updatedAt: now,
           version: (existing.version ?? 1) + 1,
@@ -283,8 +333,14 @@ export const transactionRepo = {
             .filter((s) => Boolean(s.deletedAt) && s.deletedAt! >= txDeletedAt)
             .toArray()
           for (const split of deletedSplits) {
+            let splitCategoryId = split.categoryId
+            if (splitCategoryId && options?.clearMissingCategories) {
+              const splitCat = await db.categories.get(splitCategoryId)
+              if (!splitCat || splitCat.deletedAt) splitCategoryId = null
+            }
             await upsertWithOutbox(db.transactionSplits, 'transaction_splits', {
               ...split,
+              categoryId: splitCategoryId,
               deletedAt: null,
               updatedAt: now,
               version: (split.version ?? 1) + 1,
@@ -307,6 +363,122 @@ export const transactionRepo = {
         }
       },
     )
+  },
+
+  async restoreTransactionsBulk(
+    ids: string[],
+    fallback?: { accountId?: string },
+  ): Promise<number> {
+    const uniqueIds = Array.from(new Set(ids)).filter(Boolean)
+    if (uniqueIds.length === 0) return 0
+
+    let restoredCount = 0
+    await db.transaction(
+      'rw',
+      [db.transactions, db.transactionTags, db.transactionSplits, db.accounts, db.categories, db.outbox],
+      async () => {
+        for (const id of uniqueIds) {
+          const tx = await db.transactions.get(id)
+          if (!tx || !tx.deletedAt) continue
+
+          const acc = await db.accounts.get(tx.accountId)
+          const accountMissing = !acc || Boolean(acc.deletedAt)
+          let toAccountMissing = false
+          if (tx.toAccountId) {
+            const toAcc = await db.accounts.get(tx.toAccountId)
+            toAccountMissing = !toAcc || Boolean(toAcc.deletedAt)
+          }
+
+          const options: RestoreTransactionOptions = {
+            validateAccount: true,
+            clearMissingCategories: true,
+          }
+          if (accountMissing) {
+            if (!fallback?.accountId) throw new MissingRestoreAccountError([id])
+            options.accountIdOverride = fallback.accountId
+          }
+          if (toAccountMissing) {
+            if (!fallback?.accountId) throw new MissingRestoreAccountError([id])
+            options.toAccountIdOverride = fallback.accountId
+          }
+
+          await this.restore(id, options)
+          restoredCount += 1
+        }
+      },
+    )
+    return restoredCount
+  },
+
+  /**
+   * Permanently removes soft-deleted transactions and child rows from local IndexedDB
+   * without creating a new outbox entry. Any pending outbox `'delete'` is left intact
+   * so unsynced tombstones still reach the server on the next sync.
+   */
+  async purgeTransactionsLocally(ids: string[]): Promise<number> {
+    const uniqueIds = Array.from(new Set(ids)).filter(Boolean)
+    if (uniqueIds.length === 0) return 0
+
+    await db.transaction(
+      'rw',
+      [db.transactions, db.transactionSplits, db.transactionTags, db.attachments, db.pendingUploads],
+      async () => {
+        const attachmentIds = (await db.attachments
+          .where('transactionId')
+          .anyOf(uniqueIds)
+          .primaryKeys()) as string[]
+
+        if (attachmentIds.length > 0) {
+          await db.pendingUploads.where('attachmentId').anyOf(attachmentIds).delete()
+          await db.attachments.where('transactionId').anyOf(uniqueIds).delete()
+        }
+
+        await db.transactionSplits.where('transactionId').anyOf(uniqueIds).delete()
+        await db.transactionTags.where('transactionId').anyOf(uniqueIds).delete()
+        await db.transactions.bulkDelete(uniqueIds)
+      },
+    )
+
+    return uniqueIds.length
+  },
+
+  async emptyTrashLocally(): Promise<number> {
+    const deleted = await this.listDeleted()
+    return this.purgeTransactionsLocally(deleted.map((tx) => tx.id))
+  },
+
+  async purgeExpiredDeletedTransactions(retentionDays = 90, now = new Date()): Promise<number> {
+    const cutoffIso = new Date(now.getTime() - retentionDays * 86_400_000).toISOString()
+    const expired = await db.transactions
+      .where('deletedAt')
+      .between('', cutoffIso, false, true)
+      .toArray()
+    if (expired.length === 0) return 0
+
+    // Never purge a row that still has an unsynced outbox mutation waiting to push
+    const pendingTxOutbox = await db.outbox.where('table').equals('transactions').toArray()
+    const pendingRowIds = new Set(pendingTxOutbox.map((entry) => entry.rowId))
+
+    const eligibleIds = expired
+      .filter((tx) => Boolean(tx.deletedAt) && !pendingRowIds.has(tx.id))
+      .map((tx) => tx.id)
+
+    if (eligibleIds.length === 0) return 0
+    return this.purgeTransactionsLocally(eligibleIds)
+  },
+
+  async runDailyTrashCleanupIfDue(retentionDays = 90, now = new Date()): Promise<number> {
+    const kvKey = 'trashCleanupLastRunAt'
+    const lastRun = await db.kv.get(kvKey)
+    if (typeof lastRun?.value === 'string') {
+      const lastTs = Date.parse(lastRun.value)
+      if (Number.isFinite(lastTs) && now.getTime() - lastTs < 86_400_000) {
+        return 0
+      }
+    }
+    const purged = await this.purgeExpiredDeletedTransactions(retentionDays, now)
+    await db.kv.put({ key: kvKey, value: now.toISOString() })
+    return purged
   },
 
   async duplicate(id: string): Promise<Transaction> {

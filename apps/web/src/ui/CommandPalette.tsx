@@ -21,6 +21,7 @@ import {
   TrendingDown,
   TrendingUp,
   RefreshCw,
+  Trash2,
 } from 'lucide-react'
 import { cn } from '../lib/cn'
 import { useBackClose } from './useBackClose'
@@ -105,6 +106,17 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
           navigate('/transactions')
           onClose()
         },
+      },
+      {
+        id: 'nav-trash',
+        title: t('transactions.recentlyDeleted', 'Recently deleted'),
+        category: t('nav.navigation', 'Navigation'),
+        icon: <Trash2 size={16} />,
+        onSelect: () => {
+          navigate('/transactions/trash')
+          onClose()
+        },
+        keywords: ['trash', 'deleted', 'restore', 'bin', 'recover'],
       },
       {
         id: 'nav-accounts',

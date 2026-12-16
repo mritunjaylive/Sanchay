@@ -383,6 +383,17 @@ export function DailyHeader({
               </Button>
             </>
           )}
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => navigate('/transactions/trash')}
+            title={t('transactions.recentlyDeleted', 'Recently deleted')}
+            aria-label={t('transactions.recentlyDeleted', 'Recently deleted')}
+            className="h-9 px-2.5 hidden md:inline-flex"
+          >
+            <Trash2 size={15} aria-hidden="true" />
+          </Button>
         </div>
         </div>
 

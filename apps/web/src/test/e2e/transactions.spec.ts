@@ -251,4 +251,44 @@ test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
       expect(cardStats!.horizontalOverflow).toBeLessThanOrEqual(0)
     }
   })
+
+  test('Recently deleted Trash allows restoring and permanently deleting transactions', async ({ page }) => {
+    await seedTransactions(page, [
+      { id: 'tx-trash-restore', accountId: 'acc-bank', amountMinor: 12000, type: 'expense', payee: 'Restore Coffee' },
+      { id: 'tx-trash-purge', accountId: 'acc-bank', amountMinor: 34000, type: 'expense', payee: 'Purge Dinner' },
+    ])
+
+    // Soft-delete both via editor delete action or transactions list
+    await page.goto('/transactions/tx-trash-restore')
+    await page.getByRole('button', { name: /delete/i }).click()
+    await page.getByRole('button', { name: /^delete$/i }).last().click()
+    await page.waitForURL('**/transactions')
+
+    await page.goto('/transactions/tx-trash-purge')
+    await page.getByRole('button', { name: /delete/i }).click()
+    await page.getByRole('button', { name: /^delete$/i }).last().click()
+    await page.waitForURL('**/transactions')
+
+    // Open Trash
+    await page.goto('/transactions/trash')
+    await expect(page.getByText('Restore Coffee')).toBeVisible()
+    await expect(page.getByText('Purge Dinner')).toBeVisible()
+
+    // Restore first item
+    const restoreRow = page.getByTestId('trash-row-tx-trash-restore')
+    await restoreRow.getByRole('button', { name: /^restore$/i }).click()
+    await expect(page.getByText('Restore Coffee')).toHaveCount(0)
+
+    // Permanently delete second item
+    const purgeRow = page.getByTestId('trash-row-tx-trash-purge')
+    await purgeRow.getByRole('button', { name: /delete forever/i }).click()
+    await page.getByRole('button', { name: /delete forever/i }).last().click()
+    await expect(page.getByText('Purge Dinner')).toHaveCount(0)
+    await expect(page.getByText('Trash is empty')).toBeVisible()
+
+    // Restored transaction is back in Daily Transactions; purged one is gone
+    await page.goto('/transactions')
+    await expect(page.getByText('Restore Coffee').first()).toBeVisible()
+    await expect(page.getByText('Purge Dinner')).toHaveCount(0)
+  })
 })
