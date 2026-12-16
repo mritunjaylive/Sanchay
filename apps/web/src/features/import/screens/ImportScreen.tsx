@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../../db/db'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
+import { useSyncStore } from '../../sync/stores/syncStore'
 import { Page, PageHeader, Card, CardTitle, Button, toast, confirmDialog } from '../../../ui'
 import { Upload, CheckCircle2, RotateCcw, FileText, Database as DbIcon, AlertTriangle } from 'lucide-react'
 import { parseMmbak, importMmbakBatch, undoImportBatch, type MmbakParseResult } from '../services/mmbakParser'
@@ -32,6 +33,9 @@ export default function ImportScreen() {
   const { t } = useTranslation()
   const user = useAuthStore((s) => s.session?.user)
   const { baseCurrency, locale } = useSettingsStore()
+  const syncStatus = useSyncStore((s) => s.status)
+  const syncProgress = useSyncStore((s) => s.syncProgress)
+  const syncPendingCount = useSyncStore((s) => s.pendingCount)
 
   const [activeTab, setActiveTab] = useState<'csv' | 'mmbak'>('csv')
 
@@ -256,6 +260,15 @@ export default function ImportScreen() {
       setCurrentBatchId(summary.batchId)
       setImportedCount(summary.createdCount)
       setIsSuccess(true)
+      if (summary.createdCount >= 100) {
+        toast.info(
+          t(
+            'sync.syncQueuedNote',
+            'Queued {{count}} transactions — uploading in the background. Check the Sync badge for live progress.',
+            { count: summary.createdCount },
+          ),
+        )
+      }
     } finally {
       setIsImportingCsv(false)
       setImportProgress(null)
@@ -271,6 +284,15 @@ export default function ImportScreen() {
     setCurrentBatchId(res.batchId)
     setImportedCount(res.createdCount)
     setIsSuccess(true)
+    if (res.createdCount >= 100) {
+      toast.info(
+        t(
+          'sync.syncQueuedNote',
+          'Queued {{count}} transactions — uploading in the background. Check the Sync badge for live progress.',
+          { count: res.createdCount },
+        ),
+      )
+    }
   }
 
   // Execute Undo
@@ -309,6 +331,20 @@ export default function ImportScreen() {
             {csvSummary && (csvSummary.createdAccounts > 0 || csvSummary.createdCategories > 0 || csvSummary.createdTags > 0) && (
               <span className="block text-xs mt-1">
                 Auto-created: {csvSummary.createdAccounts} account(s), {csvSummary.createdCategories} category(ies), {csvSummary.createdTags} tag(s).
+              </span>
+            )}
+            {(syncStatus === 'syncing' || syncPendingCount > 0) && (
+              <span
+                role="status"
+                className="inline-flex items-center gap-1.5 mt-3 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-medium"
+              >
+                {syncStatus === 'syncing' && syncProgress && syncProgress.total > 0
+                  ? t('sync.syncingProgress', {
+                      synced: syncProgress.synced.toLocaleString(),
+                      total: syncProgress.total.toLocaleString(),
+                      defaultValue: 'Syncing {{synced}} of {{total}}',
+                    })
+                  : t('sync.inProgressNote', 'Sync in progress — uploading queued changes in background.')}
               </span>
             )}
           </p>

@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import { db } from '../../../db/db'
+import { useAllTransactions } from '../../../db/transactionStore'
 import { accountRepo } from '../../../db/repositories/accountRepo'
 import { transactionRepo } from '../../../db/repositories/transactionRepo'
 import { useAuthStore } from '../../auth/stores/authStore'
@@ -82,7 +83,7 @@ export default function LoansScreen() {
   // DB queries
   const accounts = useLiveQuery(() => db.accounts.filter((a) => !a.deletedAt).toArray(), [])
   const loanTerms = useLiveQuery(() => db.loanTerms.filter((l) => !l.deletedAt).toArray(), [])
-  const transactions = useLiveQuery(() => db.transactions.filter((tx) => !tx.deletedAt).toArray(), [])
+  const transactions = useAllTransactions()
 
   const isLoading = accounts === undefined || loanTerms === undefined || transactions === undefined
 

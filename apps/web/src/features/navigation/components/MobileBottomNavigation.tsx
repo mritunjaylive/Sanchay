@@ -43,7 +43,7 @@ function TabBarItem({ item, to, forceActive }: TabBarItemProps) {
                 active ? 'bg-primary/15 text-primary' : 'text-text-muted',
               )}
             >
-              <Icon size={22} />
+              <Icon size={22} aria-hidden="true" />
             </span>
             <span className="text-xs font-medium leading-tight">{label}</span>
           </>
@@ -68,7 +68,7 @@ export function MobileBottomNavigation({ hideTabBar = false }: MobileBottomNavig
 
   return (
     <nav
-      aria-label="Main navigation"
+      aria-label={t('nav.mainNavigation', 'Main navigation')}
       className="md:hidden fixed inset-x-3 bottom-[calc(0.5rem+env(safe-area-inset-bottom))] z-40 glass rounded-3xl shadow-xl"
     >
       <div className="grid grid-cols-5 items-center justify-items-center h-16 px-1">
@@ -93,7 +93,7 @@ export function MobileBottomNavigation({ hideTabBar = false }: MobileBottomNavig
           aria-label={t('transactions.addTransaction', 'Add Transaction')}
           className="w-12 h-12 rounded-2xl flex items-center justify-center bg-gradient-to-b from-primary to-primary/85 text-primary-foreground shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),0_4px_10px_hsl(var(--color-primary)/0.28)] hover:brightness-110 active:translate-y-0.5 active:scale-95 transition-all duration-150 shrink-0"
         >
-          <Plus size={22} strokeWidth={2.5} />
+          <Plus size={22} strokeWidth={2.5} aria-hidden="true" />
         </button>
 
         <TabBarItem

@@ -33,7 +33,7 @@ interface SyncDiagnosticsModalProps {
 
 export function SyncDiagnosticsModal({ isOpen, onClose }: SyncDiagnosticsModalProps) {
   const { t } = useTranslation()
-  const { status, pendingCount, lastSyncAt, lastError, lastErrorDetail } = useSyncStore()
+  const { status, pendingCount, syncProgress, lastSyncAt, lastError, lastErrorDetail } = useSyncStore()
   const userEmail = useAuthStore((s) => s.session?.user?.email ?? '')
   const [showTechDetails, setShowTechDetails] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -140,12 +140,23 @@ export function SyncDiagnosticsModal({ isOpen, onClose }: SyncDiagnosticsModalPr
             )}
             <div>
               <p className="text-sm font-semibold capitalize">
-                {t(`sync.${status === 'auth_required' ? 'authRequired' : status}`, status)}
+                {status === 'syncing' && syncProgress && syncProgress.total > 0
+                  ? t('sync.syncingProgress', {
+                      synced: syncProgress.synced.toLocaleString(),
+                      total: syncProgress.total.toLocaleString(),
+                      defaultValue: 'Syncing {{synced}} of {{total}}',
+                    })
+                  : t(`sync.${status === 'auth_required' ? 'authRequired' : status}`, status)}
               </p>
               <p className="text-xs text-text-muted">
-                {lastSyncAt
-                  ? t('sync.diagnostics.lastSync', 'Last synced') + ': ' + new Date(lastSyncAt).toLocaleTimeString()
-                  : t('settings.never', 'Never')}
+                {status === 'syncing'
+                  ? t(
+                      'sync.inProgressNote',
+                      'Sync in progress — uploading queued changes in background.',
+                    )
+                  : lastSyncAt
+                    ? t('sync.diagnostics.lastSync', 'Last synced') + ': ' + new Date(lastSyncAt).toLocaleTimeString()
+                    : t('settings.never', 'Never')}
               </p>
             </div>
           </div>
@@ -153,6 +164,19 @@ export function SyncDiagnosticsModal({ isOpen, onClose }: SyncDiagnosticsModalPr
             {pendingCount} {t('sync.diagnostics.pendingChanges', 'pending')}
           </Badge>
         </div>
+
+        {status === 'syncing' && syncProgress && syncProgress.total > 0 && (
+          <div className="space-y-1.5">
+            <div className="h-2 w-full rounded-full bg-surface-overlay overflow-hidden">
+              <div
+                className="h-full bg-primary transition-[width] duration-200"
+                style={{
+                  width: `${Math.min(100, Math.round((syncProgress.synced / syncProgress.total) * 100))}%`,
+                }}
+              />
+            </div>
+          </div>
+        )}
 
         {/* Dedicated Account Suspended banner */}
         {status === 'suspended' && (

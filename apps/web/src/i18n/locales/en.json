@@ -59,7 +59,8 @@
     "sidebar": "Primary sidebar",
     "collapseSidebar": "Collapse sidebar",
     "expandSidebar": "Expand sidebar",
-    "goHome": "Sanchay Home"
+    "goHome": "Sanchay Home",
+    "mainNavigation": "Main navigation"
   },
   "home": {
     "goodMorning": "Good morning",
@@ -85,7 +86,15 @@
     "noAccounts": "No accounts yet",
     "topCategories": "Top Categories",
     "showObligations": "Show upcoming obligations",
-    "hideObligations": "Hide upcoming obligations"
+    "hideObligations": "Hide upcoming obligations",
+    "netWorthTrendAria": "30-day net worth trend",
+    "netWorthTrendDeltaAria": "30-day net worth trend, change {{delta}}",
+    "accountRowAria": "{{name}}, {{kind}}, balance {{balance}}",
+    "accountRowHiddenAria": "{{name}}, {{kind}}, balance hidden",
+    "viewAllTransactions": "View all transactions",
+    "viewAllAccounts": "View all accounts",
+    "viewAllGoals": "View all savings goals",
+    "updatingSnapshot": "Updating…"
   },
   "auth": {
     "signIn": "Sign In",
@@ -240,6 +249,11 @@
     "allAccounts": "All Accounts",
     "allCategories": "All Categories",
     "searchPlaceholder": "Search payee, note, category…",
+    "loadOlder": "Load older transactions",
+    "jumpToMonth": "Jump to month",
+    "jumpToYearMonth": "Jump to Month / Year",
+    "noneInRecentWindow": "No transactions in the recent window",
+    "olderAvailableDesc": "Older transactions exist earlier in your history.",
     "noTransactions": "No transactions yet",
     "noTransactionsDesc": "Start tracking your spending and income by recording your first transaction.",
     "noMatches": "No matching transactions",
@@ -530,6 +544,9 @@
     "confirmDeleteTitle": "Confirm action",
     "confirmTitle": "Please confirm",
     "dismiss": "Dismiss reminder",
+    "notifications": "In-app notifications",
+    "notificationsUnread": "In-app notifications ({{count}} unread)",
+    "themeOption": "Switch to {{theme}} theme",
     "enable": "Enable",
     "enabled": "Enabled",
     "leaveUnchanged": "Leave unchanged",
@@ -553,6 +570,10 @@
   "sync": {
     "synced": "Synced",
     "syncing": "Syncing…",
+    "syncingProgress": "Syncing {{synced}} of {{total}}",
+    "syncQueuedNote": "Queued {{count}} transactions — uploading in the background. Check the Sync badge for live progress.",
+    "statusAria": "Sync status: {{status}}",
+    "inProgressNote": "Sync in progress — uploading queued changes in background.",
     "pending": "{{count}} pending",
     "offline": "Offline",
     "error": "Sync error (retrying)",
@@ -850,6 +871,8 @@
     "autocompleteHelper": "Suggest frequent payees and matching categories locally",
     "swipeActionsEnabled": "Transaction Swipe Gestures",
     "swipeActionsHelper": "Swipe left to delete or swipe right to edit/duplicate rows in the ledger",
+    "animationsEnabled": "Animations & Motion",
+    "animationsHelper": "Animate numbers, transitions, and charts (off saves battery on older devices)",
     "backupDownloaded": "Backup downloaded",
     "deleteAccountPermanentWarning": "This permanently deletes your account and erases all cloud and local financial data (accounts, transactions, categories, budgets, loans, and profile). This cannot be undone.",
     "downloadMyDataDesc": "Download a complete JSON export of your accounts, transactions, categories, budgets, loans, settings, and profile before deleting.",

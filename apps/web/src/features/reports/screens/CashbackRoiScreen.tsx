@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import { db } from '../../../db/db'
+import { useAllTransactions } from '../../../db/transactionStore'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { useFxRatesMap } from '../../fx/hooks/useFxRatesMap'
@@ -32,7 +33,7 @@ export default function CashbackRoiScreen() {
   const [preset, setPreset] = useState<PeriodPreset>('thisYear')
 
   const accounts = useLiveQuery(() => db.accounts.filter((a) => !a.deletedAt).toArray(), [])
-  const transactions = useLiveQuery(() => db.transactions.filter((tx) => !tx.deletedAt).toArray(), [])
+  const transactions = useAllTransactions()
   const categories = useLiveQuery(() => db.categories.filter((c) => !c.deletedAt).toArray(), [])
 
   const { convertToSync, getMissingCurrencies } = useFxRatesMap()

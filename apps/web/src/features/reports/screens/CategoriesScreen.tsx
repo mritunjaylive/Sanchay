@@ -3,11 +3,13 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import { PieChart as RechartsPie, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts'
 import { db } from '../../../db/db'
+import { useAllTransactions } from '../../../db/transactionStore'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { calculateCategoryBreakdown } from '../../../domain/reports'
 import { periodForLabel, addOneMonth, subtractOneMonth, todayLocal } from '../../../domain/dates'
 import { formatMoney } from '../../../lib/money'
+import { useReducedMotion } from '../../../lib/reducedMotion'
 import {
   Page,
   PageHeader,
@@ -45,6 +47,7 @@ const DEFAULT_COLORS = [
 export default function CategoriesScreen() {
   const { t } = useTranslation()
   const { baseCurrency, locale } = useSettingsStore()
+  const reduceMotion = useReducedMotion()
   const monthStartDay = useAuthStore((s) => s.profile?.monthStartDay) ?? 1
 
   const todayStr = todayLocal()
@@ -101,7 +104,7 @@ export default function CategoriesScreen() {
     }
   }
 
-  const transactions = useLiveQuery(() => db.transactions.filter((tx) => !tx.deletedAt).toArray(), [])
+  const transactions = useAllTransactions()
   const categories = useLiveQuery(() => db.categories.filter((c) => !c.deletedAt).toArray(), [])
   const transactionSplits = useLiveQuery(() => db.transactionSplits.filter((s) => !s.deletedAt).toArray(), [])
 
@@ -307,6 +310,7 @@ export default function CategoriesScreen() {
                         outerRadius={92}
                         paddingAngle={3}
                         stroke="none"
+                        isAnimationActive={!reduceMotion}
                       >
                         {chartData.map((entry, index) => (
                           <Cell key={`cell-${index}`} fill={entry.color} />

@@ -3,3 +3,4 @@
  */
 
 export * from './components/TransactionRow'
+export * from './hooks/useReceiptTransactionIds'

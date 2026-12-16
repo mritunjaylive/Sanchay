@@ -8,6 +8,7 @@ export interface ProgressRingProps {
   tone?: 'gold' | 'primary' | 'success' | 'warning' | 'danger'
   children?: React.ReactNode
   className?: string
+  ariaLabel?: string
 }
 
 export function ProgressRing({
@@ -17,6 +18,7 @@ export function ProgressRing({
   tone = 'primary',
   children,
   className,
+  ariaLabel,
 }: ProgressRingProps) {
   const radius = (size - strokeWidth) / 2
   const circumference = 2 * Math.PI * radius
@@ -35,12 +37,14 @@ export function ProgressRing({
     <div
       className={cn('relative inline-flex items-center justify-center', className)}
       style={{ width: size, height: size }}
+      {...(ariaLabel ? { role: 'img', 'aria-label': ariaLabel } : {})}
     >
       <svg
         width={size}
         height={size}
         viewBox={`0 0 ${size} ${size}`}
         className="rotate-[-90deg] transition-all"
+        aria-hidden="true"
       >
         {/* Background track */}
         <circle

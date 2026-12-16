@@ -45,8 +45,8 @@ export default {
           'Noto Sans Devanagari',
           'sans-serif',
         ],
-        cinzel: ['Cinzel', 'Khand', 'Georgia', 'Times New Roman', 'serif'],
-        khand: ['Khand', 'system-ui', 'sans-serif'],
+        cinzel: ['Cinzel', 'Khand', 'Noto Sans Devanagari', 'Georgia', 'Times New Roman', 'serif'],
+        khand: ['Khand', 'Noto Sans Devanagari', 'system-ui', 'sans-serif'],
       },
       borderRadius: {
         xs: '0.25rem',

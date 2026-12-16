@@ -9,12 +9,14 @@
 import React, { useState, useRef, useEffect } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { Bell, Check, CheckCheck, Clock, Calendar, AlertCircle, Trash2, X } from 'lucide-react'
 import { notificationRepo } from '../../../db/repositories/notificationRepo'
 import { Button, Badge, confirmDialog } from '../../../ui'
 import type { Notification } from '@sanchay/shared'
 
 export function NotificationCenter() {
+  const { t } = useTranslation()
   const [isOpen, setIsOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
@@ -86,12 +88,23 @@ export function NotificationCenter() {
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        aria-label="In-app notifications"
+        aria-expanded={isOpen}
+        aria-label={
+          unreadCount > 0
+            ? t('common.notificationsUnread', {
+                count: unreadCount,
+                defaultValue: 'In-app notifications ({{count}} unread)',
+              })
+            : t('common.notifications', 'In-app notifications')
+        }
         className="relative w-8 h-8 sm:w-9 sm:h-9 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-text-muted hover:text-text hover:bg-surface-overlay transition-colors focus:outline-none focus:ring-2 focus:ring-primary"
       >
-        <Bell size={18} />
+        <Bell size={18} aria-hidden="true" />
         {unreadCount > 0 && (
-          <span className="absolute top-0.5 right-0.5 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-white shadow-sm animate-pulse">
+          <span
+            aria-hidden="true"
+            className="absolute top-0.5 right-0.5 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-white shadow-sm animate-pulse"
+          >
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}

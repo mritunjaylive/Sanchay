@@ -20,6 +20,8 @@ export interface AdvancedSettingsProps {
   setAutocompleteEnabled: (enabled: boolean) => void
   swipeActionsEnabled?: boolean
   setSwipeActionsEnabled?: (enabled: boolean) => void
+  animationsEnabled?: boolean
+  setAnimationsEnabled?: (enabled: boolean) => void
   useMarketValueInNetWorth: boolean
   setUseMarketValueInNetWorth: (enabled: boolean) => void
   onOpenDiagnostics: () => void
@@ -47,6 +49,8 @@ export function AdvancedSettings({
   setAutocompleteEnabled,
   swipeActionsEnabled = true,
   setSwipeActionsEnabled,
+  animationsEnabled = true,
+  setAnimationsEnabled,
   useMarketValueInNetWorth,
   setUseMarketValueInNetWorth,
   onOpenDiagnostics,
@@ -65,7 +69,10 @@ export function AdvancedSettings({
     q,
     'category categories income expense transfer subcategory tags rules auto categorization pattern matching',
   )
-  const showWorkflow = matchesQuery(q, 'input order time picker description ledger payee autocomplete entry swipe gesture row')
+  const showWorkflow = matchesQuery(
+    q,
+    'input order time picker description ledger payee autocomplete entry swipe gesture row animation motion reduced motion performance',
+  )
   const showDiagnostics = matchesQuery(q, 'sync diagnostics queue outbox error debug troubleshoot')
 
   if (!showCalendarDay && !showCategories && !showWorkflow && !showDiagnostics) {
@@ -294,6 +301,28 @@ export function AdvancedSettings({
                     type="checkbox"
                     checked={swipeActionsEnabled}
                     onChange={(e) => setSwipeActionsEnabled(e.target.checked)}
+                    className="w-4 h-4 rounded border-border text-primary focus:ring-primary"
+                  />
+                </div>
+              )}
+              {setAnimationsEnabled && (
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/50">
+                  <label htmlFor="adv-animations-enabled" className="cursor-pointer flex-1">
+                    <span className="font-medium text-text block">
+                      {t('settings.animationsEnabled', 'Animations & Motion')}
+                    </span>
+                    <span className="text-[11px] text-text-muted">
+                      {t(
+                        'settings.animationsHelper',
+                        'Animate numbers, transitions, and charts (off saves battery on older devices)',
+                      )}
+                    </span>
+                  </label>
+                  <input
+                    id="adv-animations-enabled"
+                    type="checkbox"
+                    checked={animationsEnabled}
+                    onChange={(e) => setAnimationsEnabled(e.target.checked)}
                     className="w-4 h-4 rounded border-border text-primary focus:ring-primary"
                   />
                 </div>

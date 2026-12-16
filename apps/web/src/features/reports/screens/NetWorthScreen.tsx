@@ -11,10 +11,12 @@ import {
   CartesianGrid,
 } from 'recharts'
 import { db } from '../../../db/db'
+import { useAllTransactions } from '../../../db/transactionStore'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
-import { netWorth } from '../../../domain/balance'
+import { netWorth, netWorthSeries } from '../../../domain/balance'
 import { daysInMonth, subtractOneMonth, todayLocal } from '../../../domain/dates'
 import { formatMoney } from '../../../lib/money'
+import { useReducedMotion } from '../../../lib/reducedMotion'
 import {
   Page,
   PageHeader,
@@ -41,13 +43,14 @@ import { CurrencyMigrationGate, FxUnavailableNotice } from '../../fx/components/
 export default function NetWorthScreen() {
   const { t } = useTranslation()
   const { baseCurrency, locale, useMarketValueInNetWorth } = useSettingsStore()
+  const reduceMotion = useReducedMotion()
   const [viewMode, setViewMode] = useState<'visual' | 'table'>('visual')
 
   const todayStr = todayLocal()
   const currentMonth = todayStr.substring(0, 7)
 
   const accounts = useLiveQuery(() => db.accounts.filter((a) => !a.deletedAt).toArray(), [])
-  const transactions = useLiveQuery(() => db.transactions.filter((tx) => !tx.deletedAt).toArray(), [])
+  const transactions = useAllTransactions()
   const { convertToSync, getMissingCurrencies } = useFxRatesMap()
 
   const missingFxCurrencies = useMemo(
@@ -72,18 +75,9 @@ export default function NetWorthScreen() {
     return netWorth(accounts, transactions, getBaseAmount, undefined, useMarketValueInNetWorth)
   }, [accounts, transactions, getBaseAmount, useMarketValueInNetWorth])
 
-  // Month-end points for the last 6 months
+  // Month-end points for the last 6 months (computed in a single pass)
   const monthlyHistory = useMemo(() => {
     if (!accounts || !transactions) return []
-
-    const history: Array<{
-      month: string
-      monthLabel: string
-      date: string
-      assets: number
-      liabilities: number
-      netWorth: number
-    }> = []
 
     let cursor = currentMonth
     const months: string[] = []
@@ -92,23 +86,22 @@ export default function NetWorthScreen() {
       cursor = subtractOneMonth(cursor)
     }
 
-    for (const m of months) {
+    const dates = months.map((m) => {
       const parts = m.split('-').map(Number)
       const year = parts[0] ?? 2026
       const month = parts[1] ?? 1
       const lastDay = daysInMonth(year, month)
-      const dateStr = `${m}-${String(lastDay).padStart(2, '0')}`
+      return `${m}-${String(lastDay).padStart(2, '0')}`
+    })
 
-      const nw = netWorth(accounts, transactions, getBaseAmount, dateStr)
-      history.push({
-        month: m,
-        monthLabel: m.substring(5),
-        date: dateStr,
-        ...nw,
-      })
-    }
+    const points = netWorthSeries(accounts, transactions, dates, getBaseAmount)
 
-    return history
+    return months.map((m, idx) => ({
+      month: m,
+      monthLabel: m.substring(5),
+      date: dates[idx]!,
+      ...points[idx]!,
+    }))
   }, [accounts, transactions, currentMonth, getBaseAmount])
 
   if (accounts === undefined || transactions === undefined) {
@@ -246,6 +239,7 @@ export default function NetWorthScreen() {
                       strokeWidth={2.5}
                       fillOpacity={1}
                       fill="url(#netWorthGrad)"
+                      isAnimationActive={!reduceMotion}
                     />
                   </AreaChart>
                 </ResponsiveContainer>

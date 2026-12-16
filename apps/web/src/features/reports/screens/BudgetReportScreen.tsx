@@ -12,11 +12,13 @@ import {
   Legend,
 } from 'recharts'
 import { db } from '../../../db/db'
+import { useAllTransactions } from '../../../db/transactionStore'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { calculateBudgetStatus, getEffectiveBudget } from '../../../domain/budgets'
 import { addOneMonth, subtractOneMonth, todayLocal, formatYearMonthLabel } from '../../../domain/dates'
 import { formatMoney } from '../../../lib/money'
+import { useReducedMotion } from '../../../lib/reducedMotion'
 import {
   Page,
   PageHeader,
@@ -43,6 +45,7 @@ import { ChevronLeft, ChevronRight, Table as TableIcon, BarChart2, Target } from
 export default function BudgetReportScreen() {
   const { t } = useTranslation()
   const { baseCurrency, locale } = useSettingsStore()
+  const reduceMotion = useReducedMotion()
   const monthStartDay = useAuthStore((s) => s.profile?.monthStartDay) ?? 1
   const [viewMode, setViewMode] = useState<'visual' | 'table'>('visual')
 
@@ -51,7 +54,7 @@ export default function BudgetReportScreen() {
 
   const allBudgets = useLiveQuery(() => db.budgets.filter((b) => !b.deletedAt).toArray(), [])
   const categories = useLiveQuery(() => db.categories.filter((c) => !c.deletedAt).toArray(), [])
-  const transactions = useLiveQuery(() => db.transactions.filter((tx) => !tx.deletedAt).toArray(), [])
+  const transactions = useAllTransactions()
   const transactionSplits = useLiveQuery(() => db.transactionSplits.filter((s) => !s.deletedAt).toArray(), [])
 
   const categoryMap = useMemo(() => {
@@ -218,8 +221,8 @@ export default function BudgetReportScreen() {
                       itemStyle={CHART_TOOLTIP_ITEM_STYLE}
                       labelStyle={CHART_TOOLTIP_LABEL_STYLE}
                     />
-                    <Bar dataKey="budget" name="Budget" fill="#94A3B8" radius={[0, 4, 4, 0]} barSize={18} />
-                    <Bar dataKey="spent" name="Spent" fill={CHART_COLORS.primary} radius={[0, 4, 4, 0]} barSize={18} />
+                    <Bar dataKey="budget" name="Budget" fill="#94A3B8" radius={[0, 4, 4, 0]} barSize={18} isAnimationActive={!reduceMotion} />
+                    <Bar dataKey="spent" name="Spent" fill={CHART_COLORS.primary} radius={[0, 4, 4, 0]} barSize={18} isAnimationActive={!reduceMotion} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>

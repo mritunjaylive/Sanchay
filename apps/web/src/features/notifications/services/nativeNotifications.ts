@@ -55,7 +55,11 @@ export async function computeUpcomingAlerts(
     db.recurringRules.filter((r) => !r.deletedAt && !r.pausedAt).toArray(),
     db.recurringOverrides.filter((o) => !o.deletedAt).toArray(),
     db.loanTerms.filter((l) => !l.deletedAt).toArray(),
-    db.transactions.filter((tx) => !tx.deletedAt && tx.occurredOn >= todayStr).toArray(),
+    db.transactions
+      .where('occurredOn')
+      .aboveOrEqual(todayStr)
+      .filter((tx) => !tx.deletedAt)
+      .toArray(),
   ])
 
   const candidates: Array<{ title: string; body: string; at: Date }> = []

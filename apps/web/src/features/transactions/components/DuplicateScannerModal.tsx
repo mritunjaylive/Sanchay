@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import { CheckCircle2, CopyCheck, EyeOff } from 'lucide-react'
 import { db } from '../../../db/db'
+import { useAllTransactions } from '../../../db/transactionStore'
 import { transactionRepo } from '../../../db/repositories/transactionRepo'
 import { findDuplicateCandidates, type DuplicateCandidate } from '../../../domain/duplicates'
 import { formatMoney } from '../../../lib/money'
@@ -23,11 +24,7 @@ export function DuplicateScannerModal({ isOpen, onClose }: DuplicateScannerModal
   const showToast = useToastStore((s) => s.showToast)
   const [busyKey, setBusyKey] = useState<string | null>(null)
 
-  const transactions = useLiveQuery(
-    () => (isOpen ? db.transactions.filter((tx) => !tx.deletedAt).toArray() : []),
-    [isOpen],
-    [],
-  )
+  const transactions = useAllTransactions(isOpen)
   const accounts = useLiveQuery(() => (isOpen ? db.accounts.toArray() : []), [isOpen], [])
   const categories = useLiveQuery(() => (isOpen ? db.categories.toArray() : []), [isOpen], [])
   const ignoredKv = useLiveQuery(

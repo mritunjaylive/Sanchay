@@ -7,6 +7,8 @@
   "scripts": {
     "dev": "pnpm --filter @sanchay/web dev",
     "build": "pnpm --filter @sanchay/web build",
+    "build:android": "pnpm --filter @sanchay/web build:android",
+    "sync:android": "pnpm exec cap sync android && node scripts/prune-android-assets.mjs",
     "typecheck": "pnpm -r typecheck",
     "lint": "pnpm -r lint",
     "test": "pnpm -r test",

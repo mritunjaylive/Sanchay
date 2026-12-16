@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import {
   ComposedChart,
@@ -12,12 +11,13 @@ import {
   ResponsiveContainer,
   CartesianGrid,
 } from 'recharts'
-import { db } from '../../../db/db'
+import { useAllTransactions } from '../../../db/transactionStore'
 import { CurrencyMigrationGate } from '../../fx/components/CurrencyMigrationGate'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { calculateMonthlyTrends } from '../../../domain/reports'
 import { subtractOneMonth, todayLocal } from '../../../domain/dates'
 import { formatMoney } from '../../../lib/money'
+import { useReducedMotion } from '../../../lib/reducedMotion'
 import {
   Page,
   PageHeader,
@@ -45,6 +45,7 @@ export default function TrendsScreen() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { baseCurrency, locale } = useSettingsStore()
+  const reduceMotion = useReducedMotion()
   const [viewMode, setViewMode] = useState<'visual' | 'table'>('visual')
   const [horizon, setHorizon] = useState<Horizon>('6m')
   const [selectedMonth, setSelectedMonth] = useState<string | null>(null)
@@ -52,7 +53,7 @@ export default function TrendsScreen() {
   const todayStr = todayLocal()
   const currentMonth = todayStr.substring(0, 7)
 
-  const transactions = useLiveQuery(() => db.transactions.filter((tx) => !tx.deletedAt).toArray(), [])
+  const transactions = useAllTransactions()
 
   // Dynamic month list for selected horizon (supports 3M, 6M, 12M, 24M, or full multi-year history)
   const monthList = useMemo(() => {
@@ -323,6 +324,7 @@ export default function TrendsScreen() {
                       strokeWidth={2.5}
                       fillOpacity={1}
                       fill="url(#incomeTrendGrad)"
+                      isAnimationActive={!reduceMotion}
                     />
                     <Bar
                       dataKey="expense"
@@ -330,6 +332,7 @@ export default function TrendsScreen() {
                       fill={CHART_COLORS.primary}
                       radius={[4, 4, 0, 0]}
                       maxBarSize={36}
+                      isAnimationActive={!reduceMotion}
                     />
                   </ComposedChart>
                 </ResponsiveContainer>

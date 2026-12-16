@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import type { Account, AccountKind, Category } from '@sanchay/shared'
 import { db } from '../../../db/db'
+import { useAllTransactions } from '../../../db/transactionStore'
 import { transactionRepo } from '../../../db/repositories/transactionRepo'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
@@ -119,10 +120,7 @@ export function QuickAddModal({
     () => db.categories.filter((c) => !c.deletedAt).sortBy('sortOrder'),
     [],
   )
-  const allTransactions = useLiveQuery(
-    () => db.transactions.filter((tx) => !tx.deletedAt).toArray(),
-    [],
-  )
+  const allTransactions = useAllTransactions(isOpen)
   const categorizationRules = useLiveQuery(
     () => db.categorizationRules.filter((r) => !r.deletedAt && r.enabled).toArray(),
     [],

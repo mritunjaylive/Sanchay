@@ -11,6 +11,7 @@
  */
 
 import { db } from '../../../db/db'
+import { getAllActiveTransactions } from '../../../db/transactionStore'
 import { convertFx } from '../../../lib/money'
 import { upsertWithOutbox } from '../../../db/outboxHelper'
 import { budgetRepo } from '../../../db/repositories/budgetRepo'
@@ -250,7 +251,7 @@ export const fxService = {
     options?: RecomputeOptions,
   ): Promise<number> {
     const targetCurrency = newBaseCurrency.toUpperCase()
-    const transactions = (await db.transactions.filter((tx) => !tx.deletedAt).toArray()).sort((a, b) =>
+    const transactions = [...(await getAllActiveTransactions())].sort((a, b) =>
       a.id.localeCompare(b.id),
     )
     const total = transactions.length

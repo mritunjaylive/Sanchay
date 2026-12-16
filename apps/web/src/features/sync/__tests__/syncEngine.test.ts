@@ -3,6 +3,9 @@ import 'fake-indexeddb/auto'
 import { db } from '../../../db/db'
 import {
   SyncEngine,
+  PUSH_BATCH_SIZE,
+  MAX_PUSH_BATCHES,
+  LARGE_OUTBOX_DRAIN_THRESHOLD,
   type SyncNetworkClient,
   type SyncPushResult,
   type SyncPullResult,
@@ -429,8 +432,12 @@ describe('SyncEngine', () => {
     expect(TABLES.indexOf('categories')).toBeLessThan(TABLES.indexOf('loan_terms'))
   })
 
-  it('auto-continues syncing when push reaches MAX_PUSH_BATCHES (500 rows) until outbox drains (S-05)', async () => {
+  it('auto-continues syncing when push reaches MAX_PUSH_BATCHES and drains before running pull (S-05 / 3.6)', async () => {
     const mockClient = createMockNetworkClient()
+    const totalPerCycle = PUSH_BATCH_SIZE * MAX_PUSH_BATCHES
+    expect(PUSH_BATCH_SIZE).toBe(100)
+    expect(totalPerCycle).toBeGreaterThan(LARGE_OUTBOX_DRAIN_THRESHOLD)
+
     mockClient.push = async (changes) => {
       mockClient.pushedBatches.push(changes)
       const firstRow = changes[0]?.row as Record<string, unknown> | undefined
@@ -447,9 +454,9 @@ describe('SyncEngine', () => {
       }
     }
 
-    // Queue 520 outbox accounts (> 10 * 50 = 500 batch cap per sync run)
+    const totalQueued = totalPerCycle + 25
     const now = '2026-12-01T00:00:00.000Z'
-    const entries = Array.from({ length: 520 }, (_, i) => ({
+    const entries = Array.from({ length: totalQueued }, (_, i) => ({
       table: 'accounts' as const,
       rowId: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
       op: 'upsert' as const,
@@ -462,6 +469,13 @@ describe('SyncEngine', () => {
     }))
     await db.outbox.bulkPut(entries)
 
+    const progressSnapshots: Array<{ synced: number; total: number } | null> = []
+    const unsubProgress = useSyncStore.subscribe((s) => {
+      if (s.syncProgress) {
+        progressSnapshots.push(s.syncProgress)
+      }
+    })
+
     const engine = new SyncEngine({
       networkClient: mockClient,
       isOnline: () => true,
@@ -469,16 +483,217 @@ describe('SyncEngine', () => {
     engine.setLeader(true)
 
     await engine.sync(true)
-    expect(await db.outbox.count()).toBe(20)
+    // First cycle hit MAX_PUSH_BATCHES (2,000 rows pushed) and skipped pull while draining
+    expect(await db.outbox.count()).toBe(25)
+    expect(mockClient.pushedBatches).toHaveLength(MAX_PUSH_BATCHES)
+    expect(mockClient.pulledRequests).toHaveLength(0)
 
-    // Poll briefly for the automatic follow-up sync run scheduled at +250ms
-    const deadline = Date.now() + 3000
-    while (Date.now() < deadline && (await db.outbox.count()) > 0) {
+    // Poll briefly for automatic follow-up cycle that pushes remaining 25 rows then pulls once
+    const deadline = Date.now() + 10000
+    while (
+      Date.now() < deadline &&
+      ((await db.outbox.count()) > 0 || useSyncStore.getState().status !== 'synced')
+    ) {
       await new Promise((r) => setTimeout(r, 50))
     }
 
     expect(await db.outbox.count()).toBe(0)
-    expect(mockClient.pushedBatches.length).toBeGreaterThanOrEqual(11)
+    expect(mockClient.pushedBatches).toHaveLength(MAX_PUSH_BATCHES + 1)
+    expect(mockClient.pulledRequests.length).toBeGreaterThan(0)
+    expect(useSyncStore.getState().status).toBe('synced')
+    expect(useSyncStore.getState().syncProgress).toBeNull()
+    expect(progressSnapshots.some((p) => p?.total === totalQueued && p.synced > 0)).toBe(true)
+
+    unsubProgress()
+    engine.destroy()
+  }, 60000)
+
+  it('applies pulled pages using indexed [table+rowId] outbox lookup and bulkPut (local-newer, server-newer, mixed)', async () => {
+    // Seed local rows:
+    // acc-local-newer: local outbox updatedAt is NEWER -> local wins
+    // acc-server-newer: server updatedAt is NEWER -> server wins
+    // acc-equal-ts: timestamps equal -> local wins (!isLater)
+    // acc-clean: not in outbox -> server applied
+    await db.accounts.bulkPut([
+      createMockAccount({
+        id: 'acc-local-newer',
+        name: 'Local Newer',
+        updatedAt: '2026-06-02T12:00:00.000Z',
+      }),
+      createMockAccount({
+        id: 'acc-server-newer',
+        name: 'Local Older',
+        updatedAt: '2026-06-01T10:00:00.000Z',
+      }),
+      createMockAccount({
+        id: 'acc-equal-ts',
+        name: 'Local Tie',
+        updatedAt: '2026-06-02T12:00:00.000Z',
+      }),
+    ])
+
+    await db.outbox.bulkAdd([
+      {
+        table: 'accounts',
+        rowId: 'acc-local-newer',
+        op: 'upsert',
+        snapshot: { id: 'acc-local-newer' },
+        updatedAt: '2026-06-02T12:00:00.000Z',
+        attempt: 0,
+        attempts: 0,
+        lastError: null,
+        lastAttemptAt: null,
+        status: 'pending',
+      },
+      {
+        table: 'accounts',
+        rowId: 'acc-server-newer',
+        op: 'upsert',
+        snapshot: { id: 'acc-server-newer' },
+        updatedAt: '2026-06-01T10:00:00.000Z',
+        attempt: 0,
+        attempts: 0,
+        lastError: null,
+        lastAttemptAt: null,
+        status: 'pending',
+      },
+      {
+        table: 'accounts',
+        rowId: 'acc-equal-ts',
+        op: 'upsert',
+        snapshot: { id: 'acc-equal-ts' },
+        updatedAt: '2026-06-02T12:00:00.000Z',
+        attempt: 0,
+        attempts: 0,
+        lastError: null,
+        lastAttemptAt: null,
+        status: 'pending',
+      },
+    ])
+
+    const serverAccount = (id: string, name: string, updatedAt: string) => ({
+      id,
+      user_id: TEST_USER_ID,
+      name,
+      kind: 'cash',
+      currency: 'INR',
+      opening_balance_minor: 0,
+      opening_date: '2026-01-01',
+      icon: null,
+      color: null,
+      sort_order: 0,
+      archived_at: null,
+      exclude_from_net_worth: false,
+      credit_limit_minor: null,
+      statement_day: null,
+      due_day: null,
+      note: null,
+      created_at: '2026-01-01T00:00:00.000Z',
+      updated_at: updatedAt,
+      deleted_at: null,
+      server_seq: 5,
+      version: 2,
+    })
+
+    const bulkPutSpy = vi.spyOn(db.accounts, 'bulkPut')
+    const putSpy = vi.spyOn(db.accounts, 'put')
+
+    const engine = new SyncEngine({ networkClient: createMockNetworkClient() })
+    await (
+      engine as unknown as {
+        applyPulledRows: (t: 'accounts', rows: Array<Record<string, unknown>>) => Promise<void>
+      }
+    ).applyPulledRows('accounts', [
+      serverAccount('acc-local-newer', 'Server Stale', '2026-06-02T11:00:00.000Z'),
+      serverAccount('acc-server-newer', 'Server Fresh', '2026-06-03T10:00:00.000Z'),
+      serverAccount('acc-equal-ts', 'Server Tie', '2026-06-02T12:00:00.000Z'),
+      serverAccount('acc-clean', 'Server Clean', '2026-06-01T09:00:00.000Z'),
+    ])
+
+    expect(putSpy).not.toHaveBeenCalled()
+    expect(bulkPutSpy).toHaveBeenCalledTimes(1)
+    expect((bulkPutSpy.mock.calls[0]?.[0] ?? []).map((r) => r.id)).toEqual([
+      'acc-server-newer',
+      'acc-clean',
+    ])
+
+    expect((await db.accounts.get('acc-local-newer'))?.name).toBe('Local Newer')
+    expect((await db.accounts.get('acc-server-newer'))?.name).toBe('Server Fresh')
+    expect((await db.accounts.get('acc-equal-ts'))?.name).toBe('Local Tie')
+    expect((await db.accounts.get('acc-clean'))?.name).toBe('Server Clean')
+
+    bulkPutSpy.mockRestore()
+    putSpy.mockRestore()
+    engine.destroy()
+  })
+
+  it('applies 500 pulled rows against 5,000 pending outbox rows via indexed [table+rowId] lookups', async () => {
+    const outboxEntries = Array.from({ length: 5000 }, (_, i) => ({
+      table: 'transactions' as const,
+      rowId: `tx-outbox-${i}`,
+      op: 'upsert' as const,
+      snapshot: { id: `tx-outbox-${i}` },
+      updatedAt: '2026-06-01T00:00:00.000Z',
+      attempt: 0,
+      attempts: 0,
+      lastError: null,
+      lastAttemptAt: null,
+      status: 'pending' as const,
+    }))
+    await db.outbox.bulkAdd(outboxEntries)
+
+    const pullRows = Array.from({ length: 500 }, (_, i) => ({
+      id: `tx-outbox-${i}`,
+      user_id: TEST_USER_ID,
+      type: 'expense',
+      account_id: 'acc-1',
+      to_account_id: null,
+      amount_minor: 5000,
+      to_amount_minor: null,
+      base_amount_minor: 5000,
+      fx_rate: '1',
+      occurred_on: '2026-06-15',
+      occurred_time: null,
+      category_id: null,
+      payee: null,
+      note: null,
+      payment_method: null,
+      source: 'manual',
+      recurring_rule_id: null,
+      recurring_occurrence_date: null,
+      person_id: null,
+      iou_direction: null,
+      adjustment_sign: null,
+      created_at: '2026-06-15T00:00:00.000Z',
+      updated_at: i % 2 === 0 ? '2026-06-15T00:00:00.000Z' : '2026-05-01T00:00:00.000Z',
+      deleted_at: null,
+      server_seq: i + 1,
+      version: 2,
+    }))
+
+    const whereSpy = vi.spyOn(db.outbox, 'where')
+    const bulkPutSpy = vi.spyOn(db.transactions, 'bulkPut')
+    const engine = new SyncEngine({ networkClient: createMockNetworkClient() })
+
+    const t0 = performance.now()
+    await (
+      engine as unknown as {
+        applyPulledRows: (t: 'transactions', rows: Array<Record<string, unknown>>) => Promise<void>
+      }
+    ).applyPulledRows('transactions', pullRows)
+    const elapsedMs = performance.now() - t0
+
+    const compoundWhereCalls = whereSpy.mock.calls.filter(
+      (c) => (c[0] as unknown) === '[table+rowId]',
+    )
+    expect(compoundWhereCalls).toHaveLength(1)
+    expect(bulkPutSpy).toHaveBeenCalledTimes(1)
+    expect((bulkPutSpy.mock.calls[0]?.[0] as unknown[]).length).toBe(250)
+    expect(await db.transactions.count()).toBe(250)
+    expect(elapsedMs).toBeLessThan(5000)
+
+    whereSpy.mockRestore()
+    bulkPutSpy.mockRestore()
     engine.destroy()
   })
 })

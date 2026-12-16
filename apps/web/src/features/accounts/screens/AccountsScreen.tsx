@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import { ArrowUpDown, Plus, Wallet } from 'lucide-react'
 import { db } from '../../../db/db'
+import { useAllTransactions } from '../../../db/transactionStore'
 import { accountRepo } from '../../../db/repositories/accountRepo'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
@@ -49,10 +50,7 @@ export default function AccountsScreen() {
   const [isModalOpen, setIsModalOpen] = useState(false)
 
   const accounts = useLiveQuery(() => db.accounts.orderBy('sortOrder').toArray(), [])
-  const transactions = useLiveQuery(
-    () => db.transactions.filter((tx) => !tx.deletedAt).toArray(),
-    [],
-  )
+  const transactions = useAllTransactions()
   const { convertToSync, getMissingCurrencies } = useFxRatesMap()
 
   const isLoading = accounts === undefined || transactions === undefined

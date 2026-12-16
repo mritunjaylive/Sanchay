@@ -1,10 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import type { Transaction, Category, Account } from '@sanchay/shared'
 import { CategoryIcon, Amount } from '../../../ui'
-import { db } from '../../../db/db'
 import { formatDayLabel } from '../../../lib/formatDayLabel'
 import { formatTimeDisplay } from '../../../domain/dates'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
@@ -20,6 +18,7 @@ export interface TransactionRowProps {
   account?: Account | undefined
   toAccount?: Account | undefined
   perspectiveAccountId?: string | undefined
+  hasReceipt?: boolean | undefined
   selected?: boolean | undefined
   isSelectMode?: boolean | undefined
   onSelect?: ((id: string, selected: boolean) => void) | undefined
@@ -34,12 +33,13 @@ const LEFT_ACTIONS_WIDTH = 132
 const RIGHT_ACTION_WIDTH = 88
 const SWIPE_FULL_DELETE_THRESHOLD = -(RIGHT_ACTION_WIDTH + 36)
 
-export function TransactionRow({
+function TransactionRowInner({
   transaction,
   category,
   account,
   toAccount,
   perspectiveAccountId,
+  hasReceipt = false,
   selected = false,
   isSelectMode = false,
   onSelect,
@@ -63,25 +63,6 @@ export function TransactionRow({
   const swipeAxisRef = useRef<'horizontal' | 'vertical' | null>(null)
   const swipeOffsetRef = useRef(0)
   const didSwipeRef = useRef(false)
-
-  const hasReceipt = useLiveQuery(
-    async () => {
-      const atts = await db.attachments
-        .where('transactionId')
-        .equals(transaction.id)
-        .filter((a) => !a.deletedAt)
-        .toArray()
-      for (const att of atts) {
-        const hasBlob =
-          (await db.pendingUploads.where('attachmentId').equals(att.id).count()) > 0
-        if (hasBlob) return true
-        if (att.storagePath && !att.storagePath.startsWith('local-only/')) return true
-      }
-      return false
-    },
-    [transaction.id],
-    false,
-  )
 
   useEffect(() => {
     return () => {
@@ -460,3 +441,5 @@ export function TransactionRow({
     </div>
   )
 }
+
+export const TransactionRow = React.memo(TransactionRowInner)

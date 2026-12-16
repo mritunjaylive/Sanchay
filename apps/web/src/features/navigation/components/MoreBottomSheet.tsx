@@ -145,6 +145,7 @@ export function MoreBottomSheet({ isOpen, onClose }: MoreBottomSheetProps) {
               )}
             >
               <div
+                aria-hidden="true"
                 className="w-12 h-12 rounded-xl flex items-center justify-center mb-2 shadow-xs group-hover:scale-105 transition-transform"
                 style={{
                   backgroundColor: `${tile.color}15`,
@@ -166,9 +167,9 @@ export function MoreBottomSheet({ isOpen, onClose }: MoreBottomSheetProps) {
           <button
             type="button"
             onClick={handleLanguageToggle}
-            className="flex items-center gap-2 px-3 py-2 rounded-xl border border-border/80 bg-surface-elevated hover:bg-surface-overlay text-xs font-medium text-text transition-colors"
+            className="flex items-center gap-2 px-3 min-h-[44px] py-2 rounded-xl border border-border/80 bg-surface-elevated hover:bg-surface-overlay text-xs font-medium text-text transition-colors"
           >
-            <Globe size={15} className="text-primary" />
+            <Globe size={15} className="text-primary" aria-hidden="true" />
             <span>{currentLang === 'hi' ? '🇮🇳 हिन्दी' : '🇬🇧 English'}</span>
           </button>
 
@@ -180,14 +181,25 @@ export function MoreBottomSheet({ isOpen, onClose }: MoreBottomSheetProps) {
                 type="button"
                 onClick={() => setTheme(thm)}
                 title={thm}
+                aria-label={t('common.themeOption', {
+                  theme: thm,
+                  defaultValue: 'Switch to {{theme}} theme',
+                })}
+                aria-pressed={theme === thm}
                 className={cn(
-                  'p-1.5 rounded-lg text-xs transition-colors',
+                  'min-h-[44px] min-w-[44px] flex items-center justify-center p-1.5 rounded-lg text-xs transition-colors',
                   theme === thm
                     ? 'bg-primary text-primary-foreground font-semibold shadow-xs'
                     : 'text-text-muted hover:text-text',
                 )}
               >
-                {thm === 'light' ? <Sun size={14} /> : thm === 'dark' ? <Moon size={14} /> : <Monitor size={14} />}
+                {thm === 'light' ? (
+                  <Sun size={14} aria-hidden="true" />
+                ) : thm === 'dark' ? (
+                  <Moon size={14} aria-hidden="true" />
+                ) : (
+                  <Monitor size={14} aria-hidden="true" />
+                )}
               </button>
             ))}
           </div>

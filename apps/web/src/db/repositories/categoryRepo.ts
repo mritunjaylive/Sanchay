@@ -7,6 +7,7 @@
  * @see Sanchay_spec.md section 7.2, 7.5, 20
  */
 
+import Dexie from 'dexie'
 import { db } from '../db'
 import { upsertWithOutbox, softDeleteWithOutbox } from '../outboxHelper'
 import { uuidv7 } from '../../lib/ids'
@@ -144,7 +145,11 @@ export const categoryRepo = {
         const existing = await db.categories.get(id)
         const target = targetId ? await db.categories.get(targetId) : undefined
 
-        const txs = await db.transactions.filter((tx) => !tx.deletedAt && tx.categoryId === id).toArray()
+        const txs = await db.transactions
+          .where('[categoryId+occurredOn]')
+          .between([id, Dexie.minKey], [id, Dexie.maxKey], true, true)
+          .filter((tx) => !tx.deletedAt)
+          .toArray()
         for (const tx of txs) {
           await upsertWithOutbox(db.transactions, 'transactions', {
             ...tx,

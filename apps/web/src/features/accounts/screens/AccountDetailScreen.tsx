@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import { db } from '../../../db/db'
+import { useTransactionsForAccount } from '../../../db/transactionStore'
 import { accountRepo } from '../../../db/repositories/accountRepo'
 import { transactionRepo } from '../../../db/repositories/transactionRepo'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
@@ -29,7 +30,7 @@ import {
   SkeletonRow,
   toast,
 } from '../../../ui'
-import { TransactionRow } from '../../transactions'
+import { TransactionRow, useReceiptTransactionIds } from '../../transactions'
 import { confirmDialog } from '../../../ui/ConfirmDialog'
 import { cn } from '../../../lib/cn'
 import {
@@ -78,20 +79,8 @@ export default function AccountDetailScreen() {
   const account = useLiveQuery(() => (id ? db.accounts.get(id) : undefined), [id])
   const allAccounts = useLiveQuery(() => db.accounts.filter((a) => !a.deletedAt).toArray(), [])
   const categories = useLiveQuery(() => db.categories.filter((c) => !c.deletedAt).toArray(), [])
-  const transactions = useLiveQuery(
-    async () => {
-      if (!id) return []
-      const list = await db.transactions
-        .filter((tx) => !tx.deletedAt && (tx.accountId === id || tx.toAccountId === id))
-        .toArray()
-      return list.sort((a, b) => {
-        const dateCmp = b.occurredOn.localeCompare(a.occurredOn)
-        if (dateCmp !== 0) return dateCmp
-        return (b.occurredTime ?? '').localeCompare(a.occurredTime ?? '') || b.createdAt.localeCompare(a.createdAt)
-      })
-    },
-    [id],
-  )
+  const transactions = useTransactionsForAccount(id)
+  const receiptTxIds = useReceiptTransactionIds()
 
   const accountMap = useMemo(() => {
     const map = new Map<string, Account>()
@@ -625,6 +614,7 @@ export default function AccountDetailScreen() {
                       category={tx.categoryId ? categoryMap.get(tx.categoryId) : undefined}
                       account={accountMap.get(tx.accountId) ?? account}
                       toAccount={tx.toAccountId ? accountMap.get(tx.toAccountId) : undefined}
+                      hasReceipt={receiptTxIds.has(tx.id)}
                       perspectiveAccountId={account.id}
                     />
                   ))}

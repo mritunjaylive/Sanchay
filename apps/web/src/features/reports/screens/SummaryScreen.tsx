@@ -1,6 +1,5 @@
-import React, { useState, useMemo } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import {
   AreaChart,
@@ -14,7 +13,7 @@ import {
   ResponsiveContainer,
   CartesianGrid,
 } from 'recharts'
-import { db } from '../../../db/db'
+import { useAllTransactions } from '../../../db/transactionStore'
 import { CurrencyMigrationGate } from '../../fx/components/CurrencyMigrationGate'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { useAuthStore } from '../../auth/stores/authStore'
@@ -32,6 +31,7 @@ import {
   formatCompactDateRange,
 } from '../../../domain/dates'
 import { formatMoney } from '../../../lib/money'
+import { perfMark, perfMeasure } from '../../../lib/perfMarks'
 import {
   Page,
   PageHeader,
@@ -53,6 +53,7 @@ import {
   formatCompactAxisCurrency,
 } from '../../../ui/chartTheme'
 import { ReportHeader } from '../components/ReportHeader'
+import { useReducedMotion } from '../../../lib/reducedMotion'
 import { TrendingUp, TrendingDown, PiggyBank, Receipt, CalendarRange, ArrowUpRight } from 'lucide-react'
 
 type RangePreset = '7d' | '30d' | '90d' | 'thisMonth' | 'lastMonth' | 'thisYear' | 'all' | 'custom'
@@ -71,6 +72,7 @@ export default function SummaryScreen() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { baseCurrency, locale } = useSettingsStore()
+  const reduceMotion = useReducedMotion()
   const monthStartDay = useAuthStore((s) => s.profile?.monthStartDay) ?? 1
 
   const todayStr = todayLocal()
@@ -79,7 +81,19 @@ export default function SummaryScreen() {
   const [customEnd, setCustomEnd] = useState<string>(todayStr)
   const [selectedWeekday, setSelectedWeekday] = useState<number | null>(null)
 
-  const transactions = useLiveQuery(() => db.transactions.filter((tx) => !tx.deletedAt).toArray(), [])
+  const transactions = useAllTransactions()
+
+  const perfMarkedRef = useRef(false)
+  useEffect(() => {
+    perfMark('sanchay:summary-mount')
+  }, [])
+  useEffect(() => {
+    if (transactions !== undefined && !perfMarkedRef.current) {
+      perfMarkedRef.current = true
+      perfMark('sanchay:summary-data-ready')
+      perfMeasure('sanchay:summary-ready', 'sanchay:summary-mount', 'sanchay:summary-data-ready')
+    }
+  }, [transactions])
 
   const { start, end } = useMemo(() => {
     if (periodPreset === '7d') {
@@ -366,6 +380,7 @@ export default function SummaryScreen() {
                       stroke="#10B981"
                       strokeWidth={2}
                       fill="url(#cumIncGrad)"
+                      isAnimationActive={!reduceMotion}
                     />
                     <Area
                       type="monotone"
@@ -374,6 +389,7 @@ export default function SummaryScreen() {
                       stroke="#EF4444"
                       strokeWidth={2}
                       fill="url(#cumExpGrad)"
+                      isAnimationActive={!reduceMotion}
                     />
                   </AreaChart>
                 </ResponsiveContainer>
@@ -429,6 +445,7 @@ export default function SummaryScreen() {
                     dataKey="expenseMinor"
                     name="Total Spent"
                     radius={[5, 5, 0, 0]}
+                    isAnimationActive={!reduceMotion}
                     onClick={(data) => {
                       const idx = (data as { weekdayIndex?: number })?.weekdayIndex
                       if (typeof idx === 'number') {

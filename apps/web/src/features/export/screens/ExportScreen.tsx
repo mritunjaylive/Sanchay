@@ -13,6 +13,7 @@ import {
   Table,
 } from 'lucide-react'
 import { db } from '../../../db/db'
+import { useAllTransactions } from '../../../db/transactionStore'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { todayLocal } from '../../../domain/dates'
 import { formatMoney } from '../../../lib/money'
@@ -56,10 +57,7 @@ export default function ExportScreen() {
   const [encConfirmPassphrase, setEncConfirmPassphrase] = useState('')
   const [encError, setEncError] = useState<string | null>(null)
 
-  const transactions = useLiveQuery(
-    () => db.transactions.filter((tx) => !tx.deletedAt).toArray(),
-    [],
-  )
+  const transactions = useAllTransactions()
   const accounts = useLiveQuery(
     () => db.accounts.filter((a) => !a.deletedAt).sortBy('sortOrder'),
     [],

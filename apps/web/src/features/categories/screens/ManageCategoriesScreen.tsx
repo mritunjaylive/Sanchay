@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import type { Category, CategoryKind } from '@sanchay/shared'
 import { db } from '../../../db/db'
+import { useAllTransactions } from '../../../db/transactionStore'
 import { categoryRepo, tagRepo } from '../../../db/repositories/categoryRepo'
 import { useAuthStore } from '../../auth/stores/authStore'
 import {
@@ -57,10 +58,7 @@ export default function ManageCategoriesScreen() {
     () => db.categories.filter((c) => !c.deletedAt).sortBy('sortOrder'),
     [],
   )
-  const transactions = useLiveQuery(
-    () => db.transactions.filter((tx) => !tx.deletedAt).toArray(),
-    [],
-  )
+  const transactions = useAllTransactions()
   const tags = useLiveQuery(
     () => db.tags.filter((tg) => !tg.deletedAt).toArray(),
     [],

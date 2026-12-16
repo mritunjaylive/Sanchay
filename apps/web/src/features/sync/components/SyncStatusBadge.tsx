@@ -22,29 +22,39 @@ const statusConfig: Record<SyncStatus, {
 
 export function SyncStatusBadge() {
   const { t } = useTranslation()
-  const { status, pendingCount } = useSyncStore()
+  const { status, pendingCount, syncProgress } = useSyncStore()
   const [isModalOpen, setIsModalOpen] = useState(false)
   const config = statusConfig[status]
   const Icon = config.icon
 
   const label =
-    status === 'pending' && pendingCount > 0
-      ? t('sync.pending', { count: pendingCount })
-      : t(config.labelKey)
+    status === 'syncing' && syncProgress && syncProgress.total > 0
+      ? t('sync.syncingProgress', {
+          synced: syncProgress.synced.toLocaleString(),
+          total: syncProgress.total.toLocaleString(),
+          defaultValue: 'Syncing {{synced}} of {{total}}',
+        })
+      : status === 'pending' && pendingCount > 0
+        ? t('sync.pending', { count: pendingCount })
+        : t(config.labelKey)
 
   return (
     <>
       <button
         type="button"
         onClick={() => setIsModalOpen(true)}
-        aria-label={`Sync status: ${label}`}
+        aria-label={t('sync.statusAria', {
+          status: label,
+          defaultValue: 'Sync status: {{status}}',
+        })}
         className={cn(
-          'w-8 h-8 sm:w-auto sm:h-9 flex items-center justify-center gap-1.5 text-xs font-medium sm:px-2 rounded-md hover:bg-surface-overlay transition-colors cursor-pointer shrink-0',
+          'min-h-[44px] min-w-[44px] sm:w-auto sm:min-w-0 flex items-center justify-center gap-1.5 text-xs font-medium sm:px-2 rounded-md hover:bg-surface-overlay transition-colors cursor-pointer shrink-0',
           config.colorClass,
         )}
       >
         <Icon
           size={12}
+          aria-hidden="true"
           className={cn(status === 'syncing' && 'animate-spin')}
         />
         <span className="hidden sm:inline">{label}</span>

@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import { db } from '../../../db/db'
+import { useAllTransactions } from '../../../db/transactionStore'
 import { recurringRepo } from '../../../db/repositories/recurringRepo'
 import { transactionRepo } from '../../../db/repositories/transactionRepo'
 import { useAuthStore } from '../../auth/stores/authStore'
@@ -73,9 +74,13 @@ export default function BillsScreen() {
   const overrides = useLiveQuery(() => db.recurringOverrides.filter((o) => !o.deletedAt).toArray(), [])
   const accounts = useLiveQuery(() => db.accounts.filter((a) => !a.deletedAt).sortBy('sortOrder'), [])
   const categories = useLiveQuery(() => db.categories.filter((c) => !c.deletedAt).sortBy('sortOrder'), [])
-  const transactions = useLiveQuery(() => db.transactions.filter((tx) => !tx.deletedAt).toArray(), [])
+  const transactions = useAllTransactions()
 
-  const isLoading = rules === undefined || accounts === undefined || categories === undefined
+  const isLoading =
+    rules === undefined ||
+    accounts === undefined ||
+    categories === undefined ||
+    transactions === undefined
 
   const uniqueRelevantCategories = useMemo(() => {
     if (!categories) return []

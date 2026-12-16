@@ -12,12 +12,14 @@ import {
   ReferenceLine,
 } from 'recharts'
 import { db } from '../../../db/db'
+import { useAllTransactions } from '../../../db/transactionStore'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { useFxRatesMap } from '../../fx/hooks/useFxRatesMap'
 import { calculateSafeToSpend } from '../../../domain/forecast'
 import { todayLocal } from '../../../domain/dates'
 import { formatMoney } from '../../../lib/money'
 import { formatDayLabel } from '../../../lib/formatDayLabel'
+import { useReducedMotion } from '../../../lib/reducedMotion'
 import {
   Page,
   PageHeader,
@@ -42,11 +44,12 @@ import { ShieldCheck, CalendarClock, CreditCard, Receipt, Building } from 'lucid
 export default function ForecastScreen() {
   const { t } = useTranslation()
   const { baseCurrency, locale } = useSettingsStore()
+  const reduceMotion = useReducedMotion()
   const [horizonDays, setHorizonDays] = useState<7 | 14 | 30 | 60>(30)
 
   const todayStr = todayLocal()
   const accounts = useLiveQuery(() => db.accounts.filter((a) => !a.deletedAt).toArray(), [])
-  const transactions = useLiveQuery(() => db.transactions.filter((tx) => !tx.deletedAt).toArray(), [])
+  const transactions = useAllTransactions()
   const recurringRules = useLiveQuery(() => db.recurringRules.filter((r) => !r.deletedAt).toArray(), [])
   const recurringOverrides = useLiveQuery(
     () => db.recurringOverrides.filter((o) => !o.deletedAt).toArray(),
@@ -270,6 +273,7 @@ export default function ForecastScreen() {
                 strokeWidth={2.5}
                 fillOpacity={1}
                 fill="url(#forecastGrad)"
+                isAnimationActive={!reduceMotion}
               />
             </AreaChart>
           </ResponsiveContainer>

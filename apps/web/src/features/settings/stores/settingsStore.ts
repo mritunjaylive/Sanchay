@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { Theme } from '@sanchay/shared'
 import type { AccountGroupKey } from '../../accounts/lib/accountGroups'
+import { isLowEndAndroidDevice } from '../../../lib/platform'
 
 const DEFAULT_GROUP_ORDER: AccountGroupKey[] = [
   'cash',
@@ -42,6 +43,7 @@ interface SettingsState {
   subcategoriesEnabled: boolean
   useMarketValueInNetWorth: boolean
   syncReceiptPhotos: boolean
+  animationsEnabled: boolean
   accountGroupOrder: AccountGroupKey[]
 
   // Reminders
@@ -67,6 +69,7 @@ interface SettingsState {
   setSubcategoriesEnabled: (enabled: boolean) => void
   setUseMarketValueInNetWorth: (enabled: boolean) => void
   setSyncReceiptPhotos: (enabled: boolean) => void
+  setAnimationsEnabled: (enabled: boolean) => void
   setAccountGroupOrder: (order: AccountGroupKey[]) => void
   setBackupReminderDays: (days: BackupReminderDays) => void
   setDailyReminderEnabled: (enabled: boolean) => void
@@ -102,6 +105,7 @@ export const useSettingsStore = create<SettingsState>()(
       subcategoriesEnabled: true,
       useMarketValueInNetWorth: true,
       syncReceiptPhotos: false,
+      animationsEnabled: !isLowEndAndroidDevice(),
       accountGroupOrder: DEFAULT_GROUP_ORDER,
       backupReminderDays: 7,
       dailyReminderEnabled: false,
@@ -129,6 +133,7 @@ export const useSettingsStore = create<SettingsState>()(
       setSubcategoriesEnabled: (subcategoriesEnabled) => set({ subcategoriesEnabled }),
       setUseMarketValueInNetWorth: (useMarketValueInNetWorth) => set({ useMarketValueInNetWorth }),
       setSyncReceiptPhotos: (syncReceiptPhotos) => set({ syncReceiptPhotos }),
+      setAnimationsEnabled: (animationsEnabled) => set({ animationsEnabled }),
       setAccountGroupOrder: (accountGroupOrder) => set({ accountGroupOrder }),
       setBackupReminderDays: (backupReminderDays) => set({ backupReminderDays }),
       setDailyReminderEnabled: (dailyReminderEnabled) => set({ dailyReminderEnabled }),
@@ -156,6 +161,7 @@ export const useSettingsStore = create<SettingsState>()(
         subcategoriesEnabled: state.subcategoriesEnabled,
         useMarketValueInNetWorth: state.useMarketValueInNetWorth,
         syncReceiptPhotos: state.syncReceiptPhotos,
+        animationsEnabled: state.animationsEnabled,
         accountGroupOrder: state.accountGroupOrder,
         backupReminderDays: state.backupReminderDays,
         dailyReminderEnabled: state.dailyReminderEnabled,

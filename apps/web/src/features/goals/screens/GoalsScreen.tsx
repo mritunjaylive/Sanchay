@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import { db } from '../../../db/db'
+import { useAllTransactions } from '../../../db/transactionStore'
 import { goalRepo } from '../../../db/repositories/goalRepo'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
@@ -63,9 +64,13 @@ export default function GoalsScreen() {
   const goals = useLiveQuery(() => db.goals.filter((g) => !g.deletedAt).toArray(), [])
   const contributions = useLiveQuery(() => db.goalContributions.filter((c) => !c.deletedAt).toArray(), [])
   const accounts = useLiveQuery(() => db.accounts.filter((a) => !a.deletedAt).toArray(), [])
-  const transactions = useLiveQuery(() => db.transactions.filter((tx) => !tx.deletedAt).toArray(), [])
+  const transactions = useAllTransactions()
 
-  const isLoading = goals === undefined || contributions === undefined || accounts === undefined
+  const isLoading =
+    goals === undefined ||
+    contributions === undefined ||
+    accounts === undefined ||
+    transactions === undefined
 
   const accountMap = useMemo(() => {
     const map = new Map<string, Account>()

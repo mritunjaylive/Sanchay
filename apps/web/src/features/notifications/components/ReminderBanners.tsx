@@ -34,12 +34,15 @@ export function ReminderBanners() {
     [],
   )
   const txCounts = useLiveQuery(async () => {
-    const active = await db.transactions.filter((tx) => !tx.deletedAt).toArray()
-    let todayCount = 0
-    for (const tx of active) {
-      if (tx.occurredOn === todayStr) todayCount++
-    }
-    return { total: active.length, todayCount }
+    const [firstActive, todayCount] = await Promise.all([
+      db.transactions.orderBy('occurredOn').filter((tx) => !tx.deletedAt).first(),
+      db.transactions
+        .where('occurredOn')
+        .equals(todayStr)
+        .filter((tx) => !tx.deletedAt)
+        .count(),
+    ])
+    return { total: firstActive ? 1 : 0, todayCount }
   }, [todayStr])
 
   const [hasPushSub, setHasPushSub] = useState(false)
@@ -99,7 +102,7 @@ export function ReminderBanners() {
           className="flex items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs"
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <ShieldAlert size={16} className="text-amber-500 shrink-0" />
+            <ShieldAlert size={16} className="text-amber-500 shrink-0" aria-hidden="true" />
             <div className="min-w-0">
               <span className="font-semibold text-text block">
                 {t('reminders.backupOverdueTitle', 'Scheduled backup due')}
@@ -132,9 +135,9 @@ export function ReminderBanners() {
                 })
               }
               aria-label={t('common.dismiss', 'Dismiss reminder')}
-              className="p-1 text-text-muted hover:text-text rounded-md"
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center p-1 text-text-muted hover:text-text rounded-md"
             >
-              <X size={14} />
+              <X size={14} aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -146,7 +149,7 @@ export function ReminderBanners() {
           className="flex items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary/8 px-3.5 py-2.5 text-xs"
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <Bell size={16} className="text-primary shrink-0" />
+            <Bell size={16} className="text-primary shrink-0" aria-hidden="true" />
             <div className="min-w-0">
               <span className="font-semibold text-text block">
                 {t('reminders.logTodayTitle', "Log today's expenses")}
@@ -176,9 +179,9 @@ export function ReminderBanners() {
                 })
               }
               aria-label={t('common.dismiss', 'Dismiss reminder')}
-              className="p-1 text-text-muted hover:text-text rounded-md"
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center p-1 text-text-muted hover:text-text rounded-md"
             >
-              <X size={14} />
+              <X size={14} aria-hidden="true" />
             </button>
           </div>
         </div>
