@@ -120,7 +120,7 @@ export function Modal({
         aria-labelledby={title ? 'modal-title' : undefined}
         aria-describedby={description ? 'modal-desc' : undefined}
         className={cn(
-          'relative z-10 w-full bg-surface-elevated border-t sm:border border-border/80',
+          'relative z-10 w-full glass-strong border-t sm:border border-border/80',
           'rounded-t-3xl sm:rounded-2xl shadow-xl flex flex-col',
           'max-h-[85dvh] overflow-y-auto',
           'animate-in slide-in-from-bottom sm:zoom-in-95 duration-200 outline-none',

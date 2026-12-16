@@ -468,15 +468,94 @@ html[lang='hi'] body {
   }
 
   .glass {
-    background: hsl(var(--color-surface-elevated) / 0.72);
-    -webkit-backdrop-filter: blur(18px) saturate(170%);
-    backdrop-filter: blur(18px) saturate(170%);
+    background: hsl(var(--color-surface-elevated) / var(--glass-alpha, 0.907));
+    -webkit-backdrop-filter: blur(var(--glass-blur, 20px)) saturate(165%);
+    backdrop-filter: blur(var(--glass-blur, 20px)) saturate(165%);
     border: 1px solid hsl(var(--color-text) / 0.08);
   }
 
-  @supports not (backdrop-filter: blur(1px)) {
-    .glass {
-      background: hsl(var(--color-surface-elevated) / 0.96);
+  .glass-card {
+    background: linear-gradient(
+      135deg,
+      hsl(var(--color-primary) / 0.14),
+      hsl(var(--color-surface-elevated) / var(--glass-card-alpha, 0.862)) 58%
+    );
+    -webkit-backdrop-filter: blur(var(--glass-blur, 20px)) saturate(165%);
+    backdrop-filter: blur(var(--glass-blur, 20px)) saturate(165%);
+    border: 1px solid hsl(var(--color-primary) / 0.24);
+  }
+
+  .glass-strong {
+    background: hsl(var(--color-surface-elevated) / var(--glass-strong-alpha, 0.938));
+    -webkit-backdrop-filter: blur(calc(var(--glass-blur, 20px) * 1.15)) saturate(170%);
+    backdrop-filter: blur(calc(var(--glass-blur, 20px) * 1.15)) saturate(170%);
+    border: 1px solid hsl(var(--color-text) / 0.1);
+  }
+
+  .ambient-backdrop {
+    background-image:
+      radial-gradient(60rem 36rem at 8% -6%, hsl(var(--color-primary) / 0.11), transparent 65%),
+      radial-gradient(48rem 32rem at 92% 18%, hsl(var(--color-primary) / 0.08), transparent 60%),
+      radial-gradient(40rem 30rem at 50% 105%, hsl(var(--color-primary) / 0.06), transparent 65%);
+  }
+
+  html[data-glass='off'] .glass,
+  html[data-glass='off'] .glass-card,
+  html[data-glass='off'] .glass-strong {
+    background: hsl(var(--color-surface-elevated));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  html[data-glass='off'] .glass-card {
+    background: linear-gradient(
+      135deg,
+      hsl(var(--color-primary) / 0.14),
+      hsl(var(--color-surface-elevated)) 58%
+    );
+  }
+
+  html[data-glass='off'] .ambient-backdrop {
+    display: none;
+  }
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .glass,
+    .glass-strong {
+      background: hsl(var(--color-surface-elevated) / 0.98);
+    }
+
+    .glass-card {
+      background: linear-gradient(
+        135deg,
+        hsl(var(--color-primary) / 0.14),
+        hsl(var(--color-surface-elevated)) 58%
+      );
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    .glass,
+    .glass-strong {
+      background: hsl(var(--color-surface-elevated));
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      border-color: hsl(var(--color-border));
+    }
+
+    .glass-card {
+      background: linear-gradient(
+        135deg,
+        hsl(var(--color-primary) / 0.14),
+        hsl(var(--color-surface-elevated)) 58%
+      );
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      border-color: hsl(var(--color-border));
+    }
+
+    .ambient-backdrop {
+      display: none;
     }
   }
 

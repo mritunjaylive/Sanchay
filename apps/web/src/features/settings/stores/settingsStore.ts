@@ -44,6 +44,9 @@ interface SettingsState {
   useMarketValueInNetWorth: boolean
   syncReceiptPhotos: boolean
   animationsEnabled: boolean
+  glassEnabled: boolean
+  glassOpacity: number
+  glassBlur: number
   accountGroupOrder: AccountGroupKey[]
 
   // Reminders
@@ -70,6 +73,10 @@ interface SettingsState {
   setUseMarketValueInNetWorth: (enabled: boolean) => void
   setSyncReceiptPhotos: (enabled: boolean) => void
   setAnimationsEnabled: (enabled: boolean) => void
+  setGlassEnabled: (enabled: boolean) => void
+  setGlassOpacity: (opacity: number) => void
+  setGlassBlur: (blur: number) => void
+  resetGlass: () => void
   setAccountGroupOrder: (order: AccountGroupKey[]) => void
   setBackupReminderDays: (days: BackupReminderDays) => void
   setDailyReminderEnabled: (enabled: boolean) => void
@@ -106,6 +113,9 @@ export const useSettingsStore = create<SettingsState>()(
       useMarketValueInNetWorth: true,
       syncReceiptPhotos: false,
       animationsEnabled: !isLowEndAndroidDevice(),
+      glassEnabled: !isLowEndAndroidDevice(),
+      glassOpacity: 70,
+      glassBlur: 20,
       accountGroupOrder: DEFAULT_GROUP_ORDER,
       backupReminderDays: 7,
       dailyReminderEnabled: false,
@@ -134,6 +144,17 @@ export const useSettingsStore = create<SettingsState>()(
       setUseMarketValueInNetWorth: (useMarketValueInNetWorth) => set({ useMarketValueInNetWorth }),
       setSyncReceiptPhotos: (syncReceiptPhotos) => set({ syncReceiptPhotos }),
       setAnimationsEnabled: (animationsEnabled) => set({ animationsEnabled }),
+      setGlassEnabled: (glassEnabled) => set({ glassEnabled }),
+      setGlassOpacity: (glassOpacity) =>
+        set({ glassOpacity: Math.max(0, Math.min(100, Math.round(glassOpacity))) }),
+      setGlassBlur: (glassBlur) =>
+        set({ glassBlur: Math.max(0, Math.min(40, Math.round(glassBlur))) }),
+      resetGlass: () =>
+        set({
+          glassEnabled: !isLowEndAndroidDevice(),
+          glassOpacity: 70,
+          glassBlur: 20,
+        }),
       setAccountGroupOrder: (accountGroupOrder) => set({ accountGroupOrder }),
       setBackupReminderDays: (backupReminderDays) => set({ backupReminderDays }),
       setDailyReminderEnabled: (dailyReminderEnabled) => set({ dailyReminderEnabled }),
@@ -162,6 +183,9 @@ export const useSettingsStore = create<SettingsState>()(
         useMarketValueInNetWorth: state.useMarketValueInNetWorth,
         syncReceiptPhotos: state.syncReceiptPhotos,
         animationsEnabled: state.animationsEnabled,
+        glassEnabled: state.glassEnabled,
+        glassOpacity: state.glassOpacity,
+        glassBlur: state.glassBlur,
         accountGroupOrder: state.accountGroupOrder,
         backupReminderDays: state.backupReminderDays,
         dailyReminderEnabled: state.dailyReminderEnabled,

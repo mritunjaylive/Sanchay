@@ -29,7 +29,7 @@ export function AppHeader({
   const setHideBalances = useSettingsStore((s) => s.setHideBalances)
 
   return (
-    <header className="sticky top-0 z-30 flex items-center justify-between gap-1.5 sm:gap-2 px-2.5 sm:px-5 h-[calc(3.25rem+env(safe-area-inset-top))] sm:h-[calc(3.5rem+env(safe-area-inset-top))] pt-safe border-b border-border bg-surface/90 backdrop-blur-md shrink-0">
+    <header className="sticky top-0 z-30 flex items-center justify-between gap-1.5 sm:gap-2 px-2.5 sm:px-5 h-[calc(3.25rem+env(safe-area-inset-top))] sm:h-[calc(3.5rem+env(safe-area-inset-top))] pt-safe border-x-0 border-t-0 glass shrink-0">
       {/* Left: Drawer Trigger (<1024px) + Brand + Lightweight Breadcrumb */}
       <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
         <button

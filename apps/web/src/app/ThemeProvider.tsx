@@ -14,6 +14,43 @@ export const FONT_SCALE_PERCENT: Record<FontScale, string> = {
   xlarge: '112.5%',
 }
 
+export interface GlassTokens {
+  dataGlass: 'on' | 'off'
+  glassAlpha: number
+  glassCardAlpha: number
+  glassStrongAlpha: number
+  glassBlurPx: number
+}
+
+/**
+ * Computes CSS custom properties for frosted glass surfaces while clamping minimum
+ * alpha to preserve WCAG AA text contrast across accent themes and light/dark modes.
+ */
+export function computeGlassTokens(
+  enabled: boolean,
+  opacityPercent: number,
+  blurPx: number,
+): GlassTokens {
+  if (!enabled) {
+    return {
+      dataGlass: 'off',
+      glassAlpha: 1,
+      glassCardAlpha: 1,
+      glassStrongAlpha: 1,
+      glassBlurPx: 0,
+    }
+  }
+  const op = Math.max(0, Math.min(100, opacityPercent)) / 100
+  const blur = Math.max(0, Math.min(40, Math.round(blurPx)))
+  return {
+    dataGlass: 'on',
+    glassAlpha: Number((0.72 + op * 0.24).toFixed(3)),
+    glassCardAlpha: Number((0.64 + op * 0.28).toFixed(3)),
+    glassStrongAlpha: Number((0.82 + op * 0.15).toFixed(3)),
+    glassBlurPx: blur,
+  }
+}
+
 function hexToRgb(hex: string): { r: number; g: number; b: number } | null {
   const match = /^#([0-9a-fA-F]{6})$/.exec(hex.trim())
   if (!match || !match[1]) return null
@@ -114,6 +151,9 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   const accent = useSettingsStore((s) => s.accent)
   const customAccentColor = useSettingsStore((s) => s.customAccentColor)
   const fontScale = useSettingsStore((s) => s.fontScale)
+  const glassEnabled = useSettingsStore((s) => s.glassEnabled)
+  const glassOpacity = useSettingsStore((s) => s.glassOpacity)
+  const glassBlur = useSettingsStore((s) => s.glassBlur)
   const reduceMotion = useReducedMotion()
   const [systemIsDark, setSystemIsDark] = useState(() =>
     typeof window !== 'undefined' ? window.matchMedia('(prefers-color-scheme: dark)').matches : false,
@@ -171,12 +211,23 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   }, [fontScale])
 
   useEffect(() => {
+    const root = document.documentElement
     if (reduceMotion) {
-      document.documentElement.setAttribute('data-reduce-motion', 'true')
+      root.setAttribute('data-reduce-motion', 'true')
     } else {
-      document.documentElement.removeAttribute('data-reduce-motion')
+      root.removeAttribute('data-reduce-motion')
     }
   }, [reduceMotion])
+
+  useEffect(() => {
+    const root = document.documentElement
+    const tokens = computeGlassTokens(glassEnabled, glassOpacity, glassBlur)
+    root.setAttribute('data-glass', tokens.dataGlass)
+    root.style.setProperty('--glass-alpha', String(tokens.glassAlpha))
+    root.style.setProperty('--glass-card-alpha', String(tokens.glassCardAlpha))
+    root.style.setProperty('--glass-strong-alpha', String(tokens.glassStrongAlpha))
+    root.style.setProperty('--glass-blur', `${tokens.glassBlurPx}px`)
+  }, [glassEnabled, glassOpacity, glassBlur])
 
   return <>{children}</>
 }

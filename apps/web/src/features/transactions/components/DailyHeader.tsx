@@ -124,7 +124,7 @@ export function DailyHeader({
     <div
       data-testid="daily-sticky-header"
       className={cn(
-        'sticky top-0 z-20 -mx-4 sm:-mx-5 lg:-mx-7 px-4 sm:px-5 lg:px-7 pt-1.5 md:pt-2 pb-1.5 md:pb-2.5 bg-surface border-b border-border/70 space-y-1.5 md:space-y-2 transition-transform duration-200 motion-reduce:transition-none will-change-transform',
+        'sticky top-0 z-20 -mx-4 sm:-mx-5 lg:-mx-7 px-4 sm:px-5 lg:px-7 pt-1.5 md:pt-2 pb-1.5 md:pb-2.5 glass border-x-0 border-t-0 space-y-1.5 md:space-y-2 transition-transform duration-200 motion-reduce:transition-none will-change-transform',
         isHidden ? '-translate-y-full pointer-events-none' : 'translate-y-0',
       )}
     >
@@ -403,7 +403,7 @@ export function DailyHeader({
       </div>
 
       {/* Summary Strip: compact single ~52px bar on phones, full card header on desktop */}
-      <Card variant="hero" className="p-0 overflow-hidden">
+      <Card variant="default" className="p-0 overflow-hidden bg-surface-elevated/75 border-primary/20">
         {summaryLabel && (
           <div className="hidden md:flex items-center justify-between px-3.5 py-1.5 bg-surface-elevated/60 border-b border-border/50 text-xs">
             <span className="font-semibold uppercase tracking-wider text-text-muted truncate">

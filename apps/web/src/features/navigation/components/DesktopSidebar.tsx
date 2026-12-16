@@ -244,7 +244,7 @@ export function DesktopSidebar({
               role="dialog"
               aria-modal="true"
               aria-label={t('nav.navigation', 'Navigation')}
-              className="relative z-10 w-[280px] max-w-[85vw] h-full bg-surface-elevated border-r border-border shadow-xl flex flex-col animate-in fade-in duration-150"
+              className="relative z-10 w-[280px] max-w-[85vw] h-full glass-strong border-y-0 border-l-0 border-r border-border shadow-xl flex flex-col animate-in fade-in duration-150"
             >
               <div className="min-h-[calc(3.5rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] flex items-center justify-between px-4 border-b border-border shrink-0">
                 <div className="flex items-center gap-2.5">

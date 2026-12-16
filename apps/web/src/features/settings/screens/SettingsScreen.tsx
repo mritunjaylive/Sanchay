@@ -103,6 +103,13 @@ export default function SettingsScreen() {
     setSwipeActionsEnabled,
     animationsEnabled,
     setAnimationsEnabled,
+    glassEnabled,
+    setGlassEnabled,
+    glassOpacity,
+    setGlassOpacity,
+    glassBlur,
+    setGlassBlur,
+    resetGlass,
     timeInputMode,
     setTimeInputMode,
     subcategoriesEnabled,
@@ -710,6 +717,13 @@ export default function SettingsScreen() {
             onRequestCurrencyChange={setPendingCurrency}
             startScreen={startScreen}
             setStartScreen={setStartScreen}
+            glassEnabled={glassEnabled}
+            setGlassEnabled={setGlassEnabled}
+            glassOpacity={glassOpacity}
+            setGlassOpacity={setGlassOpacity}
+            glassBlur={glassBlur}
+            setGlassBlur={setGlassBlur}
+            resetGlass={resetGlass}
             query={searchQuery}
           />
         )}

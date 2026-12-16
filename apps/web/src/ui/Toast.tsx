@@ -98,7 +98,7 @@ export function ToastContainer() {
             key={toast.id}
             role="status"
             className={cn(
-              'pointer-events-auto w-full max-w-sm flex items-center justify-between gap-3 p-3.5 bg-surface-elevated text-text border border-border rounded-xl shadow-lg animate-in slide-in-from-bottom-2 fade-in duration-200',
+              'pointer-events-auto w-full max-w-sm flex items-center justify-between gap-3 p-3.5 glass-strong text-text border border-border rounded-xl shadow-lg animate-in slide-in-from-bottom-2 fade-in duration-200',
             )}
           >
             <div className="flex items-center gap-2.5 min-w-0">

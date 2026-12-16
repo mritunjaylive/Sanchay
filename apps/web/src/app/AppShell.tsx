@@ -168,7 +168,11 @@ export function AppShell() {
   }
 
   return (
-    <div className="flex flex-col h-dvh overflow-hidden bg-surface">
+    <div className="relative isolate flex flex-col h-dvh overflow-hidden bg-surface">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 -z-10 ambient-backdrop"
+      />
       <AppHeader
         pageTitle={pageTitle}
         isDrawerOpen={isDrawerOpen}
