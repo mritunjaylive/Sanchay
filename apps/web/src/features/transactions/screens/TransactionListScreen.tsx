@@ -179,7 +179,7 @@ export default function TransactionListScreen() {
                   onAction={() => list.navigate('/transactions/new?type=expense')}
                 />
               ) : (
-                <Card className="-mx-4 sm:mx-0 rounded-none sm:rounded-2xl border-x-0 sm:border-x p-0 overflow-hidden divide-y divide-border/50">
+                <Card className="p-0 overflow-hidden divide-y divide-border/50 rounded-2xl border border-border">
                   {list.monthlyRollups.map((m) => (
                     <button
                       key={m.ym}
@@ -320,7 +320,7 @@ export default function TransactionListScreen() {
                     paddingTop: `${list.paddingTop}px`,
                     paddingBottom: `${list.paddingBottom}px`,
                   }}
-                  className="relative -mx-4 sm:mx-0"
+                  className="relative"
                 >
                   {list.virtualGroups.map((virtualGroup) => {
                     const group = list.groupedByDay[virtualGroup.index]
@@ -332,11 +332,11 @@ export default function TransactionListScreen() {
                         key={group.date}
                         data-index={virtualGroup.index}
                         ref={list.groupVirtualizer.measureElement}
-                        className="pb-3"
+                        className="pb-2.5"
                       >
                         <div
                           style={{ top: isHeaderHidden ? '0px' : `${dailyHeaderHeight}px` }}
-                          className="sticky z-10 flex items-center justify-between gap-2 px-4 py-2.5 bg-surface-elevated border-y sm:border border-border rounded-none sm:rounded-t-2xl transition-[top] duration-200 motion-reduce:transition-none"
+                          className="sticky z-10 flex items-center justify-between gap-2 px-3.5 sm:px-4 py-2.5 bg-surface-elevated border border-border rounded-t-2xl before:content-[''] before:absolute before:-top-px before:inset-x-[-1px] before:h-5 before:bg-surface before:-z-10 transition-[top] duration-200 motion-reduce:transition-none"
                         >
                           <div className="flex items-center gap-2 min-w-0">
                             <span className="text-sm font-bold text-text tabular-nums">
@@ -373,7 +373,7 @@ export default function TransactionListScreen() {
                           </div>
                         </div>
 
-                        <div className="bg-surface border-x-0 sm:border-x border-b border-border rounded-none sm:rounded-b-2xl overflow-hidden divide-y divide-border/50">
+                        <div className="bg-surface border-x border-b border-border rounded-b-2xl overflow-hidden divide-y divide-border/50">
                           {group.items.map((tx) => (
                             <TransactionRow
                               key={tx.id}

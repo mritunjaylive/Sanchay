@@ -216,4 +216,39 @@ test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
     expect(metrics.stickyHeight).toBeLessThanOrEqual(170)
     expect(metrics.deltaFromAppHeader).toBeLessThanOrEqual(215)
   })
+
+  test('Day group cards have rounded corners, spacing, and overflow clipping on mobile and tablet', async ({ page }) => {
+    await seedTransactions(page, [
+      { id: 'tx-round-1', accountId: 'acc-bank', amountMinor: 25000, type: 'expense', payee: 'Card Rounding Check' },
+    ])
+    await page.goto('/transactions')
+    await expect(page.locator('#main-content section').first()).toBeVisible()
+
+    for (const vp of [
+      { width: 360, height: 800 },
+      { width: 390, height: 844 },
+      { width: 768, height: 1024 },
+    ]) {
+      await page.setViewportSize(vp)
+      const cardStats = await page.evaluate(() => {
+        const section = document.querySelector('#main-content section')
+        const header = section?.children[0] as HTMLElement | undefined
+        const rowsBox = section?.children[1] as HTMLElement | undefined
+        if (!header || !rowsBox) return null
+        const headerStyle = getComputedStyle(header)
+        const rowsStyle = getComputedStyle(rowsBox)
+        return {
+          headerTopLeftRadius: parseFloat(headerStyle.borderTopLeftRadius || '0'),
+          rowsBottomLeftRadius: parseFloat(rowsStyle.borderBottomLeftRadius || '0'),
+          rowsOverflow: rowsStyle.overflow,
+          horizontalOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        }
+      })
+      expect(cardStats).not.toBeNull()
+      expect(cardStats!.headerTopLeftRadius).toBeGreaterThanOrEqual(12)
+      expect(cardStats!.rowsBottomLeftRadius).toBeGreaterThanOrEqual(12)
+      expect(cardStats!.rowsOverflow).toBe('hidden')
+      expect(cardStats!.horizontalOverflow).toBeLessThanOrEqual(0)
+    }
+  })
 })
