@@ -25,6 +25,7 @@ test.describe('Offline Add & Multi-Context Sync (F-077, F-079)', () => {
     // Fill expense
     const amountInput = page.getByTestId('tx-amount-input')
     await amountInput.fill('120')
+    await page.getByTestId('more-details-toggle').click()
     await page.getByLabel(/payee/i).fill('Offline Vendor')
 
     // Save while offline
@@ -34,7 +35,8 @@ test.describe('Offline Add & Multi-Context Sync (F-077, F-079)', () => {
     await page.waitForURL('**/transactions')
 
     // Verify it was recorded locally in IndexedDB
-    await expect(page.locator('text=120').first()).toBeVisible()
+    await expect(page.getByText('Offline Vendor').first()).toBeVisible()
+    await expect(page.locator(':text("120"):visible').first()).toBeVisible()
 
     // 2. Restore network
     await context.setOffline(false)
