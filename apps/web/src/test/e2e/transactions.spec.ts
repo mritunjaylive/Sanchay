@@ -590,4 +590,50 @@ test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
     expect(amtBox.length).toBeGreaterThanOrEqual(2)
     expect(amtBox.every((a) => !a.clipped)).toBe(true)
   })
+
+  test('Daily summary strip fits Income, Expenses, and Total in one compact row (<=64px) on 360x800 EN and HI', async ({
+    page,
+  }) => {
+    await seedTransactions(page, [
+      { id: 'tx-360-inc', accountId: 'acc-bank', amountMinor: 6553700, type: 'income', payee: 'Salary' },
+      { id: 'tx-360-exp', accountId: 'acc-bank', amountMinor: 2789200, type: 'expense', payee: 'Rent' },
+    ])
+
+    await page.setViewportSize({ width: 360, height: 800 })
+    for (const lang of ['en', 'hi'] as const) {
+      await page.evaluate((lng) => localStorage.setItem('i18nextLng', lng), lang)
+      await page.goto('/transactions')
+
+      const strip = page.getByTestId('daily-summary-strip')
+      const valuesRow = page.getByTestId('daily-summary-values')
+      await expect(strip).toBeVisible()
+      await expect(valuesRow).toBeVisible()
+
+      const metrics = await strip.evaluate((stripEl) => {
+        const row = stripEl.querySelector('[data-testid="daily-summary-values"]')
+        const cells = row ? Array.from(row.children) : []
+        const ys = cells.map((c) => Math.round(c.getBoundingClientRect().top))
+        const clipped = cells.some((c) => (c as HTMLElement).scrollWidth > (c as HTMLElement).clientWidth + 1)
+        return {
+          stripHeight: Math.round(stripEl.getBoundingClientRect().height),
+          cellCount: cells.length,
+          ys,
+          clipped,
+          docOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        }
+      })
+
+      expect(metrics.cellCount).toBe(3)
+      expect(Math.max(...metrics.ys) - Math.min(...metrics.ys)).toBeLessThanOrEqual(2)
+      expect(metrics.stripHeight).toBeLessThanOrEqual(64)
+      expect(metrics.clipped).toBe(false)
+      expect(metrics.docOverflow).toBeLessThanOrEqual(0)
+    }
+
+    // Scope toggle in caption row switches Month <-> Today
+    const toggle = page.getByTestId('mobile-summary-scope-toggle')
+    await expect(toggle).toBeVisible()
+    await toggle.click()
+    await expect(toggle).toContainText(/today|आज/i)
+  })
 })
