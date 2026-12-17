@@ -151,7 +151,7 @@ export default function OnboardingScreen() {
       <div className="w-full max-w-md my-auto py-6">
         <Card className="p-6 sm:p-8 rounded-3xl space-y-6 shadow-lg border-border/60">
           <div className="text-center space-y-2">
-            <h1 className="text-2xl font-black text-text">
+            <h1 className="text-2xl font-bold text-text">
               {t('onboarding.welcome', 'Welcome to')} <BrandName />
             </h1>
             <p className="text-xs sm:text-sm text-text-muted">
@@ -165,7 +165,7 @@ export default function OnboardingScreen() {
           <div className="space-y-2">
             <label
               htmlFor="onboarding-currency"
-              className="text-xs font-bold uppercase tracking-wider text-text-muted block"
+              className="text-xs font-bold text-text-muted block"
             >
               {t('settings.baseCurrency', 'Base Currency')}
             </label>
@@ -187,7 +187,7 @@ export default function OnboardingScreen() {
 
           {/* Starter Accounts Preview */}
           <div className="rounded-2xl bg-surface-overlay/60 border border-border/60 p-3.5 space-y-2.5">
-            <p className="text-[11px] font-semibold text-text-muted">
+            <p className="text-xs font-semibold text-text-muted">
               {t('onboarding.starterAccountsTitle', 'Ready out of the box (customize anytime):')}
             </p>
             <div className="grid grid-cols-2 gap-2 text-xs">
@@ -200,7 +200,7 @@ export default function OnboardingScreen() {
                 <span className="font-semibold truncate">{t('onboarding.bankAccountName', 'Bank')}</span>
               </div>
             </div>
-            <div className="flex items-center gap-2 text-[11px] text-text-muted">
+            <div className="flex items-center gap-2 text-xs text-text-muted">
               <Check size={13} className="text-success shrink-0" />
               <span>{t('onboarding.categoriesConfigured', 'Standard categories seeded automatically')}</span>
             </div>

@@ -82,8 +82,8 @@ test.describe('Mobile Enhancements & Split / SMS Flows', () => {
     await expect(page.getByTestId('tx-amount-input')).toHaveValue('450.00')
     await expect(page.getByLabel(/payee/i)).toHaveValue('Swiggy')
 
-    // Split transaction across 2 categories (nested inside More options)
-    await page.getByRole('button', { name: /more options/i }).click()
+    // Split transaction across 2 categories (applyParsedSms auto-expands More details)
+    await expect(page.getByTestId('more-details-toggle')).toHaveAttribute('aria-expanded', 'true')
     await page.getByRole('button', { name: /^split$/i }).click()
     await page.getByLabel('Split amount 1').fill('300')
     await page.getByLabel('Split amount 2').fill('150')

@@ -9,13 +9,13 @@ import {
   CHART_TOOLTIP_STYLE,
 } from '../../../ui/chartTheme'
 import { formatMoney } from '../../../lib/money'
+import { cn } from '../../../lib/cn'
 import { useReducedMotion } from '../../../lib/reducedMotion'
 import {
   Page,
   Card,
   Amount,
   Button,
-  Modal,
   EmptyState,
   SkeletonCard,
   SkeletonRow,
@@ -30,7 +30,7 @@ import { BulkEditModal } from '../components/BulkEditModal'
 import { DuplicateScannerModal } from '../components/DuplicateScannerModal'
 import { TransactionFilterModal } from '../components/TransactionFilterModal'
 import { ReminderBanners } from '../../notifications/components/ReminderBanners'
-import { Calendar, Receipt } from 'lucide-react'
+import { Receipt } from 'lucide-react'
 import { useTransactionList } from '../hooks/useTransactionList'
 
 function formatMonthShort(ym: string, locale: string): string {
@@ -46,10 +46,8 @@ export default function TransactionListScreen() {
   const { t } = useTranslation()
   const list = useTransactionList()
   const reduceMotion = useReducedMotion()
-  const [isMonthJumpOpen, setIsMonthJumpOpen] = useState(false)
-  const [jumpYear, setJumpYear] = useState(() => Number(list.monthCursor.split('-')[0]) || 2026)
   const { isHidden: isHeaderHidden } = useScrollDirection('main-content')
-  const [dailyHeaderHeight, setDailyHeaderHeight] = useState(168)
+  const [dailyHeaderHeight, setDailyHeaderHeight] = useState(148)
 
   useEffect(() => {
     const el = document.querySelector('[data-testid="daily-sticky-header"]') as HTMLElement | null
@@ -66,25 +64,27 @@ export default function TransactionListScreen() {
 
   if (list.isLoading) {
     return (
-      <Page width="default" className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="h-8 w-36 bg-surface-elevated animate-pulse rounded-lg" />
-          <div className="h-9 w-24 bg-surface-elevated animate-pulse rounded-xl" />
-        </div>
-        <SkeletonCard className="h-14" />
-        <div className="space-y-3 pt-2">
-          <SkeletonRow />
-          <SkeletonRow />
-          <SkeletonRow />
-          <SkeletonRow />
-        </div>
+      <Page width="wide" className="space-y-3 px-4 sm:px-5 lg:px-7">
+        <SkeletonCard className="h-28 rounded-2xl" />
+        {[0, 1].map((idx) => (
+          <div key={idx} className="rounded-2xl border border-border overflow-hidden">
+            <div className="flex items-center justify-between px-4 py-2.5 bg-surface-elevated border-b border-border">
+              <div className="h-4 w-28 skeleton-shimmer rounded-md" />
+              <div className="h-3.5 w-20 skeleton-shimmer rounded-md" />
+            </div>
+            <div className="bg-surface divide-y divide-border/50">
+              <SkeletonRow />
+              <SkeletonRow />
+            </div>
+          </div>
+        ))}
       </Page>
     )
   }
 
   return (
     <PullToRefresh onRefresh={list.handleRefresh}>
-      <Page width="wide" className="space-y-3 px-4 sm:px-5 lg:px-7 pt-0 sm:pt-0">
+      <Page width="wide" className="space-y-2 md:space-y-3 px-4 sm:px-5 lg:px-7 pt-0 sm:pt-0">
         {/* Sticky Daily Header */}
         <DailyHeader
           monthCursor={list.monthCursor}
@@ -101,7 +101,9 @@ export default function TransactionListScreen() {
           searchQuery={list.searchQuery}
           onToggleSearch={() => list.setIsSearchVisible((v) => !v)}
           hasActiveFilters={list.hasActiveFilters}
+          activeFilterCount={list.activeFilterCount}
           onOpenFilterModal={() => list.setIsFilterModalOpen(true)}
+          onOpenDuplicateScanner={() => list.setIsDuplicateScannerOpen(true)}
           bookmarks={list.bookmarks}
           onRefreshBookmarks={list.refreshBookmarks}
           onRemoveBookmark={list.handleRemoveBookmark}
@@ -112,6 +114,7 @@ export default function TransactionListScreen() {
           }}
           hasTransactions={list.filtered.length > 0}
           onExportCSV={list.handleExportCSV}
+          recordCount={list.headerSummary.count}
           incomeMinor={list.headerSummary.incomeMinor}
           expenseMinor={list.headerSummary.expenseMinor}
           netMinor={list.headerSummary.netMinor}
@@ -128,8 +131,8 @@ export default function TransactionListScreen() {
         />
 
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-          <div className="xl:col-span-9 space-y-3">
-            <ReminderBanners />
+          <div className="xl:col-span-9 flex flex-col gap-2 md:gap-3">
+            <ReminderBanners surface="list" />
             <FilterBar
               isSearchVisible={list.isSearchVisible}
               searchQuery={list.searchQuery}
@@ -179,7 +182,7 @@ export default function TransactionListScreen() {
                   onAction={() => list.navigate('/transactions/new?type=expense')}
                 />
               ) : (
-                <Card className="-mx-4 sm:mx-0 rounded-none sm:rounded-2xl border-x-0 sm:border-x p-0 overflow-hidden divide-y divide-border/50">
+                <Card className="p-0 overflow-hidden divide-y divide-border/50 rounded-2xl border border-border">
                   {list.monthlyRollups.map((m) => (
                     <button
                       key={m.ym}
@@ -198,10 +201,10 @@ export default function TransactionListScreen() {
                           {m.count} {t('transactions.records', 'records')}
                         </span>
                       </div>
-                      <span className="text-right text-[clamp(11px,3.2vw,14px)] font-bold font-mono tabular-nums whitespace-nowrap text-blue-500">
+                      <span className="text-right text-[13px] sm:text-sm font-bold font-mono tabular-nums break-words text-income">
                         +{formatMoney(m.incomeMinor, list.baseCurrency, list.locale)}
                       </span>
-                      <span className="text-right text-[clamp(11px,3.2vw,14px)] font-bold font-mono tabular-nums whitespace-nowrap text-rose-500">
+                      <span className="text-right text-[13px] sm:text-sm font-bold font-mono tabular-nums break-words text-expense">
                         -{formatMoney(m.expenseMinor, list.baseCurrency, list.locale)}
                       </span>
                     </button>
@@ -223,24 +226,57 @@ export default function TransactionListScreen() {
                     <span className="text-xs text-text-muted block">
                       {t('reports.income', 'Income')}
                     </span>
-                    <span className="text-lg font-extrabold text-blue-500 tabular-nums">
-                      {formatMoney(list.headerSummary.incomeMinor, list.baseCurrency, list.locale)}
+                    <span
+                      aria-label={`${t('reports.income', 'Income')}: ${formatMoney(list.headerSummary.incomeMinor, list.baseCurrency, list.locale)}`}
+                    >
+                      <Amount
+                        minor={list.headerSummary.incomeMinor}
+                        currency={list.baseCurrency}
+                        tone="income"
+                        showSign={true}
+                        className="text-lg font-bold tabular-nums"
+                      />
                     </span>
                   </div>
                   <div className="p-3 rounded-xl bg-surface-elevated border border-border/50">
                     <span className="text-xs text-text-muted block">
                       {t('reports.expenses', 'Expenses')}
                     </span>
-                    <span className="text-lg font-extrabold text-rose-500 tabular-nums">
-                      {formatMoney(list.headerSummary.expenseMinor, list.baseCurrency, list.locale)}
+                    <span
+                      aria-label={`${t('reports.expenses', 'Expenses')}: ${formatMoney(list.headerSummary.expenseMinor, list.baseCurrency, list.locale)}`}
+                    >
+                      <Amount
+                        minor={list.headerSummary.expenseMinor}
+                        currency={list.baseCurrency}
+                        tone="expense"
+                        showSign={true}
+                        className="text-lg font-bold tabular-nums"
+                      />
                     </span>
                   </div>
                   <div className="p-3 rounded-xl bg-surface-elevated border border-border/50">
                     <span className="text-xs text-text-muted block">
                       {t('accounts.totalShort', 'Net Total')}
                     </span>
-                    <span className="text-lg font-extrabold text-text tabular-nums">
-                      {formatMoney(list.headerSummary.netMinor, list.baseCurrency, list.locale)}
+                    <span
+                      aria-label={`${t('accounts.totalShort', 'Net Total')}: ${formatMoney(list.headerSummary.netMinor, list.baseCurrency, list.locale)}`}
+                    >
+                      <Amount
+                        minor={list.headerSummary.netMinor}
+                        currency={list.baseCurrency}
+                        tone={
+                          list.headerSummary.netMinor > 0
+                            ? 'income'
+                            : list.headerSummary.netMinor < 0
+                              ? 'expense'
+                              : 'neutral'
+                        }
+                        showSign={true}
+                        className={cn(
+                          'text-lg font-bold tabular-nums',
+                          list.headerSummary.netMinor < 0 ? 'text-expense' : 'text-text',
+                        )}
+                      />
                     </span>
                   </div>
                 </div>
@@ -259,10 +295,10 @@ export default function TransactionListScreen() {
                         <span className="text-xs font-bold text-text whitespace-nowrap min-w-0">
                           {formatMonthShort(m.ym, list.locale)}
                         </span>
-                        <span className="text-right text-[clamp(11px,3.2vw,14px)] font-bold font-mono tabular-nums whitespace-nowrap text-blue-500">
+                        <span className="text-right text-[13px] sm:text-sm font-bold font-mono tabular-nums break-words text-income">
                           +{formatMoney(m.incomeMinor, list.baseCurrency, list.locale)}
                         </span>
-                        <span className="text-right text-[clamp(11px,3.2vw,14px)] font-bold font-mono tabular-nums whitespace-nowrap text-rose-500">
+                        <span className="text-right text-[13px] sm:text-sm font-bold font-mono tabular-nums break-words text-expense">
                           -{formatMoney(m.expenseMinor, list.baseCurrency, list.locale)}
                         </span>
                       </button>
@@ -314,41 +350,13 @@ export default function TransactionListScreen() {
               )
             ) : (
               <>
-                {list.monthJumpTargets.length > 0 && (
-                  <div
-                    data-testid="month-jump-bar"
-                    className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setJumpYear(Number(list.monthCursor.split('-')[0]) || 2026)
-                        setIsMonthJumpOpen(true)
-                      }}
-                      className="inline-flex items-center gap-1 px-2.5 min-h-[36px] rounded-lg border border-border bg-surface-elevated text-xs font-semibold text-text hover:bg-surface-overlay whitespace-nowrap shrink-0"
-                    >
-                      <Calendar size={13} aria-hidden="true" />
-                      <span>{t('transactions.jumpToMonth', 'Jump to month')}</span>
-                    </button>
-                    {list.monthJumpTargets.map((target) => (
-                      <button
-                        key={target.ym}
-                        type="button"
-                        onClick={() => list.jumpToMonthGroup(target.ym)}
-                        className="px-2.5 min-h-[36px] rounded-lg border border-border/80 bg-surface text-xs font-medium text-text-muted hover:text-text hover:bg-surface-overlay whitespace-nowrap shrink-0"
-                      >
-                        {formatMonthShort(target.ym, list.locale)}
-                      </button>
-                    ))}
-                  </div>
-                )}
                 <div
                   ref={list.listContainerRef}
                   style={{
                     paddingTop: `${list.paddingTop}px`,
                     paddingBottom: `${list.paddingBottom}px`,
                   }}
-                  className="relative -mx-4 sm:mx-0"
+                  className="relative"
                 >
                   {list.virtualGroups.map((virtualGroup) => {
                     const group = list.groupedByDay[virtualGroup.index]
@@ -360,48 +368,69 @@ export default function TransactionListScreen() {
                         key={group.date}
                         data-index={virtualGroup.index}
                         ref={list.groupVirtualizer.measureElement}
-                        className="pb-3"
+                        className="pb-2.5"
                       >
                         <div
                           style={{ top: isHeaderHidden ? '0px' : `${dailyHeaderHeight}px` }}
-                          className="sticky z-10 flex items-center justify-between gap-2 px-4 py-2.5 bg-surface-elevated border-y sm:border border-border rounded-none sm:rounded-t-2xl transition-[top] duration-200 motion-reduce:transition-none"
+                          data-testid="day-group-sticky"
+                          className="sticky z-10 transition-[top] duration-200 motion-reduce:transition-none"
                         >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span className="text-sm font-bold text-text tabular-nums">
-                              {parts.dayNum}
-                            </span>
-                            {parts.dayName && (
-                              <span className="px-2 py-0.5 rounded-md bg-surface-overlay text-xs font-semibold text-text-secondary">
-                                {parts.dayName}
+                          <div
+                            aria-hidden="true"
+                            data-testid="day-group-cap"
+                            className="pointer-events-none absolute inset-x-0 top-0 h-4 z-0 sticky-card-cap"
+                          />
+                          <div
+                            data-testid="day-group-header"
+                            className="relative z-10 flex items-center justify-between gap-2 px-3.5 sm:px-4 py-2.5 bg-surface-elevated border border-border rounded-t-2xl"
+                          >
+                            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 overflow-hidden">
+                              <span className="text-[15px] font-bold text-text tabular-nums shrink-0">
+                                {parts.dayNum}
                               </span>
-                            )}
-                            <span className="text-xs font-medium text-text-muted tabular-nums">
-                              {parts.monthYear}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-3 text-xs font-semibold tabular-nums shrink-0">
-                            {group.dayIncomeMinor > 0 && (
-                              <Amount
-                                minor={group.dayIncomeMinor}
-                                currency={list.baseCurrency}
-                                tone="income"
-                                showSign={false}
-                                className="text-xs font-semibold tabular-nums"
-                              />
-                            )}
-                            {group.dayExpenseMinor > 0 && (
-                              <Amount
-                                minor={group.dayExpenseMinor}
-                                currency={list.baseCurrency}
-                                tone="expense"
-                                showSign={false}
-                                className="text-xs font-semibold tabular-nums"
-                              />
-                            )}
+                              {parts.dayName && (
+                                <span className="px-1.5 sm:px-2 py-0.5 rounded-md bg-surface-overlay text-xs font-semibold text-text-muted truncate min-w-0 max-w-[5rem]">
+                                  {parts.dayName}
+                                </span>
+                              )}
+                              <span className="text-xs sm:text-[13px] font-medium text-text-muted tabular-nums shrink-0 whitespace-nowrap">
+                                {parts.monthYear}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1.5 sm:gap-3 text-[13px] font-semibold tabular-nums shrink-0">
+                              {group.dayIncomeMinor > 0 && (
+                                <span
+                                  aria-label={`${t('reports.income', 'Income')}: ${formatMoney(group.dayIncomeMinor, list.baseCurrency, list.locale)}`}
+                                  className="whitespace-nowrap"
+                                >
+                                  <Amount
+                                    minor={group.dayIncomeMinor}
+                                    currency={list.baseCurrency}
+                                    tone="income"
+                                    showSign={true}
+                                    className="text-[13px] font-semibold tabular-nums"
+                                  />
+                                </span>
+                              )}
+                              {group.dayExpenseMinor > 0 && (
+                                <span
+                                  aria-label={`${t('reports.expenses', 'Expenses')}: ${formatMoney(group.dayExpenseMinor, list.baseCurrency, list.locale)}`}
+                                  className="whitespace-nowrap"
+                                >
+                                  <Amount
+                                    minor={group.dayExpenseMinor}
+                                    currency={list.baseCurrency}
+                                    tone="expense"
+                                    showSign={true}
+                                    className="text-[13px] font-semibold tabular-nums"
+                                  />
+                                </span>
+                              )}
+                            </div>
                           </div>
                         </div>
 
-                        <div className="bg-surface border-x-0 sm:border-x border-b border-border rounded-none sm:rounded-b-2xl overflow-hidden divide-y divide-border/50">
+                        <div className="bg-surface border-x border-b border-border rounded-b-2xl overflow-hidden divide-y divide-border/50">
                           {group.items.map((tx) => (
                             <TransactionRow
                               key={tx.id}
@@ -455,7 +484,7 @@ export default function TransactionListScreen() {
           >
             <Card className="p-4 rounded-2xl space-y-3">
               <div className="flex items-center justify-between pb-2 border-b border-border/60">
-                <span className="text-xs font-semibold uppercase tracking-wider text-text-muted truncate">
+                <span className="text-xs font-semibold text-text-muted truncate">
                   {list.headerSummary.label}
                 </span>
                 <span className="text-xs font-mono text-text-muted shrink-0">
@@ -489,7 +518,7 @@ export default function TransactionListScreen() {
                   <Amount
                     minor={list.headerSummary.netMinor}
                     currency={list.baseCurrency}
-                    tone={list.headerSummary.netMinor >= 0 ? 'income' : 'danger'}
+                    tone={list.headerSummary.netMinor >= 0 ? 'income' : 'expense'}
                     showSign={true}
                     className="font-bold text-sm"
                   />
@@ -500,7 +529,7 @@ export default function TransactionListScreen() {
             {list.railChartData.length > 1 && (
               <Card className="p-4 rounded-2xl space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+                  <span className="text-xs font-semibold text-text-muted">
                     {t('transactions.dailyPulse', 'Daily Cashflow Pulse')}
                   </span>
                   <span className="text-xs text-text-muted font-mono">
@@ -542,7 +571,7 @@ export default function TransactionListScreen() {
             )}
 
             <Card className="p-4 rounded-2xl space-y-3">
-              <span className="text-xs font-semibold uppercase tracking-wider text-text-muted block">
+              <span className="text-xs font-semibold text-text-muted block">
                 {t('transactions.quickType', 'Quick Filter')}
               </span>
               <div className="grid grid-cols-2 gap-1.5">
@@ -583,6 +612,9 @@ export default function TransactionListScreen() {
           onDateFromChange={list.setDateFrom}
           dateTo={list.dateTo}
           onDateToChange={list.setDateTo}
+          todayStr={list.todayStr}
+          availableYears={list.availableYears}
+          onApplyPreset={list.applyDatePreset}
           accounts={list.accounts}
           uniqueCategories={list.uniqueCategories}
           onClearAll={list.clearAllFilters}
@@ -603,62 +635,6 @@ export default function TransactionListScreen() {
           isOpen={list.isDuplicateScannerOpen}
           onClose={() => list.setIsDuplicateScannerOpen(false)}
         />
-
-        {/* Quick Month / Year Jump Modal */}
-        <Modal
-          isOpen={isMonthJumpOpen}
-          onClose={() => setIsMonthJumpOpen(false)}
-          title={t('transactions.jumpToYearMonth', 'Jump to Month / Year')}
-          size="sm"
-        >
-          <div className="space-y-4">
-            {list.availableYears.length > 0 && (
-              <div className="flex items-center gap-1.5 flex-wrap">
-                {list.availableYears.map((yr) => {
-                  const yrNum = Number(yr)
-                  return (
-                    <button
-                      key={yr}
-                      type="button"
-                      onClick={() => setJumpYear(yrNum)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors ${
-                        jumpYear === yrNum
-                          ? 'bg-primary text-primary-foreground border-primary'
-                          : 'bg-surface border-border text-text-muted hover:text-text'
-                      }`}
-                    >
-                      {yr}
-                    </button>
-                  )
-                })}
-              </div>
-            )}
-            <div className="grid grid-cols-3 gap-2">
-              {Array.from({ length: 12 }, (_, idx) => {
-                const mm = String(idx + 1).padStart(2, '0')
-                const ym = `${jumpYear}-${mm}`
-                const loaded = list.monthJumpTargets.some((tItem) => tItem.ym === ym)
-                return (
-                  <button
-                    key={ym}
-                    type="button"
-                    onClick={() => {
-                      list.jumpToMonthGroup(ym)
-                      setIsMonthJumpOpen(false)
-                    }}
-                    className={`px-2 py-2.5 rounded-xl text-xs font-semibold border transition-colors ${
-                      loaded
-                        ? 'bg-surface-elevated border-primary/40 text-text hover:bg-primary/10'
-                        : 'bg-surface border-border text-text-muted hover:text-text hover:bg-surface-overlay'
-                    }`}
-                  >
-                    {formatMonthShort(ym, list.locale)}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-        </Modal>
       </Page>
     </PullToRefresh>
   )

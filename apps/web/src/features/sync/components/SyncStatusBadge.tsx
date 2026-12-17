@@ -22,7 +22,7 @@ const statusConfig: Record<SyncStatus, {
 
 export function SyncStatusBadge() {
   const { t } = useTranslation()
-  const { status, pendingCount, syncProgress } = useSyncStore()
+  const { status, pendingCount, syncProgress, lastSyncAt } = useSyncStore()
   const [isModalOpen, setIsModalOpen] = useState(false)
   const config = statusConfig[status]
   const Icon = config.icon
@@ -38,17 +38,27 @@ export function SyncStatusBadge() {
         ? t('sync.pending', { count: pendingCount })
         : t(config.labelKey)
 
+  const lastSyncFormatted = lastSyncAt ? new Date(lastSyncAt).toLocaleTimeString() : null
+  const ariaLabel = lastSyncFormatted
+    ? t('sync.statusWithLastSync', {
+        status: label,
+        time: lastSyncFormatted,
+        defaultValue: 'Sync status: {{status}} · Last synced {{time}}',
+      })
+    : t('sync.statusAria', {
+        status: label,
+        defaultValue: 'Sync status: {{status}}',
+      })
+
   return (
     <>
       <button
         type="button"
         onClick={() => setIsModalOpen(true)}
-        aria-label={t('sync.statusAria', {
-          status: label,
-          defaultValue: 'Sync status: {{status}}',
-        })}
+        aria-label={ariaLabel}
+        title={ariaLabel}
         className={cn(
-          'min-h-[44px] min-w-[44px] sm:w-auto sm:min-w-0 flex items-center justify-center gap-1.5 text-xs font-medium sm:px-2 rounded-md hover:bg-surface-overlay transition-colors cursor-pointer shrink-0',
+          'min-h-[44px] min-w-[44px] sm:w-auto sm:min-w-[4.5rem] flex items-center justify-center sm:justify-end gap-1.5 text-xs font-medium sm:px-2 rounded-md hover:bg-surface-overlay transition-colors cursor-pointer shrink-0 tabular-nums whitespace-nowrap',
           config.colorClass,
         )}
       >

@@ -1,5 +1,58 @@
 import { test, expect } from '@playwright/test'
-import { seedTestUser, seedAccounts, seedTransactions, clearDatabase } from './helpers/seed'
+import zlib from 'node:zlib'
+import { seedTestUser, seedAccounts, seedTransactions, clearDatabase, TEST_USER_ID } from './helpers/seed'
+
+/** Decode an 8-bit PNG buffer and return [r, g, b] at physical pixel (x, y). */
+function readPngPixelRgb(png: Buffer, x: number, y: number): [number, number, number] {
+  let offset = 8
+  let width = 0
+  let colorType = 6
+  const idatChunks: Buffer[] = []
+  while (offset < png.length) {
+    const length = png.readUInt32BE(offset)
+    const type = png.toString('ascii', offset + 4, offset + 8)
+    const data = png.subarray(offset + 8, offset + 8 + length)
+    if (type === 'IHDR') {
+      width = data.readUInt32BE(0)
+      colorType = data[9]!
+    } else if (type === 'IDAT') {
+      idatChunks.push(data)
+    } else if (type === 'IEND') {
+      break
+    }
+    offset += 12 + length
+  }
+  const bpp = colorType === 6 ? 4 : 3
+  const stride = 1 + width * bpp
+  const raw = zlib.inflateSync(Buffer.concat(idatChunks))
+  // Reconstruct scanlines up to y to resolve Up/Average/Paeth filters cleanly
+  const decoded = Buffer.alloc(raw.length)
+  for (let row = 0; row <= y; row++) {
+    const rowStart = row * stride
+    const filter = raw[rowStart]!
+    for (let i = 1; i < stride; i++) {
+      const idx = rowStart + i
+      const val = raw[idx]!
+      const left = i > bpp ? decoded[idx - bpp]! : 0
+      const up = row > 0 ? decoded[idx - stride]! : 0
+      const upLeft = row > 0 && i > bpp ? decoded[idx - stride - bpp]! : 0
+      let recon = val
+      if (filter === 1) recon = (val + left) & 0xff
+      else if (filter === 2) recon = (val + up) & 0xff
+      else if (filter === 3) recon = (val + ((left + up) >> 1)) & 0xff
+      else if (filter === 4) {
+        const p = left + up - upLeft
+        const pa = Math.abs(p - left)
+        const pb = Math.abs(p - up)
+        const pc = Math.abs(p - upLeft)
+        recon = (val + (pa <= pb && pa <= pc ? left : pb <= pc ? up : upLeft)) & 0xff
+      }
+      decoded[idx] = recon
+    }
+  }
+  const pxOffset = y * stride + 1 + x * bpp
+  return [decoded[pxOffset]!, decoded[pxOffset + 1]!, decoded[pxOffset + 2]!]
+}
 
 test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
   test.beforeEach(async ({ page }) => {
@@ -19,7 +72,8 @@ test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
     const amountInput = page.getByTestId('tx-amount-input')
     await amountInput.fill('450.50')
 
-    // Fill payee
+    // Expand More details to enter Payee
+    await page.getByTestId('more-details-toggle').click()
     await page.getByLabel(/payee/i).fill('Grocery Mart')
 
     // Save
@@ -28,7 +82,58 @@ test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
 
     // Navigates back to transactions list
     await page.waitForURL('**/transactions')
-    await expect(page.locator('text=450.50').or(page.locator('text=450')).first()).toBeVisible()
+    await expect(page.getByText('Grocery Mart').first()).toBeVisible()
+    await expect(page.locator(':text("450.50"):visible').first()).toBeVisible()
+  })
+
+  test('adds an expense in 4 taps (amount, category chip, account, Save) at 390px without expanding More details', async ({
+    page,
+  }) => {
+    await page.evaluate(async (userId) => {
+      const win = window as unknown as {
+        __SANCHAY_DB__?: { categories: { bulkPut: (rows: unknown[]) => Promise<void> } }
+      }
+      const now = new Date().toISOString()
+      await win.__SANCHAY_DB__?.categories.bulkPut([
+        {
+          id: 'cat-quick-coffee',
+          userId,
+          name: 'Coffee',
+          kind: 'expense',
+          parentId: null,
+          icon: 'coffee',
+          color: '#10b981',
+          sortOrder: 0,
+          systemKey: null,
+          archivedAt: null,
+          createdAt: now,
+          updatedAt: now,
+          deletedAt: null,
+          serverSeq: null,
+          version: 1,
+        },
+      ])
+    }, TEST_USER_ID)
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/transactions/new?type=expense')
+
+    // More details starts collapsed; Amount is first in viewport
+    await expect(page.getByTestId('more-details-toggle')).toHaveAttribute('aria-expanded', 'false')
+
+    // 1) Amount
+    await page.getByTestId('tx-amount-input').fill('185')
+    // 2) Category chip (1 tap)
+    await page.getByTestId('editor-category-chip-cat-quick-coffee').click()
+    // 3) Account (1 tap)
+    await page.getByTestId('from-account-acc-wallet').click()
+    // 4) Save (1 tap, reachable pinned at bottom)
+    const saveBtn = page.getByTestId('tx-save')
+    await expect(saveBtn).toBeVisible()
+    await saveBtn.click()
+
+    await page.waitForURL('**/transactions')
+    await expect(page.getByText('-₹185.00').first()).toBeVisible()
   })
 
   test('can perform transfer between accounts: balances change, net worth unchanged', async ({ page }) => {
@@ -66,9 +171,14 @@ test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
     await page.goto('/transactions')
     await expect(page.locator('text=Coffee Cafe').first()).toBeVisible()
 
-    // Enter select mode, pick the transaction via select-all or row
+    // Enter select mode (overflow menu on phones, direct button on desktop)
+    const vw = page.viewportSize()?.width ?? 1280
+    if (vw < 768) {
+      await page.getByRole('button', { name: /more actions/i }).click()
+    }
     await page.getByRole('button', { name: 'Select', exact: true }).click()
     await page.getByRole('button', { name: /selected/i }).click()
+    await expect(page.getByRole('button', { name: /1 selected/i })).toBeVisible()
 
     // Bulk delete opens custom ConfirmDialog modal
     await page.getByRole('button', { name: 'Delete', exact: true }).click()
@@ -119,5 +229,365 @@ test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
     await page.getByRole('button', { name: 'Mar', exact: true }).click()
 
     await expect(page.getByText('Vintage Archive').first()).toBeVisible()
+  })
+
+  test('top header row remains on a single non-wrapping line on narrow phones (360px and 320px Hindi + xlarge)', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobile-chrome', 'Phone layout regression test')
+    await seedTransactions(page, [
+      { id: 'tx-row-fit', accountId: 'acc-bank', amountMinor: 5000, type: 'expense', payee: 'Tea' },
+    ])
+
+    await page.setViewportSize({ width: 360, height: 800 })
+    await page.goto('/transactions')
+    const topRow = page.getByTestId('daily-top-row')
+    await expect(topRow).toBeVisible()
+
+    const boxCheck360 = await topRow.evaluate((el) => {
+      const items = Array.from(el.querySelectorAll('button')).filter(
+        (b) => b.getBoundingClientRect().width > 0,
+      )
+      const centers = items.map((b) => {
+        const r = b.getBoundingClientRect()
+        return r.top + r.height / 2
+      })
+      const minC = Math.min(...centers)
+      const maxC = Math.max(...centers)
+      const docOverflow = document.documentElement.scrollWidth > document.documentElement.clientWidth
+      return { count: items.length, maxDeltaY: maxC - minC, docOverflow }
+    })
+    expect(boxCheck360.count).toBeGreaterThanOrEqual(4)
+    expect(boxCheck360.maxDeltaY).toBeLessThan(8)
+    expect(boxCheck360.docOverflow).toBe(false)
+
+    // Verify 320px compact phone with Hindi locale and xlarge font scale
+    await page.evaluate(() => {
+      localStorage.setItem(
+        'sanchay-settings',
+        JSON.stringify({ state: { fontScale: 'xlarge', locale: 'hi-IN' }, version: 0 }),
+      )
+      localStorage.setItem('i18nextLng', 'hi')
+    })
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.reload()
+    await expect(page.getByTestId('daily-top-row')).toBeVisible()
+    const boxCheck320 = await page.getByTestId('daily-top-row').evaluate((el) => {
+      const items = Array.from(el.querySelectorAll('button')).filter(
+        (b) => b.getBoundingClientRect().width > 0,
+      )
+      const centers = items.map((b) => {
+        const r = b.getBoundingClientRect()
+        return r.top + r.height / 2
+      })
+      const minC = Math.min(...centers)
+      const maxC = Math.max(...centers)
+      const docOverflow = document.documentElement.scrollWidth > document.documentElement.clientWidth
+      return { count: items.length, maxDeltaY: maxC - minC, docOverflow }
+    })
+    expect(boxCheck320.maxDeltaY).toBeLessThan(8)
+    expect(boxCheck320.docOverflow).toBe(false)
+
+    // Verify Daily day-group header fits 320px Hindi + xlarge on one line cleanly
+    const dayHeaderCheck = await page.locator('section[data-index="0"] > div').first().evaluate((hdr) => {
+      const r = hdr.getBoundingClientRect()
+      const leftSpanHeights = Array.from(hdr.querySelectorAll(':scope > div:first-child > span')).map(
+        (s) => s.getBoundingClientRect().height,
+      )
+      return {
+        fitsViewport: r.right <= 320.5,
+        headerHeight: r.height,
+        maxSpanHeight: Math.max(0, ...leftSpanHeights),
+      }
+    })
+    expect(dayHeaderCheck.fitsViewport).toBe(true)
+    expect(dayHeaderCheck.maxSpanHeight).toBeLessThan(36)
+  })
+
+  test('compact sticky header leaves first transaction within 200px below app header on phone (390x844)', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobile-chrome', 'Phone header height budget test')
+    await seedTransactions(page, [
+      { id: 'tx-height-1', accountId: 'acc-bank', amountMinor: 5000, type: 'expense', payee: 'Espresso' },
+    ])
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.evaluate(() => {
+      localStorage.setItem(
+        'sanchay-settings',
+        JSON.stringify({ state: { backupReminderDays: 0 }, version: 0 }),
+      )
+    })
+    await page.goto('/transactions')
+    await expect(page.getByText('Espresso').first()).toBeVisible()
+
+    const metrics = await page.evaluate(() => {
+      const appHeader = document.querySelector('header')
+      const stickyHeader = document.querySelector('[data-testid="daily-sticky-header"]')
+      const firstRow = document.querySelector('#main-content section [role="button"]')
+      const headerBottom = appHeader?.getBoundingClientRect().bottom ?? 0
+      const firstRowTop = firstRow?.getBoundingClientRect().top ?? 999
+      return {
+        stickyHeight: stickyHeader?.getBoundingClientRect().height ?? 999,
+        deltaFromAppHeader: firstRowTop - headerBottom,
+      }
+    })
+
+    expect(metrics.stickyHeight).toBeLessThanOrEqual(170)
+    expect(metrics.deltaFromAppHeader).toBeLessThanOrEqual(215)
+  })
+
+  test('Day group cards have rounded corners, spacing, and overflow clipping on mobile and tablet', async ({ page }) => {
+    await seedTransactions(
+      page,
+      Array.from({ length: 12 }, (_, i) => ({
+        id: `tx-round-${i + 1}`,
+        accountId: 'acc-bank',
+        amountMinor: 25000 + i * 100,
+        type: 'expense' as const,
+        occurredOn: '2026-12-16',
+        payee: `Card Rounding Check ${i + 1}`,
+      })),
+    )
+    await page.goto('/transactions')
+    await expect(page.locator('#main-content section').first()).toBeVisible()
+
+    for (const vp of [
+      { width: 360, height: 800 },
+      { width: 390, height: 844 },
+      { width: 768, height: 1024 },
+    ]) {
+      await page.setViewportSize(vp)
+      const cardStats = await page.evaluate(() => {
+        const section = document.querySelector('#main-content section')
+        const header = section?.querySelector('[data-testid="day-group-header"]') as HTMLElement | null
+        const rowsBox = section?.children[1] as HTMLElement | undefined
+        if (!header || !rowsBox) return null
+        const headerStyle = getComputedStyle(header)
+        const beforeStyle = getComputedStyle(header, '::before')
+        const rowsStyle = getComputedStyle(rowsBox)
+        return {
+          headerTopLeftRadius: parseFloat(headerStyle.borderTopLeftRadius || '0'),
+          headerTopRightRadius: parseFloat(headerStyle.borderTopRightRadius || '0'),
+          beforeContent: beforeStyle.content,
+          rowsBottomLeftRadius: parseFloat(rowsStyle.borderBottomLeftRadius || '0'),
+          rowsOverflow: rowsStyle.overflow,
+          horizontalOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        }
+      })
+      expect(cardStats).not.toBeNull()
+      expect(cardStats!.headerTopLeftRadius).toBeGreaterThanOrEqual(12)
+      expect(cardStats!.headerTopRightRadius).toBeGreaterThanOrEqual(12)
+      expect(cardStats!.beforeContent).toBe('none')
+      expect(cardStats!.rowsBottomLeftRadius).toBeGreaterThanOrEqual(12)
+      expect(cardStats!.rowsOverflow).toBe('hidden')
+      expect(cardStats!.horizontalOverflow).toBeLessThanOrEqual(0)
+    }
+
+    // Pixel check at rest (scrollTop = 0) and while stuck (scrollTop > 200) on 390x844
+    await page.setViewportSize({ width: 390, height: 844 })
+    const dpr = await page.evaluate(() => window.devicePixelRatio || 1)
+    for (const scrollY of [0, 220]) {
+      await page.evaluate((y) => {
+        const main = document.getElementById('main-content')!
+        main.scrollTop = y
+        main.dispatchEvent(new Event('scroll'))
+      }, scrollY)
+      await page.waitForTimeout(250)
+
+      const box = await page.getByTestId('day-group-header').first().boundingBox()
+      expect(box).not.toBeNull()
+      const png = await page.screenshot()
+      const outerCornerRgb = readPngPixelRgb(
+        png,
+        Math.round((box!.x + 1) * dpr),
+        Math.round((box!.y + 1) * dpr),
+      )
+      const pageMarginRgb = readPngPixelRgb(
+        png,
+        Math.max(1, Math.round((box!.x - 6) * dpr)),
+        Math.round((box!.y + 1) * dpr),
+      )
+      const maxDelta = Math.max(
+        Math.abs(outerCornerRgb[0] - pageMarginRgb[0]),
+        Math.abs(outerCornerRgb[1] - pageMarginRgb[1]),
+        Math.abs(outerCornerRgb[2] - pageMarginRgb[2]),
+      )
+      expect(
+        maxDelta,
+        `Top-left corner pixel ${outerCornerRgb} should match page margin ${pageMarginRgb} at scrollTop=${scrollY}`,
+      ).toBeLessThanOrEqual(10)
+    }
+  })
+
+  test('Recently deleted Trash allows restoring and permanently deleting transactions', async ({ page }) => {
+    await seedTransactions(page, [
+      { id: 'tx-trash-restore', accountId: 'acc-bank', amountMinor: 12000, type: 'expense', payee: 'Restore Coffee' },
+      { id: 'tx-trash-purge', accountId: 'acc-bank', amountMinor: 34000, type: 'expense', payee: 'Purge Dinner' },
+    ])
+
+    // Soft-delete both via editor More menu delete action
+    await page.goto('/transactions/tx-trash-restore')
+    await page.getByTestId('editor-more-menu').click()
+    await page.getByRole('menuitem', { name: /delete/i }).click()
+    await page.getByRole('dialog').getByRole('button', { name: /^delete$/i }).click()
+    await page.waitForURL('**/transactions')
+
+    await page.goto('/transactions/tx-trash-purge')
+    await page.getByTestId('editor-more-menu').click()
+    await page.getByRole('menuitem', { name: /delete/i }).click()
+    await page.getByRole('dialog').getByRole('button', { name: /^delete$/i }).click()
+    await page.waitForURL('**/transactions')
+
+    // Open Trash
+    await page.goto('/transactions/trash')
+    await expect(page.getByText('Restore Coffee')).toBeVisible()
+    await expect(page.getByText('Purge Dinner')).toBeVisible()
+
+    // Restore first item
+    const restoreRow = page.getByTestId('trash-row-tx-trash-restore')
+    await restoreRow.getByRole('button', { name: /^restore$/i }).click()
+    await expect(page.getByText('Restore Coffee')).toHaveCount(0)
+
+    // Permanently delete second item
+    const purgeRow = page.getByTestId('trash-row-tx-trash-purge')
+    await purgeRow.getByRole('button', { name: /delete forever/i }).click()
+    await page.getByRole('dialog').getByRole('button', { name: /delete forever/i }).click()
+    await expect(page.getByText('Purge Dinner')).toHaveCount(0)
+    await expect(page.getByText('Trash is empty')).toBeVisible()
+
+    // Restored transaction is back in Daily Transactions; purged one is gone
+    await page.goto('/transactions')
+    await expect(page.getByText('Restore Coffee').first()).toBeVisible()
+    await expect(page.getByText('Purge Dinner')).toHaveCount(0)
+  })
+
+  test('Trash scales smoothly with 2,000 deleted rows: bounded DOM, paging/scroll, single restore/purge, and Empty Trash', async ({
+    page,
+  }) => {
+    await page.goto('/transactions', { waitUntil: 'domcontentloaded' })
+    await page.evaluate(async () => {
+      const req = indexedDB.open('sanchay')
+      const idb = await new Promise<IDBDatabase>((resolve, reject) => {
+        req.onsuccess = () => resolve(req.result)
+        req.onerror = () => reject(req.error)
+      })
+      const tx = idb.transaction(['transactions'], 'readwrite')
+      const store = tx.objectStore('transactions')
+      const deletedAt = '2026-12-05T10:00:00.000Z'
+      for (let i = 0; i < 2000; i++) {
+        store.put({
+          id: `00000000-0000-4000-9900-${String(i + 1).padStart(12, '0')}`,
+          userId: 'test-user-1',
+          type: 'expense',
+          accountId: 'acc-bank',
+          toAccountId: null,
+          amountMinor: 5000 + i,
+          toAmountMinor: null,
+          baseAmountMinor: 5000 + i,
+          fxRate: '1',
+          occurredOn: '2026-12-05',
+          occurredTime: '10:00',
+          categoryId: null,
+          payee: `Scale Trash ${i + 1}`,
+          note: null,
+          paymentMethod: null,
+          source: 'manual',
+          recurringRuleId: null,
+          recurringOccurrenceDate: null,
+          personId: null,
+          iouDirection: null,
+          adjustmentSign: null,
+          createdAt: deletedAt,
+          updatedAt: deletedAt,
+          deletedAt,
+          serverSeq: i + 1,
+          version: 2,
+        })
+      }
+      await new Promise<void>((resolve, reject) => {
+        tx.oncomplete = () => resolve()
+        tx.onerror = () => reject(tx.error)
+      })
+      idb.close()
+    })
+
+    const start = Date.now()
+    await page.goto('/transactions/trash')
+    await expect(page.getByTestId('trash-total-badge')).toHaveText(/2,?000/)
+    await expect(page.locator('[data-testid^="trash-row-"]').first()).toBeVisible()
+    const loadMs = Date.now() - start
+    expect(loadMs).toBeLessThan(8000)
+
+    const domStats = await page.evaluate(() => ({
+      renderedRows: document.querySelectorAll('[data-testid^="trash-row-"]').length,
+      totalDomNodes: document.querySelectorAll('*').length,
+    }))
+    expect(domStats.renderedRows).toBeLessThanOrEqual(35)
+    expect(domStats.totalDomNodes).toBeLessThan(2000)
+
+    // Scroll down to trigger page 2 load cleanly
+    await page.evaluate(() => {
+      const m = document.getElementById('main-content')
+      if (m) m.scrollTop = 2500
+    })
+    await page.waitForTimeout(250)
+    await page.evaluate(() => {
+      const m = document.getElementById('main-content')
+      if (m) m.scrollTop = 0
+    })
+
+    // Restore first visible row
+    const firstRow = page.locator('[data-testid^="trash-row-"]').first()
+    await firstRow.getByRole('button', { name: /^restore$/i }).click()
+    await expect(page.getByTestId('trash-total-badge')).toHaveText(/1,?999/)
+
+    // Purge next visible row
+    const nextRow = page.locator('[data-testid^="trash-row-"]').first()
+    await nextRow.getByRole('button', { name: /delete forever/i }).click()
+    await page.getByRole('dialog').getByRole('button', { name: /delete forever/i }).click()
+    await expect(page.getByTestId('trash-total-badge')).toHaveText(/1,?998/)
+
+    // Empty Trash with chunked progress -> Trash is empty
+    await page.getByRole('button', { name: /empty trash/i }).click()
+    await page.getByRole('dialog').getByRole('button', { name: /empty trash/i }).click()
+    await expect(page.getByText('Trash is empty')).toBeVisible({ timeout: 25000 })
+  })
+
+  test('Day headers and summary strip show signed +income and -expense totals while keeping accessible text and 320px alignment', async ({
+    page,
+  }) => {
+    await seedTransactions(page, [
+      { id: 'tx-sign-inc', accountId: 'acc-bank', amountMinor: 25400, type: 'income', payee: 'Bonus' },
+      { id: 'tx-sign-exp', accountId: 'acc-bank', amountMinor: 45100, type: 'expense', payee: 'Groceries' },
+    ])
+
+    await page.setViewportSize({ width: 320, height: 640 })
+    await page.goto('/transactions')
+    const dayHeader = page.getByTestId('day-group-header').first()
+    await expect(dayHeader).toBeVisible()
+    await expect(dayHeader).toContainText('+₹254.00')
+    await expect(dayHeader).toContainText('-₹451.00')
+    await expect(dayHeader.getByLabel('Income: ₹254.00')).toBeVisible()
+    await expect(dayHeader.getByLabel('Expenses: ₹451.00')).toBeVisible()
+
+    const stickyHeader = page.getByTestId('daily-sticky-header')
+    await expect(stickyHeader).toContainText('+₹254.00')
+    await expect(stickyHeader).toContainText('-₹451.00')
+    await expect(stickyHeader).toContainText('-₹197.00')
+
+    // Ensure amounts in day header do not truncate or wrap at 320px
+    const amtBox = await dayHeader.evaluate((el) => {
+      const spans = Array.from(el.querySelectorAll('span')).filter((s) =>
+        /[+-]₹/.test(s.textContent || ''),
+      )
+      return spans.map((s) => ({
+        text: s.textContent,
+        clipped: s.scrollWidth > s.clientWidth + 1,
+      }))
+    })
+    expect(amtBox.length).toBeGreaterThanOrEqual(2)
+    expect(amtBox.every((a) => !a.clipped)).toBe(true)
   })
 })

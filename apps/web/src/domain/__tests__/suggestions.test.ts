@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { getTimeOfDayBucket, suggestCategoryForTimeOfDay } from '../suggestions'
-import type { Transaction } from '@sanchay/shared'
+import {
+  getTimeOfDayBucket,
+  suggestCategoryForTimeOfDay,
+  rankQuickCategories,
+} from '../suggestions'
+import type { Category, Transaction } from '@sanchay/shared'
 
 function makeTx(overrides: Partial<Transaction>): Transaction {
   return {
@@ -57,5 +61,59 @@ describe('time-of-day category suggestions', () => {
     expect(suggestCategoryForTimeOfDay(txs, '20:15', new Set(['cat-dinner']), 'expense')).toBe('cat-dinner')
     // Separates income vs expense
     expect(suggestCategoryForTimeOfDay(txs, '09:05', undefined, 'income')).toBe('cat-salary')
+  })
+})
+
+function makeCat(id: string, kind: Category['kind'], sortOrder: number): Category {
+  return {
+    id,
+    userId: 'u-1',
+    name: id,
+    kind,
+    parentId: null,
+    icon: null,
+    color: null,
+    sortOrder,
+    systemKey: null,
+    archivedAt: null,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
+    deletedAt: null,
+    serverSeq: null,
+    version: 1,
+  }
+}
+
+describe('rankQuickCategories', () => {
+  it('ranks categories by 90-day weighted frequency + recency and falls back to sortOrder', () => {
+    const cats: Category[] = [
+      makeCat('cat-old', 'expense', 0),
+      makeCat('cat-frequent', 'expense', 1),
+      makeCat('cat-recent', 'expense', 2),
+      makeCat('cat-never', 'expense', 3),
+      makeCat('cat-income', 'income', 0),
+    ]
+    const txs: Transaction[] = [
+      // Outside 90-day window (ignored relative to 2026-06-15)
+      makeTx({ id: 'old1', categoryId: 'cat-old', occurredOn: '2026-01-01' }),
+      makeTx({ id: 'old2', categoryId: 'cat-old', occurredOn: '2026-01-05' }),
+      makeTx({ id: 'old3', categoryId: 'cat-old', occurredOn: '2026-01-10' }),
+      // 3 uses ~30 days ago
+      makeTx({ id: 'f1', categoryId: 'cat-frequent', occurredOn: '2026-05-15' }),
+      makeTx({ id: 'f2', categoryId: 'cat-frequent', occurredOn: '2026-05-16' }),
+      makeTx({ id: 'f3', categoryId: 'cat-frequent', occurredOn: '2026-05-17' }),
+      // 1 use today (strong recency weight ~4, less than 3 * ~3 = ~9)
+      makeTx({ id: 'r1', categoryId: 'cat-recent', occurredOn: '2026-06-15' }),
+    ]
+
+    const ranked = rankQuickCategories(txs, cats, 'expense', '2026-06-15', 8)
+    expect(ranked.map((c) => c.id)).toEqual(['cat-frequent', 'cat-recent', 'cat-old', 'cat-never'])
+  })
+
+  it('respects limit and type filter when many categories exist', () => {
+    const cats = Array.from({ length: 12 }, (_, i) => makeCat(`cat-${i}`, 'expense', i))
+    const ranked = rankQuickCategories([], cats, 'expense', '2026-06-15', 6)
+    expect(ranked).toHaveLength(6)
+    expect(ranked.map((c) => c.id)).toEqual(['cat-0', 'cat-1', 'cat-2', 'cat-3', 'cat-4', 'cat-5'])
   })
 })

@@ -21,10 +21,13 @@ function TabBarItem({ item, to, forceActive }: TabBarItemProps) {
   const Icon = item.icon
   const label = t(item.titleKey, item.defaultLabel)
 
+  // Keep `replace` on dock tabs intentionally so switching tabs never stacks history entries;
+  // hardware Back from any dock tab therefore steps directly to the user's start screen in 1 press.
   return (
     <NavLink
       to={to}
       replace
+      onClick={() => lightTap()}
       className={({ isActive }) => {
         const active = forceActive ?? isActive
         return cn(

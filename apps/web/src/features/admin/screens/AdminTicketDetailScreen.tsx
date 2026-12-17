@@ -173,7 +173,7 @@ export function AdminTicketDetailScreen() {
 
     return (
         <div className="min-h-screen bg-surface text-text pb-[env(safe-area-inset-bottom)]">
-            <header className="sticky top-0 z-20 border-b border-border bg-surface/90 backdrop-blur-md pt-[env(safe-area-inset-top)]">
+            <header className="sticky top-0 z-20 glass border-x-0 border-t-0 border-b border-border pt-[env(safe-area-inset-top)]">
                 <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
                     <div className="flex min-w-0 items-center gap-3">
                         <button
@@ -255,7 +255,7 @@ export function AdminTicketDetailScreen() {
                                 <div className="space-y-1">
                                     <div className="flex flex-wrap items-center gap-2">
                                         <span
-                                            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                                            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
                                                 ticket.type === 'ban_appeal'
                                                     ? 'border-danger/30 bg-danger/15 text-danger'
                                                     : 'border-primary/30 bg-primary/15 text-primary'
@@ -269,7 +269,7 @@ export function AdminTicketDetailScreen() {
                                             {ticket.type === 'ban_appeal' ? 'Ban Appeal' : 'Help Request'}
                                         </span>
                                         <span
-                                            className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${STATUS_STYLES[ticket.status].cls}`}
+                                            className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${STATUS_STYLES[ticket.status].cls}`}
                                         >
                                             {STATUS_STYLES[ticket.status].label}
                                         </span>
@@ -342,7 +342,7 @@ export function AdminTicketDetailScreen() {
 
                             {/* Original Request Body */}
                             <div className="rounded-xl border border-border/80 bg-surface p-4 space-y-1.5">
-                                <div className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                                <div className="text-xs font-semibold text-text-muted">
                                     Initial Message
                                 </div>
                                 <p className="text-sm text-text whitespace-pre-wrap leading-relaxed">
@@ -393,7 +393,7 @@ export function AdminTicketDetailScreen() {
                                             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                                                 <div className="flex items-center gap-2">
                                                     <span
-                                                        className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                                                        className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
                                                             isAdminComment
                                                                 ? 'bg-primary text-white'
                                                                 : 'bg-surface-overlay text-text'

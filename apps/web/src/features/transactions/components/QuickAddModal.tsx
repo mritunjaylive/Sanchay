@@ -7,7 +7,10 @@ import {
   Bookmark,
   Calculator,
   Check,
+  ChevronDown,
+  ChevronUp,
   Maximize2,
+  MoreVertical,
   Plus,
   Sparkles,
   Trash2,
@@ -21,8 +24,12 @@ import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { fxService } from '../../fx/services/fxService'
 import { accountBalance } from '../../../domain/balance'
 import { getCreditCardSummary } from '../../../domain/creditCards'
-import { todayLocal } from '../../../domain/dates'
-import { suggestCategoryForPayee, suggestPayees } from '../../../domain/suggestions'
+import { subtractOneDay, todayLocal } from '../../../domain/dates'
+import {
+  rankQuickCategories,
+  suggestCategoryForPayee,
+  suggestPayees,
+} from '../../../domain/suggestions'
 import { applyCategorizationRules } from '../../../domain/rules'
 import {
   evaluateExpression,
@@ -31,6 +38,7 @@ import {
   parseAmountToMinor,
 } from '../../../lib/money'
 import { cn } from '../../../lib/cn'
+import { lightTap } from '../../../lib/haptics'
 import {
   Button,
   CategoryIcon,
@@ -52,6 +60,8 @@ import {
   type TransactionBookmark,
 } from '../lib/bookmarks'
 import { BookmarkPillsBar } from './BookmarkPillsBar'
+import { CategoryGridPicker } from './CategoryGridPicker'
+import { QuickCategoryChips } from './QuickCategoryChips'
 
 const ACCOUNT_KIND_GROUPS: Record<AccountKind, string> = {
   cash: 'Cash',
@@ -83,7 +93,14 @@ export function QuickAddModal({
   const navigate = useNavigate()
   const location = useLocation()
   const user = useAuthStore((s) => s.session?.user)
-  const { baseCurrency, locale, autocompleteEnabled, timeInputMode } = useSettingsStore()
+  const {
+    baseCurrency,
+    locale,
+    autocompleteEnabled,
+    timeInputMode,
+    quickAddShowDetails,
+    setQuickAddShowDetails,
+  } = useSettingsStore()
 
   const amountInputRef = useRef<HTMLInputElement>(null)
   const skipAutoAccountRef = useRef(false)
@@ -102,7 +119,11 @@ export function QuickAddModal({
   const [payee, setPayee] = useState('')
   const [note, setNote] = useState('')
   const [isCalcOpen, setIsCalcOpen] = useState(false)
+  const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false)
   const [isBookmarksOpen, setIsBookmarksOpen] = useState(false)
+  const [isCategoryAllOpen, setIsCategoryAllOpen] = useState(false)
+  const [isAccountAllOpen, setIsAccountAllOpen] = useState(false)
+  const [showDetails, setShowDetails] = useState(() => quickAddShowDetails)
   const [bookmarks, setBookmarks] = useState<TransactionBookmark[]>(() => loadBookmarks(user?.id))
   const [isSaving, setIsSaving] = useState(false)
   const [fxStatus, setFxStatus] = useState<'same_currency' | 'ok' | 'unavailable'>('same_currency')
@@ -128,6 +149,7 @@ export function QuickAddModal({
 
   useEffect(() => {
     if (!isOpen) return
+    const todayStr = todayLocal()
     setBookmarks(loadBookmarks(user?.id))
     setType(initialType)
     if (initialDate) setOccurredOn(initialDate)
@@ -136,7 +158,11 @@ export function QuickAddModal({
       `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
     )
     setIsCalcOpen(false)
+    setIsMoreMenuOpen(false)
     setIsBookmarksOpen(false)
+    setIsCategoryAllOpen(false)
+    setIsAccountAllOpen(false)
+    setShowDetails(Boolean(quickAddShowDetails || (initialDate && initialDate !== todayStr)))
     setManualFxRate('')
     setManualFxTouched(false)
     skipAutoAccountRef.current = false
@@ -146,7 +172,7 @@ export function QuickAddModal({
       amountInputRef.current?.select()
     }, 80)
     return () => window.clearTimeout(timer)
-  }, [isOpen, initialType, initialDate, user?.id])
+  }, [isOpen, initialType, initialDate, user?.id, quickAddShowDetails])
 
   const activeAccount = useMemo(
     () => accounts?.find((a) => a.id === accountId) ?? accounts?.[0],
@@ -220,6 +246,23 @@ export function QuickAddModal({
     }
     return list
   }, [categories, type, user?.id])
+
+  const quickCategories = useMemo(
+    () => rankQuickCategories(allTransactions ?? [], relevantCategories, type, occurredOn || todayLocal(), 8),
+    [allTransactions, relevantCategories, type, occurredOn],
+  )
+
+  const quickAccounts = useMemo(() => {
+    if (!accounts) return []
+    const slice = accounts.slice(0, 6)
+    if (accountId && !slice.some((a) => a.id === accountId)) {
+      const selected = accounts.find((a) => a.id === accountId)
+      if (selected) {
+        return slice.length >= 6 ? [...slice.slice(0, 5), selected] : [...slice, selected]
+      }
+    }
+    return slice
+  }, [accounts, accountId])
 
   // Ensure a valid category for current type or auto-select CC Bill for transfer to credit line
   useEffect(() => {
@@ -542,7 +585,11 @@ export function QuickAddModal({
     if (bm.categoryId) setCategoryId(bm.categoryId)
     setPayee(bm.payee ?? '')
     setNote(bm.note ?? '')
+    if (bm.payee || bm.note) {
+      setShowDetails(true)
+    }
     setIsBookmarksOpen(false)
+    setIsMoreMenuOpen(false)
     amountInputRef.current?.focus()
   }
 
@@ -563,10 +610,34 @@ export function QuickAddModal({
 
   const typeAccent =
     type === 'income'
-      ? 'text-blue-500'
+      ? 'text-income'
       : type === 'transfer'
         ? 'text-amber-500'
-        : 'text-rose-500'
+        : 'text-expense'
+
+  const todayStr = todayLocal()
+  const yesterdayStr = subtractOneDay(todayStr)
+  const dateBadgeLabel =
+    occurredOn === todayStr
+      ? t('common.today', 'Today')
+      : occurredOn === yesterdayStr
+        ? t('common.yesterday', 'Yesterday')
+        : occurredOn
+  const needsFxPrompt =
+    txCurrency.toUpperCase() !== baseCurrency.toUpperCase() &&
+    (fxStatus === 'unavailable' || manualFxTouched)
+
+  const openFullEditor = () => {
+    setIsMoreMenuOpen(false)
+    onClose()
+    const params = new URLSearchParams({ type })
+    if (accountId) params.set('accountId', accountId)
+    const currentPath = location.pathname + location.search
+    if (currentPath.startsWith('/accounts')) {
+      params.set('returnTo', currentPath)
+    }
+    navigate(`/transactions/new?${params.toString()}`)
+  }
 
   return (
     <Modal
@@ -575,10 +646,42 @@ export function QuickAddModal({
       title={t('transactions.quickEntry', 'Quick Transaction')}
       size="md"
       className="max-w-lg"
+      footer={
+        <div className="flex items-center justify-between gap-2">
+          <span className="hidden text-xs text-text-muted sm:inline">
+            Ctrl+Enter {t('common.save', 'Save')} · Ctrl+Shift+Enter{' '}
+            {t('transactions.continueShort', 'Next')}
+          </span>
+          <div className="flex flex-1 sm:flex-none sm:ml-auto items-center gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="flex-1 sm:flex-none whitespace-nowrap h-11"
+              disabled={isSaving}
+              onClick={() => void handleSave(true)}
+            >
+              {t('transactions.saveAndContinue', 'Save & Add Another')}
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              data-testid="quick-add-save"
+              className="flex-[1.3] sm:flex-none whitespace-nowrap h-11 px-5"
+              disabled={isSaving}
+              onClick={() => void handleSave(false)}
+            >
+              <Check size={15} className="mr-1" />
+              {t('common.save', 'Save')}
+            </Button>
+          </div>
+        </div>
+      }
     >
-      <div className="space-y-3">
-        {/* Top bar: Type tabs + Bookmark & Full Editor actions */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="space-y-3.5">
+        {/* Top bar: Type tabs + Labelled More menu */}
+        <div className="flex items-center justify-between gap-2">
           <div
             role="tablist"
             className="inline-flex rounded-xl border border-border bg-surface p-0.5"
@@ -587,9 +690,9 @@ export function QuickAddModal({
               const active = type === tabType
               const activeClass =
                 tabType === 'expense'
-                  ? 'bg-rose-500/15 text-rose-500 border-rose-500/40'
+                  ? 'bg-expense/15 text-expense border-expense/40'
                   : tabType === 'income'
-                    ? 'bg-blue-500/15 text-blue-500 border-blue-500/40'
+                    ? 'bg-income/15 text-income border-income/40'
                     : 'bg-amber-500/15 text-amber-500 border-amber-500/40'
               return (
                 <button
@@ -600,13 +703,12 @@ export function QuickAddModal({
                   onClick={() => {
                     skipAutoAccountRef.current = false
                     userTouchedCategoryRef.current = false
+                    setIsCategoryAllOpen(false)
                     setType(tabType)
                   }}
                   className={cn(
-                    'rounded-lg border border-transparent px-3 py-1 text-xs font-semibold capitalize transition-colors',
-                    active
-                      ? activeClass
-                      : 'text-text-muted hover:text-text',
+                    'rounded-lg border border-transparent px-3 py-1.5 min-h-[36px] text-xs font-semibold capitalize transition-colors',
+                    active ? activeClass : 'text-text-muted hover:text-text',
                   )}
                 >
                   {t(`transactions.${tabType}`, tabType)}
@@ -615,101 +717,133 @@ export function QuickAddModal({
             })}
           </div>
 
-          <div className="relative flex items-center gap-1">
+          <div className="relative">
             <button
               type="button"
-              onClick={() => setIsBookmarksOpen((v) => !v)}
-              className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2 py-1 text-xs text-text-muted hover:bg-surface-overlay hover:text-text"
-              title={t('transactions.bookmarks', 'Bookmarks')}
-            >
-              <Bookmark size={13} className={bookmarks.length > 0 ? 'text-amber-500 fill-amber-500/20' : ''} />
-              <span>{bookmarks.length}</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleSaveBookmark}
-              className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2 py-1 text-xs text-text-muted hover:bg-surface-overlay hover:text-primary"
-              title={t('transactions.saveBookmark', 'Bookmark current')}
-            >
-              <Plus size={13} />
-              <span>{t('transactions.bookmark', 'Star')}</span>
-            </button>
-            <button
-              type="button"
+              data-testid="quick-add-more-menu"
+              aria-expanded={isMoreMenuOpen}
+              aria-haspopup="menu"
               onClick={() => {
-                onClose()
-                const params = new URLSearchParams({ type })
-                if (accountId) params.set('accountId', accountId)
-                const currentPath = location.pathname + location.search
-                if (currentPath.startsWith('/accounts')) {
-                  params.set('returnTo', currentPath)
-                }
-                navigate(`/transactions/new?${params.toString()}`)
+                setIsMoreMenuOpen((v) => !v)
+                setIsBookmarksOpen(false)
               }}
-              className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2 py-1 text-xs text-text-muted hover:bg-surface-overlay hover:text-text"
-              title={t('transactions.fullEditor', 'Open full editor (Split, OCR, SMS)')}
+              className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-xl border border-border bg-surface text-xs font-semibold text-text hover:bg-surface-overlay transition-colors"
             >
-              <Maximize2 size={13} />
+              <MoreVertical size={14} />
+              <span>{t('transactions.more', 'More')}</span>
             </button>
 
-            {isBookmarksOpen && (
-              <div className="absolute right-0 top-9 z-40 w-64 rounded-xl border border-border bg-surface-elevated p-2 shadow-2xl">
-                <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-                  {t('transactions.bookmarks', 'Bookmarks')}
+            {isMoreMenuOpen && (
+              <>
+                <button
+                  type="button"
+                  aria-label={t('common.close', 'Close')}
+                  onClick={() => {
+                    setIsMoreMenuOpen(false)
+                    setIsBookmarksOpen(false)
+                  }}
+                  className="fixed inset-0 z-30 cursor-default bg-transparent"
+                  tabIndex={-1}
+                />
+                <div
+                  role="menu"
+                  className="absolute right-0 top-12 sm:top-10 z-40 w-64 rounded-xl border border-border bg-surface-elevated p-1.5 shadow-2xl space-y-1"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => setIsBookmarksOpen((v) => !v)}
+                    className="w-full min-h-[44px] flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-text hover:bg-surface-overlay text-left"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <Bookmark
+                        size={14}
+                        className={bookmarks.length > 0 ? 'text-amber-500 fill-amber-500/20' : 'text-text-muted'}
+                      />
+                      <span>{t('transactions.bookmarks', 'Bookmarks')}</span>
+                    </span>
+                    <span className="text-xs text-text-muted tabular-nums">
+                      {bookmarks.length}
+                    </span>
+                  </button>
+
+                  {isBookmarksOpen && (
+                    <div className="mx-1 mb-1 rounded-lg border border-border/60 bg-surface p-1.5 max-h-40 overflow-y-auto space-y-1">
+                      {bookmarks.length === 0 ? (
+                        <p className="px-2 py-2 text-center text-xs text-text-muted">
+                          {t('transactions.noBookmarks', 'No saved templates yet')}
+                        </p>
+                      ) : (
+                        bookmarks.map((bm) => (
+                          <div
+                            key={bm.id}
+                            className="flex items-center justify-between gap-1 rounded-lg px-2 py-1 hover:bg-surface-overlay"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => applyBookmark(bm)}
+                              className="min-w-0 flex-1 text-left"
+                            >
+                              <div className="truncate text-xs font-medium text-text">{bm.label}</div>
+                              <div className="text-xs text-text-muted">
+                                {bm.type} · {bm.amountMinor > 0 ? formatMoney(bm.amountMinor, txCurrency, locale) : '--'}
+                              </div>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const confirmed = await confirmDialog({
+                                  title: t('transactions.deleteBookmarkTitle', 'Delete Saved Template'),
+                                  message: t('transactions.deleteBookmarkConfirm', {
+                                    label: bm.label,
+                                    defaultValue: `Delete saved template "${bm.label}"?`,
+                                  }),
+                                  confirmLabel: t('common.delete', 'Delete'),
+                                  variant: 'danger',
+                                })
+                                if (!confirmed) return
+                                setBookmarks(removeBookmark(bm.id, user?.id))
+                              }}
+                              className="p-1.5 text-text-muted hover:text-danger"
+                              aria-label={t('common.delete', 'Delete')}
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      handleSaveBookmark()
+                      setIsMoreMenuOpen(false)
+                    }}
+                    className="w-full min-h-[44px] flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-text hover:bg-surface-overlay text-left"
+                  >
+                    <Plus size={14} className="text-primary" />
+                    <span>{t('transactions.saveTemplate', 'Save as template')}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={openFullEditor}
+                    className="w-full min-h-[44px] flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-text hover:bg-surface-overlay text-left border-t border-border/50 pt-2"
+                  >
+                    <Maximize2 size={14} className="text-primary" />
+                    <span>{t('transactions.openFullEditor', 'Open full editor')}</span>
+                  </button>
                 </div>
-                {bookmarks.length === 0 ? (
-                  <p className="px-2 py-3 text-center text-xs text-text-muted">
-                    {t('transactions.noBookmarks', 'No saved templates yet')}
-                  </p>
-                ) : (
-                  <div className="max-h-48 space-y-1 overflow-y-auto">
-                    {bookmarks.map((bm) => (
-                      <div
-                        key={bm.id}
-                        className="flex items-center justify-between gap-1 rounded-lg px-2 py-1.5 hover:bg-surface-overlay"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => applyBookmark(bm)}
-                          className="min-w-0 flex-1 text-left"
-                        >
-                          <div className="truncate text-xs font-medium text-text">
-                            {bm.label}
-                          </div>
-                          <div className="text-[10px] text-text-muted">
-                            {bm.type} · {bm.amountMinor > 0 ? formatMoney(bm.amountMinor, txCurrency, locale) : '--'}
-                          </div>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            const confirmed = await confirmDialog({
-                              title: t('transactions.deleteBookmarkTitle', 'Delete Saved Template'),
-                              message: t('transactions.deleteBookmarkConfirm', {
-                                label: bm.label,
-                                defaultValue: `Delete saved template "${bm.label}"?`,
-                              }),
-                              confirmLabel: t('common.delete', 'Delete'),
-                              variant: 'danger',
-                            })
-                            if (!confirmed) return
-                            setBookmarks(removeBookmark(bm.id, user?.id))
-                          }}
-                          className="p-1 text-text-muted hover:text-danger"
-                          aria-label={t('common.delete', 'Delete')}
-                        >
-                          <Trash2 size={12} />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+              </>
             )}
           </div>
         </div>
 
-        {/* 1-tap top bookmark pills */}
+        {/* 1-tap top bookmark pills when templates exist */}
         {bookmarks.length > 0 && (
           <BookmarkPillsBar
             bookmarks={bookmarks}
@@ -720,12 +854,12 @@ export function QuickAddModal({
           />
         )}
 
-        {/* Auto-focused Amount input with inline math + Calculator popover */}
+        {/* 1. Amount input with inline math + Calculator toggle */}
         <div className="relative rounded-xl border border-border bg-surface px-3.5 py-2.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-text-muted">
+            <label htmlFor="quick-add-amount-input" className="text-xs font-medium text-text-muted">
               {t('transactions.amount', 'Amount')} ({txCurrency})
-            </span>
+            </label>
             <div className="flex items-center gap-2">
               {hasMathOperator && evaluatedMinor > 0 && (
                 <span className="font-mono text-xs font-semibold text-primary">
@@ -736,7 +870,7 @@ export function QuickAddModal({
                 type="button"
                 onClick={() => setIsCalcOpen((v) => !v)}
                 className={cn(
-                  'rounded-lg p-1.5 transition-colors',
+                  'rounded-lg p-1.5 min-h-[36px] min-w-[36px] inline-flex items-center justify-center transition-colors',
                   isCalcOpen
                     ? 'bg-primary/15 text-primary'
                     : 'text-text-muted hover:bg-surface-overlay hover:text-text',
@@ -749,13 +883,15 @@ export function QuickAddModal({
             </div>
           </div>
           <input
+            id="quick-add-amount-input"
             ref={amountInputRef}
+            data-testid="quick-add-amount"
             type="text"
             inputMode="decimal"
             value={amountExpr}
             onChange={(e) => setAmountExpr(e.target.value)}
             onBlur={handleEvaluateInline}
-            placeholder="0.00 (supports 450+120)"
+            placeholder="0.00"
             className={cn(
               'mt-1 w-full bg-transparent font-mono text-2xl font-bold tabular-nums focus:outline-none',
               typeAccent,
@@ -773,7 +909,43 @@ export function QuickAddModal({
           )}
         </div>
 
-        {/* Account & Category selectors */}
+        {/* 2. Category quick chips + All grid toggle */}
+        <div className="space-y-2">
+          <QuickCategoryChips
+            type={type}
+            rankedCategories={quickCategories}
+            allCategories={relevantCategories}
+            selectedCategoryId={categoryId}
+            isAllOpen={isCategoryAllOpen}
+            onToggleAll={() => setIsCategoryAllOpen((v) => !v)}
+            onSelectCategory={(catId) => {
+              userTouchedCategoryRef.current = true
+              setCategoryId(catId)
+              setIsCategoryAllOpen(false)
+            }}
+            testIdPrefix="quick-add-category"
+          />
+          {isCategoryAllOpen && (
+            <CategoryGridPicker
+              type={type}
+              categories={relevantCategories}
+              selectedCategoryId={categoryId}
+              isOpen={true}
+              onToggleOpen={() => setIsCategoryAllOpen(false)}
+              onSelectCategory={(catId) => {
+                userTouchedCategoryRef.current = true
+                setCategoryId(catId)
+                setIsCategoryAllOpen(false)
+              }}
+              onOpenNewCategory={() => {
+                onClose()
+                navigate(`/categories?kind=${type}`)
+              }}
+            />
+          )}
+        </div>
+
+        {/* 3. Account selector (1-tap chips for income/expense, From/To for transfer) */}
         {type === 'transfer' ? (
           <div className="space-y-2.5">
             <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
@@ -790,7 +962,7 @@ export function QuickAddModal({
               <button
                 type="button"
                 onClick={handleSwapTransferAccounts}
-                className="mb-1 flex h-8 w-8 items-center justify-center rounded-full border border-border bg-surface text-text-muted hover:border-primary hover:text-primary"
+                className="mb-1 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-surface text-text-muted hover:border-primary hover:text-primary"
                 title={t('transactions.swapAccounts', 'Swap accounts')}
                 aria-label={t('transactions.swapAccounts', 'Swap accounts')}
               >
@@ -833,7 +1005,7 @@ export function QuickAddModal({
                           ),
                         )
                       }
-                      className="rounded-lg border border-border bg-surface px-2 py-0.5 text-[11px] font-medium hover:border-primary"
+                      className="rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-medium hover:border-primary"
                     >
                       {t('transactions.payBilled', 'Pay Billed')}
                     </button>
@@ -848,121 +1020,87 @@ export function QuickAddModal({
                         ),
                       )
                     }
-                    className="rounded-lg border border-border bg-surface px-2 py-0.5 text-[11px] font-medium hover:border-primary"
+                    className="rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-medium hover:border-primary"
                   >
                     {t('transactions.payFull', 'Pay Full')}
                   </button>
                 </div>
               </div>
             )}
-
-            <SearchableSelect
-              label={t('transactions.category', 'Category')}
-              value={categoryId}
-              onChange={(val) => {
-                userTouchedCategoryRef.current = true
-                setCategoryId(val)
-              }}
-              options={categoryOptions}
-              searchPlaceholder={t('common.searchCategories', 'Search category...')}
-            />
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            <SearchableSelect
-              label={t('transactions.category', 'Category')}
-              value={categoryId}
-              onChange={(val) => {
-                userTouchedCategoryRef.current = true
-                setCategoryId(val)
-              }}
-              options={categoryOptions}
-              searchPlaceholder={t('common.searchCategories', 'Search category...')}
-            />
-            <SearchableSelect
-              label={t('transactions.account', 'Account')}
-              value={accountId}
-              onChange={(val) => {
-                skipAutoAccountRef.current = true
-                setAccountId(val)
-              }}
-              options={accountOptions}
-              searchPlaceholder={t('common.searchAccounts', 'Search account...')}
-            />
+          <div className="space-y-2">
+            <span className="text-xs font-semibold text-text-muted block">
+              {t('transactions.account', 'Account')}
+            </span>
+            <div
+              role="group"
+              aria-label={t('transactions.account', 'Account')}
+              className="flex flex-wrap items-center gap-1.5"
+            >
+              {quickAccounts.map((acc) => {
+                const isSelected = accountId === acc.id
+                return (
+                  <button
+                    key={acc.id}
+                    type="button"
+                    data-testid={`quick-add-account-${acc.id}`}
+                    aria-pressed={isSelected}
+                    onClick={() => {
+                      lightTap()
+                      skipAutoAccountRef.current = true
+                      setAccountId(acc.id)
+                    }}
+                    className={cn(
+                      'inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-xl border text-xs font-medium transition-colors',
+                      isSelected
+                        ? 'border-primary bg-primary/12 text-primary font-semibold'
+                        : 'border-border bg-surface text-text hover:bg-surface-overlay',
+                    )}
+                  >
+                    <span className="truncate max-w-[9rem]">{acc.name}</span>
+                    {acc.currency !== baseCurrency && (
+                      <span className="text-xs text-text-muted">({acc.currency})</span>
+                    )}
+                  </button>
+                )
+              })}
+
+              {(accounts?.length ?? 0) > 6 && (
+                <button
+                  type="button"
+                  onClick={() => setIsAccountAllOpen((v) => !v)}
+                  className={cn(
+                    'inline-flex items-center gap-1 min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-xl border text-xs font-semibold transition-colors',
+                    isAccountAllOpen
+                      ? 'border-primary bg-primary/10 text-primary'
+                      : 'border-dashed border-border bg-surface-overlay/50 text-text-muted hover:text-text',
+                  )}
+                >
+                  <span>{t('transactions.all', 'All')}</span>
+                  {isAccountAllOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                </button>
+              )}
+            </div>
+
+            {isAccountAllOpen && (
+              <SearchableSelect
+                label={t('transactions.account', 'Account')}
+                value={accountId}
+                onChange={(val) => {
+                  skipAutoAccountRef.current = true
+                  setAccountId(val)
+                  setIsAccountAllOpen(false)
+                }}
+                options={accountOptions}
+                searchPlaceholder={t('common.searchAccounts', 'Search account...')}
+              />
+            )}
           </div>
         )}
 
-        {/* Date, Time & Payee */}
-        <div
-          className={cn(
-            'grid grid-cols-1 gap-2.5',
-            timeInputMode !== 'off'
-              ? 'sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1.05fr)_minmax(0,1.55fr)]'
-              : 'sm:grid-cols-2',
-          )}
-        >
-          <div className="min-w-0">
-            <label
-              htmlFor="quick-add-date"
-              className="mb-1 block text-xs font-medium text-text-muted"
-            >
-              {t('transactions.date', 'Date')}
-            </label>
-            <input
-              id="quick-add-date"
-              type="date"
-              value={occurredOn}
-              onChange={(e) => setOccurredOn(e.target.value)}
-              className="h-9 w-full min-w-0 rounded-xl border border-border bg-surface px-2.5 text-xs text-text focus:border-primary focus:outline-none"
-            />
-          </div>
-
-          {timeInputMode !== 'off' && (
-            <div className="min-w-0">
-              <label
-                htmlFor="quick-add-time"
-                className="mb-1 block text-xs font-medium text-text-muted"
-              >
-                {t('transactions.time', 'Time')}
-              </label>
-              <TimeInput
-                id="quick-add-time"
-                aria-label={t('transactions.time', 'Time')}
-                value={occurredTime}
-                onChange={setOccurredTime}
-                className="h-9 w-full rounded-xl bg-surface px-2.5 text-xs"
-              />
-            </div>
-          )}
-
-          <div className="min-w-0">
-            <label
-              htmlFor="quick-add-payee"
-              className="mb-1 block text-xs font-medium text-text-muted"
-            >
-              {t('transactions.payee', 'Payee / Merchant')}
-            </label>
-            <input
-              id="quick-add-payee"
-              type="text"
-              list="quick-add-payees"
-              value={payee}
-              onChange={(e) => setPayee(e.target.value)}
-              placeholder={t('transactions.payeePlaceholder', 'Merchant or person')}
-              className="h-9 w-full min-w-0 rounded-xl border border-border bg-surface px-2.5 text-xs text-text placeholder:text-text-muted focus:border-primary focus:outline-none"
-            />
-            {payeeSuggestions.length > 0 && (
-              <datalist id="quick-add-payees">
-                {payeeSuggestions.map((p) => (
-                  <option key={p} value={p} />
-                ))}
-              </datalist>
-            )}
-          </div>
-        </div>
-
-        {/* Inline FX Rate Prompt when rate unavailable for foreign currency */}
-        {txCurrency.toUpperCase() !== baseCurrency.toUpperCase() && (fxStatus === 'unavailable' || manualFxTouched) && (
+        {/* Foreign FX prompt if rate missing when details are still collapsed */}
+        {!showDetails && needsFxPrompt && (
           <div className="rounded-xl border border-warning/30 bg-warning/10 p-2.5 space-y-2">
             <div className="flex items-center justify-between gap-2 text-xs text-warning">
               <span>
@@ -999,51 +1137,179 @@ export function QuickAddModal({
                 setManualFxRate(e.target.value)
               }}
               placeholder="e.g. 84.50"
-              className="h-8 w-full rounded-lg border border-border bg-surface px-2.5 text-xs text-text focus:border-primary focus:outline-none"
+              className="h-9 w-full rounded-lg border border-border bg-surface px-2.5 text-base sm:text-xs text-text focus:border-primary focus:outline-none"
             />
           </div>
         )}
 
-        {/* Inline Note */}
-        <div>
-          <label className="mb-1 block text-xs font-medium text-text-muted">
-            {t('transactions.note', 'Note / Description')}
-          </label>
-          <input
-            type="text"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder={t('transactions.notePlaceholder', 'Optional note')}
-            className="h-9 w-full rounded-xl border border-border bg-surface px-2.5 text-xs text-text placeholder:text-text-muted focus:border-primary focus:outline-none"
-          />
-        </div>
+        {/* 4. More details expander (Date defaults to Today, Time, Payee, Note, FX) */}
+        <div className="rounded-xl border border-border bg-surface overflow-hidden">
+          <button
+            type="button"
+            data-testid="quick-add-more-details"
+            aria-expanded={showDetails}
+            onClick={() => {
+              const next = !showDetails
+              setShowDetails(next)
+              setQuickAddShowDetails(next)
+            }}
+            className="w-full min-h-[44px] px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-semibold text-text hover:bg-surface-overlay/60 transition-colors"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <span>{t('transactions.moreDetails', 'More details')}</span>
+              <span className="text-xs font-normal text-text-muted truncate">
+                {[dateBadgeLabel, payee.trim() || null].filter(Boolean).join(' · ')}
+              </span>
+            </div>
+            {showDetails ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+          </button>
 
-        {/* Footer actions */}
-        <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-3">
-          <span className="hidden text-[11px] text-text-muted sm:inline">
-            Ctrl+Enter {t('common.save', 'Save')} · Ctrl+Shift+Enter {t('transactions.continueShort', 'Next')}
-          </span>
-          <div className="ml-auto flex items-center gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              disabled={isSaving}
-              onClick={() => void handleSave(true)}
-            >
-              {t('transactions.saveAndContinue', 'Save & Add Another')}
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              size="sm"
-              disabled={isSaving}
-              onClick={() => void handleSave(false)}
-            >
-              <Check size={14} className="mr-1" />
-              {t('common.save', 'Save')}
-            </Button>
-          </div>
+          {showDetails && (
+            <div className="px-3.5 pb-3.5 pt-2 border-t border-border/60 space-y-3">
+              {/* Date & Time */}
+              <div
+                className={cn(
+                  'grid grid-cols-1 gap-2.5',
+                  timeInputMode !== 'off' ? 'sm:grid-cols-[1.2fr_1fr]' : 'grid-cols-1',
+                )}
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center justify-between mb-1">
+                    <label
+                      htmlFor="quick-add-date"
+                      className="text-xs font-medium text-text-muted"
+                    >
+                      {t('transactions.date', 'Date')}
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setOccurredOn(todayStr)}
+                      className={cn(
+                        'px-2 py-0.5 rounded text-xs font-medium border',
+                        occurredOn === todayStr
+                          ? 'border-primary bg-primary/10 text-primary'
+                          : 'border-border text-text-muted hover:text-text',
+                      )}
+                    >
+                      {t('common.today', 'Today')}
+                    </button>
+                  </div>
+                  <input
+                    id="quick-add-date"
+                    type="date"
+                    value={occurredOn}
+                    onChange={(e) => setOccurredOn(e.target.value)}
+                    className="h-9 w-full min-w-0 rounded-xl border border-border bg-surface-elevated px-2.5 text-base sm:text-xs text-text focus:border-primary focus:outline-none"
+                  />
+                </div>
+
+                {timeInputMode !== 'off' && (
+                  <div className="min-w-0">
+                    <label
+                      htmlFor="quick-add-time"
+                      className="mb-1 block text-xs font-medium text-text-muted"
+                    >
+                      {t('transactions.time', 'Time')}
+                    </label>
+                    <TimeInput
+                      id="quick-add-time"
+                      aria-label={t('transactions.time', 'Time')}
+                      value={occurredTime}
+                      onChange={setOccurredTime}
+                      className="h-9 w-full rounded-xl bg-surface-elevated px-2.5 text-xs"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* Payee */}
+              <div className="min-w-0">
+                <label
+                  htmlFor="quick-add-payee"
+                  className="mb-1 block text-xs font-medium text-text-muted"
+                >
+                  {t('transactions.payee', 'Payee / Merchant')}
+                </label>
+                <input
+                  id="quick-add-payee"
+                  type="text"
+                  list="quick-add-payees"
+                  value={payee}
+                  onChange={(e) => setPayee(e.target.value)}
+                  placeholder={t('transactions.payeePlaceholder', 'Merchant or person')}
+                  className="h-9 w-full min-w-0 rounded-xl border border-border bg-surface-elevated px-2.5 text-base sm:text-xs text-text placeholder:text-text-muted focus:border-primary focus:outline-none"
+                />
+                {payeeSuggestions.length > 0 && (
+                  <datalist id="quick-add-payees">
+                    {payeeSuggestions.map((p) => (
+                      <option key={p} value={p} />
+                    ))}
+                  </datalist>
+                )}
+              </div>
+
+              {/* Note */}
+              <div>
+                <label
+                  htmlFor="quick-add-note"
+                  className="mb-1 block text-xs font-medium text-text-muted"
+                >
+                  {t('transactions.note', 'Note / Description')}
+                </label>
+                <input
+                  id="quick-add-note"
+                  type="text"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder={t('transactions.notePlaceholder', 'Optional note')}
+                  className="h-9 w-full rounded-xl border border-border bg-surface-elevated px-2.5 text-base sm:text-xs text-text placeholder:text-text-muted focus:border-primary focus:outline-none"
+                />
+              </div>
+
+              {/* Inline FX Rate Prompt inside details */}
+              {needsFxPrompt && (
+                <div className="rounded-xl border border-warning/30 bg-warning/10 p-2.5 space-y-2">
+                  <div className="flex items-center justify-between gap-2 text-xs text-warning">
+                    <span>
+                      {fxStatus === 'unavailable'
+                        ? t('transactions.fxMissingInline', {
+                            from: txCurrency,
+                            to: baseCurrency,
+                            defaultValue: `No FX rate found for ${txCurrency} → ${baseCurrency}. Enter rate to save:`,
+                          })
+                        : t('transactions.customFxRate', {
+                            from: txCurrency,
+                            to: baseCurrency,
+                            defaultValue: `Custom FX Rate (${txCurrency} → ${baseCurrency})`,
+                          })}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setManualFxTouched(true)
+                        setManualFxRate('1')
+                      }}
+                      className="px-2 py-0.5 rounded bg-warning/20 font-semibold hover:bg-warning/30 shrink-0"
+                    >
+                      {t('transactions.approveOneToOne', 'Use 1:1')}
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    aria-label={`FX rate ${txCurrency} to ${baseCurrency}`}
+                    value={manualFxRate}
+                    onChange={(e) => {
+                      setManualFxTouched(true)
+                      setManualFxRate(e.target.value)
+                    }}
+                    placeholder="e.g. 84.50"
+                    className="h-9 w-full rounded-lg border border-border bg-surface px-2.5 text-base sm:text-xs text-text focus:border-primary focus:outline-none"
+                  />
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </Modal>

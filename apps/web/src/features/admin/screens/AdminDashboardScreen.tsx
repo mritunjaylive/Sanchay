@@ -233,7 +233,7 @@ export function AdminDashboardScreen() {
     return (
         <div className="min-h-screen bg-surface text-text pb-[env(safe-area-inset-bottom)]">
             {/* Sticky Top Bar */}
-            <header className="sticky top-0 z-20 border-b border-border bg-surface/90 backdrop-blur-md pt-[env(safe-area-inset-top)]">
+            <header className="sticky top-0 z-20 glass border-x-0 border-t-0 border-b border-border pt-[env(safe-area-inset-top)]">
                 <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
                     <div className="flex min-w-0 items-center gap-3">
                         <button
@@ -252,7 +252,7 @@ export function AdminDashboardScreen() {
                                 <h1 className="truncate text-base font-bold tracking-tight text-text sm:text-lg">
                                     Admin Console
                                 </h1>
-                                <span className="hidden sm:inline-flex rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
+                                <span className="hidden sm:inline-flex rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">
                                     Sanchay
                                 </span>
                             </div>
@@ -326,7 +326,7 @@ export function AdminDashboardScreen() {
                                         <Icon size={14} />
                                     </span>
                                 </div>
-                                <div className="mt-2.5 text-2xl font-extrabold tabular-nums tracking-tight text-text">
+                                <div className="mt-2.5 text-2xl font-bold tabular-nums tracking-tight text-text">
                                     {card.value}
                                 </div>
                             </div>
@@ -447,7 +447,7 @@ export function AdminDashboardScreen() {
                                                                 {u.full_name || 'No name'}
                                                             </span>
                                                             {isSelf && (
-                                                                <span className="rounded-md bg-surface-overlay px-1.5 py-0.5 text-[10px] font-semibold text-text-muted">
+                                                                <span className="rounded-md bg-surface-overlay px-1.5 py-0.5 text-xs font-semibold text-text-muted">
                                                                     You
                                                                 </span>
                                                             )}
@@ -455,7 +455,7 @@ export function AdminDashboardScreen() {
                                                         <div className="truncate text-xs text-text-muted sm:text-sm">
                                                             {u.email}
                                                         </div>
-                                                        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-text-muted">
+                                                        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-muted">
                                                             <span>
                                                                 Joined {new Date(u.created_at).toLocaleDateString()}
                                                             </span>
@@ -470,20 +470,20 @@ export function AdminDashboardScreen() {
 
                                                 <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
                                                     {u.role === 'admin' && (
-                                                        <span className="rounded-full border border-primary/30 bg-primary/15 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+                                                        <span className="rounded-full border border-primary/30 bg-primary/15 px-2.5 py-0.5 text-xs font-semibold text-primary">
                                                             Admin
                                                         </span>
                                                     )}
                                                     {u.is_banned ? (
-                                                        <span className="rounded-full border border-danger/30 bg-danger/15 px-2.5 py-0.5 text-[11px] font-semibold text-danger">
+                                                        <span className="rounded-full border border-danger/30 bg-danger/15 px-2.5 py-0.5 text-xs font-semibold text-danger">
                                                             Banned
                                                         </span>
                                                     ) : u.email_confirmed_at ? (
-                                                        <span className="rounded-full border border-success/30 bg-success/15 px-2.5 py-0.5 text-[11px] font-semibold text-success">
+                                                        <span className="rounded-full border border-success/30 bg-success/15 px-2.5 py-0.5 text-xs font-semibold text-success">
                                                             Verified
                                                         </span>
                                                     ) : (
-                                                        <span className="rounded-full border border-warning/30 bg-warning/15 px-2.5 py-0.5 text-[11px] font-semibold text-warning">
+                                                        <span className="rounded-full border border-warning/30 bg-warning/15 px-2.5 py-0.5 text-xs font-semibold text-warning">
                                                             Unverified
                                                         </span>
                                                     )}

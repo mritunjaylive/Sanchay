@@ -43,7 +43,7 @@ export function Chip({
       {typeof count === 'number' && (
         <span
           className={cn(
-            'px-1.5 py-0.2 rounded-full text-[10px] font-mono leading-tight',
+            'px-1.5 py-0.2 rounded-full text-xs font-mono leading-tight',
             selected
               ? 'bg-primary text-primary-foreground'
               : 'bg-surface-overlay text-text-muted',

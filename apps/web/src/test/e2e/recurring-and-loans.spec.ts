@@ -27,8 +27,8 @@ test.describe('Recurring Rules, Bills & Loans (F-040, F-046)', () => {
     await form.getByLabel(/amount/i).fill('2000')
     await form.getByLabel(/account/i).selectOption({ label: 'HDFC Bank' })
 
-    // Save rule
-    await form.getByRole('button', { name: /save/i }).click()
+    // Save rule (button lives in the sheet's pinned footer inside role="dialog")
+    await page.getByRole('dialog').getByRole('button', { name: /save/i }).click()
 
     // Assert rule appears in the list
     await expect(page.locator('text=Gym Membership').first()).toBeVisible()

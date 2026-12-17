@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, Input, Select, Modal } from '../../../ui'
+import { BottomSheet, Button, Input, Select, SheetFooterActions } from '../../../ui'
 import { accountRepo } from '../../../db/repositories/accountRepo'
 import { todayLocal } from '../../../domain/dates'
 import { minorToDecimalString, parseAmountToMinor } from '../../../lib/money'
@@ -24,6 +24,7 @@ export const AccountFormModal: React.FC<AccountFormModalProps> = ({
   nextSortOrder,
 }) => {
   const { t } = useTranslation()
+  const formId = useId()
 
   const [name, setName] = useState('')
   const [kind, setKind] = useState<AccountKind>('bank')
@@ -140,7 +141,7 @@ export const AccountFormModal: React.FC<AccountFormModalProps> = ({
   const isCreditLine = kind === 'credit_card' || kind === 'pay_later'
 
   return (
-    <Modal
+    <BottomSheet
       isOpen={isOpen}
       onClose={onClose}
       title={
@@ -148,8 +149,18 @@ export const AccountFormModal: React.FC<AccountFormModalProps> = ({
           ? t('accounts.editAccount', 'Edit Account')
           : t('accounts.newAccount', 'New Account')
       }
+      footer={
+        <SheetFooterActions>
+          <Button type="button" variant="outline" className="flex-1 sm:flex-none h-11 sm:h-10" onClick={onClose}>
+            {t('common.cancel', 'Cancel')}
+          </Button>
+          <Button type="submit" form={formId} variant="primary" className="flex-1 sm:flex-none h-11 sm:h-10">
+            {t('common.save', 'Save')}
+          </Button>
+        </SheetFooterActions>
+      }
     >
-      <form onSubmit={handleSave} className="space-y-4 py-1">
+      <form id={formId} onSubmit={handleSave} className="space-y-4">
         <Input
           label={t('accounts.accountName', 'Account Name')}
           placeholder="e.g. HDFC Bank, ICICI Amazon Pay, Cash"
@@ -201,7 +212,7 @@ export const AccountFormModal: React.FC<AccountFormModalProps> = ({
                   value={billedStr}
                   onChange={(e) => setBilledStr(e.target.value)}
                 />
-                <p className="text-[11px] text-text-muted mt-1 leading-snug">
+                <p className="text-xs text-text-muted mt-1 leading-snug">
                   {t('accounts.billedAmountHint', 'Already billed statement due, not yet paid')}
                 </p>
               </div>
@@ -214,7 +225,7 @@ export const AccountFormModal: React.FC<AccountFormModalProps> = ({
                   value={unbilledStr}
                   onChange={(e) => setUnbilledStr(e.target.value)}
                 />
-                <p className="text-[11px] text-text-muted mt-1 leading-snug">
+                <p className="text-xs text-text-muted mt-1 leading-snug">
                   {t('accounts.unbilledAmountHint', 'Current-cycle spends not yet billed')}
                 </p>
               </div>
@@ -287,16 +298,7 @@ export const AccountFormModal: React.FC<AccountFormModalProps> = ({
             {t('account.excludeFromNetWorth', 'Exclude from net worth')}
           </label>
         </div>
-
-        <div className="flex items-center gap-3 pt-3 border-t border-border">
-          <Button type="button" variant="outline" className="flex-1" onClick={onClose}>
-            {t('common.cancel', 'Cancel')}
-          </Button>
-          <Button type="submit" variant="primary" className="flex-1">
-            {t('common.save', 'Save')}
-          </Button>
-        </div>
       </form>
-    </Modal>
+    </BottomSheet>
   )
 }

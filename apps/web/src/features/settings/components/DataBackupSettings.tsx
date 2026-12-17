@@ -1,7 +1,7 @@
 import React, { useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Bell, Clock, CopyCheck, Database, Download, KeyRound, RefreshCw, RotateCcw, Upload } from 'lucide-react'
+import { Bell, Clock, CopyCheck, Database, Download, KeyRound, RefreshCw, RotateCcw, Trash2, Upload } from 'lucide-react'
 import { Badge, Button, Card, Select, TimeInput } from '../../../ui'
 import type { BackupReminderDays } from '../stores/settingsStore'
 
@@ -72,7 +72,7 @@ export function DataBackupSettings({
 
   const showSyncBackup = matchesQuery(
     q,
-    'sync backup restore json encrypted sanchay.enc export import csv xlsx pdf mmbak duplicate scan cleanup receipt photos cloud storage',
+    'sync backup restore json encrypted sanchay.enc export import csv xlsx pdf mmbak duplicate scan cleanup trash recently deleted bin receipt photos cloud storage',
   )
   const showBackupReminder = matchesQuery(q, 'backup reminder schedule overdue days last backup')
   const showDailyReminder = matchesQuery(q, 'daily reminder notification push evening expense nudge time')
@@ -80,7 +80,7 @@ export function DataBackupSettings({
   if (!showSyncBackup && !showBackupReminder && !showDailyReminder) return null
 
   return (
-    <Card className="p-5 sm:p-6 space-y-5 rounded-2xl">
+    <Card className="p-4 sm:p-6 space-y-2 sm:space-y-5 rounded-2xl">
       <div className="flex items-center gap-2 pb-3 border-b border-border/60">
         <Database size={17} className="text-primary" />
         <h2 className="text-sm sm:text-base font-bold text-text">
@@ -90,7 +90,7 @@ export function DataBackupSettings({
 
       {showSyncBackup && (
         <>
-          <div className="flex items-center justify-between p-3.5 bg-surface rounded-lg border border-border text-xs">
+          <div className="flex items-center justify-between gap-3 py-3 border-b border-border/50 sm:p-3.5 sm:bg-surface sm:rounded-lg sm:border sm:border-border text-xs">
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-semibold text-text">
@@ -168,13 +168,13 @@ export function DataBackupSettings({
             </div>
           </div>
 
-          <div className="pt-4 border-t border-border/60 grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="flex items-center justify-between gap-3 p-3.5 bg-surface rounded-lg border border-border">
+          <div className="pt-2 sm:pt-4 border-t border-border/60 grid grid-cols-1 sm:grid-cols-2 gap-0 sm:gap-3 divide-y divide-border/50 sm:divide-y-0">
+            <div className="flex items-center justify-between gap-3 py-3 sm:p-3.5 sm:bg-surface sm:rounded-lg sm:border sm:border-border">
               <div>
                 <span className="text-xs font-semibold text-text block">
                   {t('settings.importDataTitle', 'Import Data')}
                 </span>
-                <span className="text-[11px] text-text-muted">
+                <span className="text-xs text-text-muted">
                   {t('settings.importDataDesc', 'CSV, SQLite (.mmbak), JSON, or .sanchay.enc')}
                 </span>
               </div>
@@ -189,12 +189,12 @@ export function DataBackupSettings({
               </Button>
             </div>
 
-            <div className="flex items-center justify-between gap-3 p-3.5 bg-surface rounded-lg border border-border">
+            <div className="flex items-center justify-between gap-3 py-3 sm:p-3.5 sm:bg-surface sm:rounded-lg sm:border sm:border-border">
               <div>
                 <span className="text-xs font-semibold text-text block">
                   {t('export.title', 'Export Data')}
                 </span>
-                <span className="text-[11px] text-text-muted">
+                <span className="text-xs text-text-muted">
                   {t('settings.exportCenterDesc', 'Download CSV, Excel (.xlsx), PDF, or TSV')}
                 </span>
               </div>
@@ -210,12 +210,12 @@ export function DataBackupSettings({
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-3 p-3.5 bg-surface rounded-lg border border-border">
+          <div className="flex items-center justify-between gap-3 py-3 border-t border-border/50 sm:p-3.5 sm:bg-surface sm:rounded-lg sm:border sm:border-border">
             <div>
               <span className="text-xs font-semibold text-text block">
                 {t('settings.syncReceiptPhotos', 'Sync Receipt Photos to Cloud')}
               </span>
-              <span className="text-[11px] text-text-muted">
+              <span className="text-xs text-text-muted">
                 {t(
                   'settings.syncReceiptPhotosDesc',
                   'Upload compressed receipt photos privately in the background across your devices',
@@ -233,12 +233,12 @@ export function DataBackupSettings({
             </Button>
           </div>
 
-          <div className="flex items-center justify-between gap-3 p-3.5 bg-surface rounded-lg border border-border">
+          <div className="flex items-center justify-between gap-3 py-3 border-t border-border/50 sm:p-3.5 sm:bg-surface sm:rounded-lg sm:border sm:border-border">
             <div>
               <span className="text-xs font-semibold text-text block">
                 {t('transactions.duplicateScannerTitle', 'Duplicate Transaction Detector')}
               </span>
-              <span className="text-[11px] text-text-muted">
+              <span className="text-xs text-text-muted">
                 {t(
                   'settings.duplicateScanDesc',
                   'Find and clean up matching transactions within +/- 1 day',
@@ -256,6 +256,30 @@ export function DataBackupSettings({
               {t('transactions.scanForDuplicates', 'Scan for Duplicates')}
             </Button>
           </div>
+
+          <div className="flex items-center justify-between gap-3 py-3 border-t border-border/50 sm:p-3.5 sm:bg-surface sm:rounded-lg sm:border sm:border-border">
+            <div>
+              <span className="text-xs font-semibold text-text block">
+                {t('transactions.recentlyDeleted', 'Recently deleted')}
+              </span>
+              <span className="text-xs text-text-muted">
+                {t(
+                  'transactions.trashSettingsDesc',
+                  'Review, restore, or permanently remove deleted transactions (90-day local retention)',
+                )}
+              </span>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              leftIcon={<Trash2 size={14} />}
+              onClick={() => navigate('/transactions/trash')}
+              className="h-8 text-xs shrink-0"
+            >
+              {t('common.open', 'Open')}
+            </Button>
+          </div>
         </>
       )}
 
@@ -266,7 +290,7 @@ export function DataBackupSettings({
               <Clock size={14} className="text-primary" />
               {t('settings.backupReminderTitle', 'Scheduled Backup Reminder')}
             </span>
-            <span className="text-[11px] text-text-muted block mt-0.5">
+            <span className="text-xs text-text-muted block mt-0.5">
               {t('settings.backupReminderDesc', 'Remind you to download an offline JSON or encrypted backup.')}
               {lastBackupAt
                 ? ` • ${t('settings.lastBackup', 'Last backup')}: ${new Date(lastBackupAt).toLocaleDateString()}`
@@ -295,7 +319,7 @@ export function DataBackupSettings({
                 <Bell size={14} className="text-primary" />
                 {t('settings.dailyReminderTitle', 'Daily Expense Reminder')}
               </span>
-              <span className="text-[11px] text-text-muted block mt-0.5">
+              <span className="text-xs text-text-muted block mt-0.5">
                 {pushSupported
                   ? t(
                       'settings.dailyReminderPushDesc',
@@ -322,7 +346,7 @@ export function DataBackupSettings({
           </div>
 
           {notificationsDisabled && (
-            <p className="text-[11px] text-danger">
+            <p className="text-xs text-danger">
               {t(
                 'settings.nativeNotificationsDeniedHint',
                 'Android notification permission was denied. Enable notifications for Sanchay in system App Settings to use reminders.',
@@ -336,7 +360,7 @@ export function DataBackupSettings({
                 <span className="text-xs font-semibold text-text block">
                   {t('settings.billAlertsTitle', 'Bill, Card & EMI Alerts')}
                 </span>
-                <span className="text-[11px] text-text-muted block mt-0.5">
+                <span className="text-xs text-text-muted block mt-0.5">
                   {t(
                     'settings.billAlertsDesc',
                     'Schedule offline Android notifications for upcoming credit card due dates, bills, and loan EMIs.',
@@ -359,11 +383,11 @@ export function DataBackupSettings({
           )}
 
           {dailyReminderEnabled && (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-lg bg-surface border border-border">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-border/50 sm:p-3 sm:rounded-lg sm:bg-surface sm:border sm:border-border">
               <div className="text-xs text-text-muted">
                 <span>{t('settings.reminderTimeLabel', 'Preferred reminder time (local)')}</span>
                 {pushSupported && (
-                  <span className="block text-[11px] mt-0.5">
+                  <span className="block text-xs mt-0.5">
                     {t('settings.pushPermission', 'Browser push status')}:{' '}
                     <strong className="text-text capitalize">{pushPermission}</strong>
                   </span>

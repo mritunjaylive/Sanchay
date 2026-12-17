@@ -60,7 +60,7 @@ export default function SignUpScreen() {
         <div className="flex justify-center lg:justify-start mb-3 lg:hidden">
           <Logo size={48} className="shadow-md rounded-2xl" />
         </div>
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-text">
+        <h1 className="text-2xl sm:text-3xl font-bold text-text">
           {t('auth.createAccount', 'Create your account')}
         </h1>
         <p className="text-sm text-text-muted mt-1">{t('auth.signUpSubtitle', 'Start managing your finances with 100% privacy and speed')}</p>

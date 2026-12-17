@@ -122,9 +122,9 @@ html[lang='hi'] body {
   --color-danger: 0 82% 43%;
   --color-danger-foreground: 0 0% 100%;
 
-  /* Money Color Rule: Income = emerald, Expense = crisp ink black */
+  /* Money Color Rule: Income = emerald, Expense = red, Transfers/neutral = text color, Danger = errors/overdue/over-budget */
   --color-income: 156 64% 29%;
-  --color-expense: 240 10% 4%;
+  --color-expense: 0 82% 43%;
 
   --nav-height: 52px;
   --tab-bar-height: 64px;
@@ -165,7 +165,7 @@ html[lang='hi'] body {
   --color-danger-foreground: 0 0% 0%;
 
   --color-income: 156 62% 48%;
-  --color-expense: 0 0% 98%;
+  --color-expense: 0 82% 65%;
 
   --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.5);
   --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.6), inset 0 1px 0 rgb(255 255 255 / 0.03);
@@ -396,8 +396,21 @@ html[lang='hi'] body {
   }
 
   .text-body {
-    font-size: 0.875rem;
-    line-height: 1.25rem;
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
+  }
+  @screen sm {
+    .text-body {
+      font-size: 0.9375rem;
+      line-height: 1.375rem;
+    }
+  }
+
+  .text-label {
+    font-size: 0.8125rem;
+    line-height: 1.15rem;
+    font-weight: 500;
+    color: hsl(var(--color-text-muted));
   }
 
   .text-caption {
@@ -405,16 +418,38 @@ html[lang='hi'] body {
     line-height: 1rem;
     color: hsl(var(--color-text-muted));
   }
+
+  .text-money-card {
+    font-size: 1.125rem;
+    line-height: 1.4rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  @screen sm {
+    .text-money-card {
+      font-size: 1.25rem;
+      line-height: 1.65rem;
+    }
+  }
+
+  .text-money-hero {
+    font-size: 1.75rem;
+    line-height: 2.1rem;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    font-variant-numeric: tabular-nums;
+  }
+  @screen sm {
+    .text-money-hero {
+      font-size: 2rem;
+      line-height: 2.35rem;
+    }
+  }
 }
 
 @layer components {
   .touch-target {
     @apply min-h-touch min-w-touch flex items-center justify-center;
-  }
-
-  .glass-card {
-    @apply bg-surface-elevated/90 backdrop-blur-md border border-border rounded-xl;
-    box-shadow: var(--shadow-xs);
   }
 
   /* Clean monochrome primary text (kept class name for backward compat) */
@@ -460,23 +495,183 @@ html[lang='hi'] body {
 
 @layer utilities {
   .text-hero {
-    font-size: clamp(2.5rem, 11vw, 3.75rem);
-    line-height: 1;
-    font-weight: 900;
-    letter-spacing: -0.04em;
+    font-size: 1.75rem;
+    line-height: 2.1rem;
+    font-weight: 800;
+    letter-spacing: -0.025em;
     font-variant-numeric: tabular-nums;
+  }
+  @screen sm {
+    .text-hero {
+      font-size: 2rem;
+      line-height: 2.35rem;
+    }
   }
 
   .glass {
-    background: hsl(var(--color-surface-elevated) / 0.72);
-    -webkit-backdrop-filter: blur(18px) saturate(170%);
-    backdrop-filter: blur(18px) saturate(170%);
-    border: 1px solid hsl(var(--color-text) / 0.08);
+    background: hsl(var(--color-surface-elevated) / var(--glass-alpha, 0.708));
+    -webkit-backdrop-filter: blur(var(--glass-blur, 20px)) saturate(170%);
+    backdrop-filter: blur(var(--glass-blur, 20px)) saturate(170%);
+    border: 1px solid hsl(var(--color-text) / 0.1);
+    box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.22);
   }
 
-  @supports not (backdrop-filter: blur(1px)) {
-    .glass {
-      background: hsl(var(--color-surface-elevated) / 0.96);
+  .dark .glass {
+    border-color: hsl(0 0% 100% / 0.1);
+    box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.08);
+  }
+
+  .glass-card {
+    background: linear-gradient(
+      135deg,
+      hsl(var(--color-primary) / 0.16),
+      hsl(var(--color-surface-elevated) / var(--glass-card-alpha, 0.753)) 58%
+    );
+    -webkit-backdrop-filter: blur(var(--glass-blur, 20px)) saturate(170%);
+    backdrop-filter: blur(var(--glass-blur, 20px)) saturate(170%);
+    border: 1px solid hsl(var(--color-primary) / 0.28);
+    box-shadow: var(--shadow-xs), inset 0 1px 0 hsl(0 0% 100% / 0.24);
+  }
+
+  .dark .glass-card {
+    box-shadow: var(--shadow-xs), inset 0 1px 0 hsl(0 0% 100% / 0.09);
+  }
+
+  .glass-strong {
+    background: hsl(var(--color-surface-elevated) / var(--glass-strong-alpha, 0.798));
+    -webkit-backdrop-filter: blur(calc(var(--glass-blur, 20px) * 1.15)) saturate(175%);
+    backdrop-filter: blur(calc(var(--glass-blur, 20px) * 1.15)) saturate(175%);
+    border: 1px solid hsl(var(--color-text) / 0.12);
+    box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.24);
+  }
+
+  .dark .glass-strong {
+    border-color: hsl(0 0% 100% / 0.12);
+    box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.09);
+  }
+
+  /* Lightweight translucent surface for non-fixed / repeated cards: zero backdrop-filter GPU cost */
+  .glass-lite {
+    background: hsl(var(--color-surface-elevated) / var(--glass-lite-alpha, 0.888));
+    border: 1px solid hsl(var(--color-border) / 0.85);
+    box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.2);
+  }
+
+  .dark .glass-lite {
+    border-color: hsl(0 0% 100% / 0.09);
+    box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.06);
+  }
+
+  :root,
+  html[data-glass-backdrop='subtle'] {
+    --ambient-gradient:
+      radial-gradient(62rem 38rem at 6% -4%, hsl(var(--color-primary) / 0.17), transparent 64%),
+      radial-gradient(50rem 34rem at 94% 16%, hsl(var(--color-primary) / 0.13), transparent 58%),
+      radial-gradient(44rem 32rem at 48% 104%, hsl(var(--color-primary) / 0.10), transparent 64%);
+  }
+
+  .dark,
+  .dark[data-glass-backdrop='subtle'] {
+    --ambient-gradient:
+      radial-gradient(62rem 38rem at 6% -4%, hsl(var(--color-primary) / 0.22), transparent 64%),
+      radial-gradient(50rem 34rem at 94% 16%, hsl(var(--color-primary) / 0.16), transparent 58%),
+      radial-gradient(44rem 32rem at 48% 104%, hsl(var(--color-primary) / 0.12), transparent 64%);
+  }
+
+  html[data-glass-backdrop='vivid'] {
+    --ambient-gradient:
+      radial-gradient(64rem 40rem at 6% -4%, hsl(var(--color-primary) / 0.29), transparent 62%),
+      radial-gradient(52rem 36rem at 94% 18%, hsl(var(--color-primary) / 0.22), transparent 58%),
+      radial-gradient(46rem 34rem at 45% 102%, hsl(var(--color-primary) / 0.18), transparent 62%);
+  }
+
+  html.dark[data-glass-backdrop='vivid'] {
+    --ambient-gradient:
+      radial-gradient(64rem 40rem at 6% -4%, hsl(var(--color-primary) / 0.34), transparent 62%),
+      radial-gradient(52rem 36rem at 94% 18%, hsl(var(--color-primary) / 0.26), transparent 58%),
+      radial-gradient(46rem 34rem at 45% 102%, hsl(var(--color-primary) / 0.20), transparent 62%);
+  }
+
+  html[data-glass-backdrop='none'],
+  html[data-glass='off'] {
+    --ambient-gradient: none;
+  }
+
+  .ambient-backdrop {
+    background-image: var(--ambient-gradient);
+  }
+
+  /* Page-matched sticky corner cap: matches viewport backdrop so scrolled rows never peek behind rounded top corners */
+  .sticky-card-cap {
+    background-color: hsl(var(--color-surface));
+    background-image: var(--ambient-gradient);
+    background-attachment: fixed;
+  }
+
+  html[data-glass-backdrop='none'] .ambient-backdrop {
+    display: none;
+  }
+
+  html[data-glass='off'] .glass,
+  html[data-glass='off'] .glass-card,
+  html[data-glass='off'] .glass-strong,
+  html[data-glass='off'] .glass-lite {
+    background: hsl(var(--color-surface-elevated));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  html[data-glass='off'] .glass-card {
+    background: linear-gradient(
+      135deg,
+      hsl(var(--color-primary) / 0.14),
+      hsl(var(--color-surface-elevated)) 58%
+    );
+  }
+
+  html[data-glass='off'] .ambient-backdrop {
+    display: none;
+  }
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .glass,
+    .glass-strong,
+    .glass-lite {
+      background: hsl(var(--color-surface-elevated) / 0.98);
+    }
+
+    .glass-card {
+      background: linear-gradient(
+        135deg,
+        hsl(var(--color-primary) / 0.14),
+        hsl(var(--color-surface-elevated)) 58%
+      );
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    .glass,
+    .glass-strong,
+    .glass-lite {
+      background: hsl(var(--color-surface-elevated));
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      border-color: hsl(var(--color-border));
+    }
+
+    .glass-card {
+      background: linear-gradient(
+        135deg,
+        hsl(var(--color-primary) / 0.14),
+        hsl(var(--color-surface-elevated)) 58%
+      );
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      border-color: hsl(var(--color-border));
+    }
+
+    .ambient-backdrop {
+      display: none;
     }
   }
 

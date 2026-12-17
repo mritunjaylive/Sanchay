@@ -65,8 +65,14 @@ export function FilterBar({
     isCustomDateRange ||
     searchQuery.trim() !== ''
 
+  const showAnyRow = isSearchVisible || searchQuery || (hasActiveFilters && showRemovableRow)
+
   return (
-    <div className="bg-surface pt-0.5 pb-1 space-y-2">
+    <div
+      className={`bg-surface space-y-2 ${
+        showAnyRow ? 'pt-0.5 pb-1' : 'hidden md:block pt-0.5 pb-1'
+      }`}
+    >
       {(isSearchVisible || searchQuery) && (
         <div className="flex items-center gap-2">
           <Input
@@ -79,8 +85,8 @@ export function FilterBar({
         </div>
       )}
 
-      {/* Quick Date Preset Bar */}
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+      {/* Quick Date Preset Bar (desktop inline; moved to Filter modal on phones) */}
+      <div className="hidden md:flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
         <button
           type="button"
           onClick={() => onApplyPreset('all')}

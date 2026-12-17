@@ -23,7 +23,8 @@ import {
   Button,
   Input,
   Select,
-  Modal,
+  BottomSheet,
+  SheetFooterActions,
   Badge,
   Amount,
   ProgressBar,
@@ -234,31 +235,32 @@ export default function BudgetsScreen() {
   }
 
   return (
-    <Page width="default" className="space-y-5 pb-16">
+    <Page width="default" className="space-y-3 sm:space-y-5 pb-20 sm:pb-16">
       <PlanHeader />
       {/* Header & Month Switcher */}
       <PageHeader
         title={t('budgets.title', 'Budgets')}
         subtitle={t('budgets.subtitle', 'Track category spending limits and monitor rollovers')}
+        hideSubtitleOnMobile
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end">
             {/* Month Navigation */}
-            <div className="flex items-center gap-1 bg-surface-elevated border border-border/80 rounded-xl p-1 shadow-xs">
+            <div className="flex items-center gap-0.5 bg-surface-elevated border border-border/80 rounded-xl p-0.5 shadow-xs">
               <button
                 type="button"
                 onClick={() => setCurrentMonth(subtractOneMonth(currentMonth))}
-                className="p-1 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay transition-colors"
+                className="p-1.5 min-h-[36px] min-w-[32px] flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay transition-colors"
                 aria-label="Previous month"
               >
                 <ChevronLeft size={16} />
               </button>
-              <span className="px-2 text-xs font-bold text-text min-w-[82px] text-center whitespace-nowrap">
+              <span className="px-1.5 text-xs font-bold text-text min-w-[72px] text-center whitespace-nowrap">
                 {formatYearMonthLabel(currentMonth, locale)}
               </span>
               <button
                 type="button"
                 onClick={() => setCurrentMonth(addOneMonth(currentMonth))}
-                className="p-1 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay transition-colors"
+                className="p-1.5 min-h-[36px] min-w-[32px] flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay transition-colors"
                 aria-label="Next month"
               >
                 <ChevronRight size={16} />
@@ -278,12 +280,12 @@ export default function BudgetsScreen() {
       />
 
       {/* Desktop Split: Left Overall Overview Rail + Right Budget Categories */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-5 items-start">
       {aggregate && (
-        <Card variant="hero" className="lg:col-span-4 lg:sticky lg:top-4 p-5">
+        <Card variant="hero" className="lg:col-span-4 lg:sticky lg:top-4 p-4 sm:p-5">
           <div className="flex items-center justify-between gap-4">
             <div className="space-y-2 min-w-0">
-              <span className="text-xs font-semibold uppercase tracking-wider text-text-muted block">
+              <span className="text-xs font-semibold text-text-muted block">
                 {t('budgets.overallBudget', 'Total Budget Overview')}
               </span>
               <div className="flex items-baseline gap-2 flex-wrap">
@@ -292,7 +294,7 @@ export default function BudgetsScreen() {
                   currency={baseCurrency}
                   showSign={false}
                   size="lg"
-                  className="font-extrabold text-text"
+                  className="font-bold text-text"
                 />
                 <span className="text-xs font-semibold text-text-muted">
                   {t('budget.remaining', 'remaining')}
@@ -346,10 +348,10 @@ export default function BudgetsScreen() {
                 }
               >
                 <div className="text-center">
-                  <span className="text-xs font-extrabold text-text block">
+                  <span className="text-xs font-bold text-text block">
                     {aggregate.percentUsed}%
                   </span>
-                  <span className="text-xs uppercase tracking-wider text-text-muted block">
+                  <span className="text-xs text-text-muted block">
                     used
                   </span>
                 </div>
@@ -363,14 +365,12 @@ export default function BudgetsScreen() {
       <div className={aggregate ? 'lg:col-span-8' : 'lg:col-span-12'}>
       {activeBudgetStatuses.length === 0 ? (
         <EmptyState
-          icon={<PieChart size={28} />}
+          icon={<PieChart size={24} />}
           title={t('budgets.noBudgets', 'No budgets set for this month')}
           description={t(
             'budgets.createHint',
             'Create category spending caps to control expenses and save more.',
           )}
-          actionLabel={t('budgets.setBudget', 'Set Budget')}
-          onAction={openCreateModal}
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-4">
@@ -511,12 +511,27 @@ export default function BudgetsScreen() {
       </div>
 
       {/* Add / Edit Budget Modal */}
-      <Modal
+      <BottomSheet
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         title={editingBudget ? t('budgets.editBudget', 'Edit Budget') : t('budgets.setBudget', 'Set Budget')}
+        footer={
+          <SheetFooterActions>
+            <Button
+              type="button"
+              variant="outline"
+              className="flex-1 sm:flex-none h-11 sm:h-10"
+              onClick={() => setIsModalOpen(false)}
+            >
+              {t('common.cancel', 'Cancel')}
+            </Button>
+            <Button type="submit" form="budget-form" variant="primary" className="flex-1 sm:flex-none h-11 sm:h-10">
+              {t('common.save', 'Save')}
+            </Button>
+          </SheetFooterActions>
+        }
       >
-        <form onSubmit={handleSave} className="space-y-4 py-1">
+        <form id="budget-form" onSubmit={handleSave} className="space-y-4">
           <Select
             label={t('transaction.category', 'Category')}
             value={selectedCategory}
@@ -564,22 +579,8 @@ export default function BudgetsScreen() {
               </label>
             </div>
           </div>
-
-          <div className="flex items-center gap-3 pt-3 border-t border-border">
-            <Button
-              type="button"
-              variant="outline"
-              className="flex-1"
-              onClick={() => setIsModalOpen(false)}
-            >
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button type="submit" variant="primary" className="flex-1">
-              {t('common.save', 'Save')}
-            </Button>
-          </div>
         </form>
-      </Modal>
+      </BottomSheet>
     </Page>
   )
 }

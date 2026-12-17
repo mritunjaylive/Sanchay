@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { Modal } from '../Modal'
+import { BottomSheet, SheetFooterActions } from '../BottomSheet'
+import { Button } from '../Button'
 import { Input } from '../Input'
 
 describe('Modal focus stability', () => {
@@ -41,5 +43,42 @@ describe('Modal focus stability', () => {
     vi.advanceTimersByTime(60)
     expect(document.activeElement).toBe(input)
     expect(input.value).toBe('HDFC')
+  })
+
+  it('BottomSheet renders uniform close button, pinned footer actions, Escape close, and form submission via footer submit', () => {
+    const onClose = vi.fn()
+    const onSubmit = vi.fn((e: React.FormEvent) => e.preventDefault())
+
+    render(
+      <BottomSheet
+        isOpen={true}
+        onClose={onClose}
+        title="Unified Sheet"
+        footer={
+          <SheetFooterActions>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" form="sheet-test-form" variant="primary">
+              Save
+            </Button>
+          </SheetFooterActions>
+        }
+      >
+        <form id="sheet-test-form" onSubmit={onSubmit}>
+          <Input label="Title" defaultValue="Test" />
+        </form>
+      </BottomSheet>,
+    )
+
+    const closeBtn = screen.getByRole('button', { name: 'Close dialog' })
+    expect(closeBtn.className).toContain('min-h-[44px]')
+    expect(closeBtn.className).toContain('min-w-[44px]')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledTimes(1)
   })
 })

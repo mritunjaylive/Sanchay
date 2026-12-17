@@ -271,13 +271,19 @@ describe('LoansScreen simulator overpayment & TransactionRow/BookmarkPills guard
     expect(container.querySelector('[data-swipe-row="true"]')).toBeNull()
   })
 
-  it('renders QuickAddModal date, time, and payee in non-overlapping grid tracks', async () => {
-    useSettingsStore.setState({ timeInputMode: 'always_show' })
+  it('renders QuickAddModal date, time, and payee in non-overlapping grid tracks when details expand', async () => {
+    useSettingsStore.setState({ timeInputMode: 'always_show', quickAddShowDetails: false })
     render(
       <MemoryRouter>
         <QuickAddModal isOpen={true} onClose={vi.fn()} />
       </MemoryRouter>,
     )
+
+    // Collapsed by default
+    expect(screen.queryByPlaceholderText(/merchant or person/i)).not.toBeInTheDocument()
+    // Expand More details
+    const moreBtn = await screen.findByTestId('quick-add-more-details')
+    moreBtn.click()
 
     const dateInput = await screen.findByLabelText(/date/i)
     const timeButton = screen.getByRole('button', { name: /^time$/i })

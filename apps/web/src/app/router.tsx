@@ -11,6 +11,7 @@ import { AdminRoute } from '../features/admin/components/AdminRoute'
 const AppShell = lazy(() => import('./AppShell').then((m) => ({ default: m.AppShell })))
 const HomePage = lazy(() => import('../features/home/screens/HomeScreen'))
 const TransactionsPage = lazy(() => import('../features/transactions/screens/TransactionListScreen'))
+const TrashPage = lazy(() => import('../features/transactions/screens/TrashScreen'))
 const TransactionEditorPage = lazy(() => import('../features/transactions/screens/TransactionEditorScreen'))
 const AccountsPage = lazy(() => import('../features/accounts/screens/AccountsScreen'))
 const AccountDetailPage = lazy(() => import('../features/accounts/screens/AccountDetailScreen'))
@@ -275,6 +276,12 @@ export const router = createBrowserRouter([
       { index: true, element: <StartScreenIndex />, handle: { titleKey: 'nav.daily' } },
       { path: 'home', element: <HomePage />, handle: { titleKey: 'nav.home' } },
       { path: 'transactions', element: <TransactionsPage />, handle: { titleKey: 'nav.transactions' } },
+      {
+        path: 'transactions/trash',
+        element: <TrashPage />,
+        errorElement: <RouteErrorBoundary />,
+        handle: { titleKey: 'nav.trash' },
+      },
       // P1-J: Editor routes get hideTabBar so AppShell hides the mobile tab bar
       {
         path: 'transactions/new',

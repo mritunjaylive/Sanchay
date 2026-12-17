@@ -16,7 +16,8 @@ import '../../../i18n/i18n'
 import { db } from '../../../db/db'
 import { TransactionRow } from '../components/TransactionRow'
 import { useReceiptTransactionIds } from '../hooks/useReceiptTransactionIds'
-import type { Transaction } from '@sanchay/shared'
+import { CategoryIcon, deriveCategoryColor } from '../../../ui/CategoryIcon'
+import type { Category, Transaction } from '@sanchay/shared'
 
 function makeTx(id: string): Transaction {
   const now = '2026-12-01T10:00:00.000Z'
@@ -188,5 +189,67 @@ describe('TransactionRow receipt prop & hoisted useReceiptTransactionIds', () =>
     // Hoisted: only queried db.attachments ONCE regardless of having 4 TransactionRows
     expect(whereSpy).toHaveBeenCalledTimes(1)
     whereSpy.mockRestore()
+  })
+
+  it('preserves stored category colors, derives stable fallback hues for uncolored categories, and styles transfer icons neutrally', () => {
+    const derived = deriveCategoryColor('Coffee & Snacks')
+    expect(derived).toBe(deriveCategoryColor('Coffee & Snacks'))
+    expect(derived).toMatch(/^#[0-9A-Fa-f]{6}$/)
+
+    const uncoloredCategory: Category = {
+      id: 'cat-uncolored',
+      userId: 'user-1',
+      name: 'Coffee & Snacks',
+      kind: 'expense',
+      parentId: null,
+      icon: null,
+      color: null,
+      sortOrder: 0,
+      archivedAt: null,
+      systemKey: null,
+      createdAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-01T00:00:00.000Z',
+      deletedAt: null,
+      serverSeq: null,
+      version: 1,
+    }
+    const storedIncomeCategory: Category = {
+      ...uncoloredCategory,
+      id: 'cat-salary',
+      name: 'Salary',
+      kind: 'income',
+      color: '#2563EB',
+    }
+    const transferTx: Transaction = {
+      ...makeTx('tx-transfer'),
+      type: 'transfer',
+      toAccountId: 'acc-2',
+    }
+
+    const { container } = render(
+      <MemoryRouter>
+        <CategoryIcon name="Coffee & Snacks" colorSeed={uncoloredCategory.id} />
+        <CategoryIcon
+          name="Salary"
+          kind="income"
+          color={storedIncomeCategory.color}
+          colorSeed={storedIncomeCategory.id}
+        />
+        <CategoryIcon kind="transfer" />
+        <TransactionRow transaction={makeTx('tx-exp')} category={uncoloredCategory} />
+        <TransactionRow transaction={transferTx} />
+      </MemoryRouter>,
+    )
+
+    const tintedIcons = container.querySelectorAll('[data-category-tint]')
+    expect(tintedIcons[0]?.getAttribute('data-category-tint')).toBe(
+      deriveCategoryColor('cat-uncolored'),
+    )
+    expect(tintedIcons[1]?.getAttribute('data-category-tint')).toBe('#2563EB')
+
+    const transferBox = screen.getByTestId('transaction-transfer-icon')
+    expect(transferBox.className).toContain('w-9 h-9')
+    expect(transferBox.className).toContain('bg-slate-500/12')
+    expect(transferBox.className).not.toContain('amber')
   })
 })

@@ -108,7 +108,7 @@ describe('Accounts negative balance display, reconcile, and return navigation', 
     // Should explicitly render negative sign so -₹2.00 is never mistaken for +₹2.00
     const negAmt = await screen.findByText('-₹2.00')
     expect(negAmt).toBeInTheDocument()
-    expect(negAmt.className).toContain('text-danger')
+    expect(negAmt.className).toContain('text-expense')
     expect(negAmt.className).not.toContain('text-text')
   })
 
@@ -165,10 +165,10 @@ describe('Accounts negative balance display, reconcile, and return navigation', 
       </MemoryRouter>,
     )
 
-    // Hero displays -₹1.75 in danger red
+    // Hero displays -₹1.75 in expense red
     const negBalances = await screen.findAllByText('-₹1.75')
     expect(negBalances.length).toBeGreaterThanOrEqual(1)
-    expect(negBalances[0]!.className).toContain('text-danger')
+    expect(negBalances[0]!.className).toContain('text-expense')
 
     // Reconcile to 0
     fireEvent.click(screen.getByRole('button', { name: /reconcile/i }))

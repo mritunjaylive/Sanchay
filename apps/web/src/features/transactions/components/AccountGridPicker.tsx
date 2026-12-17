@@ -85,7 +85,7 @@ export function AccountGridPicker({
   return (
     <Card className="overflow-hidden p-0">
       <div className="flex items-center justify-between bg-surface-elevated px-3.5 py-2.5 border-b border-border/60 gap-2">
-        <span className="text-xs font-semibold uppercase tracking-wider text-text shrink-0">
+        <span className="text-xs font-semibold text-text shrink-0">
           {isTransfer
             ? t('transactions.transferAccounts', 'Transfer Accounts')
             : t('transaction.account', 'Account')}
@@ -93,7 +93,7 @@ export function AccountGridPicker({
         <div className="flex items-center gap-2">
           <Link
             to="/accounts"
-            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-text-secondary hover:text-primary"
+            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-text-muted hover:text-primary"
           >
             <Pencil size={12} />
             <span>{t('common.edit', 'Edit')}</span>
@@ -130,7 +130,7 @@ export function AccountGridPicker({
               )}
             >
               <div className="min-w-0">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted block">
+                <span className="text-xs font-semibold text-text-muted block">
                   {t('transactions.fromAccount', 'From Account')}
                 </span>
                 <span className="text-xs font-bold text-text truncate block">
@@ -152,7 +152,7 @@ export function AccountGridPicker({
               }}
               aria-label={t('transactions.swapAccounts', 'Swap From and To accounts')}
               title={t('transactions.swapAccounts', 'Swap From and To accounts')}
-              className="p-2 rounded-xl border border-border bg-surface hover:bg-surface-overlay hover:border-primary/50 text-text-secondary hover:text-primary transition-colors shrink-0"
+              className="p-2 rounded-xl border border-border bg-surface hover:bg-surface-overlay hover:border-primary/50 text-text-muted hover:text-primary transition-colors shrink-0"
             >
               <ArrowUpDown size={15} />
             </button>
@@ -172,7 +172,7 @@ export function AccountGridPicker({
               )}
             >
               <div className="min-w-0">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted block">
+                <span className="text-xs font-semibold text-text-muted block">
                   {t('transactions.toAccount', 'To Account')}
                 </span>
                 <span className="text-xs font-bold text-text truncate block">
@@ -206,7 +206,7 @@ export function AccountGridPicker({
           )}
 
           {isTransfer && (
-            <div className="px-1 text-[11px] font-semibold text-primary">
+            <div className="px-1 text-xs font-semibold text-primary">
               {activeTransferSlot === 'to'
                 ? t('transactions.pickingToAccount', 'Select destination (To) account')
                 : t('transactions.pickingFromAccount', 'Select source (From) account')}
@@ -223,7 +223,7 @@ export function AccountGridPicker({
                   def.borderClass,
                 )}
               >
-                <div className="px-2.5 py-1 bg-surface-overlay/45 text-[10px] font-bold uppercase tracking-wider text-text-muted flex items-center gap-1.5">
+                <div className="px-2.5 py-1 bg-surface-overlay/45 text-xs font-bold text-text-muted flex items-center gap-1.5">
                   <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', def.dotClass)} />
                   <span>{t(def.titleKey, def.fallbackTitle)}</span>
                 </div>
@@ -253,7 +253,7 @@ export function AccountGridPicker({
                         )}
                       >
                         <span className="text-xs truncate max-w-full">{acc.name}</span>
-                        <span className="text-[10px] text-text-muted uppercase">
+                        <span className="text-xs text-text-muted">
                           {acc.currency}
                         </span>
                       </button>

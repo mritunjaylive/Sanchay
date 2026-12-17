@@ -24,7 +24,7 @@ export function Page({ width = 'default', children, className, id }: PageProps) 
     <div
       id={id}
       className={cn(
-        'mx-auto w-full px-3 sm:px-5 lg:px-7 py-3 sm:py-4 space-y-4 sm:space-y-5',
+        'mx-auto w-full px-3 sm:px-5 lg:px-7 py-2.5 sm:py-4 space-y-3 sm:space-y-5',
         WIDTH_MAP[width],
         className,
       )}
@@ -95,25 +95,23 @@ export function PageHeader({
   return (
     <header
       className={cn(
-        headerActions
-          ? 'flex flex-col items-stretch gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4'
-          : 'flex items-center justify-between gap-2 sm:gap-4',
+        'flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap sm:gap-4',
         className,
       )}
     >
-      <div className="flex items-center gap-2.5 min-w-0 sm:flex-1">
+      <div className="flex items-center gap-2 min-w-0 flex-none max-w-full sm:flex-1">
         {backTo && (
           <button
             type="button"
             onClick={handleBack}
-            className="p-1.5 -ml-1.5 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay transition-colors shrink-0"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center -ml-2 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay transition-colors shrink-0"
             aria-label="Back"
           >
             <ArrowLeft size={18} />
           </button>
         )}
         <div className="min-w-0">
-          <h1 className="text-xl md:text-2xl font-bold tracking-tight text-text leading-tight sm:truncate">
+          <h1 className="text-lg sm:text-xl md:text-2xl font-bold tracking-tight text-text leading-tight sm:truncate">
             {title}
           </h1>
           {showSubtitle && (
@@ -125,7 +123,7 @@ export function PageHeader({
       </div>
 
       {headerActions && (
-        <div className="flex flex-wrap items-center gap-2 shrink-0 max-w-full sm:max-w-none">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0 ml-auto max-w-full sm:max-w-none">
           {headerActions}
         </div>
       )}

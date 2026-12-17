@@ -14,7 +14,15 @@ import type { Theme } from '@sanchay/shared'
 import { cn } from '../../../lib/cn'
 import { BrandName, Logo } from '../../../ui/Logo'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
-import { PRIMARY_NAV, TOOLS_NAV, type NavItem } from '../config/navigationConfig'
+import {
+  MOBILE_BOTTOM_TAB_PATH_SET,
+  MOBILE_DRAWER_EXTRA_TOOLS,
+  PRIMARY_NAV,
+  TOOLS_NAV,
+  type NavItem,
+} from '../config/navigationConfig'
+import { MOBILE_DOCK_MEDIA_QUERY, useMediaQuery } from '../../../ui/useMediaQuery'
+import { markNavigationOverlayClose } from '../../../ui/useBackClose'
 
 export interface DesktopSidebarProps {
   isDrawerOpen?: boolean
@@ -41,11 +49,27 @@ function SidebarNavItem({
   const Icon = item.icon
   const label = t(item.titleKey, item.defaultLabel)
   const customActive = item.matchFn ? item.matchFn(pathname, startScreen) : undefined
+  const isSameRoute = pathname === item.to || (pathname === '/' && startScreen === 'daily' && item.to === '/transactions') || (pathname === '/' && startScreen === 'home' && item.to === '/home')
+  const replaceDrawerSentinel =
+    isDrawer &&
+    !isSameRoute &&
+    typeof window !== 'undefined' &&
+    Boolean((window.history.state as { overlayCloseSentinel?: boolean } | null)?.overlayCloseSentinel)
 
   return (
     <NavLink
       to={item.to}
-      {...(onNavigate ? { onClick: onNavigate } : {})}
+      replace={replaceDrawerSentinel}
+      onClick={
+        onNavigate
+          ? () => {
+              if (!isSameRoute) {
+                markNavigationOverlayClose()
+              }
+              onNavigate()
+            }
+          : undefined
+      }
       aria-label={label}
       title={!isExpanded && !isDrawer ? label : undefined}
       className={({ isActive }) => {
@@ -74,7 +98,7 @@ function SidebarNavItem({
       >
         <span className="block truncate">{label}</span>
         {item.hint && (
-          <span className="block text-[10px] text-text-subtle truncate">
+          <span className="block text-xs text-text-subtle truncate">
             {item.hint}
           </span>
         )}
@@ -109,6 +133,17 @@ function SidebarNavSections({
   onNavigate?: (() => void) | undefined
 }) {
   const { t } = useTranslation()
+  const isPhoneDockViewport = useMediaQuery(MOBILE_DOCK_MEDIA_QUERY)
+  const dedupeForPhoneDock = isDrawer && isPhoneDockViewport
+  const primaryItems = dedupeForPhoneDock
+    ? PRIMARY_NAV.filter((item) => !MOBILE_BOTTOM_TAB_PATH_SET.has(item.to))
+    : PRIMARY_NAV
+  const toolsItems = dedupeForPhoneDock
+    ? [...MOBILE_DRAWER_EXTRA_TOOLS, ...TOOLS_NAV]
+    : TOOLS_NAV
+  const primarySectionLabel = dedupeForPhoneDock
+    ? t('nav.overview', 'Overview')
+    : t('nav.workspace', 'Workspace')
   const showSectionLabels = isDrawer || isExpanded
 
   return (
@@ -123,14 +158,14 @@ function SidebarNavSections({
         {showSectionLabels && (
           <span
             className={cn(
-              'px-2.5 text-[10px] font-semibold uppercase tracking-wider text-text-subtle mb-1.5',
+              'px-2.5 text-xs font-semibold text-text-subtle mb-1.5',
               isDrawer ? 'block' : 'hidden xl:block',
             )}
           >
-            {t('nav.workspace', 'Workspace')}
+            {primarySectionLabel}
           </span>
         )}
-        {PRIMARY_NAV.map((item) => (
+        {primaryItems.map((item) => (
           <SidebarNavItem
             key={item.to}
             item={item}
@@ -145,14 +180,14 @@ function SidebarNavSections({
         {showSectionLabels && (
           <span
             className={cn(
-              'px-2.5 text-[10px] font-semibold uppercase tracking-wider text-text-subtle mb-1.5',
+              'px-2.5 text-xs font-semibold text-text-subtle mb-1.5',
               isDrawer ? 'block' : 'hidden xl:block',
             )}
           >
             {t('nav.tools', 'Tools')}
           </span>
         )}
-        {TOOLS_NAV.map((item) => (
+        {toolsItems.map((item) => (
           <SidebarNavItem
             key={item.to}
             item={item}
@@ -188,7 +223,7 @@ export function DesktopSidebar({
         data-collapsed={sidebarCollapsed ? 'true' : 'false'}
         className={cn(
           'hidden lg:flex flex-col fixed left-0 top-[calc(3.5rem+env(safe-area-inset-top))] bottom-0 z-20',
-          'bg-surface-elevated border-r border-border transition-[width] duration-200',
+          'glass-lite border-y-0 border-l-0 border-r border-border transition-[width] duration-200',
           'w-[72px]',
           isExpanded ? 'xl:w-60' : 'xl:w-[72px]',
         )}
@@ -244,7 +279,7 @@ export function DesktopSidebar({
               role="dialog"
               aria-modal="true"
               aria-label={t('nav.navigation', 'Navigation')}
-              className="relative z-10 w-[280px] max-w-[85vw] h-full bg-surface-elevated border-r border-border shadow-xl flex flex-col animate-in fade-in duration-150"
+              className="relative z-10 w-[280px] max-w-[85vw] h-full glass-strong border-y-0 border-l-0 border-r border-border shadow-xl flex flex-col animate-in fade-in duration-150"
             >
               <div className="min-h-[calc(3.5rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] flex items-center justify-between px-4 border-b border-border shrink-0">
                 <div className="flex items-center gap-2.5">
@@ -267,7 +302,7 @@ export function DesktopSidebar({
                 onNavigate={onCloseDrawer}
               />
 
-              <div className="p-3 border-t border-border bg-surface/60 space-y-2.5 pb-[max(env(safe-area-inset-bottom),0.75rem)]">
+              <div className="p-3 border-t border-border/70 bg-surface-overlay/45 space-y-2.5 pb-[max(env(safe-area-inset-bottom),0.75rem)]">
                 {onOpenCommandPalette && (
                   <button
                     type="button"
@@ -278,14 +313,14 @@ export function DesktopSidebar({
                       <Search size={14} />
                       <span>{t('common.quickSearch', 'Quick Search')}</span>
                     </span>
-                    <kbd className="px-1.5 py-0.2 text-[10px] font-mono bg-surface-overlay border border-border rounded">
+                    <kbd className="px-1.5 py-0.2 text-xs font-mono bg-surface-overlay border border-border rounded">
                       ⌘K
                     </kbd>
                   </button>
                 )}
 
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-medium text-text-muted pl-1">
+                  <span className="text-xs font-medium text-text-muted pl-1">
                     {t('settings.themeLabel', 'Theme')}
                   </span>
                   <div className="inline-flex p-0.5 rounded-lg border border-border bg-surface-elevated">

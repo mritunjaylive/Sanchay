@@ -52,12 +52,12 @@ export function MmbakPreviewPanel({
 
       {/* Transactions Preview Table */}
       <div className="pt-2 border-t border-border">
-        <span className="text-xs font-bold text-text-muted uppercase tracking-wider block mb-2">
+        <span className="text-xs font-bold text-text-muted block mb-2">
           Transaction Preview (First {Math.min(5, mmbakResult.transactions.length)} rows)
         </span>
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left">
-            <thead className="bg-surface-overlay text-text-muted text-[10px]">
+            <thead className="bg-surface-overlay text-text-muted text-xs">
               <tr>
                 <th className="p-2 border border-border/50">Date</th>
                 <th className="p-2 border border-border/50">Type</th>

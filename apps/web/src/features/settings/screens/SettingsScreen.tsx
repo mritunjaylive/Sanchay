@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useAuthStore } from '../../auth/stores/authStore'
@@ -16,6 +16,7 @@ import {
   Button,
   Input,
   Badge,
+  Avatar,
   Modal,
   Logo,
   BrandName,
@@ -41,7 +42,6 @@ import { BasicSettings } from '../components/BasicSettings'
 import { AdvancedSettings } from '../components/AdvancedSettings'
 import { SecuritySettings } from '../components/SecuritySettings'
 import { DataBackupSettings } from '../components/DataBackupSettings'
-import { HelpSupportSection } from '../components/HelpSupportSection'
 import { DecryptBackupModal } from '../components/DecryptBackupModal'
 import { useBackupRestore } from '../hooks/useBackupRestore'
 import {
@@ -56,20 +56,26 @@ import {
   Sliders,
   Shield,
   Database,
-  HelpCircle,
   Info,
   Search,
   X,
   AlertTriangle,
   Download,
   CheckCircle2,
+  ExternalLink,
+  Pencil,
+  ChevronRight,
 } from 'lucide-react'
 
-type SettingsTab = 'basic' | 'advanced' | 'security' | 'data' | 'help' | 'about'
+type SettingsTab = 'basic' | 'advanced' | 'security' | 'data' | 'about'
+
+const VALID_SETTINGS_TABS = new Set<SettingsTab>(['basic', 'advanced', 'security', 'data', 'about'])
 
 export default function SettingsScreen() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const requestedTab = searchParams.get('tab')
   const user = useAuthStore((s) => s.session?.user)
   const profile = useAuthStore((s) => s.profile)
   const signOut = useAuthStore((s) => s.signOut)
@@ -103,6 +109,15 @@ export default function SettingsScreen() {
     setSwipeActionsEnabled,
     animationsEnabled,
     setAnimationsEnabled,
+    glassEnabled,
+    setGlassEnabled,
+    glassTransparency,
+    setGlassTransparency,
+    glassBlur,
+    setGlassBlur,
+    glassBackdrop,
+    setGlassBackdrop,
+    resetGlass,
     timeInputMode,
     setTimeInputMode,
     subcategoriesEnabled,
@@ -121,7 +136,19 @@ export default function SettingsScreen() {
     setBillAlertsEnabled,
   } = useSettingsStore()
 
-  const [activeTab, setActiveTab] = useState<SettingsTab>('basic')
+  const [activeTab, setActiveTab] = useState<SettingsTab>(() =>
+    requestedTab && VALID_SETTINGS_TABS.has(requestedTab as SettingsTab)
+      ? (requestedTab as SettingsTab)
+      : 'basic',
+  )
+
+  useEffect(() => {
+    if (requestedTab === 'help') {
+      navigate('/help?tab=support', { replace: true })
+    } else if (requestedTab && VALID_SETTINGS_TABS.has(requestedTab as SettingsTab)) {
+      setActiveTab(requestedTab as SettingsTab)
+    }
+  }, [requestedTab, navigate])
   const [searchQuery, setSearchQuery] = useState('')
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false)
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false)
@@ -588,7 +615,6 @@ export default function SettingsScreen() {
     { id: 'advanced' as const, label: t('settings.advancedTab', 'Advanced'), icon: Sliders },
     { id: 'security' as const, label: t('settings.privacy', 'Security'), icon: Shield },
     { id: 'data' as const, label: t('settings.syncAndData', 'Data & Sync'), icon: Database },
-    { id: 'help' as const, label: t('settings.help', 'Help & Support'), icon: HelpCircle },
     { id: 'about' as const, label: t('settings.about', 'About'), icon: Info },
   ]
 
@@ -596,10 +622,7 @@ export default function SettingsScreen() {
   const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.1.0'
   const showAboutSearch =
     !isSearching ||
-    'about version developer sanchay contact support github email'.includes(searchQuery.trim().toLowerCase())
-  const showHelpSearch =
-    !isSearching ||
-    'help support ticket bug message contact admin email'.includes(searchQuery.trim().toLowerCase())
+    'about version developer sanchay contact support help faq guide github email'.includes(searchQuery.trim().toLowerCase())
 
   return (
     <Page width="default" className="space-y-5 pb-12">
@@ -608,30 +631,32 @@ export default function SettingsScreen() {
         subtitle={t('settings.subtitle', 'Manage preferences, accent color, currency, security, and data')}
       />
 
-      {/* Profile Summary Hero Card */}
-      <Card variant="hero" className="p-4 sm:p-5 flex items-center gap-4">
-        {avatarUrl ? (
-          <img
+      {/* Compact single-row profile bar */}
+      <Card data-testid="settings-profile-card" className="p-3 sm:p-3.5 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <Avatar
             src={avatarUrl}
-            alt={displayName}
-            className="w-12 h-12 rounded-full object-cover shrink-0 ring-2 ring-primary/30"
+            name={displayName}
+            size="md"
+            className="ring-1 ring-border shrink-0"
           />
-        ) : (
-          <div className="w-12 h-12 rounded-full bg-primary/15 flex items-center justify-center shrink-0">
-            <span className="text-lg font-extrabold text-primary">
-              {displayName.charAt(0).toUpperCase()}
+          <div className="min-w-0">
+            <span className="text-sm font-bold text-text block truncate">{displayName}</span>
+            <span className="text-xs text-text-muted block truncate">
+              {user?.email || t('auth.offlineMode', 'Offline Account')} · {baseCurrency}
             </span>
           </div>
-        )}
-        <div className="min-w-0">
-          <span className="text-base font-extrabold text-text block truncate">{displayName}</span>
-          {user?.email && (
-            <span className="text-xs text-text-muted block truncate">{user.email}</span>
-          )}
-          <span className="text-xs text-text-muted mt-0.5 block">
-            {baseCurrency} · {t('settings.title', 'Settings')}
-          </span>
         </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          leftIcon={<Pencil size={13} />}
+          onClick={() => setIsEditProfileOpen(true)}
+          className="min-h-[44px] sm:min-h-[36px] shrink-0 text-xs whitespace-nowrap"
+        >
+          {t('settings.editProfile', 'Edit Profile')}
+        </Button>
       </Card>
 
       {/* Settings Quick Search Bar */}
@@ -662,27 +687,36 @@ export default function SettingsScreen() {
 
       {/* Grouped Tabs (hidden while actively filtering across all settings) */}
       {!isSearching && (
-        <div className="border-b border-border overflow-x-auto no-scrollbar -mx-1 px-1">
-          <div className="inline-flex items-center gap-1 min-w-full sm:min-w-0">
-            {navItems.map((item) => {
-              const Icon = item.icon
-              const isActive = activeTab === item.id
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setActiveTab(item.id)}
-                  className={`relative px-3.5 py-2.5 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors border-b-2 -mb-px ${
-                    isActive
-                      ? 'border-primary text-primary'
-                      : 'border-transparent text-text-muted hover:text-text'
-                  }`}
-                >
-                  <Icon size={14} />
-                  <span>{item.label}</span>
-                </button>
-              )
-            })}
+        <div className="relative">
+          <div className="border-b border-border overflow-x-auto no-scrollbar -mx-1 px-1 pr-7 sm:pr-1">
+            <div className="inline-flex items-center gap-1 min-w-full sm:min-w-0">
+              {navItems.map((item) => {
+                const Icon = item.icon
+                const isActive = activeTab === item.id
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setActiveTab(item.id)}
+                    className={`relative px-3.5 py-2.5 min-h-[44px] sm:min-h-0 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors border-b-2 -mb-px ${
+                      isActive
+                        ? 'border-primary text-primary'
+                        : 'border-transparent text-text-muted hover:text-text'
+                    }`}
+                  >
+                    <Icon size={14} />
+                    <span>{item.label}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+          <div
+            aria-hidden="true"
+            data-testid="settings-tabs-scroll-hint"
+            className="pointer-events-none absolute inset-y-0 right-0 flex items-center pl-4 pr-0.5 bg-gradient-to-l from-surface via-surface/90 to-transparent sm:hidden"
+          >
+            <ChevronRight size={14} className="text-text-muted" />
           </div>
         </div>
       )}
@@ -691,11 +725,6 @@ export default function SettingsScreen() {
       <div className="space-y-5 stagger-in">
         {(isSearching || activeTab === 'basic') && (
           <BasicSettings
-            displayName={displayName}
-            email={user?.email}
-            avatarUrl={avatarUrl}
-            profileCurrency={profile?.baseCurrency}
-            onOpenEditProfile={() => setIsEditProfileOpen(true)}
             theme={theme}
             setTheme={setTheme}
             accent={accent}
@@ -710,6 +739,15 @@ export default function SettingsScreen() {
             onRequestCurrencyChange={setPendingCurrency}
             startScreen={startScreen}
             setStartScreen={setStartScreen}
+            glassEnabled={glassEnabled}
+            setGlassEnabled={setGlassEnabled}
+            glassTransparency={glassTransparency}
+            setGlassTransparency={setGlassTransparency}
+            glassBlur={glassBlur}
+            setGlassBlur={setGlassBlur}
+            glassBackdrop={glassBackdrop}
+            setGlassBackdrop={setGlassBackdrop}
+            resetGlass={resetGlass}
             query={searchQuery}
           />
         )}
@@ -813,7 +851,7 @@ export default function SettingsScreen() {
         )}
 
         {(isSearching ? showAboutSearch : activeTab === 'about') && (
-          <Card className="p-5 sm:p-6 space-y-5 rounded-2xl">
+          <Card className="p-4 sm:p-6 space-y-2 sm:space-y-5 rounded-2xl">
             <div className="flex items-center gap-2 pb-3 border-b border-border/60">
               <Info size={17} className="text-primary" />
               <h2 className="text-sm sm:text-base font-bold text-text">{t('settings.about', 'About')}</h2>
@@ -823,14 +861,17 @@ export default function SettingsScreen() {
               <Logo size={44} className="rounded-xl" />
               <BrandName className="text-2xl text-text" />
               <p className="text-xs text-text-muted max-w-sm">
-                Offline-first personal finance with Dexie.js local storage and Supabase cloud sync.
+                {t(
+                  'settings.aboutTagline',
+                  'Offline-first personal finance with local on-device storage and optional cloud sync.',
+                )}
               </p>
               <Badge variant="neutral" size="sm" className="font-mono text-xs">
                 Version {appVersion}
               </Badge>
             </div>
 
-            <div className="p-4 rounded-lg bg-surface border border-border text-xs space-y-1.5">
+            <div className="py-3 border-t border-border/50 sm:p-4 sm:rounded-lg sm:bg-surface sm:border sm:border-border text-xs space-y-1.5">
               <p className="font-semibold text-text">Project Contact</p>
               <p className="text-text-muted">Support, feedback, and inquiries for Sanchay:</p>
               <a
@@ -841,17 +882,36 @@ export default function SettingsScreen() {
               </a>
             </div>
 
-            <div className="p-4 rounded-lg bg-surface border border-border text-xs space-y-1">
+            <div className="py-3 border-t border-border/50 sm:p-4 sm:rounded-lg sm:bg-surface sm:border sm:border-border text-xs space-y-1">
               <p className="font-semibold text-text">Developer Information</p>
               <p className="text-text-muted">Mritunjay Pandey</p>
               <p className="text-text-muted">GitHub: @mritunjaylive</p>
               <p className="text-text-muted">Website: mritunjaylive.in</p>
               <p className="text-text-muted">Email: mritunjay@mritunjaylive.in</p>
             </div>
+
+            <div className="pt-3 border-t border-border/50 sm:p-4 sm:rounded-lg sm:bg-surface sm:border sm:border-border flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold text-text">
+                  {t('settings.helpGuideTitle', 'Help & Guide')}
+                </p>
+                <p className="text-xs text-text-muted">
+                  {t('settings.helpGuideDesc', 'FAQs, privacy policy, and support tickets')}
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                rightIcon={<ExternalLink size={13} aria-hidden="true" />}
+                onClick={() => navigate('/help')}
+                className="h-8 text-xs shrink-0"
+              >
+                {t('common.open', 'Open')}
+              </Button>
+            </div>
           </Card>
         )}
-
-        {(isSearching ? showHelpSearch : activeTab === 'help') && <HelpSupportSection />}
       </div>
 
       {/* Modals */}
@@ -959,7 +1019,7 @@ export default function SettingsScreen() {
           <p className="text-xs text-text-muted leading-relaxed">
             {t(
               'settings.pinModalDesc',
-              'Choose a 4 to 6 digit privacy-screen PIN. Your PIN is hashed locally using PBKDF2, while stored IndexedDB records remain unencrypted on this device.',
+              'Choose a 4 to 6 digit privacy-screen PIN. Your PIN is hashed locally using PBKDF2, while stored local records remain unencrypted on this device.',
             )}
           </p>
 

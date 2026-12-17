@@ -24,6 +24,7 @@ import {
   suggestPayees,
   suggestCategoryForPayee,
   suggestCategoryForTimeOfDay,
+  rankQuickCategories,
 } from '../../../domain/suggestions'
 import {
   checkBudgetThreshold,
@@ -64,7 +65,15 @@ export function useTransactionForm(id: string | undefined) {
   const [searchParams] = useSearchParams()
   const { t } = useTranslation()
   const user = useAuthStore((s) => s.session?.user)
-  const { baseCurrency, locale, inputOrder, autocompleteEnabled, timeInputMode } = useSettingsStore()
+  const {
+    baseCurrency,
+    locale,
+    inputOrder,
+    autocompleteEnabled,
+    timeInputMode,
+    quickAddShowDetails,
+    setQuickAddShowDetails,
+  } = useSettingsStore()
   const monthStartDay = useAuthStore((s) => s.profile?.monthStartDay) ?? 1
 
   const rawReturnTo =
@@ -79,10 +88,10 @@ export function useTransactionForm(id: string | undefined) {
   const [activeField, setActiveField] = useState<EditorField>('amount')
   const [isBookmarksOpen, setIsBookmarksOpen] = useState(false)
   const [bookmarks, setBookmarks] = useState<TransactionBookmark[]>(() => loadBookmarks(user?.id))
-  const [isCategoryGridOpen, setIsCategoryGridOpen] = useState(true)
+  const [isCategoryGridOpen, setIsCategoryGridOpen] = useState(false)
   const [isAccountGridOpen, setIsAccountGridOpen] = useState(true)
   const [activeTransferSlot, setActiveTransferSlot] = useState<'from' | 'to' | null>('from')
-  const [isMoreOptionsOpen, setIsMoreOptionsOpen] = useState(false)
+  const [isMoreOptionsOpen, setIsMoreOptionsOpen] = useState(() => quickAddShowDetails)
   const userTouchedAccountRef = useRef(Boolean(searchParams.get('accountId')))
   const userTouchedCategoryRef = useRef(false)
   const amountInputRef = useRef<HTMLInputElement>(null)
@@ -205,9 +214,16 @@ export function useTransactionForm(id: string | undefined) {
       setAdjustmentSign(existingTx.adjustmentSign === '-' ? '-' : '+')
       setPersonId(existingTx.personId ?? '')
       setIouDirection(existingTx.iouDirection ?? null)
-      if (existingTx.personId) setIsMoreOptionsOpen(true)
+      if (
+        existingTx.payee ||
+        existingTx.note ||
+        existingTx.occurredOn !== todayStr ||
+        existingTx.personId
+      ) {
+        setIsMoreOptionsOpen(true)
+      }
     }
-  }, [existingTx, accounts, baseCurrency])
+  }, [existingTx, accounts, baseCurrency, todayStr])
 
   useEffect(() => {
     if (existingTags) {
@@ -274,6 +290,11 @@ export function useTransactionForm(id: string | undefined) {
     }
     return list
   }, [categories, user?.id, type])
+
+  const quickCategories = useMemo(
+    () => rankQuickCategories(allTxs ?? [], relevantCategories, type, todayStr, 8),
+    [allTxs, relevantCategories, type, todayStr],
+  )
 
   // Smart default account & smart category suggestion (time-of-day -> last-used)
   useEffect(() => {
@@ -441,6 +462,13 @@ export function useTransactionForm(id: string | undefined) {
     }
     if (parsed.matchedTagIds && parsed.matchedTagIds.length > 0) {
       setSelectedTagIds((prev) => Array.from(new Set([...prev, ...parsed.matchedTagIds!])))
+    }
+    if (
+      parsed.payee ||
+      (parsed.occurredOn && parsed.occurredOn !== todayStr) ||
+      (parsed.matchedTagIds && parsed.matchedTagIds.length > 0)
+    ) {
+      setIsMoreOptionsOpen(true)
     }
     toast.success(t('transactions.smsApplied', 'Prefilled details from SMS/UPI message'))
     return true
@@ -982,7 +1010,18 @@ export function useTransactionForm(id: string | undefined) {
     }
     setPayee(bm.payee ?? '')
     setNote(bm.note ?? '')
+    if (bm.payee || bm.note) {
+      setIsMoreOptionsOpen(true)
+    }
     setIsBookmarksOpen(false)
+  }
+
+  const toggleMoreOptions = () => {
+    setIsMoreOptionsOpen((prev) => {
+      const next = !prev
+      setQuickAddShowDetails(next)
+      return next
+    })
   }
 
   const handleSwapAccounts = () => {
@@ -1016,6 +1055,8 @@ export function useTransactionForm(id: string | undefined) {
     swapTransferAccounts,
     isMoreOptionsOpen,
     setIsMoreOptionsOpen,
+    toggleMoreOptions,
+    quickCategories,
     userTouchedAccountRef,
     userTouchedCategoryRef,
     amountInputRef,

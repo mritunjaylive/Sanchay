@@ -21,6 +21,7 @@ import '../../../i18n/i18n'
 import { db } from '../../../db/db'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { ReminderBanners } from '../components/ReminderBanners'
+import { NotificationCenter } from '../components/NotificationCenter'
 import type { Transaction } from '@sanchay/shared'
 
 function makeTx(id: string, occurredOn: string, deletedAt: string | null = null): Transaction {
@@ -113,5 +114,34 @@ describe('ReminderBanners indexed queries', () => {
     await waitFor(() => {
       expect(screen.queryByText(/log today/i)).not.toBeInTheDocument()
     })
+  })
+
+  it('shows slim backup reminder only on home surface and surfaces bell dot on non-home screens', async () => {
+    await db.transactions.put(makeTx('tx-old', '2025-01-15', null))
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/home']}>
+        <ReminderBanners surface="home" />
+        <NotificationCenter />
+      </MemoryRouter>,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByTestId('backup-reminder-banner')).toBeInTheDocument()
+    })
+    expect(screen.queryByTestId('notification-bell-dot')).not.toBeInTheDocument()
+    unmount()
+
+    render(
+      <MemoryRouter initialEntries={['/transactions']}>
+        <ReminderBanners surface="list" />
+        <NotificationCenter />
+      </MemoryRouter>,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByTestId('notification-bell-dot')).toBeInTheDocument()
+    })
+    expect(screen.queryByTestId('backup-reminder-banner')).not.toBeInTheDocument()
   })
 })

@@ -32,14 +32,14 @@ export function PlanHeader({ rightElement }: PlanHeaderProps) {
   return (
     <div
       className={cn(
-        'sticky top-0 z-20 -mx-3 sm:mx-0 px-3 sm:px-0 py-2 bg-surface/95 backdrop-blur-md flex items-center justify-between gap-2 pb-2.5 border-b border-border transition-transform duration-200 motion-reduce:transition-none will-change-transform',
+        'sticky top-0 z-20 -mx-3 sm:mx-0 px-3 sm:px-0 py-1.5 pb-2 glass border-x-0 border-t-0 flex items-center justify-between gap-2 border-b border-border transition-transform duration-200 motion-reduce:transition-none will-change-transform',
         isHidden ? '-translate-y-full pointer-events-none' : 'translate-y-0',
       )}
     >
-      <div className="flex-1 min-w-0 overflow-x-auto no-scrollbar -mx-1 px-1">
+      <div className="flex-1 min-w-0">
         <nav
           aria-label="Plan navigation"
-          className="inline-flex p-1 bg-surface-overlay rounded-lg border border-border gap-1"
+          className="w-full sm:w-auto grid grid-cols-4 sm:inline-flex p-1 bg-surface-overlay rounded-xl border border-border gap-0.5 sm:gap-1"
         >
           {tabs.map((tab) => {
             const Icon = tab.icon
@@ -51,13 +51,13 @@ export function PlanHeader({ rightElement }: PlanHeaderProps) {
                 ref={isActive ? activeTabRef : undefined}
                 aria-current={isActive ? 'page' : undefined}
                 className={cn(
-                  'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap shrink-0 transition-colors',
+                  'inline-flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-1.5 min-h-[36px] text-[13px] sm:text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors',
                   isActive
                     ? 'bg-primary text-primary-foreground'
                     : 'text-text-muted hover:text-text hover:bg-surface-elevated/70',
                 )}
               >
-                <Icon size={14} />
+                <Icon size={14} className="hidden min-[380px]:inline shrink-0" aria-hidden="true" />
                 <span>{tab.label}</span>
               </Link>
             )

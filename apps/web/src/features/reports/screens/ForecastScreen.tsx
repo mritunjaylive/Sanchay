@@ -125,7 +125,7 @@ export default function ForecastScreen() {
 
   const kindIcon = (kind: string) => {
     if (kind === 'card_due') return <CreditCard size={15} className="text-amber-500" />
-    if (kind === 'loan_emi') return <Building size={15} className="text-rose-500" />
+    if (kind === 'loan_emi') return <Building size={15} className="text-expense" />
     return <Receipt size={15} className="text-primary" />
   }
 
@@ -165,7 +165,7 @@ export default function ForecastScreen() {
       <FxUnavailableNotice missingCurrencies={missingFxCurrencies} baseCurrency={baseCurrency} />
       <Card variant="hero" className="p-6 rounded-3xl space-y-4 overflow-hidden">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+          <span className="text-xs font-semibold text-text-muted">
             {t('forecast.safeToSpendLabel', 'Safe to Spend ({{days}}-Day Horizon)', {
               days: horizonDays,
             })}
@@ -178,10 +178,10 @@ export default function ForecastScreen() {
         <Amount
           minor={forecast.safeToSpendMinor}
           currency={baseCurrency}
-          tone={forecast.safeToSpendMinor >= 0 ? 'income' : 'danger'}
+          tone={forecast.safeToSpendMinor >= 0 ? 'income' : 'expense'}
           showSign={forecast.safeToSpendMinor < 0}
           size="display"
-          className="font-black block"
+          className="font-bold block"
         />
 
         <div className="grid grid-cols-2 gap-4 pt-4 border-t border-border/40 text-xs">
@@ -195,7 +195,7 @@ export default function ForecastScreen() {
               tone="income"
               showSign={false}
               size="lg"
-              className="text-[clamp(13px,3.8vw,18px)] font-bold block mt-0.5 tabular-nums whitespace-nowrap"
+              className="text-base sm:text-lg font-bold block mt-0.5 tabular-nums break-words"
             />
           </div>
           <div className="min-w-0">
@@ -205,10 +205,10 @@ export default function ForecastScreen() {
             <Amount
               minor={forecast.upcomingObligationsMinor}
               currency={baseCurrency}
-              tone={forecast.upcomingObligationsMinor > 0 ? 'danger' : 'neutral'}
+              tone={forecast.upcomingObligationsMinor > 0 ? 'expense' : 'neutral'}
               showSign={false}
               size="lg"
-              className="text-[clamp(13px,3.8vw,18px)] font-bold block mt-0.5 tabular-nums whitespace-nowrap"
+              className="text-base sm:text-lg font-bold block mt-0.5 tabular-nums break-words"
             />
           </div>
         </div>

@@ -8,18 +8,23 @@
 
 import React, { useState, useRef, useEffect } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Bell, Check, CheckCheck, Clock, Calendar, AlertCircle, Trash2, X } from 'lucide-react'
+import { Bell, Clock, Calendar, AlertCircle, ShieldAlert, Trash2, X } from 'lucide-react'
 import { notificationRepo } from '../../../db/repositories/notificationRepo'
 import { Button, Badge, confirmDialog } from '../../../ui'
 import type { Notification } from '@sanchay/shared'
+import { useSettingsStore } from '../../settings/stores/settingsStore'
+import { dismissBackupReminder, useActiveReminders } from '../hooks/useActiveReminders'
 
 export function NotificationCenter() {
   const { t } = useTranslation()
   const [isOpen, setIsOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
+  const location = useLocation()
+  const startScreen = useSettingsStore((s) => s.startScreen)
+  const { showBackupBanner } = useActiveReminders()
 
   const notifications = useLiveQuery(
     () => notificationRepo.getAll(),
@@ -28,6 +33,9 @@ export function NotificationCenter() {
   )
 
   const unreadCount = notifications.filter((n) => !n.readAt).length
+  const isOnHome =
+    location.pathname === '/home' || (location.pathname === '/' && startScreen === 'home')
+  const hasBellBackupReminder = showBackupBanner && !isOnHome
 
   // Close on outside click
   useEffect(() => {
@@ -95,19 +103,27 @@ export function NotificationCenter() {
                 count: unreadCount,
                 defaultValue: 'In-app notifications ({{count}} unread)',
               })
-            : t('common.notifications', 'In-app notifications')
+            : hasBellBackupReminder
+              ? `${t('common.notifications', 'In-app notifications')} (${t('reminders.backupOverdueTitle', 'Scheduled backup due')})`
+              : t('common.notifications', 'In-app notifications')
         }
         className="relative w-8 h-8 sm:w-9 sm:h-9 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-text-muted hover:text-text hover:bg-surface-overlay transition-colors focus:outline-none focus:ring-2 focus:ring-primary"
       >
         <Bell size={18} aria-hidden="true" />
-        {unreadCount > 0 && (
+        {unreadCount > 0 ? (
           <span
             aria-hidden="true"
             className="absolute top-0.5 right-0.5 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-white shadow-sm animate-pulse"
           >
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
-        )}
+        ) : hasBellBackupReminder ? (
+          <span
+            data-testid="notification-bell-dot"
+            aria-hidden="true"
+            className="absolute top-2 right-2 h-2.5 w-2.5 rounded-full bg-warning ring-2 ring-surface-elevated"
+          />
+        ) : null}
       </button>
 
       {/* Dropdown Popover — bounded within mobile viewport, anchored right on sm+ */}
@@ -147,7 +163,50 @@ export function NotificationCenter() {
 
           {/* List */}
           <div className="max-h-[380px] overflow-y-auto divide-y divide-border">
-            {notifications.length === 0 ? (
+            {hasBellBackupReminder && (
+              <div
+                data-testid="notification-backup-row"
+                className="p-3.5 flex items-center justify-between gap-2.5 bg-warning/10"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="p-2 rounded-xl bg-surface shrink-0 border border-warning/30">
+                    <ShieldAlert size={16} className="text-warning" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-text truncate">
+                      {t('reminders.backupOverdueTitle', 'Scheduled backup due')}
+                    </p>
+                    <p className="text-xs text-text-muted truncate">
+                      {t('reminders.backupOverdueDesc', 'Save a local JSON or encrypted (.sanchay.enc) snapshot for extra peace of mind.')}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="primary"
+                    onClick={() => {
+                      setIsOpen(false)
+                      navigate('/export')
+                    }}
+                    className="min-h-[34px] px-2.5 text-xs whitespace-nowrap"
+                  >
+                    {t('reminders.backUpShort', 'Back up')}
+                  </Button>
+                  <button
+                    type="button"
+                    onClick={() => void dismissBackupReminder()}
+                    aria-label={t('common.dismiss', 'Dismiss reminder')}
+                    className="min-h-[44px] min-w-[44px] flex items-center justify-center text-text-muted hover:text-text rounded-lg"
+                  >
+                    <X size={14} aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {notifications.length === 0 && !hasBellBackupReminder ? (
               <div className="py-12 px-4 text-center">
                 <div className="inline-flex p-3 rounded-full bg-surface-overlay text-text-muted mb-2">
                   <Bell size={24} />
@@ -187,7 +246,7 @@ export function NotificationCenter() {
                       {n.body}
                     </p>
 
-                    <div className="flex items-center justify-between mt-2 pt-1 text-[11px] text-text-subtle">
+                    <div className="flex items-center justify-between mt-2 pt-1 text-xs text-text-subtle">
                       <span>{new Date(n.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>
                     </div>
                   </button>

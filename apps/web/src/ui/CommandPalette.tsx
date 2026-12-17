@@ -21,6 +21,7 @@ import {
   TrendingDown,
   TrendingUp,
   RefreshCw,
+  Trash2,
 } from 'lucide-react'
 import { cn } from '../lib/cn'
 import { useBackClose } from './useBackClose'
@@ -105,6 +106,17 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
           navigate('/transactions')
           onClose()
         },
+      },
+      {
+        id: 'nav-trash',
+        title: t('transactions.recentlyDeleted', 'Recently deleted'),
+        category: t('nav.navigation', 'Navigation'),
+        icon: <Trash2 size={16} />,
+        onSelect: () => {
+          navigate('/transactions/trash')
+          onClose()
+        },
+        keywords: ['trash', 'deleted', 'restore', 'bin', 'recover'],
       },
       {
         id: 'nav-accounts',
@@ -304,7 +316,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
             placeholder={t('common.commandPlaceholder', 'Type a command or search...')}
             className="w-full bg-transparent text-sm text-text placeholder:text-text-muted outline-none"
           />
-          <kbd className="hidden sm:inline-block px-2 py-0.5 text-[10px] font-mono bg-surface-overlay text-text-muted border border-border rounded-md">
+          <kbd className="hidden sm:inline-block px-2 py-0.5 text-xs font-mono bg-surface-overlay text-text-muted border border-border rounded-md">
             ESC
           </kbd>
         </div>
@@ -351,7 +363,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
                     <span className="truncate">{item.title}</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-[10px] text-text-muted">{item.category}</span>
+                    <span className="text-xs text-text-muted">{item.category}</span>
                     {isSelected && <ArrowRight size={14} className="text-primary shrink-0" />}
                   </div>
                 </button>
@@ -361,7 +373,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
         </div>
 
         {/* Footer shortcuts helper */}
-        <div className="px-4 py-2 bg-surface border-t border-border/60 flex items-center justify-between text-[11px] text-text-muted">
+        <div className="px-4 py-2 bg-surface border-t border-border/60 flex items-center justify-between text-xs text-text-muted">
           <span>{t('common.navigateWithArrows', 'Use ↑ ↓ to navigate, Enter to select')}</span>
           <span>Sanchay 1.0</span>
         </div>

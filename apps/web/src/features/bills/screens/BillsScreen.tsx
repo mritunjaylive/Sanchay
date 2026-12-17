@@ -20,7 +20,8 @@ import {
   Button,
   Input,
   Select,
-  Modal,
+  BottomSheet,
+  SheetFooterActions,
   Badge,
   Amount,
   CategoryIcon,
@@ -314,12 +315,13 @@ export default function BillsScreen() {
   }
 
   return (
-    <Page width="default" className="space-y-5 pb-16">
+    <Page width="default" className="space-y-3 sm:space-y-5 pb-20 sm:pb-16">
       <PlanHeader />
       {/* Header */}
       <PageHeader
         title={t('nav.bills', 'Bills & Recurring')}
         subtitle="Manage upcoming recurring payments, subscriptions, and reminders"
+        hideSubtitleOnMobile
         actions={
           <Button
             variant="primary"
@@ -327,37 +329,39 @@ export default function BillsScreen() {
             leftIcon={<Plus size={16} />}
             onClick={openCreateModal}
           >
-            Add Recurring Rule
+            Add Rule
           </Button>
         }
       />
 
-      {/* Summary Hero Card */}
-      <Card variant="hero" className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <span className="text-xs font-semibold uppercase tracking-wider text-text-muted block">
-            Upcoming Bills
-          </span>
-          <span className="text-2xl font-extrabold text-text block mt-0.5">
-            {upcomingOccurrences.length} due
-          </span>
-          {overdueBills.length > 0 && (
-            <span className="text-xs font-semibold text-danger mt-0.5 block">
-              {overdueBills.length} overdue
+      {/* Summary Hero Card — hidden when zero rules & zero upcoming */}
+      {((rules?.length ?? 0) > 0 || upcomingOccurrences.length > 0) && (
+        <Card variant="hero" className="p-3.5 sm:p-5 flex items-center justify-between gap-3">
+          <div>
+            <span className="text-xs font-semibold text-text-muted block">
+              Upcoming Bills
             </span>
-          )}
-        </div>
-        <div className="flex gap-6 text-xs text-text-muted">
-          <div>
-            <span className="block font-medium">In next 30 days</span>
-            <span className="font-bold text-text text-sm">{dueSoonBills.length} upcoming</span>
+            <span className="text-xl sm:text-2xl font-extrabold text-text block mt-0.5">
+              {upcomingOccurrences.length} due
+            </span>
+            {overdueBills.length > 0 && (
+              <span className="text-xs font-semibold text-danger mt-0.5 block">
+                {overdueBills.length} overdue
+              </span>
+            )}
           </div>
-          <div>
-            <span className="block font-medium">Active rules</span>
-            <span className="font-bold text-text text-sm">{rules?.length ?? 0} rules</span>
+          <div className="flex gap-4 sm:gap-6 text-xs text-text-muted shrink-0">
+            <div>
+              <span className="block font-medium">Next 30d</span>
+              <span className="font-bold text-text text-sm">{dueSoonBills.length}</span>
+            </div>
+            <div>
+              <span className="block font-medium">Active rules</span>
+              <span className="font-bold text-text text-sm">{rules?.length ?? 0}</span>
+            </div>
           </div>
-        </div>
-      </Card>
+        </Card>
+      )}
 
       {/* Tabs */}
       <div className="max-w-xs">
@@ -374,18 +378,16 @@ export default function BillsScreen() {
       {activeTab === 'upcoming' ? (
         upcomingOccurrences.length === 0 ? (
           <EmptyState
-            icon={<Receipt size={28} />}
+            icon={<Receipt size={24} />}
             title="No upcoming bills"
             description="You don't have any bills or recurring payments due in the next 30 days."
-            actionLabel="Add Recurring Rule"
-            onAction={openCreateModal}
           />
         ) : (
           <div className="space-y-6 stagger-in">
             {/* Overdue Section */}
             {overdueBills.length > 0 && (
               <div className="space-y-3">
-                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-danger px-1">
+                <div className="flex items-center gap-2 text-xs font-bold text-danger px-1">
                   <AlertCircle size={16} />
                   <span>Overdue ({overdueBills.length})</span>
                 </div>
@@ -423,7 +425,7 @@ export default function BillsScreen() {
                             currency={account?.currency ?? baseCurrency}
                             tone="danger"
                             showSign={false}
-                            className="text-base font-extrabold"
+                            className="text-base font-bold"
                           />
 
                           <div className="flex items-center gap-2">
@@ -455,7 +457,7 @@ export default function BillsScreen() {
             {/* Upcoming Due Section */}
             {dueSoonBills.length > 0 && (
               <div className="space-y-3">
-                <div className="text-xs font-semibold uppercase tracking-wider text-text-muted px-1">
+                <div className="text-xs font-semibold text-text-muted px-1">
                   Upcoming in next 30 days ({dueSoonBills.length})
                 </div>
 
@@ -523,11 +525,9 @@ export default function BillsScreen() {
         /* Rules List */
         rules?.length === 0 ? (
           <EmptyState
-            icon={<Repeat size={28} />}
+            icon={<Repeat size={24} />}
             title="No recurring rules"
             description="Create recurring rules for rent, subscriptions, or salaries to automate tracking."
-            actionLabel="Add Recurring Rule"
-            onAction={openCreateModal}
           />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -580,12 +580,27 @@ export default function BillsScreen() {
       )}
 
       {/* Add Recurring Rule Modal */}
-      <Modal
+      <BottomSheet
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         title="New Recurring Rule"
+        footer={
+          <SheetFooterActions>
+            <Button
+              type="button"
+              variant="outline"
+              className="flex-1 sm:flex-none h-11 sm:h-10"
+              onClick={() => setIsModalOpen(false)}
+            >
+              {t('common.cancel', 'Cancel')}
+            </Button>
+            <Button type="submit" form="bill-rule-form" variant="primary" className="flex-1 sm:flex-none h-11 sm:h-10">
+              {t('common.save', 'Save Rule')}
+            </Button>
+          </SheetFooterActions>
+        }
       >
-        <form onSubmit={handleSaveRule} className="space-y-4 py-1">
+        <form id="bill-rule-form" onSubmit={handleSaveRule} className="space-y-4">
           <Input
             label="Title / Description"
             placeholder="e.g. Netflix, Rent, WiFi"
@@ -680,22 +695,8 @@ export default function BillsScreen() {
               required
             />
           </div>
-
-          <div className="flex items-center gap-3 pt-3 border-t border-border">
-            <Button
-              type="button"
-              variant="outline"
-              className="flex-1"
-              onClick={() => setIsModalOpen(false)}
-            >
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button type="submit" variant="primary" className="flex-1">
-              {t('common.save', 'Save Rule')}
-            </Button>
-          </div>
         </form>
-      </Modal>
+      </BottomSheet>
     </Page>
   )
 }

@@ -136,13 +136,25 @@ async function saveExportedFileNative(
 }
 
 /**
- * Simple device capability heuristic: defaults UI animations OFF on constrained
+ * Returns the reason Glass / heavy animations default OFF on this device, or null
+ * when running on capable hardware / standard web browsers.
+ */
+export function getLowEndAndroidReason(): string | null {
+  if (!isNativePlatform() || typeof navigator === 'undefined') return null
+  const nav = navigator as Navigator & { deviceMemory?: number }
+  if (typeof nav.deviceMemory === 'number' && nav.deviceMemory <= 3) {
+    return `low_ram_deviceMemory_${nav.deviceMemory}GB`
+  }
+  if (typeof nav.hardwareConcurrency === 'number' && nav.hardwareConcurrency <= 4) {
+    return `low_cpu_cores_${nav.hardwareConcurrency}`
+  }
+  return null
+}
+
+/**
+ * Simple device capability heuristic: defaults UI animations & Glass OFF on constrained
  * Android WebView hardware (<= 3 GB RAM or <= 4 CPU cores) and ON elsewhere.
  */
 export function isLowEndAndroidDevice(): boolean {
-  if (!isNativePlatform() || typeof navigator === 'undefined') return false
-  const nav = navigator as Navigator & { deviceMemory?: number }
-  if (typeof nav.deviceMemory === 'number' && nav.deviceMemory <= 3) return true
-  if (typeof nav.hardwareConcurrency === 'number' && nav.hardwareConcurrency <= 4) return true
-  return false
+  return getLowEndAndroidReason() !== null
 }

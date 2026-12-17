@@ -68,6 +68,22 @@ export default function App() {
     const scheduleHydrate = () => {
       if (disposed) return
       void ensureTransactionStoreHydrated()
+      // Defer daily local retention cleanup until well after first paint and avoid colliding with sync
+      setTimeout(() => {
+        if (disposed) return
+        void Promise.all([
+          import('../db/repositories/transactionRepo'),
+          import('../features/sync/stores/syncStore'),
+        ])
+          .then(([{ transactionRepo }, { useSyncStore }]) =>
+            transactionRepo.runDailyTrashCleanupIfDue(
+              90,
+              new Date(),
+              () => useSyncStore.getState().status === 'syncing',
+            ),
+          )
+          .catch(() => {})
+      }, 1500)
     }
     const w = window as unknown as {
       requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number

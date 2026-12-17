@@ -3,9 +3,13 @@ import {
   ArrowDownToLine,
   ArrowLeftRight,
   BarChart2,
+  FolderKanban,
+  HelpCircle,
   Home,
   Settings,
   Target,
+  Trash2,
+  Upload,
   Users,
   Wallet,
 } from 'lucide-react'
@@ -124,6 +128,36 @@ const MOBILE_BOTTOM_TAB_PATHS = [
   '/budgets',
   '/accounts',
 ] as const
+
+export const MOBILE_BOTTOM_TAB_PATH_SET = new Set<string>(MOBILE_BOTTOM_TAB_PATHS)
+
+/** Extra tools surfaced in the phone (<768px) drawer so secondary pages remain 1 tap away. */
+export const MOBILE_DRAWER_EXTRA_TOOLS: NavItem[] = [
+  {
+    to: '/categories',
+    titleKey: 'nav.categories',
+    defaultLabel: 'Categories',
+    icon: FolderKanban,
+  },
+  {
+    to: '/import',
+    titleKey: 'nav.importData',
+    defaultLabel: 'Import Data',
+    icon: Upload,
+  },
+  {
+    to: '/transactions/trash',
+    titleKey: 'nav.trash',
+    defaultLabel: 'Recently deleted',
+    icon: Trash2,
+  },
+  {
+    to: '/help',
+    titleKey: 'nav.help',
+    defaultLabel: 'Help & Support',
+    icon: HelpCircle,
+  },
+]
 
 export const MOBILE_BOTTOM_TABS: NavItem[] = MOBILE_BOTTOM_TAB_PATHS.map((path) => {
   const found = PRIMARY_NAV.find((item) => item.to === path)

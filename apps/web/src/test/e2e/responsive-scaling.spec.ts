@@ -316,6 +316,7 @@ test.describe('Responsive Scaling, Zero Overflow & Hide-on-Scroll', () => {
       // Desktop DailyHeader 2-row layout & zero duplicate Add button
       await page.goto('/transactions', { waitUntil: 'domcontentloaded' })
       await page.locator('[data-testid="daily-sticky-header"]').waitFor({ state: 'visible' })
+      await page.locator('#main-content section').first().waitFor({ state: 'visible' })
 
       if (!scenario.isMobile && scenario.width >= 1280) {
         const desktopHeaderMetrics = await page.evaluate(() => {
@@ -406,4 +407,108 @@ test.describe('Responsive Scaling, Zero Overflow & Hide-on-Scroll', () => {
       expect(shownClasses).not.toContain('-translate-y-full')
     })
   }
+
+  test('Compact phone layout (360x800): unclipped PlanHeader tabs, empty Bills deduplicated CTA, Accounts single hero & overflow menu, mobile Loan cards', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 })
+
+    // 1. PlanHeader: all 4 tabs visible inside 360px & empty Bills has no zero-hero or duplicate CTA
+    await page.goto('/bills')
+    await expect(page.getByRole('navigation', { name: 'Plan navigation' })).toBeVisible()
+    const planNav = page.getByRole('navigation', { name: 'Plan navigation' })
+    for (const tabLabel of ['Budgets', 'Bills', 'Goals', 'Loans']) {
+      const tab = planNav.getByRole('link', { name: tabLabel })
+      await expect(tab).toBeVisible()
+      const box = await tab.boundingBox()
+      expect(box).not.toBeNull()
+      expect(box!.x + box!.width).toBeLessThanOrEqual(360)
+    }
+    await expect(page.getByText('Upcoming Bills', { exact: true })).toHaveCount(0)
+    await expect(page.getByText('No upcoming bills')).toBeVisible()
+    await expect(page.getByRole('button', { name: /add rule/i })).toHaveCount(1)
+
+    // 2. Accounts: title & New Account share top header row; single Net Worth hero; overflow menu opens Reorder/Show Archived
+    await page.goto('/accounts')
+    await expect(page.getByRole('heading', { name: 'Accounts' })).toBeVisible()
+    const titleBox = await page.getByRole('heading', { name: 'Accounts' }).boundingBox()
+    const newBtnBox = await page.getByRole('button', { name: /new account/i }).boundingBox()
+    expect(titleBox).not.toBeNull()
+    expect(newBtnBox).not.toBeNull()
+    expect(Math.abs(titleBox!.y - newBtnBox!.y)).toBeLessThan(28)
+    await expect(page.getByTestId('accounts-net-worth-card')).toHaveCount(1)
+    await expect(page.getByText('Assets', { exact: true })).toHaveCount(1)
+
+    await page.getByRole('button', { name: /more account actions/i }).click()
+    await expect(page.getByRole('menuitem', { name: /reorder/i })).toBeVisible()
+    await expect(page.getByRole('menuitem', { name: /show archived/i })).toBeVisible()
+
+    // 3. Loans: stacked mobile schedule cards render cleanly with zero horizontal overflow
+    await page.goto('/loans')
+    await expect(page.getByTestId('loan-schedule-mobile')).toBeVisible()
+    const loanOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    )
+    expect(loanOverflow).toBe(false)
+  })
+
+  test('Home net worth hierarchy leads with hero figure, fits crore values at 320/360/390 xlarge EN+HI without overflow or hide-balance jump', async ({
+    page,
+  }) => {
+    await clearDatabase(page)
+    await seedTestUser(page, { onboarded: true, baseCurrency: 'INR' })
+    await seedAccounts(page, [
+      { id: 'acc-crore', name: 'Treasury', openingBalanceMinor: 123456789045 },
+    ])
+
+    for (const cfg of [
+      { width: 320, height: 640, lang: 'hi', locale: 'hi-IN' },
+      { width: 360, height: 800, lang: 'en', locale: 'en-IN' },
+      { width: 390, height: 844, lang: 'en', locale: 'en-IN' },
+    ]) {
+      await page.setViewportSize({ width: cfg.width, height: cfg.height })
+      await page.evaluate(
+        ({ lang, locale }) => {
+          localStorage.setItem(
+            'sanchay-settings',
+            JSON.stringify({ state: { fontScale: 'xlarge', locale, hideBalances: false }, version: 3 }),
+          )
+          localStorage.setItem('i18nextLng', lang)
+        },
+        { lang: cfg.lang, locale: cfg.locale },
+      )
+      await page.goto('/home', { waitUntil: 'networkidle' })
+      await expect(page.getByTestId('home-net-worth-value')).toBeVisible()
+      await expect(page.getByTestId('home-net-worth-value')).toContainText('1,23,45,67,890.45')
+
+      const metrics = await page.evaluate(() => {
+        const hero = document.querySelector('[data-testid="home-net-worth-value"] span') as HTMLElement
+        const delta = document.querySelector('[data-testid="home-net-worth-delta"]') as HTMLElement
+        const savings = document.querySelector('[data-testid="home-net-savings-value"] span') as HTMLElement
+        const card = document.querySelector('[data-testid="home-net-worth-card"]') as HTMLElement
+        return {
+          overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          heroSize: parseFloat(getComputedStyle(hero).fontSize),
+          deltaSize: parseFloat(getComputedStyle(delta).fontSize),
+          savingsSize: parseFloat(getComputedStyle(savings).fontSize),
+          cardHeightBefore: card.getBoundingClientRect().height,
+        }
+      })
+      expect(metrics.overflow).toBeLessThanOrEqual(0)
+      expect(metrics.heroSize).toBeGreaterThan(metrics.savingsSize * 1.4)
+      expect(metrics.heroSize).toBeGreaterThan(metrics.deltaSize * 1.5)
+
+      // Toggling hideBalances should not cause major layout shift on the hero card
+      const toggle = page.getByTestId('balance-toggle-btn')
+      if (await toggle.count()) {
+        await toggle.click()
+        await expect(page.getByTestId('home-net-worth-value')).toContainText('••••••')
+        const cardHeightAfter = await page.evaluate(() => {
+          const card = document.querySelector('[data-testid="home-net-worth-card"]') as HTMLElement
+          return card.getBoundingClientRect().height
+        })
+        expect(Math.abs(cardHeightAfter - metrics.cardHeightBefore)).toBeLessThanOrEqual(42)
+      }
+    }
+  })
 })

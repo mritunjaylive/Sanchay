@@ -17,7 +17,8 @@ import {
   Button,
   Input,
   Select,
-  Modal,
+  BottomSheet,
+  SheetFooterActions,
   Badge,
   Amount,
   ProgressRing,
@@ -150,12 +151,13 @@ export default function GoalsScreen() {
   }
 
   return (
-    <Page width="default" className="space-y-5 pb-16">
+    <Page width="default" className="space-y-3 sm:space-y-5 pb-20 sm:pb-16">
       <PlanHeader />
       {/* Header */}
       <PageHeader
         title={t('goals.title', 'Savings Goals')}
         subtitle={t('goals.subtitle', 'Set targets for emergency fund, vacations, gadgets, or investments')}
+        hideSubtitleOnMobile
         actions={
           <Button
             variant="primary"
@@ -196,7 +198,7 @@ export default function GoalsScreen() {
         return (
           <Card variant="hero" className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <span className="text-xs font-semibold uppercase tracking-wider text-text-muted block">
+              <span className="text-xs font-semibold text-text-muted block">
                 Savings Goals
               </span>
               <Amount
@@ -233,11 +235,9 @@ export default function GoalsScreen() {
       {/* Goals Grid */}
       {goals.length === 0 ? (
         <EmptyState
-          icon={<Target size={28} />}
+          icon={<Target size={24} />}
           title={t('goals.noGoals', 'No active savings goals')}
           description="Start saving with purpose. Create a goal to track your progress and see required monthly contributions."
-          actionLabel={t('goals.createGoal', 'New Goal')}
-          onAction={() => setIsModalOpen(true)}
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 stagger-in">
@@ -271,7 +271,7 @@ export default function GoalsScreen() {
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <h3 className="font-extrabold text-base text-text truncate">{goal.name}</h3>
+                      <h3 className="font-bold text-base text-text truncate">{goal.name}</h3>
                       {isDone && (
                         <Badge variant="gold" size="sm" className="shrink-0 flex items-center gap-1 font-bold">
                           <CheckCircle2 size={12} />
@@ -314,7 +314,7 @@ export default function GoalsScreen() {
                       currency={goal.currency}
                       tone="income"
                       showSign={false}
-                      className="text-2xl font-extrabold block text-text"
+                      className="text-2xl font-bold block text-text"
                     />
                     <div className="text-xs text-text-muted">
                       Target:{' '}
@@ -334,7 +334,7 @@ export default function GoalsScreen() {
                       strokeWidth={6}
                       tone="gold"
                     >
-                      <span className="text-xs font-black text-text">
+                      <span className="text-xs font-bold text-text">
                         {Math.round(progress.percentComplete)}%
                       </span>
                     </ProgressRing>
@@ -414,12 +414,27 @@ export default function GoalsScreen() {
       )}
 
       {/* Create Goal Modal */}
-      <Modal
+      <BottomSheet
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         title={t('goals.createGoal', 'New Savings Goal')}
+        footer={
+          <SheetFooterActions>
+            <Button
+              type="button"
+              variant="outline"
+              className="flex-1 sm:flex-none h-11 sm:h-10"
+              onClick={() => setIsModalOpen(false)}
+            >
+              {t('common.cancel', 'Cancel')}
+            </Button>
+            <Button type="submit" form="goal-form" variant="primary" className="flex-1 sm:flex-none h-11 sm:h-10">
+              {t('common.save', 'Save Goal')}
+            </Button>
+          </SheetFooterActions>
+        }
       >
-        <form onSubmit={handleSaveGoal} className="space-y-4 py-1">
+        <form id="goal-form" onSubmit={handleSaveGoal} className="space-y-4">
           <Input
             label={t('common.name', 'Goal Name')}
             placeholder="e.g. Emergency Fund, Japan Trip, MacBook"
@@ -454,30 +469,31 @@ export default function GoalsScreen() {
               ...(accounts?.map((a) => ({ value: a.id, label: `${a.name} (${a.currency})` })) ?? []),
             ]}
           />
-
-          <div className="flex items-center gap-3 pt-3 border-t border-border">
-            <Button
-              type="button"
-              variant="outline"
-              className="flex-1"
-              onClick={() => setIsModalOpen(false)}
-            >
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button type="submit" variant="primary" className="flex-1">
-              {t('common.save', 'Save Goal')}
-            </Button>
-          </div>
         </form>
-      </Modal>
+      </BottomSheet>
 
       {/* Add Contribution Modal */}
-      <Modal
+      <BottomSheet
         isOpen={isContributionOpen}
         onClose={() => setIsContributionOpen(false)}
         title={selectedGoal ? `Add Funds to ${selectedGoal.name}` : 'Add Funds'}
+        footer={
+          <SheetFooterActions>
+            <Button
+              type="button"
+              variant="outline"
+              className="flex-1 sm:flex-none h-11 sm:h-10"
+              onClick={() => setIsContributionOpen(false)}
+            >
+              {t('common.cancel', 'Cancel')}
+            </Button>
+            <Button type="submit" form="goal-contrib-form" variant="primary" className="flex-1 sm:flex-none h-11 sm:h-10">
+              Deposit
+            </Button>
+          </SheetFooterActions>
+        }
       >
-        <form onSubmit={handleAddContribution} className="space-y-4 py-1">
+        <form id="goal-contrib-form" onSubmit={handleAddContribution} className="space-y-4">
           <Input
             type="text"
             inputMode="decimal"
@@ -494,22 +510,8 @@ export default function GoalsScreen() {
             value={contribNote}
             onChange={(e) => setContribNote(e.target.value)}
           />
-
-          <div className="flex items-center gap-3 pt-3 border-t border-border">
-            <Button
-              type="button"
-              variant="outline"
-              className="flex-1"
-              onClick={() => setIsContributionOpen(false)}
-            >
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button type="submit" variant="primary" className="flex-1">
-              Deposit
-            </Button>
-          </div>
         </form>
-      </Modal>
+      </BottomSheet>
     </Page>
   )
 }

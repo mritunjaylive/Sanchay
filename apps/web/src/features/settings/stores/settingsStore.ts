@@ -20,8 +20,12 @@ export type StartScreen = 'home' | 'daily' | 'calendar'
 export type InputOrder = 'amount_first' | 'category_first'
 export type TimeInputMode = 'input_only_desc' | 'always_show' | 'off'
 export type BackupReminderDays = 0 | 7 | 30
+export type GlassBackdrop = 'none' | 'subtle' | 'vivid'
 
 export const DEFAULT_CUSTOM_ACCENT = '#0F766E'
+export const DEFAULT_GLASS_TRANSPARENCY = 45
+export const DEFAULT_GLASS_BLUR = 20
+export const DEFAULT_GLASS_BACKDROP: GlassBackdrop = 'subtle'
 
 interface SettingsState {
   theme: Theme
@@ -36,6 +40,7 @@ interface SettingsState {
   // Entry & display preferences
   startScreen: StartScreen
   inputOrder: InputOrder
+  quickAddShowDetails: boolean
   showDescriptionInList: boolean
   autocompleteEnabled: boolean
   swipeActionsEnabled: boolean
@@ -44,6 +49,10 @@ interface SettingsState {
   useMarketValueInNetWorth: boolean
   syncReceiptPhotos: boolean
   animationsEnabled: boolean
+  glassEnabled: boolean
+  glassTransparency: number
+  glassBlur: number
+  glassBackdrop: GlassBackdrop
   accountGroupOrder: AccountGroupKey[]
 
   // Reminders
@@ -62,6 +71,7 @@ interface SettingsState {
   setSidebarCollapsed: (collapsed: boolean) => void
   setStartScreen: (screen: StartScreen) => void
   setInputOrder: (order: InputOrder) => void
+  setQuickAddShowDetails: (show: boolean) => void
   setShowDescriptionInList: (show: boolean) => void
   setAutocompleteEnabled: (enabled: boolean) => void
   setSwipeActionsEnabled: (enabled: boolean) => void
@@ -70,6 +80,11 @@ interface SettingsState {
   setUseMarketValueInNetWorth: (enabled: boolean) => void
   setSyncReceiptPhotos: (enabled: boolean) => void
   setAnimationsEnabled: (enabled: boolean) => void
+  setGlassEnabled: (enabled: boolean) => void
+  setGlassTransparency: (transparency: number) => void
+  setGlassBlur: (blur: number) => void
+  setGlassBackdrop: (backdrop: GlassBackdrop) => void
+  resetGlass: () => void
   setAccountGroupOrder: (order: AccountGroupKey[]) => void
   setBackupReminderDays: (days: BackupReminderDays) => void
   setDailyReminderEnabled: (enabled: boolean) => void
@@ -98,6 +113,7 @@ export const useSettingsStore = create<SettingsState>()(
       sidebarCollapsed: false,
       startScreen: 'daily',
       inputOrder: 'amount_first',
+      quickAddShowDetails: false,
       showDescriptionInList: true,
       autocompleteEnabled: true,
       swipeActionsEnabled: true,
@@ -106,6 +122,10 @@ export const useSettingsStore = create<SettingsState>()(
       useMarketValueInNetWorth: true,
       syncReceiptPhotos: false,
       animationsEnabled: !isLowEndAndroidDevice(),
+      glassEnabled: !isLowEndAndroidDevice(),
+      glassTransparency: DEFAULT_GLASS_TRANSPARENCY,
+      glassBlur: DEFAULT_GLASS_BLUR,
+      glassBackdrop: DEFAULT_GLASS_BACKDROP,
       accountGroupOrder: DEFAULT_GROUP_ORDER,
       backupReminderDays: 7,
       dailyReminderEnabled: false,
@@ -126,6 +146,7 @@ export const useSettingsStore = create<SettingsState>()(
       setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
       setStartScreen: (startScreen) => set({ startScreen }),
       setInputOrder: (inputOrder) => set({ inputOrder }),
+      setQuickAddShowDetails: (quickAddShowDetails) => set({ quickAddShowDetails }),
       setShowDescriptionInList: (showDescriptionInList) => set({ showDescriptionInList }),
       setAutocompleteEnabled: (autocompleteEnabled) => set({ autocompleteEnabled }),
       setSwipeActionsEnabled: (swipeActionsEnabled) => set({ swipeActionsEnabled }),
@@ -134,6 +155,19 @@ export const useSettingsStore = create<SettingsState>()(
       setUseMarketValueInNetWorth: (useMarketValueInNetWorth) => set({ useMarketValueInNetWorth }),
       setSyncReceiptPhotos: (syncReceiptPhotos) => set({ syncReceiptPhotos }),
       setAnimationsEnabled: (animationsEnabled) => set({ animationsEnabled }),
+      setGlassEnabled: (glassEnabled) => set({ glassEnabled }),
+      setGlassTransparency: (glassTransparency) =>
+        set({ glassTransparency: Math.max(0, Math.min(100, Math.round(glassTransparency))) }),
+      setGlassBlur: (glassBlur) =>
+        set({ glassBlur: Math.max(0, Math.min(40, Math.round(glassBlur))) }),
+      setGlassBackdrop: (glassBackdrop) => set({ glassBackdrop }),
+      resetGlass: () =>
+        set({
+          glassEnabled: !isLowEndAndroidDevice(),
+          glassTransparency: DEFAULT_GLASS_TRANSPARENCY,
+          glassBlur: DEFAULT_GLASS_BLUR,
+          glassBackdrop: DEFAULT_GLASS_BACKDROP,
+        }),
       setAccountGroupOrder: (accountGroupOrder) => set({ accountGroupOrder }),
       setBackupReminderDays: (backupReminderDays) => set({ backupReminderDays }),
       setDailyReminderEnabled: (dailyReminderEnabled) => set({ dailyReminderEnabled }),
@@ -154,6 +188,7 @@ export const useSettingsStore = create<SettingsState>()(
         sidebarCollapsed: state.sidebarCollapsed,
         startScreen: state.startScreen,
         inputOrder: state.inputOrder,
+        quickAddShowDetails: state.quickAddShowDetails,
         showDescriptionInList: state.showDescriptionInList,
         autocompleteEnabled: state.autocompleteEnabled,
         swipeActionsEnabled: state.swipeActionsEnabled,
@@ -162,12 +197,46 @@ export const useSettingsStore = create<SettingsState>()(
         useMarketValueInNetWorth: state.useMarketValueInNetWorth,
         syncReceiptPhotos: state.syncReceiptPhotos,
         animationsEnabled: state.animationsEnabled,
+        glassEnabled: state.glassEnabled,
+        glassTransparency: state.glassTransparency,
+        glassBlur: state.glassBlur,
+        glassBackdrop: state.glassBackdrop,
         accountGroupOrder: state.accountGroupOrder,
         backupReminderDays: state.backupReminderDays,
         dailyReminderEnabled: state.dailyReminderEnabled,
         dailyReminderTime: state.dailyReminderTime,
         billAlertsEnabled: state.billAlertsEnabled,
       }),
+      version: 3,
+      migrate: (persistedState, version) => {
+        if (!persistedState || typeof persistedState !== 'object') {
+          return persistedState as SettingsState
+        }
+        const record = { ...(persistedState as Record<string, unknown>) }
+        if (version < 2) {
+          const oldOpacity =
+            typeof record.glassOpacity === 'number' ? record.glassOpacity : undefined
+          if (typeof record.glassTransparency !== 'number') {
+            if (oldOpacity === undefined || oldOpacity === 70) {
+              record.glassTransparency = DEFAULT_GLASS_TRANSPARENCY
+            } else {
+              record.glassTransparency = Math.max(0, Math.min(100, Math.round(100 - oldOpacity)))
+            }
+          }
+          delete record.glassOpacity
+          if (
+            record.glassBackdrop !== 'none' &&
+            record.glassBackdrop !== 'subtle' &&
+            record.glassBackdrop !== 'vivid'
+          ) {
+            record.glassBackdrop = DEFAULT_GLASS_BACKDROP
+          }
+        }
+        if (version < 3 && typeof record.quickAddShowDetails !== 'boolean') {
+          record.quickAddShowDetails = false
+        }
+        return record as unknown as SettingsState
+      },
     },
   ),
 )

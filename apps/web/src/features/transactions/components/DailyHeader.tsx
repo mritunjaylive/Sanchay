@@ -4,14 +4,17 @@ import { useTranslation } from 'react-i18next'
 import {
   Bookmark,
   CheckSquare,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Download,
+  MoreVertical,
   Search,
   SlidersHorizontal,
+  Sparkles,
   Trash2,
 } from 'lucide-react'
-import { Amount, Button, Card, useScrollDirection } from '../../../ui'
+import { Amount, Button, Card, Modal, useScrollDirection } from '../../../ui'
 import { ActivityViewTabs } from './ActivityViewTabs'
 import { cn } from '../../../lib/cn'
 import { formatMoney } from '../../../lib/money'
@@ -31,7 +34,9 @@ export interface DailyHeaderProps {
   searchQuery: string
   onToggleSearch: () => void
   hasActiveFilters: boolean
+  activeFilterCount?: number | undefined
   onOpenFilterModal: () => void
+  onOpenDuplicateScanner?: (() => void) | undefined
   bookmarks: TransactionBookmark[]
   onRefreshBookmarks: () => void
   onRemoveBookmark: (id: string) => void
@@ -39,6 +44,7 @@ export interface DailyHeaderProps {
   onToggleSelectMode: () => void
   hasTransactions: boolean
   onExportCSV: () => void
+  recordCount?: number | undefined
   incomeMinor: number
   expenseMinor: number
   netMinor: number
@@ -62,7 +68,9 @@ export function DailyHeader({
   searchQuery,
   onToggleSearch,
   hasActiveFilters,
+  activeFilterCount = 0,
   onOpenFilterModal,
+  onOpenDuplicateScanner,
   bookmarks,
   onRefreshBookmarks,
   onRemoveBookmark,
@@ -70,6 +78,7 @@ export function DailyHeader({
   onToggleSelectMode,
   hasTransactions,
   onExportCSV,
+  recordCount,
   incomeMinor,
   expenseMinor,
   netMinor,
@@ -85,6 +94,8 @@ export function DailyHeader({
   const { isHidden } = useScrollDirection('main-content')
   const [isMonthPickerOpen, setIsMonthPickerOpen] = useState(false)
   const [isBookmarksOpen, setIsBookmarksOpen] = useState(false)
+  const [isMoreOpen, setIsMoreOpen] = useState(false)
+  const [showMobileBookmarks, setShowMobileBookmarks] = useState(false)
   const [pickerYear, setPickerYear] = useState(() => Number(monthCursor.split('-')[0]) || 2026)
   const pickerRef = useRef<HTMLDivElement>(null)
   const bookmarksRef = useRef<HTMLDivElement>(null)
@@ -113,46 +124,51 @@ export function DailyHeader({
     <div
       data-testid="daily-sticky-header"
       className={cn(
-        'sticky top-0 z-20 -mx-4 sm:-mx-5 lg:-mx-7 px-4 sm:px-5 lg:px-7 pt-2 pb-2.5 bg-surface border-b border-border/70 space-y-2 transition-transform duration-200 motion-reduce:transition-none will-change-transform',
+        'sticky top-0 z-20 -mx-4 sm:-mx-5 lg:-mx-7 px-4 sm:px-5 lg:px-7 pt-1.5 md:pt-2 pb-1.5 md:pb-2.5 glass border-x-0 border-t-0 space-y-1.5 md:space-y-2 transition-transform duration-200 motion-reduce:transition-none will-change-transform',
         isHidden ? '-translate-y-full pointer-events-none' : 'translate-y-0',
       )}
     >
       <h1 className="sr-only">{t('transactions.title', 'Transactions')}</h1>
-      {/* Row 1 on Desktop (Switcher | Tabs | Actions); stacked Row 1 + Row 2 on Mobile */}
+      {/* Row 1 on Desktop (Switcher | Tabs | Actions); non-wrapping Row 1 + Tabs Row 2 on Mobile */}
       <div className="flex flex-wrap md:flex-nowrap items-center justify-between gap-x-2 gap-y-2 md:gap-3">
-        <div className="relative shrink-0 order-1" ref={pickerRef}>
-          <div className="flex items-center min-h-[40px] bg-surface-elevated border border-border rounded-xl p-0.5">
+        <div
+          data-testid="daily-top-row"
+          className="flex flex-nowrap items-center justify-between gap-1.5 w-full min-w-0 md:contents"
+        >
+        <div className="relative min-w-0 shrink order-1 md:shrink-0" ref={pickerRef}>
+          <div className="inline-flex max-w-full items-center min-h-[36px] bg-surface-elevated border border-border rounded-xl p-0.5">
             <button
               type="button"
               onClick={() => onStepMonth(-1)}
-              className="min-w-[44px] min-h-[44px] sm:w-9 sm:h-9 flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay active:scale-95 transition-transform"
+              className="relative w-8 h-8 sm:w-9 sm:h-9 shrink-0 flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay active:scale-95 transition-transform before:content-[''] before:absolute before:-inset-1.5"
               aria-label={t('common.previousMonth', 'Previous month')}
             >
-              <ChevronLeft size={17} aria-hidden="true" />
+              <ChevronLeft size={16} aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={() => setIsMonthPickerOpen((v) => !v)}
               aria-expanded={isMonthPickerOpen}
-              className="px-1.5 sm:px-2.5 min-h-[44px] text-sm sm:text-base font-bold text-text hover:text-primary flex items-center gap-1 whitespace-nowrap"
+              className="relative min-w-0 px-1 sm:px-2 min-h-[36px] text-xs sm:text-sm font-bold text-text hover:text-primary flex items-center gap-1 whitespace-nowrap before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0"
               title={
                 isYearlyView
                   ? t('transactions.jumpYear', 'Select year')
                   : t('transactions.jumpMonthYear', 'Jump to month / year')
               }
             >
-              <span>{isYearlyView ? monthCursor.slice(0, 4) : monthCursorLabel}</span>
+              <span className="truncate">{isYearlyView ? monthCursor.slice(0, 4) : monthCursorLabel}</span>
+              <ChevronDown size={13} aria-hidden="true" className="shrink-0 text-text-muted" />
               {isMonthFiltered && (
-                <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-primary inline-block" />
+                <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-primary inline-block shrink-0" />
               )}
             </button>
             <button
               type="button"
               onClick={() => onStepMonth(1)}
-              className="min-w-[44px] min-h-[44px] sm:w-9 sm:h-9 flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay active:scale-95 transition-transform"
+              className="relative w-8 h-8 sm:w-9 sm:h-9 shrink-0 flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay active:scale-95 transition-transform before:content-[''] before:absolute before:-inset-1.5"
               aria-label={t('common.nextMonth', 'Next month')}
             >
-              <ChevronRight size={17} aria-hidden="true" />
+              <ChevronRight size={16} aria-hidden="true" />
             </button>
           </div>
 
@@ -167,7 +183,7 @@ export function DailyHeader({
                 >
                   <ChevronLeft size={16} />
                 </button>
-                <span className="text-sm font-extrabold text-text tabular-nums">{pickerYear}</span>
+                <span className="text-sm font-bold text-text tabular-nums">{pickerYear}</span>
                 <button
                   type="button"
                   onClick={() => setPickerYear((y) => y + 1)}
@@ -228,17 +244,13 @@ export function DailyHeader({
           )}
         </div>
 
-        <div className="order-3 w-full md:order-2 md:w-auto md:flex-1 md:max-w-md md:flex md:justify-center">
-          <ActivityViewTabs />
-        </div>
-
-        <div className="order-2 md:order-3 flex items-center gap-1 sm:gap-1.5 shrink-0">
+        <div className="order-2 md:order-3 flex flex-nowrap items-center gap-1 sm:gap-1.5 shrink-0">
           <Button
             variant={isSearchVisible || searchQuery ? 'secondary' : 'outline'}
             size="sm"
             onClick={onToggleSearch}
             aria-label={t('common.search', 'Search')}
-            className="min-w-[44px] min-h-[44px] sm:w-auto sm:h-9 p-0 sm:px-2.5"
+            className="relative w-8 h-8 sm:w-auto sm:h-9 p-0 sm:px-2.5 shrink-0 before:content-[''] before:absolute before:-inset-1.5"
           >
             <Search size={15} aria-hidden="true" />
           </Button>
@@ -246,13 +258,44 @@ export function DailyHeader({
             variant={hasActiveFilters ? 'primary' : 'outline'}
             size="sm"
             onClick={onOpenFilterModal}
-            aria-label={t('transactions.filter', 'Filters')}
-            className="min-w-[44px] min-h-[44px] sm:w-auto sm:h-9 p-0 sm:px-2.5"
+            aria-label={
+              activeFilterCount > 0
+                ? t('transactions.filterCountAria', {
+                    count: activeFilterCount,
+                    defaultValue: 'Filters ({{count}} active)',
+                  })
+                : t('transactions.filter', 'Filters')
+            }
+            className="relative w-8 h-8 sm:w-auto sm:h-9 p-0 sm:px-2.5 shrink-0 before:content-[''] before:absolute before:-inset-1.5"
           >
             <SlidersHorizontal size={15} aria-hidden="true" />
+            {activeFilterCount > 0 && (
+              <span
+                aria-hidden="true"
+                data-testid="active-filter-badge"
+                className="ml-1 inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-primary-foreground/20 text-xs font-bold leading-none"
+              >
+                {activeFilterCount}
+              </span>
+            )}
           </Button>
 
-          <div className="relative" ref={bookmarksRef}>
+          {/* Phone & Tablet Overflow Menu trigger (< lg) */}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              onRefreshBookmarks()
+              setShowMobileBookmarks(false)
+              setIsMoreOpen(true)
+            }}
+            aria-label={t('transactions.moreActions', 'More actions')}
+            className="relative w-8 h-8 sm:w-9 sm:h-9 p-0 shrink-0 lg:hidden before:content-[''] before:absolute before:-inset-1.5"
+          >
+            <MoreVertical size={15} aria-hidden="true" />
+          </Button>
+
+          <div className="relative shrink-0 hidden lg:block" ref={bookmarksRef}>
             <Button
               variant={isBookmarksOpen ? 'secondary' : 'outline'}
               size="sm"
@@ -262,7 +305,7 @@ export function DailyHeader({
               }}
               title={t('transactions.bookmarks', 'Bookmarks')}
               aria-label={t('transactions.bookmarks', 'Bookmarks')}
-              className="min-w-[44px] min-h-[44px] sm:w-auto sm:h-9 p-0 sm:px-2.5"
+              className="relative w-8 h-8 sm:w-auto sm:h-9 p-0 sm:px-2.5 shrink-0 before:content-[''] before:absolute before:-inset-1.5"
             >
               <Bookmark
                 size={15}
@@ -272,7 +315,7 @@ export function DailyHeader({
             </Button>
             {isBookmarksOpen && (
               <div className="absolute right-0 top-11 z-50 w-64 rounded-xl border border-border bg-surface-elevated p-2 shadow-xl">
-                <div className="px-2 py-1 text-xs font-semibold uppercase tracking-wider text-text-muted">
+                <div className="px-2 py-1 text-xs font-semibold text-text-muted">
                   {t('transactions.bookmarks', 'Bookmarks')}
                 </div>
                 {bookmarks.length === 0 ? (
@@ -324,17 +367,7 @@ export function DailyHeader({
                 variant={isSelectMode ? 'secondary' : 'outline'}
                 size="sm"
                 onClick={onToggleSelectMode}
-                aria-label={isSelectMode ? t('common.done', 'Done') : t('common.select', 'Select')}
-                title={isSelectMode ? t('common.done', 'Done') : t('common.select', 'Select')}
-                className="min-w-[44px] min-h-[44px] p-0 md:hidden"
-              >
-                <CheckSquare size={15} aria-hidden="true" />
-              </Button>
-              <Button
-                variant={isSelectMode ? 'secondary' : 'outline'}
-                size="sm"
-                onClick={onToggleSelectMode}
-                className="h-9 text-xs px-2.5 hidden md:inline-flex"
+                className="h-9 text-xs px-2.5 hidden lg:inline-flex"
               >
                 {isSelectMode ? t('common.done', 'Done') : t('common.select', 'Select')}
               </Button>
@@ -344,20 +377,40 @@ export function DailyHeader({
                 onClick={onExportCSV}
                 title={t('transactions.exportCSV', 'Export CSV')}
                 aria-label={t('transactions.exportCSV', 'Export CSV')}
-                className="h-9 px-2.5 hidden md:inline-flex"
+                className="h-9 px-2.5 hidden lg:inline-flex"
               >
-                <Download size={15} />
+                <Download size={15} aria-hidden="true" />
               </Button>
             </>
           )}
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => navigate('/transactions/trash')}
+            title={t('transactions.recentlyDeleted', 'Recently deleted')}
+            aria-label={t('transactions.recentlyDeleted', 'Recently deleted')}
+            className="h-9 px-2.5 hidden lg:inline-flex"
+          >
+            <Trash2 size={15} aria-hidden="true" />
+          </Button>
+        </div>
+        </div>
+
+        <div className="order-3 w-full md:order-2 md:w-auto md:flex-1 md:max-w-md md:flex md:justify-center">
+          <ActivityViewTabs />
         </div>
       </div>
 
-      {/* Row 2 on Desktop / Row 3 on Mobile: Context-Scoped 3-Column Summary Strip */}
-      <Card variant="hero" className="p-0 overflow-hidden">
+      {/* Summary Strip: compact single ~52px bar on phones/tablets, hidden at xl+ where right rail shows Totals */}
+      <Card
+        variant="default"
+        data-testid="daily-summary-strip"
+        className="xl:hidden p-0 overflow-hidden bg-surface-elevated/75 border-primary/20"
+      >
         {summaryLabel && (
-          <div className="flex items-center justify-between px-3.5 py-1.5 bg-surface-elevated/60 border-b border-border/50 text-xs">
-            <span className="font-semibold uppercase tracking-wider text-text-muted truncate">
+          <div className="hidden md:flex items-center justify-between px-3.5 py-1.5 bg-surface-elevated/60 border-b border-border/50 text-xs">
+            <span className="font-semibold text-text-muted truncate">
               {summaryLabel}
             </span>
             {onToggleSummaryScope && (
@@ -373,45 +426,200 @@ export function DailyHeader({
             )}
           </div>
         )}
-        <div className="grid grid-cols-3 divide-x divide-border/60 text-center">
-          <div className="px-1.5 py-2 sm:px-4 min-w-0">
-            <span className="text-xs font-medium text-text-muted block truncate">
+        <div
+          className={cn(
+            'grid divide-y divide-border/60 min-[380px]:divide-y-0 min-[380px]:divide-x text-center items-center',
+            onToggleSummaryScope
+              ? 'grid-cols-2 min-[380px]:grid-cols-[1fr_1fr_1fr_auto] md:grid-cols-3'
+              : 'grid-cols-2 min-[380px]:grid-cols-3',
+          )}
+        >
+          <div
+            className="px-1.5 py-1 md:py-2 sm:px-4 min-w-0"
+            aria-label={`${t('reports.income', 'Income')}: ${formatMoney(incomeMinor, baseCurrency, locale)}`}
+          >
+            <span className="text-xs font-medium text-text-muted block truncate leading-tight">
               {t('reports.income', 'Income')}
             </span>
             <Amount
               minor={incomeMinor}
               currency={baseCurrency}
-              tone="neutral"
-              showSign={false}
-              className="text-[clamp(11px,3.2vw,15px)] font-extrabold text-blue-500 block mt-0.5 tabular-nums whitespace-nowrap"
+              tone="income"
+              showSign={true}
+              className="text-[13px] sm:text-base font-bold text-income block mt-0.5 tabular-nums break-words leading-tight"
             />
           </div>
-          <div className="px-1.5 py-2 sm:px-4 min-w-0">
-            <span className="text-xs font-medium text-text-muted block truncate">
+          <div
+            className="px-1.5 py-1 md:py-2 sm:px-4 min-w-0 border-l border-border/60 min-[380px]:border-l-0"
+            aria-label={`${t('reports.expenses', 'Expenses')}: ${formatMoney(expenseMinor, baseCurrency, locale)}`}
+          >
+            <span className="text-xs font-medium text-text-muted block truncate leading-tight">
               {t('reports.expenses', 'Expenses')}
             </span>
             <Amount
               minor={expenseMinor}
               currency={baseCurrency}
-              tone="neutral"
-              showSign={false}
-              className="text-[clamp(11px,3.2vw,15px)] font-extrabold text-rose-500 block mt-0.5 tabular-nums whitespace-nowrap"
+              tone="expense"
+              showSign={true}
+              className="text-[13px] sm:text-base font-bold text-expense block mt-0.5 tabular-nums break-words leading-tight"
             />
           </div>
-          <div className="px-1.5 py-2 sm:px-4 min-w-0">
-            <span className="text-xs font-medium text-text-muted block truncate">
+          <div
+            className="px-1.5 py-1 md:py-2 sm:px-4 min-w-0"
+            aria-label={`${t('accounts.totalShort', 'Total')}: ${formatMoney(netMinor, baseCurrency, locale)}`}
+          >
+            <span className="text-xs font-medium text-text-muted block truncate leading-tight">
               {t('accounts.totalShort', 'Total')}
             </span>
             <Amount
               minor={netMinor}
               currency={baseCurrency}
-              tone={netMinor < 0 ? 'expense' : 'neutral'}
+              tone={netMinor > 0 ? 'income' : netMinor < 0 ? 'expense' : 'neutral'}
               showSign={true}
-              className="text-[clamp(11px,3.2vw,15px)] font-extrabold text-text block mt-0.5 tabular-nums whitespace-nowrap"
+              className={cn(
+                'text-[13px] sm:text-base font-bold block mt-0.5 tabular-nums break-words leading-tight',
+                netMinor < 0 ? 'text-expense' : 'text-text',
+              )}
             />
           </div>
+          {onToggleSummaryScope && (
+            <div className="px-1.5 py-1 md:hidden shrink-0 flex items-center justify-center border-l border-border/60 min-[380px]:border-l-0">
+              <button
+                type="button"
+                onClick={onToggleSummaryScope}
+                data-testid="mobile-summary-scope-toggle"
+                aria-label={
+                  summaryScope === 'day'
+                    ? t('transactions.showMonthTotals', 'Switch to Month')
+                    : t('transactions.showTodayTotals', 'Switch to Today')
+                }
+                className="relative px-2 py-1 rounded-lg bg-surface-overlay border border-border text-xs font-semibold text-primary hover:bg-primary/10 whitespace-nowrap before:content-[''] before:absolute before:-inset-y-1.5 before:-inset-x-1"
+              >
+                {summaryScope === 'day'
+                  ? t('transactions.scopeToday', 'Today')
+                  : t('transactions.scopeMonth', 'Month')}
+              </button>
+            </div>
+          )}
         </div>
       </Card>
+
+      {/* Mobile Overflow Actions Modal (< md) */}
+      <Modal
+        isOpen={isMoreOpen}
+        onClose={() => setIsMoreOpen(false)}
+        title={t('transactions.moreActions', 'More actions')}
+        size="sm"
+      >
+        <div className="space-y-2 py-1">
+          {typeof recordCount === 'number' && (
+            <p className="text-xs text-text-muted px-1 pb-1 border-b border-border/60">
+              {recordCount.toLocaleString()} {t('transactions.records', 'records')}
+            </p>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setShowMobileBookmarks((v) => !v)}
+            className="w-full min-h-[44px] flex items-center justify-between px-3 py-2 rounded-xl hover:bg-surface-overlay text-sm font-medium text-text transition-colors"
+          >
+            <span className="flex items-center gap-2.5">
+              <Bookmark size={16} aria-hidden="true" className="text-amber-500" />
+              <span>{t('transactions.bookmarks', 'Bookmarks')}</span>
+            </span>
+            <span className="text-xs text-text-muted">{bookmarks.length}</span>
+          </button>
+
+          {showMobileBookmarks && (
+            <div className="mx-2 p-2 rounded-xl bg-surface-overlay/70 border border-border/60 space-y-1">
+              {bookmarks.length === 0 ? (
+                <p className="text-xs text-text-muted text-center py-2">
+                  {t('transactions.noBookmarks', 'No saved templates yet')}
+                </p>
+              ) : (
+                bookmarks.map((bm) => (
+                  <div key={bm.id} className="flex items-center justify-between gap-2 px-2 py-1 rounded-lg">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsMoreOpen(false)
+                        navigate(`/transactions/new?type=${bm.type}`)
+                      }}
+                      className="min-w-0 flex-1 text-left"
+                    >
+                      <div className="truncate text-xs font-semibold text-text">{bm.label}</div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onRemoveBookmark(bm.id)}
+                      aria-label={t('common.delete', 'Delete')}
+                      className="min-h-[36px] min-w-[36px] flex items-center justify-center text-text-muted hover:text-danger"
+                    >
+                      <Trash2 size={14} aria-hidden="true" />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+
+          {hasTransactions && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMoreOpen(false)
+                  onToggleSelectMode()
+                }}
+                className="w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-surface-overlay text-sm font-medium text-text transition-colors"
+              >
+                <CheckSquare size={16} aria-hidden="true" className="text-primary" />
+                <span>
+                  {isSelectMode ? t('common.done', 'Done') : t('common.select', 'Select')}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMoreOpen(false)
+                  onExportCSV()
+                }}
+                className="w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-surface-overlay text-sm font-medium text-text transition-colors"
+              >
+                <Download size={16} aria-hidden="true" className="text-primary" />
+                <span>{t('transactions.exportCSV', 'Export CSV')}</span>
+              </button>
+            </>
+          )}
+
+          {onOpenDuplicateScanner && (
+            <button
+              type="button"
+              onClick={() => {
+                setIsMoreOpen(false)
+                onOpenDuplicateScanner()
+              }}
+              className="w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-surface-overlay text-sm font-medium text-text transition-colors"
+            >
+              <Sparkles size={16} aria-hidden="true" className="text-primary" />
+              <span>{t('transactions.scanForDuplicates', 'Scan for Duplicates')}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              setIsMoreOpen(false)
+              navigate('/transactions/trash')
+            }}
+            className="w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-surface-overlay text-sm font-medium text-text transition-colors"
+          >
+            <Trash2 size={16} aria-hidden="true" className="text-text-muted" />
+            <span>{t('transactions.recentlyDeleted', 'Recently deleted')}</span>
+          </button>
+        </div>
+      </Modal>
     </div>
   )
 }

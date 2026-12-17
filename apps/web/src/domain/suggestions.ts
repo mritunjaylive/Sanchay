@@ -6,7 +6,8 @@
  * @see Sanchay_spec.md section 10.10
  */
 
-import type { Transaction } from '@sanchay/shared'
+import type { Category, Transaction, TransactionType } from '@sanchay/shared'
+import { todayLocal } from './dates'
 
 export interface CategorySuggestion {
   categoryId: string
@@ -138,4 +139,61 @@ export function suggestCategoryForTimeOfDay(
     }
   }
   return bestId
+}
+
+function parseYmdUtcMs(ymd: string): number {
+  const parts = ymd.split('-')
+  if (parts.length !== 3) return Number.NaN
+  return Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]))
+}
+
+/**
+ * Ranks categories of a given transaction type by recent frequency & recency
+ * over a 90-day lookback window using in-memory transactions (zero extra DB queries).
+ * Falls back smoothly to category `sortOrder` when no history exists.
+ */
+export function rankQuickCategories(
+  transactions: Transaction[],
+  categories: Category[],
+  kind: TransactionType,
+  referenceDateStr: string = todayLocal(),
+  limit = 8,
+): Category[] {
+  const filtered = categories.filter((c) => !c.deletedAt && c.kind === kind)
+  if (filtered.length <= limit) {
+    // Still prefer weighted ranking when >= 2 categories have history so most frequent is first
+    if (filtered.length <= 1) return filtered
+  }
+
+  const refMs = parseYmdUtcMs(referenceDateStr)
+  const WINDOW_DAYS = 90
+  const DAY_MS = 86_400_000
+
+  const stats = new Map<string, { score: number; latestOn: string }>()
+  for (const tx of transactions) {
+    if (tx.deletedAt || tx.type !== kind || !tx.categoryId) continue
+    const txMs = parseYmdUtcMs(tx.occurredOn)
+    if (!Number.isFinite(txMs) || !Number.isFinite(refMs)) continue
+    const ageDays = Math.floor((refMs - txMs) / DAY_MS)
+    if (ageDays > WINDOW_DAYS) continue
+    const clampedAge = Math.max(0, ageDays)
+    const weight = 1 + Math.max(0, WINDOW_DAYS - clampedAge) / 30
+    const prev = stats.get(tx.categoryId)
+    stats.set(tx.categoryId, {
+      score: (prev?.score ?? 0) + weight,
+      latestOn: !prev || tx.occurredOn > prev.latestOn ? tx.occurredOn : prev.latestOn,
+    })
+  }
+
+  return [...filtered]
+    .sort((a, b) => {
+      const sa = stats.get(a.id)
+      const sb = stats.get(b.id)
+      const scoreDiff = (sb?.score ?? 0) - (sa?.score ?? 0)
+      if (Math.abs(scoreDiff) > 1e-6) return scoreDiff
+      const latestDiff = (sb?.latestOn ?? '').localeCompare(sa?.latestOn ?? '')
+      if (latestDiff !== 0) return latestDiff
+      return (a.sortOrder ?? 0) - (b.sortOrder ?? 0)
+    })
+    .slice(0, limit)
 }

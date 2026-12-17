@@ -228,13 +228,14 @@ export default function PeopleScreen() {
   }
 
   return (
-    <Page width="default" className="space-y-6 pb-20">
+    <Page width="default" className="space-y-3 sm:space-y-5 pb-20">
       <PageHeader
         title={t('people.title', 'People & IOU Ledger')}
         subtitle={t(
           'people.subtitle',
           'Track money lent to or borrowed from friends & contacts separately from your budgets',
         )}
+        hideSubtitleOnMobile
         actions={
           <Button
             variant="primary"
@@ -247,80 +248,80 @@ export default function PeopleScreen() {
         }
       />
 
-      {/* Aggregate KPI Cards */}
-      <div className="space-y-3 stagger-in">
-        <div className="grid grid-cols-2 gap-3">
-          <Card variant="hero" className="p-3 space-y-1 overflow-hidden">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted block truncate">
-              {t('people.owedToYou', 'Owed to You')}
+      {/* Aggregate KPI Cards (hidden when no contacts yet) */}
+      {summary.items.length > 0 && (
+        <div className="space-y-2.5 stagger-in">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+            <Card variant="hero" className="p-3 space-y-1 overflow-hidden">
+              <span className="text-xs font-semibold text-text-muted block truncate">
+                {t('people.owedToYou', 'Owed to You')}
+              </span>
+              {hideBalances ? (
+                <span className="text-lg font-bold text-text block">••••••</span>
+              ) : (
+                <Amount
+                  minor={summary.totalOwedToYouMinor}
+                  currency={baseCurrency}
+                  tone="income"
+                  showSign={false}
+                  size="lg"
+                  className="text-lg sm:text-xl font-bold block tabular-nums whitespace-nowrap"
+                />
+              )}
+            </Card>
+            <Card variant="hero" className="p-3 space-y-1 overflow-hidden">
+              <span className="text-xs font-semibold text-text-muted block truncate">
+                {t('people.youOwe', 'You Owe')}
+              </span>
+              {hideBalances ? (
+                <span className="text-lg font-bold text-text block">••••••</span>
+              ) : (
+                <Amount
+                  minor={summary.totalYouOweMinor}
+                  currency={baseCurrency}
+                  tone={summary.totalYouOweMinor > 0 ? 'expense' : 'neutral'}
+                  showSign={false}
+                  size="lg"
+                  className="text-lg sm:text-xl font-bold block tabular-nums whitespace-nowrap"
+                />
+              )}
+            </Card>
+          </div>
+          <Card variant="hero" className="p-3 flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-text-muted">
+              {t('people.netBalance', 'Net IOU Balance')}
             </span>
             {hideBalances ? (
-              <span className="text-lg font-extrabold text-text block">••••••</span>
+              <span className="text-base font-bold text-text">••••••</span>
             ) : (
               <Amount
-                minor={summary.totalOwedToYouMinor}
+                minor={summary.netBalanceMinor}
                 currency={baseCurrency}
-                tone="income"
-                showSign={false}
+                tone={
+                  summary.netBalanceMinor > 0
+                    ? 'income'
+                    : summary.netBalanceMinor < 0
+                      ? 'danger'
+                      : 'neutral'
+                }
+                showSign={true}
                 size="lg"
-                className="text-[clamp(14px,4vw,20px)] font-extrabold block tabular-nums whitespace-nowrap"
-              />
-            )}
-          </Card>
-          <Card variant="hero" className="p-3 space-y-1 overflow-hidden">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted block truncate">
-              {t('people.youOwe', 'You Owe')}
-            </span>
-            {hideBalances ? (
-              <span className="text-lg font-extrabold text-text block">••••••</span>
-            ) : (
-              <Amount
-                minor={summary.totalYouOweMinor}
-                currency={baseCurrency}
-                tone={summary.totalYouOweMinor > 0 ? 'danger' : 'neutral'}
-                showSign={false}
-                size="lg"
-                className="text-[clamp(14px,4vw,20px)] font-extrabold block tabular-nums whitespace-nowrap"
+                className="text-lg sm:text-xl font-bold tabular-nums whitespace-nowrap"
               />
             )}
           </Card>
         </div>
-        <Card variant="hero" className="p-3 flex items-center justify-between gap-2">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-            {t('people.netBalance', 'Net IOU Balance')}
-          </span>
-          {hideBalances ? (
-            <span className="text-base font-extrabold text-text">••••••</span>
-          ) : (
-            <Amount
-              minor={summary.netBalanceMinor}
-              currency={baseCurrency}
-              tone={
-                summary.netBalanceMinor > 0
-                  ? 'income'
-                  : summary.netBalanceMinor < 0
-                    ? 'danger'
-                    : 'neutral'
-              }
-              showSign={true}
-              size="lg"
-              className="text-[clamp(14px,4vw,20px)] font-extrabold tabular-nums whitespace-nowrap"
-            />
-          )}
-        </Card>
-      </div>
+      )}
 
       {/* People Ledger List */}
       {summary.items.length === 0 ? (
         <EmptyState
-          icon={<Users size={28} />}
+          icon={<Users size={24} />}
           title={t('people.emptyTitle', 'No contacts in your IOU ledger yet')}
           description={t(
             'people.emptyDesc',
             'Add a friend or colleague, then tag lent or borrowed expenses in More Options while logging a transaction.',
           )}
-          actionLabel={t('people.addPerson', 'Add Person')}
-          onAction={openAddModal}
         />
       ) : (
         <div className="space-y-3 stagger-in">
@@ -385,7 +386,7 @@ export default function PeopleScreen() {
                               : 'neutral'
                         }
                         showSign={false}
-                        className="font-extrabold text-sm tabular-nums"
+                        className="font-bold text-sm tabular-nums"
                       />
                     )}
                     {item.netMinor !== 0 && (

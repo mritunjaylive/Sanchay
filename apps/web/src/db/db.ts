@@ -409,6 +409,49 @@ class SanchayDB extends Dexie {
       kv: 'key',
     })
 
+    /**
+     * Version 8: Add `[deletedAt+id]` compound index on `transactions` for keyset-paged
+     * Trash queries and chunked bulk operations (additive index only; IndexedDB ignores null keys).
+     */
+    this.version(8).stores({
+      profiles: 'id, userId, updatedAt',
+      accounts: 'id, userId, kind, updatedAt, archivedAt, sortOrder',
+      loanTerms: 'id, accountId, userId, updatedAt',
+      categories: 'id, userId, kind, parentId, updatedAt, archivedAt, sortOrder',
+      tags: 'id, userId, updatedAt',
+      categorizationRules: 'id, userId, priority, enabled, updatedAt',
+      people: 'id, userId, updatedAt, deletedAt',
+      transactions: [
+        'id',
+        'userId',
+        'occurredOn',
+        'updatedAt',
+        '[accountId+occurredOn]',
+        '[categoryId+occurredOn]',
+        '[type+occurredOn]',
+        'payee',
+        'recurringRuleId',
+        'personId',
+        'deletedAt',
+        '[deletedAt+id]',
+      ].join(', '),
+      transactionTags: 'id, transactionId, tagId, updatedAt',
+      transactionSplits: 'id, transactionId, categoryId, updatedAt, deletedAt',
+      attachments: 'id, transactionId, uploadState, updatedAt',
+      budgets: 'id, categoryId, effectiveFrom, userId, updatedAt',
+      recurringRules: 'id, userId, mode, updatedAt',
+      recurringOverrides: 'id, ruleId, occurrenceDate, updatedAt',
+      goals: 'id, userId, updatedAt, completedAt',
+      goalContributions: 'id, goalId, occurredOn, updatedAt',
+      savedFilters: 'id, userId, updatedAt',
+      notifications: 'id, userId, readAt, dedupeKey, updatedAt',
+      fxRates: '[date+quote], date, quote',
+      outbox: '++id, table, rowId, [table+rowId], updatedAt, attempt, status',
+      syncState: 'table',
+      pendingUploads: '++id, attachmentId, attempt',
+      kv: 'key',
+    })
+
     // Watch for full-table transactions.clear() via DBCore deleteRange so the
     // in-memory transaction store resets cleanly even outside wipeAll().
     this.use({

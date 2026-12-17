@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import type { Account, Category } from '@sanchay/shared'
-import { Button, Input, Modal, Select } from '../../../ui'
+import { BottomSheet, Button, Input, Select, SheetFooterActions } from '../../../ui'
 
 interface TransactionFilterModalProps {
   isOpen: boolean
@@ -15,6 +15,9 @@ interface TransactionFilterModalProps {
   onDateFromChange: (value: string) => void
   dateTo: string
   onDateToChange: (value: string) => void
+  todayStr?: string
+  availableYears?: string[]
+  onApplyPreset?: (preset: 'all' | 'thisMonth' | 'last30' | string) => void
   accounts: Account[] | undefined
   uniqueCategories: Category[]
   onClearAll: () => void
@@ -34,20 +37,100 @@ export function TransactionFilterModal({
   onDateFromChange,
   dateTo,
   onDateToChange,
+  todayStr = '',
+  availableYears = [],
+  onApplyPreset,
   accounts,
   uniqueCategories,
   onClearAll,
   onOpenDuplicateScanner,
 }: TransactionFilterModalProps) {
   const { t } = useTranslation()
+  const thisMonthPrefix = todayStr.substring(0, 7)
+  const isThisMonth =
+    Boolean(thisMonthPrefix) && dateFrom === `${thisMonthPrefix}-01` && dateTo.startsWith(thisMonthPrefix)
+  const isLast30 = Boolean(todayStr) && dateFrom !== '' && dateTo === todayStr && !dateFrom.endsWith('-01-01')
 
   return (
-    <Modal
+    <BottomSheet
       isOpen={isOpen}
       onClose={onClose}
       title={t('transactions.filter', 'Filter Transactions')}
+      footer={
+        <SheetFooterActions>
+          <Button
+            variant="outline"
+            className="flex-1 sm:flex-none h-11 sm:h-10"
+            onClick={() => {
+              onClearAll()
+              onClose()
+            }}
+          >
+            {t('transactions.clearAll', 'Clear All')}
+          </Button>
+          <Button variant="primary" className="flex-1 sm:flex-none h-11 sm:h-10" onClick={onClose}>
+            {t('common.done', 'Done')}
+          </Button>
+        </SheetFooterActions>
+      }
     >
-      <div className="space-y-4 py-2">
+      <div className="space-y-4">
+        {onApplyPreset && (
+          <div className="space-y-1.5 md:hidden">
+            <span className="text-xs font-semibold text-text-muted block">
+              {t('transactions.dateRange', 'Date range')}
+            </span>
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+              <button
+                type="button"
+                onClick={() => onApplyPreset('all')}
+                className={`px-2.5 min-h-[36px] py-1.5 rounded-lg text-xs font-semibold border whitespace-nowrap transition-colors ${
+                  !dateFrom && !dateTo
+                    ? 'bg-primary text-primary-foreground border-primary'
+                    : 'bg-surface border-border text-text-muted hover:text-text'
+                }`}
+              >
+                {t('transactions.allDates', 'All Dates')}
+              </button>
+              <button
+                type="button"
+                onClick={() => onApplyPreset('thisMonth')}
+                className={`px-2.5 min-h-[36px] py-1.5 rounded-lg text-xs font-semibold border whitespace-nowrap transition-colors ${
+                  isThisMonth
+                    ? 'bg-primary text-primary-foreground border-primary'
+                    : 'bg-surface border-border text-text-muted hover:text-text'
+                }`}
+              >
+                {t('reports.thisMonth', 'This Month')}
+              </button>
+              <button
+                type="button"
+                onClick={() => onApplyPreset('last30')}
+                className={`px-2.5 min-h-[36px] py-1.5 rounded-lg text-xs font-semibold border whitespace-nowrap transition-colors ${
+                  isLast30
+                    ? 'bg-primary text-primary-foreground border-primary'
+                    : 'bg-surface border-border text-text-muted hover:text-text'
+                }`}
+              >
+                {t('reports.last30Days', 'Last 30d')}
+              </button>
+              {availableYears.map((yr) => (
+                <button
+                  key={yr}
+                  type="button"
+                  onClick={() => onApplyPreset(yr)}
+                  className={`px-2.5 min-h-[36px] py-1.5 rounded-lg text-xs font-semibold border whitespace-nowrap transition-colors ${
+                    dateFrom === `${yr}-01-01` && dateTo === `${yr}-12-31`
+                      ? 'bg-primary text-primary-foreground border-primary'
+                      : 'bg-surface border-border text-text-muted hover:text-text'
+                  }`}
+                >
+                  {yr}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <Select
           label={t('transaction.type', 'Type')}
           value={typeFilter}
@@ -112,23 +195,7 @@ export function TransactionFilterModal({
             </Button>
           </div>
         )}
-
-        <div className="flex items-center gap-3 pt-4 border-t border-border">
-          <Button
-            variant="outline"
-            className="flex-1"
-            onClick={() => {
-              onClearAll()
-              onClose()
-            }}
-          >
-            {t('transactions.clearAll', 'Clear All')}
-          </Button>
-          <Button variant="primary" className="flex-1" onClick={onClose}>
-            {t('common.done', 'Done')}
-          </Button>
-        </div>
       </div>
-    </Modal>
+    </BottomSheet>
   )
 }

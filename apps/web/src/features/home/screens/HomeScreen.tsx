@@ -16,6 +16,7 @@ import { groupActiveSplitsByTransaction } from '../../../domain/splits'
 import { occurrences } from '../../../domain/recurrence'
 import { formatDayLabel } from '../../../lib/formatDayLabel'
 import { formatMoney } from '../../../lib/money'
+import { cn } from '../../../lib/cn'
 import { perfMark, perfMeasure } from '../../../lib/perfMarks'
 import { readHomeSummaryCache, writeHomeSummaryCache } from '../lib/homeSummaryCache'
 import { useFxRatesMap } from '../../fx/hooks/useFxRatesMap'
@@ -25,7 +26,6 @@ import {
   Card,
   CardTitle,
   Button,
-  Badge,
   Amount,
   AnimatedNumber,
   Sparkline,
@@ -50,17 +50,9 @@ import type { RecurringRule, Account, Category } from '@sanchay/shared'
 export default function HomeScreen() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { hideBalances, baseCurrency, locale, startScreen, useMarketValueInNetWorth } =
+  const { hideBalances, baseCurrency, locale, useMarketValueInNetWorth } =
     useSettingsStore()
   const [forecastExpanded, setForecastExpanded] = useState(false)
-
-  useEffect(() => {
-    if (startScreen === 'home') return
-    if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('sanchay_start_applied')) return
-    if (typeof sessionStorage !== 'undefined') sessionStorage.setItem('sanchay_start_applied', '1')
-    if (startScreen === 'daily') navigate('/transactions', { replace: true })
-    else if (startScreen === 'calendar') navigate('/calendar', { replace: true })
-  }, [startScreen, navigate])
   const profile = useAuthStore((s) => s.profile)
   const userId = useAuthStore((s) => s.session?.user?.id ?? s.profile?.userId ?? null)
   const cachedSummary = useMemo(() => readHomeSummaryCache(userId), [userId])
@@ -440,7 +432,7 @@ export default function HomeScreen() {
                   role="status"
                   aria-live="polite"
                   data-testid="home-updating-badge"
-                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-surface-overlay border border-border text-[11px] font-medium text-text-muted"
+                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-surface-overlay border border-border text-xs font-medium text-text-muted"
                 >
                   <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
                   {t('home.updatingSnapshot', 'Updating…')}
@@ -460,58 +452,74 @@ export default function HomeScreen() {
         <CurrencyMigrationGate>
         {/* Band 1: Asymmetric Financial Pulse (avoids stretching sparse KPI cards on desktop) */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4 stagger-in">
-          {/* 1. Net Worth & 30d Trend */}
-          <Card variant="hero" className="lg:col-span-5 p-5 flex flex-col justify-between">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <span className="text-xs font-semibold uppercase tracking-wider text-text-muted block">
+          {/* 1. Net Worth Hero (single dominant figure) */}
+          <Card variant="hero" data-testid="home-net-worth-card" className="lg:col-span-5 p-5 flex flex-col justify-between">
+            <div className="min-w-0">
+              <div className="flex items-center justify-between gap-2 min-h-[28px]">
+                <span className="text-xs font-semibold text-text-muted">
                   {t('home.totalNetWorth', 'Total Net Worth')}
                 </span>
-                <div className="mt-1 flex items-baseline gap-2 flex-wrap">
-                  {hideBalances ? (
-                    <span className="text-hero text-text">••••••</span>
-                  ) : (
-                    <AnimatedNumber
-                      value={displayNw.netWorth}
-                      formatFn={(val) => formatMoney(val, displayCurrency, locale)}
-                      className="text-hero text-text money"
+                {sparklineData.length > 1 && !hideBalances && (
+                  <div className="w-20 shrink-0">
+                    <Sparkline
+                      data={sparklineData}
+                      height={26}
+                      className="w-full"
+                      ariaLabel={
+                        nwDeltaMinor !== 0
+                          ? t('home.netWorthTrendDeltaAria', {
+                              delta: `${nwDeltaMinor >= 0 ? '+' : '-'}${formatMoney(Math.abs(nwDeltaMinor), baseCurrency, locale)}`,
+                              defaultValue: '30-day net worth trend, change {{delta}}',
+                            })
+                          : t('home.netWorthTrendAria', '30-day net worth trend')
+                      }
                     />
-                  )}
-                  {nwDeltaMinor !== 0 && !hideBalances && (
-                    <Badge
-                      variant={nwDeltaMinor >= 0 ? 'success' : 'danger'}
-                      size="sm"
-                      className="text-xs font-semibold"
-                    >
-                      {nwDeltaMinor >= 0 ? '+' : '-'}
-                      <Amount
-                        minor={Math.abs(nwDeltaMinor)}
-                        currency={baseCurrency}
-                        showSign={false}
-                        className="inline font-semibold"
-                      />
-                    </Badge>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
 
-              {sparklineData.length > 1 && !hideBalances && (
-                <div className="w-24 shrink-0 pt-1">
-                  <Sparkline
-                    data={sparklineData}
-                    height={34}
-                    className="w-full"
-                    ariaLabel={
-                      nwDeltaMinor !== 0
-                        ? t('home.netWorthTrendDeltaAria', {
-                            delta: `${nwDeltaMinor >= 0 ? '+' : '-'}${formatMoney(Math.abs(nwDeltaMinor), baseCurrency, locale)}`,
-                            defaultValue: '30-day net worth trend, change {{delta}}',
-                          })
-                        : t('home.netWorthTrendAria', '30-day net worth trend')
-                    }
+              <div data-testid="home-net-worth-value" className="mt-1 min-w-0">
+                {hideBalances ? (
+                  <span
+                    className="text-money-hero text-text font-mono tracking-widest select-none block"
+                    aria-label="Hidden Balance"
+                  >
+                    ••••••
+                  </span>
+                ) : (
+                  <AnimatedNumber
+                    value={displayNw.netWorth}
+                    formatFn={(val) => formatMoney(val, displayCurrency, locale)}
+                    className="text-money-hero text-text money block max-w-full break-words"
                   />
-                </div>
-              )}
+                )}
+              </div>
+
+              <div
+                data-testid="home-net-worth-delta"
+                className="mt-1 text-xs sm:text-[13px] text-text-muted truncate leading-snug"
+              >
+                {hideBalances ? (
+                  <span>{t('home.thirtyDayChange', '30d change')}: ••••</span>
+                ) : (
+                  <span>
+                    {t('home.thirtyDayChange', '30d change')}:{' '}
+                    <span
+                      className={cn(
+                        'font-semibold tabular-nums',
+                        nwDeltaMinor > 0
+                          ? 'text-income'
+                          : nwDeltaMinor < 0
+                            ? 'text-expense'
+                            : 'text-text-muted',
+                      )}
+                    >
+                      {nwDeltaMinor > 0 ? '+' : nwDeltaMinor < 0 ? '-' : ''}
+                      {formatMoney(Math.abs(nwDeltaMinor), baseCurrency, locale)}
+                    </span>
+                  </span>
+                )}
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3 mt-3 pt-2.5 border-t border-border/60 text-xs">
@@ -523,7 +531,7 @@ export default function HomeScreen() {
                   minor={displayNw.assets}
                   currency={displayCurrency}
                   tone="income"
-                  className="text-[clamp(11px,3.2vw,14px)] font-bold block mt-0.5 tabular-nums whitespace-nowrap"
+                  className="text-sm font-semibold block mt-0.5 tabular-nums break-words"
                 />
               </div>
               <div className="min-w-0 text-right">
@@ -533,47 +541,49 @@ export default function HomeScreen() {
                 <Amount
                   minor={displayNw.liabilities}
                   currency={displayCurrency}
-                  tone="danger"
+                  tone="expense"
                   showSign={false}
-                  className="text-[clamp(11px,3.2vw,14px)] font-bold block mt-0.5 tabular-nums whitespace-nowrap"
+                  className="text-sm font-semibold block mt-0.5 tabular-nums break-words"
                 />
               </div>
             </div>
           </Card>
 
-          {/* 2. Monthly Cashflow & Safe-to-Spend Budget Pace */}
-          <Card className="lg:col-span-4 p-4 flex flex-col justify-between gap-2.5">
+          {/* 2. Monthly Cashflow & Safe-to-Spend Budget Pace (secondary hierarchy) */}
+          <Card className="lg:col-span-4 p-4 flex flex-col justify-between gap-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+              <span className="text-xs font-semibold text-text-muted">
                 {t('reports.netSavings', 'Monthly Cashflow')}
               </span>
-              <Badge variant={displaySummary.netSavingsMinor >= 0 ? 'success' : 'danger'} size="sm">
+              <span className="text-xs font-medium text-text-muted tabular-nums">
                 {displaySummary.savingsRatePercent}% {t('reports.saved', 'saved')}
-              </Badge>
+              </span>
             </div>
 
-            <div className="flex items-baseline justify-between gap-2 flex-wrap">
-              <Amount
-                minor={displaySummary.netSavingsMinor}
-                currency={displayCurrency}
-                tone={displaySummary.netSavingsMinor >= 0 ? 'income' : 'danger'}
-                showSign={true}
-                className="text-xl font-extrabold tracking-tight"
-              />
-              <div className="flex items-center gap-3 text-xs">
+            <div className="flex items-baseline justify-between gap-2 min-w-0">
+              <span data-testid="home-net-savings-value" className="min-w-0 truncate">
+                <Amount
+                  minor={displaySummary.netSavingsMinor}
+                  currency={displayCurrency}
+                  tone={displaySummary.netSavingsMinor < 0 ? 'expense' : 'muted'}
+                  showSign={true}
+                  className="text-[15px] font-semibold tabular-nums"
+                />
+              </span>
+              <div className="flex items-center gap-2.5 text-xs shrink-0">
                 <Amount
                   minor={displaySummary.incomeMinor}
                   currency={displayCurrency}
                   tone="income"
                   showSign={true}
-                  className="text-xs font-bold"
+                  className="text-xs font-semibold"
                 />
                 <Amount
                   minor={displaySummary.expenseMinor}
                   currency={displayCurrency}
                   tone="expense"
                   showSign={displaySummary.expenseMinor > 0}
-                  className="text-xs font-bold"
+                  className="text-xs font-semibold"
                 />
               </div>
             </div>
@@ -619,7 +629,7 @@ export default function HomeScreen() {
           {/* 3. Upcoming Bills Queue (shows up to 3 bills) */}
           <Card className="md:col-span-2 lg:col-span-3 p-4 flex flex-col justify-between">
             <div className="flex items-center justify-between gap-2 mb-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-text-muted flex items-center gap-1.5">
+              <span className="text-xs font-semibold text-text-muted flex items-center gap-1.5">
                 <Receipt size={14} className="text-primary" aria-hidden="true" />
                 <span>{t('home.upcomingBills', 'Upcoming Bills')}</span>
               </span>
@@ -680,24 +690,24 @@ export default function HomeScreen() {
                   <div className="w-6 h-6 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
                     <ShieldCheck size={14} aria-hidden="true" />
                   </div>
-                  <span className="text-xs font-semibold uppercase tracking-wider text-text-muted whitespace-nowrap">
+                  <span className="text-xs font-semibold text-text-muted whitespace-nowrap">
                     {t('home.safeToSpend', 'Safe to Spend')}
                   </span>
-                  <span className="px-1.5 py-0.5 rounded-md bg-primary/10 text-primary text-[10px] font-bold tracking-wider uppercase shrink-0">
+                  <span className="px-1.5 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-bold shrink-0">
                     30D
                   </span>
                 </div>
                 <div className="flex items-baseline gap-2.5 flex-wrap">
                     {hideBalances ? (
-                      <span className="text-lg font-extrabold text-text">••••••</span>
+                      <span className="text-lg font-bold text-text">••••••</span>
                     ) : (
                       <Amount
                         minor={cashflowForecast.safeToSpendMinor}
                         currency={baseCurrency}
-                        tone={cashflowForecast.safeToSpendMinor >= 0 ? 'income' : 'danger'}
+                        tone={cashflowForecast.safeToSpendMinor >= 0 ? 'income' : 'expense'}
                         showSign={cashflowForecast.safeToSpendMinor < 0}
-                        size="lg"
-                        className="font-extrabold"
+                        size="md"
+                        className="font-bold"
                       />
                     )}
                     <span className="text-xs text-text-muted">
@@ -708,7 +718,7 @@ export default function HomeScreen() {
                           : formatMoney(cashflowForecast.liquidAssetsMinor, baseCurrency, locale)}
                       </strong>{' '}
                       − {t('forecast.dueLabel', 'Obligations')}:{' '}
-                      <strong className="text-danger">
+                      <strong className="text-expense">
                         {hideBalances
                           ? '••••'
                           : formatMoney(
@@ -757,11 +767,11 @@ export default function HomeScreen() {
             </div>
 
             {forecastExpanded && cashflowForecast.obligations.length > 0 && (
-              <div className="pt-2.5 border-t border-border/60 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              <div className="pt-2 border-t border-border/60 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-0 sm:gap-2 divide-y divide-border/50 sm:divide-y-0">
                 {cashflowForecast.obligations.slice(0, 6).map((ob) => (
                   <div
                     key={ob.id}
-                    className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-surface-overlay/50 border border-border/50 text-xs"
+                    className="flex items-center justify-between gap-2 py-2 sm:px-3 sm:py-2 sm:rounded-xl sm:bg-surface-overlay/50 sm:border sm:border-border/50 text-xs"
                   >
                     <div className="min-w-0">
                       <p className="font-semibold text-text truncate">{ob.title}</p>
@@ -922,7 +932,7 @@ export default function HomeScreen() {
                           </div>
                           <div className="min-w-0">
                             <p className="text-[15px] font-semibold text-text truncate">{acc.name}</p>
-                            <span className="text-xs text-text-muted uppercase tracking-wider block">
+                            <span className="text-xs text-text-muted capitalize block">
                               {acc.kind.replace('_', ' ')}
                             </span>
                           </div>
@@ -969,7 +979,7 @@ export default function HomeScreen() {
                   </Link>
                 </div>
               ) : (
-                <div className="space-y-2.5">
+                <div className="divide-y divide-border/50 sm:divide-y-0 space-y-0 sm:space-y-2.5">
                   {goals.slice(0, 3).map((goal) => {
                     const linkedAccount = goal.linkedAccountId
                       ? accountMap.get(goal.linkedAccountId)
@@ -988,7 +998,7 @@ export default function HomeScreen() {
                     return (
                       <div
                         key={goal.id}
-                        className="flex items-center justify-between gap-3 p-2.5 rounded-lg bg-surface border border-border/70"
+                        className="flex items-center justify-between gap-3 py-2.5 sm:p-2.5 sm:rounded-lg sm:bg-surface sm:border sm:border-border/70"
                       >
                         <div className="min-w-0">
                           <p className="text-sm font-semibold text-text truncate">{goal.name}</p>

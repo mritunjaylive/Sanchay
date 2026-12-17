@@ -13,6 +13,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from './Toast'
 import { shouldIgnoreExitGuardPopstate } from './useBackClose'
+import { BACK_EXIT_WINDOW_MS, evaluateBackExitArm } from './backExitArm'
 import { isNativePlatform } from '../lib/platform'
 
 const TOP_LEVEL_NON_HOME_TABS = new Set([
@@ -62,18 +63,22 @@ export function useBackExitGuard() {
       }
       if (location.pathname === '/' || window.location.pathname === '/') {
         const now = Date.now()
-        if (now - lastBackPressTimeRef.current <= 2000) {
+        const evaluation = evaluateBackExitArm(lastBackPressTimeRef.current, now, BACK_EXIT_WINDOW_MS)
+        if (evaluation.shouldExit) {
+          lastBackPressTimeRef.current = 0
           return
         }
 
-        lastBackPressTimeRef.current = now
-        toast.info(t('common.pressBackAgainToExit', 'Press back again to exit'), { duration: 2000 })
+        lastBackPressTimeRef.current = evaluation.nextLastPressAt
+        toast.info(t('common.pressBackAgainToExit', 'Press back again to exit'), {
+          duration: BACK_EXIT_WINDOW_MS,
+        })
 
         setTimeout(() => {
           if (window.location.pathname === '/') {
             navigate('/', { state: { backGuard: true }, replace: false })
           }
-        }, 2100)
+        }, BACK_EXIT_WINDOW_MS + 100)
       } else if (TOP_LEVEL_NON_HOME_TABS.has(location.pathname)) {
         navigate('/', { replace: true })
       }

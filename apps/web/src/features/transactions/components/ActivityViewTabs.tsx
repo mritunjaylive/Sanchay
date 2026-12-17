@@ -54,7 +54,7 @@ export function ActivityViewTabs() {
   return (
     <nav
       aria-label="Activity view"
-      className="grid grid-cols-4 w-full sm:w-auto sm:inline-flex p-1 bg-surface-overlay rounded-xl border border-border gap-1"
+      className="grid grid-cols-4 w-full sm:w-auto sm:inline-flex p-0.5 md:p-1 bg-surface-overlay/75 rounded-xl border border-border/70 gap-0.5 md:gap-1"
     >
       {tabs.map((tab) => {
         const Icon = tab.icon
@@ -64,13 +64,17 @@ export function ActivityViewTabs() {
             to={tab.to}
             aria-current={tab.active ? 'page' : undefined}
             className={cn(
-              'min-h-[38px] justify-center inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-1.5 text-[clamp(11px,3vw,13px)] font-semibold rounded-lg whitespace-nowrap transition-colors border-b-2 min-w-0',
+              'min-h-[34px] md:min-h-[38px] justify-center inline-flex items-center gap-1 sm:gap-1.5 px-1 sm:px-3 py-1 md:py-1.5 text-xs sm:text-[13px] font-medium rounded-lg whitespace-nowrap transition-colors border min-w-0',
               tab.active
-                ? 'bg-primary text-primary-foreground border-primary shadow-xs'
-                : 'border-transparent text-text-muted hover:text-text hover:bg-surface-elevated/70',
+                ? 'bg-surface-elevated text-text border-border/80 shadow-xs'
+                : 'border-transparent text-text-muted/90 hover:text-text hover:bg-surface-elevated/50',
             )}
           >
-            <Icon size={13} className="shrink-0 hidden min-[390px]:inline sm:inline" />
+            <Icon
+              size={13}
+              aria-hidden="true"
+              className={cn('shrink-0 hidden min-[390px]:inline sm:inline', tab.active && 'text-primary')}
+            />
             <span className="truncate">{tab.label}</span>
           </Link>
         )

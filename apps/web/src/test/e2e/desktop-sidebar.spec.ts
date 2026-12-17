@@ -58,22 +58,75 @@ test.describe('Step 4 — Desktop Persistent Collapsible Sidebar', () => {
     expect((await sidebar.boundingBox())?.width).toBeCloseTo(72, 0)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
-    // 768x1024: rail hidden, hamburger opens slide-over drawer, zero overflow
+    // 768x1024: rail hidden, hamburger opens slide-over drawer with full nav, zero overflow
     await page.setViewportSize({ width: 768, height: 1024 })
     await page.goto('/transactions', { waitUntil: 'domcontentloaded' })
     await expect(sidebar).toBeHidden()
     const menuBtn = page.getByRole('button', { name: /open navigation menu/i })
     await expect(menuBtn).toBeVisible()
     await menuBtn.click()
-    await expect(page.getByRole('dialog', { name: /navigation/i })).toBeVisible()
+    const tabletDrawer = page.getByRole('dialog', { name: /navigation/i })
+    await expect(tabletDrawer).toBeVisible()
+    await expect(tabletDrawer.getByRole('link', { name: 'Accounts' })).toBeVisible()
     await page.getByRole('button', { name: 'Close', exact: true }).click()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
-    // 390x844: mobile bottom navigation visible, sidebar hidden, zero overflow
+    // 390x844: mobile bottom navigation visible, sidebar hidden, drawer dedupes dock items, zero overflow
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/transactions', { waitUntil: 'domcontentloaded' })
     await expect(sidebar).toBeHidden()
     await expect(page.locator('nav[aria-label="Main navigation"]')).toBeVisible()
+    await menuBtn.click()
+    const phoneDrawer = page.getByRole('dialog', { name: /navigation/i })
+    await expect(phoneDrawer).toBeVisible()
+    await expect(phoneDrawer.getByRole('link', { name: 'Home' })).toBeVisible()
+    await expect(phoneDrawer.getByRole('link', { name: 'Accounts' })).toHaveCount(0)
+    await expect(phoneDrawer.getByRole('link', { name: 'Budget' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Close', exact: true }).click()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  })
+
+  test('tapping Home in the mobile drawer navigates cleanly on the first tap from /transactions, /accounts, and /settings', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobile-chrome', 'Mobile drawer first-tap test')
+    await page.setViewportSize({ width: 390, height: 844 })
+
+    for (const startRoute of ['/transactions', '/accounts', '/settings']) {
+      await page.goto(startRoute, { waitUntil: 'domcontentloaded' })
+      await page.getByRole('button', { name: /open navigation menu/i }).click()
+      const drawer = page.getByRole('dialog', { name: /navigation/i })
+      await expect(drawer).toBeVisible()
+
+      await drawer.getByRole('link', { name: 'Home' }).click()
+      await page.waitForURL('**/home')
+      await expect(page.getByText('Total Net Worth')).toBeVisible()
+      await expect(drawer).toBeHidden()
+
+      // Verify no sentinel stayed behind and Back returns straight to startRoute
+      await page.goBack()
+      await page.waitForURL(`**${startRoute}`)
+    }
+  })
+
+  test('hides redundant Daily summary strip on xl desktop and shows single profile row in Settings', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto('/transactions', { waitUntil: 'domcontentloaded' })
+    await expect(page.getByTestId('daily-summary-strip')).toBeHidden()
+
+    await page.goto('/settings', { waitUntil: 'load', timeout: 60000 })
+    await expect(page.getByTestId('settings-profile-card')).toBeVisible({ timeout: 30000 })
+    await expect(page.getByRole('button', { name: /edit profile/i })).toHaveCount(1)
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/transactions', { waitUntil: 'load', timeout: 60000 })
+    await expect(page.getByTestId('daily-summary-strip')).toBeVisible()
+
+    await page.goto('/settings', { waitUntil: 'load', timeout: 60000 })
+    await expect(page.getByTestId('settings-profile-card')).toBeVisible({ timeout: 30000 })
+    await expect(page.getByRole('button', { name: /edit profile/i })).toHaveCount(1)
+    await expect(page.getByTestId('settings-tabs-scroll-hint')).toBeVisible()
   })
 })

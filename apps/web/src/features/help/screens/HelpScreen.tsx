@@ -1,21 +1,46 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '../../auth/stores/authStore'
-import { Page, PageHeader, Card, CardHeader, CardTitle, CardContent, Button, Logo, BrandName, Avatar } from '../../../ui'
-import { HelpCircle, Shield, FileText, Info, ChevronDown, ChevronUp, Github, Globe, Mail, ArrowLeft } from 'lucide-react'
+import { Page, PageHeader, Card, CardTitle, Logo, BrandName, Avatar } from '../../../ui'
+import { HelpCircle, Shield, FileText, Info, ChevronDown, ChevronUp, Github, Globe, Mail, ArrowLeft, MessageSquare } from 'lucide-react'
+import { SupportTickets } from '../components/SupportTickets'
+
+type HelpTab = 'faq' | 'support' | 'privacy' | 'terms' | 'about'
+
+const VALID_HELP_TABS = new Set<HelpTab>(['faq', 'support', 'privacy', 'terms', 'about'])
 
 export default function HelpScreen() {
   const { t } = useTranslation()
   const session = useAuthStore((s) => s.session)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tabParam = searchParams.get('tab') as HelpTab | null
   const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.1.0'
-  const [activeTab, setActiveTab] = useState<'faq' | 'privacy' | 'terms' | 'about'>('faq')
+  const [activeTab, setActiveTab] = useState<HelpTab>(() =>
+    tabParam && VALID_HELP_TABS.has(tabParam) ? tabParam : 'faq',
+  )
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0)
+
+  useEffect(() => {
+    if (tabParam && VALID_HELP_TABS.has(tabParam) && tabParam !== activeTab) {
+      setActiveTab(tabParam)
+    }
+  }, [tabParam, activeTab])
+
+  const selectTab = (next: HelpTab) => {
+    setActiveTab(next)
+    setSearchParams((prev) => {
+      const updated = new URLSearchParams(prev)
+      if (next === 'faq') updated.delete('tab')
+      else updated.set('tab', next)
+      return updated
+    }, { replace: true })
+  }
 
   const faqs = [
     {
       q: 'Does Sanchay work completely offline?',
-      a: 'Yes! Sanchay is built offline-first using IndexedDB. Every transaction, account balance, budget, and report works with zero internet connection. When you reconnect, data seamlessly synchronizes to your secure cloud account.',
+      a: 'Yes! Sanchay works completely offline, saving your ledger locally on this device. Every transaction, account balance, budget, and report works with zero internet connection. When you reconnect, data synchronizes privately to your cloud account.',
     },
     {
       q: 'How does cloud sync resolve conflicting edits?',
@@ -57,6 +82,7 @@ export default function HelpScreen() {
       <div className="flex bg-surface-elevated border border-border rounded-xl p-1 overflow-x-auto no-scrollbar">
         {([
           { id: 'faq', label: 'Frequently Asked Questions', icon: HelpCircle },
+          { id: 'support', label: 'Support & Tickets', icon: MessageSquare },
           { id: 'privacy', label: 'Privacy Policy', icon: Shield },
           { id: 'terms', label: 'Terms of Service', icon: FileText },
           { id: 'about', label: 'About Sanchay', icon: Info },
@@ -67,7 +93,7 @@ export default function HelpScreen() {
             <button
               key={tab.id}
               type="button"
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => selectTab(tab.id)}
               className={`flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg whitespace-nowrap transition-all ${
                 isActive
                   ? 'bg-primary text-primary-foreground shadow-xs'
@@ -80,6 +106,8 @@ export default function HelpScreen() {
           )
         })}
       </div>
+
+      {activeTab === 'support' && <SupportTickets />}
 
       {activeTab === 'faq' && (
         <div className="space-y-4">
@@ -173,13 +201,13 @@ export default function HelpScreen() {
           <p className="text-xs text-text-muted max-w-md mx-auto">
             An offline-first, open-standard personal finance PWA designed for lightning-fast money tracking, smart budget rollover, and clean privacy.
           </p>
-          <div className="pt-4 text-[11px] text-text-muted border-t border-border/50">
-            Version {appVersion} • Built with React, TypeScript, Dexie & Supabase
+          <div className="pt-4 text-xs text-text-muted border-t border-border/50">
+            Version {appVersion} • Private offline-first ledger with optional cloud sync
           </div>
 
           {/* Project Contact */}
           <div className="pt-5 border-t border-border text-left">
-            <h4 className="text-xs font-semibold text-text-muted uppercase tracking-wider mb-3">
+            <h4 className="text-xs font-semibold text-text-muted mb-3">
               Project Contact
             </h4>
             <div className="p-4 rounded-2xl bg-surface border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -199,7 +227,7 @@ export default function HelpScreen() {
 
           {/* Developer & Creator Details */}
           <div className="pt-6 border-t border-border text-left">
-            <h4 className="text-xs font-semibold text-text-muted uppercase tracking-wider mb-3">
+            <h4 className="text-xs font-semibold text-text-muted mb-3">
               Developer & Creator
             </h4>
             <div className="p-4 rounded-2xl bg-surface border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">

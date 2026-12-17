@@ -2,6 +2,9 @@ import React, { Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../../db/db'
+import { transactionRepo, type DeletedDiagnostics } from '../../../db/repositories/transactionRepo'
+import { getLowEndAndroidReason, isLowEndAndroidDevice } from '../../../lib/platform'
+import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { useSyncStore } from '../stores/syncStore'
 import { useAuthStore } from '../../auth/stores/authStore'
 const BanAppealModal = React.lazy(() =>
@@ -52,6 +55,23 @@ export function SyncDiagnosticsModal({ isOpen, onClose }: SyncDiagnosticsModalPr
     [] as OutboxEntry[],
   )
 
+  const trashDiagnostics = useLiveQuery(
+    () => transactionRepo.getDeletedDiagnostics(),
+    [isOpen],
+    null as DeletedDiagnostics | null,
+  )
+
+  const glassEnabled = useSettingsStore((s) => s.glassEnabled)
+  const glassTransparency = useSettingsStore((s) => s.glassTransparency)
+  const glassBlur = useSettingsStore((s) => s.glassBlur)
+  const glassBackdrop = useSettingsStore((s) => s.glassBackdrop)
+  const isLowEndDevice = isLowEndAndroidDevice()
+  const lowEndReason = getLowEndAndroidReason() ?? (glassEnabled ? 'enabled' : 'user_disabled')
+  const navWithDeviceInfo =
+    typeof navigator !== 'undefined'
+      ? (navigator as Navigator & { deviceMemory?: number })
+      : null
+
   const isSyncing = status === 'syncing'
 
   const handleRetryNow = () => {
@@ -81,6 +101,17 @@ export function SyncDiagnosticsModal({ isOpen, onClose }: SyncDiagnosticsModalPr
       lastErrorDetail,
       failedCount: failedItems.length,
       blockedCount: blockedItems.length,
+      trash: trashDiagnostics,
+      glass: {
+        enabled: glassEnabled,
+        transparency: glassTransparency,
+        blur: glassBlur,
+        backdrop: glassBackdrop,
+        isLowEndAndroid: isLowEndDevice,
+        reason: lowEndReason,
+        deviceMemory: navWithDeviceInfo?.deviceMemory ?? null,
+        hardwareConcurrency: navWithDeviceInfo?.hardwareConcurrency ?? null,
+      },
       failedItems: failedItems.map((f) => ({
         table: f.table,
         rowId: f.rowId,
@@ -207,7 +238,7 @@ export function SyncDiagnosticsModal({ isOpen, onClose }: SyncDiagnosticsModalPr
         {lastError && status !== 'suspended' && (
           <div className="p-3 bg-danger/10 border border-danger/20 rounded-xl text-danger text-xs space-y-1">
             <p className="font-semibold">{t('sync.diagnostics.errorTitle', 'Sync Error')}</p>
-            <p className="font-mono text-[11px] break-words">{lastError}</p>
+            <p className="font-mono text-xs break-words">{lastError}</p>
           </div>
         )}
 
@@ -244,7 +275,7 @@ export function SyncDiagnosticsModal({ isOpen, onClose }: SyncDiagnosticsModalPr
         {/* Problem items list */}
         {failedItems.length > 0 && (
           <div className="space-y-2 pt-2 border-t border-border">
-            <h4 className="text-xs font-semibold text-text-muted uppercase tracking-wider">
+            <h4 className="text-xs font-semibold text-text-muted">
               {t('sync.diagnostics.failedItems', 'Problem Items')} ({failedItems.length})
             </h4>
             <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
@@ -262,13 +293,13 @@ export function SyncDiagnosticsModal({ isOpen, onClose }: SyncDiagnosticsModalPr
                     </Badge>
                   </div>
                   {item.lastError && (
-                    <p className="text-[11px] text-danger/90 font-mono break-words">
+                    <p className="text-xs text-danger/90 font-mono break-words">
                       {item.lastError}
                     </p>
                   )}
                   {confirmDiscardId === item.id ? (
                     <div className="p-2 bg-danger/10 rounded flex flex-col gap-1.5">
-                      <p className="text-[11px] text-danger font-medium">
+                      <p className="text-xs text-danger font-medium">
                         {t('sync.diagnostics.discardConfirm', 'Discard local change? This cannot be undone.')}
                       </p>
                       <div className="flex gap-2 justify-end">
@@ -335,15 +366,33 @@ export function SyncDiagnosticsModal({ isOpen, onClose }: SyncDiagnosticsModalPr
           </button>
 
           {showTechDetails && (
-            <div className="mt-2 p-2 bg-surface-subtle rounded-lg text-[11px] font-mono text-text-muted space-y-1">
+            <div className="mt-2 p-2 bg-surface-subtle rounded-lg text-xs font-mono text-text-muted space-y-1">
               <p>Status: {status}</p>
               <p>Leader: {syncEngine.getLeaderStatus() ? 'Yes' : 'No'}</p>
               <p>Online: {typeof navigator !== 'undefined' ? (navigator.onLine ? 'Yes' : 'No') : 'Unknown'}</p>
               <p>Pending outbox: {pendingCount}</p>
               <p>Failed items: {failedItems.length}</p>
               <p>Blocked items: {blockedItems.length}</p>
+              <p>
+                Trash deleted rows: {trashDiagnostics ? trashDiagnostics.totalDeleted : '...'}
+                {trashDiagnostics && trashDiagnostics.totalDeleted > 0
+                  ? ` (pending local: ${trashDiagnostics.pendingLocalDeletes}, synced: ${trashDiagnostics.estimatedSyncedTombstones})`
+                  : ''}
+              </p>
+              {trashDiagnostics?.oldestDeletedAt && (
+                <p>
+                  Trash deletedAt range: {trashDiagnostics.oldestDeletedAt} to{' '}
+                  {trashDiagnostics.newestDeletedAt}
+                </p>
+              )}
+              <p>
+                Glass: {glassEnabled ? 'on' : 'off'} ({glassTransparency}% · {glassBlur}px ·{' '}
+                {glassBackdrop}, reason={lowEndReason}, lowEndAndroid={String(isLowEndDevice)}, mem=
+                {navWithDeviceInfo?.deviceMemory ?? 'n/a'}, cores=
+                {navWithDeviceInfo?.hardwareConcurrency ?? 'n/a'})
+              </p>
               {lastErrorDetail && (
-                <pre className="mt-1 p-1 bg-surface rounded text-[10px] whitespace-pre-wrap overflow-x-auto">
+                <pre className="mt-1 p-1 bg-surface rounded text-xs whitespace-pre-wrap overflow-x-auto">
                   {JSON.stringify(lastErrorDetail, null, 2)}
                 </pre>
               )}

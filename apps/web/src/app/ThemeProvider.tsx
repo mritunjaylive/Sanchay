@@ -1,5 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { useSettingsStore, type Accent, type FontScale } from '../features/settings/stores/settingsStore'
+import {
+  useSettingsStore,
+  type Accent,
+  type FontScale,
+  type GlassBackdrop,
+} from '../features/settings/stores/settingsStore'
 import { useReducedMotion } from '../lib/reducedMotion'
 
 interface ThemeProviderProps {
@@ -12,6 +17,52 @@ export const FONT_SCALE_PERCENT: Record<FontScale, string> = {
   normal: '100%',
   large: '106.25%',
   xlarge: '112.5%',
+}
+
+export interface GlassTokens {
+  dataGlass: 'on' | 'off'
+  dataGlassBackdrop: GlassBackdrop
+  glassAlpha: number
+  glassCardAlpha: number
+  glassStrongAlpha: number
+  glassLiteAlpha: number
+  glassBlurPx: number
+}
+
+/**
+ * Computes CSS custom properties for frosted glass surfaces from Transparency (0–100%)
+ * and Blur (0–40px):
+ * - 0% transparency -> 1.0 solid-tinted surface
+ * - 100% transparency -> clear frosted floor (0.35 bars/headers/dock, 0.45 hero cards, 0.55 sheets/drawers)
+ */
+export function computeGlassTokens(
+  enabled: boolean,
+  transparencyPercent: number,
+  blurPx: number,
+  backdrop: GlassBackdrop = 'subtle',
+): GlassTokens {
+  if (!enabled) {
+    return {
+      dataGlass: 'off',
+      dataGlassBackdrop: 'none',
+      glassAlpha: 1,
+      glassCardAlpha: 1,
+      glassStrongAlpha: 1,
+      glassLiteAlpha: 1,
+      glassBlurPx: 0,
+    }
+  }
+  const t = Math.max(0, Math.min(100, transparencyPercent)) / 100
+  const blur = Math.max(0, Math.min(40, Math.round(blurPx)))
+  return {
+    dataGlass: 'on',
+    dataGlassBackdrop: backdrop,
+    glassAlpha: Number((1 - t * 0.65).toFixed(3)),
+    glassCardAlpha: Number((1 - t * 0.55).toFixed(3)),
+    glassStrongAlpha: Number((1 - t * 0.45).toFixed(3)),
+    glassLiteAlpha: Number((1 - t * 0.25).toFixed(3)),
+    glassBlurPx: blur,
+  }
 }
 
 function hexToRgb(hex: string): { r: number; g: number; b: number } | null {
@@ -114,6 +165,10 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   const accent = useSettingsStore((s) => s.accent)
   const customAccentColor = useSettingsStore((s) => s.customAccentColor)
   const fontScale = useSettingsStore((s) => s.fontScale)
+  const glassEnabled = useSettingsStore((s) => s.glassEnabled)
+  const glassTransparency = useSettingsStore((s) => s.glassTransparency)
+  const glassBlur = useSettingsStore((s) => s.glassBlur)
+  const glassBackdrop = useSettingsStore((s) => s.glassBackdrop)
   const reduceMotion = useReducedMotion()
   const [systemIsDark, setSystemIsDark] = useState(() =>
     typeof window !== 'undefined' ? window.matchMedia('(prefers-color-scheme: dark)').matches : false,
@@ -171,12 +226,25 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   }, [fontScale])
 
   useEffect(() => {
+    const root = document.documentElement
     if (reduceMotion) {
-      document.documentElement.setAttribute('data-reduce-motion', 'true')
+      root.setAttribute('data-reduce-motion', 'true')
     } else {
-      document.documentElement.removeAttribute('data-reduce-motion')
+      root.removeAttribute('data-reduce-motion')
     }
   }, [reduceMotion])
+
+  useEffect(() => {
+    const root = document.documentElement
+    const tokens = computeGlassTokens(glassEnabled, glassTransparency, glassBlur, glassBackdrop)
+    root.setAttribute('data-glass', tokens.dataGlass)
+    root.setAttribute('data-glass-backdrop', tokens.dataGlassBackdrop)
+    root.style.setProperty('--glass-alpha', String(tokens.glassAlpha))
+    root.style.setProperty('--glass-card-alpha', String(tokens.glassCardAlpha))
+    root.style.setProperty('--glass-strong-alpha', String(tokens.glassStrongAlpha))
+    root.style.setProperty('--glass-lite-alpha', String(tokens.glassLiteAlpha))
+    root.style.setProperty('--glass-blur', `${tokens.glassBlurPx}px`)
+  }, [glassEnabled, glassTransparency, glassBlur, glassBackdrop])
 
   return <>{children}</>
 }

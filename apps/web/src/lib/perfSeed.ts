@@ -8,6 +8,7 @@ export const PERF_USER_ID = '00000000-0000-0000-0000-000000000099'
 
 export interface PerfSeedOptions {
   count?: number
+  deletedCount?: number
   years?: number
   endDate?: string
   userId?: string
@@ -18,6 +19,7 @@ export interface PerfSeedResult {
   accounts: number
   categories: number
   transactions: number
+  deletedTransactions: number
   withPayeeOrNote: number
   types: { expense: number; income: number; transfer: number }
   earliestDate: string
@@ -116,6 +118,7 @@ const NOTES = [
 
 export function buildPerfDataset(options: PerfSeedOptions = {}) {
   const count = options.count ?? 6500
+  const deletedCount = Math.max(0, options.deletedCount ?? 0)
   const years = options.years ?? 3
   const endDate = options.endDate ?? formatLocalYmd(new Date())
   const userId = options.userId ?? PERF_USER_ID
@@ -298,16 +301,60 @@ export function buildPerfDataset(options: PerfSeedOptions = {}) {
     }
   }
 
+  // Generate soft-deleted tombstones (with batches sharing identical deletedAt timestamps)
+  const deletedTransactions: Transaction[] = new Array(deletedCount)
+  for (let i = 0; i < deletedCount; i++) {
+    const dayBucket = Math.floor(i / 250) % 45
+    const delDate = addDaysYmd(endDate, -dayBucket)
+    const delIso = `${delDate}T14:30:00.000Z`
+    const accId = accounts[i % accounts.length]!.id
+    const catId = expenseCatIds[i % expenseCatIds.length]!
+    const isSyncedTombstone = i % 3 !== 0
+
+    deletedTransactions[i] = {
+      id: makeUuid(i + 1, '00000000-0000-4000-9003'),
+      userId,
+      type: i % 6 === 0 ? 'income' : 'expense',
+      accountId: accId,
+      toAccountId: null,
+      amountMinor: (100 + (i % 1500)) * 100,
+      toAmountMinor: null,
+      baseAmountMinor: (100 + (i % 1500)) * 100,
+      fxRate: '1',
+      occurredOn: delDate,
+      occurredTime: '11:15',
+      categoryId: catId,
+      payee: PAYEES[i % PAYEES.length] ?? 'Merchant',
+      note: `Deleted benchmark item #${i + 1}`,
+      paymentMethod: null,
+      source: 'manual',
+      recurringRuleId: null,
+      recurringOccurrenceDate: null,
+      personId: null,
+      iouDirection: null,
+      adjustmentSign: null,
+      createdAt: `${delDate}T10:00:00.000Z`,
+      updatedAt: delIso,
+      deletedAt: delIso,
+      serverSeq: isSyncedTombstone ? 50000 + i : null,
+      version: 2,
+    }
+  }
+
+  const allTransactions =
+    deletedTransactions.length > 0 ? [...transactions, ...deletedTransactions] : transactions
+
   return {
     profile,
     accounts,
     categories,
-    transactions,
+    transactions: allTransactions,
     summary: {
       userId,
       accounts: accounts.length,
       categories: categories.length,
       transactions: transactions.length,
+      deletedTransactions: deletedTransactions.length,
       withPayeeOrNote,
       types: typesCount,
       earliestDate,

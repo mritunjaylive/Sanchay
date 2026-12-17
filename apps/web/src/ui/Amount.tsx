@@ -25,7 +25,7 @@ const SIZE_MAP: Record<AmountSize, string> = {
 
 const TONE_MAP: Record<AmountTone, string> = {
   income: 'text-income',
-  expense: 'text-danger',
+  expense: 'text-expense',
   neutral: 'text-text',
   danger: 'text-danger font-semibold',
   muted: 'text-text-muted',

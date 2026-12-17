@@ -27,9 +27,14 @@ export function AppHeader({
   const navigate = useNavigate()
   const hideBalances = useSettingsStore((s) => s.hideBalances)
   const setHideBalances = useSettingsStore((s) => s.setHideBalances)
+  const startScreen = useSettingsStore((s) => s.startScreen)
+  const homeTitle =
+    startScreen === 'home'
+      ? t('nav.goHome', 'Sanchay Home')
+      : t('nav.goToStart', 'Go to start screen')
 
   return (
-    <header className="sticky top-0 z-30 flex items-center justify-between gap-1.5 sm:gap-2 px-2.5 sm:px-5 h-[calc(3.25rem+env(safe-area-inset-top))] sm:h-[calc(3.5rem+env(safe-area-inset-top))] pt-safe border-b border-border bg-surface/90 backdrop-blur-md shrink-0">
+    <header className="sticky top-0 z-30 flex items-center justify-between gap-1.5 sm:gap-2 px-2.5 sm:px-5 h-[calc(3.25rem+env(safe-area-inset-top))] sm:h-[calc(3.5rem+env(safe-area-inset-top))] pt-safe border-x-0 border-t-0 glass shrink-0">
       {/* Left: Drawer Trigger (<1024px) + Brand + Lightweight Breadcrumb */}
       <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
         <button
@@ -45,15 +50,16 @@ export function AppHeader({
         <button
           type="button"
           onClick={() => navigate('/')}
-          aria-label={t('nav.goHome', 'Sanchay Home')}
-          className="flex items-center gap-1.5 sm:gap-2 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg"
+          aria-label={homeTitle}
+          title={homeTitle}
+          className="flex items-center gap-1.5 sm:gap-2 px-1.5 py-1 -ml-1 rounded-lg hover:bg-surface-overlay/70 active:scale-[0.98] transition-all shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           <Logo size={24} className="rounded-md shrink-0" />
-          <BrandName className="whitespace-nowrap shrink-0 text-[15px] sm:text-base font-extrabold text-text" />
+          <BrandName className="whitespace-nowrap shrink-0 text-[15px] sm:text-base font-bold text-text" />
         </button>
 
         {pageTitle && (
-          <div className="hidden md:flex items-center gap-2 text-xs text-text-muted min-w-0">
+          <div className="hidden lg:flex items-center gap-2 text-xs text-text-muted min-w-0">
             <span className="text-border">/</span>
             <span className="font-medium truncate">{pageTitle}</span>
           </div>
@@ -74,13 +80,14 @@ export function AppHeader({
         >
           <Search size={14} aria-hidden="true" />
           <span>{t('common.search', 'Search…')}</span>
-          <kbd className="ml-1 px-1 py-0.2 text-[10px] font-mono bg-surface-overlay border border-border rounded">
+          <kbd className="ml-1 px-1 py-0.2 text-xs font-mono bg-surface-overlay border border-border rounded">
             ⌘K
           </kbd>
         </button>
 
         <button
           type="button"
+          data-testid="balance-toggle-btn"
           onClick={() => setHideBalances(!hideBalances)}
           aria-label={
             hideBalances

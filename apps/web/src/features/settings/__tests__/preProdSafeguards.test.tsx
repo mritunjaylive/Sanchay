@@ -45,7 +45,7 @@ import { TransactionRow } from '../../transactions/components/TransactionRow'
 import { useTransactionList } from '../../transactions/hooks/useTransactionList'
 import { useSettingsStore } from '../stores/settingsStore'
 import SettingsScreen from '../screens/SettingsScreen'
-import { HelpSupportSection } from '../components/HelpSupportSection'
+import { SupportTickets } from '../../help/components/SupportTickets'
 import { AdminTicketsPanel } from '../../admin/components/AdminTicketsPanel'
 import ManageCategoriesScreen from '../../categories/screens/ManageCategoriesScreen'
 import { CategorizationRulesModal } from '../components/CategorizationRulesModal'
@@ -276,27 +276,22 @@ describe('Pre-production safeguards: delete confirmations, settings tabs & ticke
     expect((await db.transactions.get('dup-2'))?.deletedAt).toBeNull()
   })
 
-  it('renders Help & Support only inside its dedicated Settings tab (never duplicated on other tabs)', async () => {
+  it('moves Help & Support tickets out of Settings tabs and exposes Help & Guide link under About', async () => {
     render(
       <MemoryRouter>
         <SettingsScreen />
       </MemoryRouter>,
     )
 
-    // Default tab is Basic -> Help & Support must NOT appear
+    expect(screen.queryByRole('button', { name: /Help & Support/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /Help & Support/i })).not.toBeInTheDocument()
 
-    // Switch through Advanced, Privacy & Security, Cloud Sync & Data Backup, About -> Help & Support stays hidden
-    for (const tabLabel of ['Advanced', 'Privacy & Security', 'Cloud Sync & Data Backup', 'About']) {
-      fireEvent.click(screen.getByRole('button', { name: tabLabel }))
-      expect(screen.queryByRole('heading', { name: /Help & Support/i })).not.toBeInTheDocument()
-    }
-
-    // Switch to Help & Support tab -> renders Help & Support
-    fireEvent.click(screen.getByRole('button', { name: /Help & Support/i }))
+    // Switch through About -> shows Help & Guide link card without embedded ticket form
+    fireEvent.click(screen.getByRole('button', { name: 'About' }))
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: /Help & Support/i })).toBeInTheDocument()
+      expect(screen.getByText(/Help & Guide/i)).toBeInTheDocument()
     })
+    expect(screen.queryByRole('heading', { name: /Help & Support/i })).not.toBeInTheDocument()
   })
 
   it('scopes Your Tickets strictly to currentUser.id even for admins, while /admin loads all tickets', async () => {
@@ -357,7 +352,7 @@ describe('Pre-production safeguards: delete confirmations, settings tabs & ticke
     })
 
     // 1. Normal user view (even while logged in as admin) only shows admin's own ticket
-    const { unmount } = render(<HelpSupportSection />)
+    const { unmount } = render(<SupportTickets />)
     await waitFor(() => {
       expect(screen.getByText('My Own Admin Inquiry')).toBeInTheDocument()
     })

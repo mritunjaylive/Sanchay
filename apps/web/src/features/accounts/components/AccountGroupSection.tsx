@@ -128,7 +128,7 @@ export const AccountGroupSection: React.FC<AccountGroupSectionProps> = ({
               currency={baseCurrency}
               tone="neutral"
               showSign={false}
-              className="text-xs sm:text-sm font-bold text-rose-500"
+              className="text-xs sm:text-sm font-bold text-expense"
             />
             <Amount
               minor={group.subtotalUnbilledBase ?? 0}
@@ -146,14 +146,14 @@ export const AccountGroupSection: React.FC<AccountGroupSectionProps> = ({
             showSign={false}
             className={cn(
               'text-xs sm:text-sm font-bold tabular-nums shrink-0',
-              group.isLiability ? 'text-rose-500' : 'text-blue-500',
+              group.isLiability ? 'text-expense' : 'text-income',
             )}
           />
         )}
       </div>
 
       {group.isCreditTwoCol && (
-        <div className="hidden sm:grid sm:grid-cols-[minmax(0,1fr)_120px_120px] items-center gap-2 px-4 py-2 border-b border-border/40 bg-surface-overlay/40 text-xs font-semibold uppercase tracking-wider text-text-muted">
+        <div className="hidden sm:grid sm:grid-cols-[minmax(0,1fr)_120px_120px] items-center gap-2 px-4 py-2 border-b border-border/40 bg-surface-overlay/40 text-xs font-semibold text-text-muted">
           <span>{group.title}</span>
           <span className="text-right">{t('accounts.balancePayable', 'Balance Payable')}</span>
           <span className="text-right">{t('accounts.outstBalance', 'Outst. Balance')}</span>
@@ -251,7 +251,7 @@ export const AccountGroupSection: React.FC<AccountGroupSectionProps> = ({
                           tone="neutral"
                           size="sm"
                           showSign={false}
-                          className="text-[15px] font-bold text-rose-500 tabular-nums"
+                          className="text-[15px] font-bold text-expense tabular-nums"
                         />
                       ) : (
                         <span className="text-[15px] text-text-muted">-</span>
@@ -280,7 +280,7 @@ export const AccountGroupSection: React.FC<AccountGroupSectionProps> = ({
                         tone="neutral"
                         size="sm"
                         showSign={false}
-                        className="font-bold text-rose-500 text-[15px]"
+                        className="font-bold text-expense text-[15px]"
                       />
                     ) : (
                       <span className="text-sm text-text-muted">-</span>
@@ -348,7 +348,7 @@ export const AccountGroupSection: React.FC<AccountGroupSectionProps> = ({
                       {account.name}
                     </span>
                     {account.currency !== baseCurrency && (
-                      <span className="text-xs font-mono uppercase px-1.5 rounded bg-surface-overlay text-text-muted">
+                      <span className="text-xs font-mono px-1.5 rounded bg-surface-overlay text-text-muted">
                         {account.currency}
                       </span>
                     )}
@@ -369,8 +369,8 @@ export const AccountGroupSection: React.FC<AccountGroupSectionProps> = ({
                         className={cn(
                           'font-semibold px-1.5 py-0.5 rounded-full',
                           inv.gainLossMinor >= 0
-                            ? 'bg-emerald-500/10 text-emerald-500'
-                            : 'bg-rose-500/10 text-rose-500',
+                            ? 'bg-income/10 text-income'
+                            : 'bg-expense/10 text-expense',
                         )}
                       >
                         {inv.gainLossMinor >= 0 ? '+' : ''}
@@ -387,13 +387,13 @@ export const AccountGroupSection: React.FC<AccountGroupSectionProps> = ({
               <Amount
                 minor={inv && inv.hasMarketValue ? inv.currentValueMinor : currentBalance}
                 currency={account.currency}
-                tone={(inv && inv.hasMarketValue ? inv.currentValueMinor : currentBalance) < 0 ? 'danger' : 'neutral'}
+                tone={(inv && inv.hasMarketValue ? inv.currentValueMinor : currentBalance) < 0 ? 'expense' : 'neutral'}
                 size="sm"
                 showSign={(inv && inv.hasMarketValue ? inv.currentValueMinor : currentBalance) < 0}
                 className={cn(
                   'text-[15px] sm:text-base font-bold shrink-0 tabular-nums',
                   (inv && inv.hasMarketValue ? inv.currentValueMinor : currentBalance) < 0
-                    ? 'text-danger'
+                    ? 'text-expense'
                     : 'text-text',
                 )}
               />
