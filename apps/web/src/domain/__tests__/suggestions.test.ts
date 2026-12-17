@@ -3,16 +3,17 @@ import {
   getTimeOfDayBucket,
   suggestCategoryForTimeOfDay,
   rankQuickCategories,
+  rankQuickAccounts,
 } from '../suggestions'
-import type { Category, Transaction } from '@sanchay/shared'
+import type { Account, Category, Transaction } from '@sanchay/shared'
 
 function makeTx(overrides: Partial<Transaction>): Transaction {
   return {
     id: overrides.id ?? 'tx-1',
     userId: 'u-1',
     type: overrides.type ?? 'expense',
-    accountId: 'acc-1',
-    toAccountId: null,
+    accountId: overrides.accountId ?? 'acc-1',
+    toAccountId: overrides.toAccountId ?? null,
     amountMinor: 1000,
     toAmountMinor: null,
     baseAmountMinor: 1000,
@@ -115,5 +116,52 @@ describe('rankQuickCategories', () => {
     const ranked = rankQuickCategories([], cats, 'expense', '2026-06-15', 6)
     expect(ranked).toHaveLength(6)
     expect(ranked.map((c) => c.id)).toEqual(['cat-0', 'cat-1', 'cat-2', 'cat-3', 'cat-4', 'cat-5'])
+  })
+})
+
+function makeAcc(id: string, sortOrder: number, archivedAt: string | null = null): Account {
+  return {
+    id,
+    userId: 'u-1',
+    name: id,
+    kind: 'bank',
+    currency: 'INR',
+    openingBalanceMinor: 0,
+    openingDate: '2026-01-01',
+    creditLimitMinor: null,
+    statementDay: null,
+    dueDay: null,
+    note: null,
+    excludeFromNetWorth: false,
+    icon: null,
+    color: null,
+    sortOrder,
+    archivedAt,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
+    deletedAt: null,
+    serverSeq: null,
+    version: 1,
+  }
+}
+
+describe('rankQuickAccounts', () => {
+  it('ranks MRU accounts first, excludes archived accounts, and keeps includeAccountId visible', () => {
+    const accs = [
+      makeAcc('acc-0', 0),
+      makeAcc('acc-1', 1),
+      makeAcc('acc-2', 2),
+      makeAcc('acc-3', 3),
+      makeAcc('acc-4', 4),
+      makeAcc('acc-archived', 5, '2026-05-01T00:00:00Z'),
+    ]
+    const txs: Transaction[] = [
+      makeTx({ id: 't1', accountId: 'acc-3', occurredOn: '2026-06-15' }),
+      makeTx({ id: 't2', accountId: 'acc-1', toAccountId: 'acc-4', type: 'transfer', occurredOn: '2026-06-14' }),
+    ]
+
+    const ranked = rankQuickAccounts(txs, accs, '2026-06-15', 3, 'acc-2')
+    expect(ranked.map((a) => a.id)).toEqual(['acc-3', 'acc-1', 'acc-2'])
+    expect(ranked.some((a) => a.id === 'acc-archived')).toBe(false)
   })
 })

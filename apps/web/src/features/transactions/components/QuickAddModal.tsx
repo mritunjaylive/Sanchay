@@ -27,6 +27,7 @@ import { getCreditCardSummary } from '../../../domain/creditCards'
 import { subtractOneDay, todayLocal } from '../../../domain/dates'
 import {
   rankQuickCategories,
+  rankQuickAccounts,
   suggestCategoryForPayee,
   suggestPayees,
 } from '../../../domain/suggestions'
@@ -252,17 +253,10 @@ export function QuickAddModal({
     [allTransactions, relevantCategories, type, occurredOn],
   )
 
-  const quickAccounts = useMemo(() => {
-    if (!accounts) return []
-    const slice = accounts.slice(0, 6)
-    if (accountId && !slice.some((a) => a.id === accountId)) {
-      const selected = accounts.find((a) => a.id === accountId)
-      if (selected) {
-        return slice.length >= 6 ? [...slice.slice(0, 5), selected] : [...slice, selected]
-      }
-    }
-    return slice
-  }, [accounts, accountId])
+  const quickAccounts = useMemo(
+    () => rankQuickAccounts(allTransactions ?? [], accounts ?? [], occurredOn || todayLocal(), 4, accountId),
+    [allTransactions, accounts, occurredOn, accountId],
+  )
 
   // Ensure a valid category for current type or auto-select CC Bill for transfer to credit line
   useEffect(() => {
@@ -646,6 +640,9 @@ export function QuickAddModal({
       title={t('transactions.quickEntry', 'Quick Transaction')}
       size="md"
       className="max-w-lg"
+      headerClassName="py-2.5 sm:py-3.5"
+      bodyClassName="p-3 sm:p-5"
+      footerClassName="py-2 sm:py-3 pb-[max(env(safe-area-inset-bottom),0.5rem)]"
       footer={
         <div className="flex items-center justify-between gap-2">
           <span className="hidden text-xs text-text-muted sm:inline">
@@ -661,7 +658,7 @@ export function QuickAddModal({
               disabled={isSaving}
               onClick={() => void handleSave(true)}
             >
-              {t('transactions.saveAndContinue', 'Save & Add Another')}
+              {t('transactions.saveAndNew', 'Save & New')}
             </Button>
             <Button
               type="button"
@@ -679,7 +676,7 @@ export function QuickAddModal({
         </div>
       }
     >
-      <div className="space-y-3.5">
+      <div className="space-y-2.5 sm:space-y-3.5">
         {/* Top bar: Type tabs + Labelled More menu */}
         <div className="flex items-center justify-between gap-2">
           <div
@@ -855,7 +852,7 @@ export function QuickAddModal({
         )}
 
         {/* 1. Amount input with inline math + Calculator toggle */}
-        <div className="relative rounded-xl border border-border bg-surface px-3.5 py-2.5">
+        <div className="relative rounded-xl border border-border bg-surface px-3.5 py-2">
           <div className="flex items-center justify-between gap-2">
             <label htmlFor="quick-add-amount-input" className="text-xs font-medium text-text-muted">
               {t('transactions.amount', 'Amount')} ({txCurrency})
@@ -910,7 +907,7 @@ export function QuickAddModal({
         </div>
 
         {/* 2. Category quick chips + All grid toggle */}
-        <div className="space-y-2">
+        <div className="space-y-1.5">
           <QuickCategoryChips
             type={type}
             rankedCategories={quickCategories}
@@ -1029,14 +1026,40 @@ export function QuickAddModal({
             )}
           </div>
         ) : (
-          <div className="space-y-2">
-            <span className="text-xs font-semibold text-text-muted block">
-              {t('transactions.account', 'Account')}
-            </span>
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0 flex items-center gap-1.5">
+                <span className="text-xs font-semibold text-text-muted shrink-0">
+                  {t('transactions.account', 'Account')}
+                </span>
+                {activeAccount && (
+                  <span className="text-xs text-text-muted truncate">
+                    · {activeAccount.name}{' '}
+                    ({formatMoney(
+                      accountBalances.get(activeAccount.id) ?? activeAccount.openingBalanceMinor,
+                      activeAccount.currency,
+                      locale,
+                    )})
+                  </span>
+                )}
+              </div>
+              {(accounts?.length ?? 0) > 1 && (
+                <button
+                  type="button"
+                  data-testid="quick-add-account-change"
+                  aria-expanded={isAccountAllOpen}
+                  onClick={() => setIsAccountAllOpen((v) => !v)}
+                  className="inline-flex items-center gap-0.5 text-xs font-semibold text-primary shrink-0 px-1.5 py-0.5 rounded-md hover:bg-primary/10 transition-colors"
+                >
+                  <span>{isAccountAllOpen ? t('common.hide', 'Hide') : t('common.change', 'Change')}</span>
+                  {isAccountAllOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+                </button>
+              )}
+            </div>
             <div
               role="group"
               aria-label={t('transactions.account', 'Account')}
-              className="flex flex-wrap items-center gap-1.5"
+              className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5"
             >
               {quickAccounts.map((acc) => {
                 const isSelected = accountId === acc.id
@@ -1046,19 +1069,21 @@ export function QuickAddModal({
                     type="button"
                     data-testid={`quick-add-account-${acc.id}`}
                     aria-pressed={isSelected}
+                    title={acc.name}
                     onClick={() => {
                       lightTap()
                       skipAutoAccountRef.current = true
                       setAccountId(acc.id)
+                      setIsAccountAllOpen(false)
                     }}
                     className={cn(
-                      'inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-xl border text-xs font-medium transition-colors',
+                      'inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-xl border text-xs font-medium whitespace-nowrap shrink-0 transition-colors',
                       isSelected
                         ? 'border-primary bg-primary/12 text-primary font-semibold'
                         : 'border-border bg-surface text-text hover:bg-surface-overlay',
                     )}
                   >
-                    <span className="truncate max-w-[9rem]">{acc.name}</span>
+                    <span className="truncate max-w-[8.5rem]">{acc.name}</span>
                     {acc.currency !== baseCurrency && (
                       <span className="text-xs text-text-muted">({acc.currency})</span>
                     )}
@@ -1066,12 +1091,12 @@ export function QuickAddModal({
                 )
               })}
 
-              {(accounts?.length ?? 0) > 6 && (
+              {(accounts?.length ?? 0) > quickAccounts.length && (
                 <button
                   type="button"
                   onClick={() => setIsAccountAllOpen((v) => !v)}
                   className={cn(
-                    'inline-flex items-center gap-1 min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-xl border text-xs font-semibold transition-colors',
+                    'inline-flex items-center gap-1 min-h-[44px] sm:min-h-[36px] px-2.5 py-1.5 rounded-xl border text-xs font-semibold whitespace-nowrap shrink-0 transition-colors',
                     isAccountAllOpen
                       ? 'border-primary bg-primary/10 text-primary'
                       : 'border-dashed border-border bg-surface-overlay/50 text-text-muted hover:text-text',

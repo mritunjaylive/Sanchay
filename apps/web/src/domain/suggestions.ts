@@ -6,7 +6,7 @@
  * @see Sanchay_spec.md section 10.10
  */
 
-import type { Category, Transaction, TransactionType } from '@sanchay/shared'
+import type { Account, Category, Transaction, TransactionType } from '@sanchay/shared'
 import { todayLocal } from './dates'
 
 export interface CategorySuggestion {
@@ -196,4 +196,63 @@ export function rankQuickCategories(
       return (a.sortOrder ?? 0) - (b.sortOrder ?? 0)
     })
     .slice(0, limit)
+}
+
+/**
+ * Ranks active non-archived accounts by most-recent usage & frequency
+ * over a 90-day lookback window (counting both source and transfer destination),
+ * falling back smoothly to `sortOrder`. Always ensures `includeAccountId` stays visible.
+ */
+export function rankQuickAccounts(
+  transactions: Transaction[],
+  accounts: Account[],
+  referenceDateStr: string = todayLocal(),
+  limit = 4,
+  includeAccountId?: string,
+): Account[] {
+  const active = accounts.filter((a) => !a.deletedAt && !a.archivedAt)
+  if (active.length === 0) return []
+
+  const refMs = parseYmdUtcMs(referenceDateStr)
+  const WINDOW_DAYS = 90
+  const DAY_MS = 86_400_000
+
+  const stats = new Map<string, { score: number; latestOn: string }>()
+  for (const tx of transactions) {
+    if (tx.deletedAt) continue
+    const txMs = parseYmdUtcMs(tx.occurredOn)
+    if (!Number.isFinite(txMs) || !Number.isFinite(refMs)) continue
+    const ageDays = Math.floor((refMs - txMs) / DAY_MS)
+    if (ageDays > WINDOW_DAYS) continue
+    const clampedAge = Math.max(0, ageDays)
+    const weight = 1 + Math.max(0, WINDOW_DAYS - clampedAge) / 30
+
+    for (const accId of [tx.accountId, tx.toAccountId]) {
+      if (!accId) continue
+      const prev = stats.get(accId)
+      stats.set(accId, {
+        score: (prev?.score ?? 0) + weight,
+        latestOn: !prev || tx.occurredOn > prev.latestOn ? tx.occurredOn : prev.latestOn,
+      })
+    }
+  }
+
+  const sorted = [...active].sort((a, b) => {
+    const sa = stats.get(a.id)
+    const sb = stats.get(b.id)
+    const latestDiff = (sb?.latestOn ?? '').localeCompare(sa?.latestOn ?? '')
+    if (latestDiff !== 0) return latestDiff
+    const scoreDiff = (sb?.score ?? 0) - (sa?.score ?? 0)
+    if (Math.abs(scoreDiff) > 1e-6) return scoreDiff
+    return (a.sortOrder ?? 0) - (b.sortOrder ?? 0)
+  })
+
+  const slice = sorted.slice(0, limit)
+  if (includeAccountId && !slice.some((a) => a.id === includeAccountId)) {
+    const selected = active.find((a) => a.id === includeAccountId)
+    if (selected) {
+      return slice.length >= limit ? [...slice.slice(0, Math.max(0, limit - 1)), selected] : [...slice, selected]
+    }
+  }
+  return slice
 }

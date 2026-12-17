@@ -13,7 +13,9 @@ export interface ModalProps {
   footer?: React.ReactNode
   size?: 'sm' | 'md' | 'lg' | 'xl'
   className?: string
+  headerClassName?: string
   bodyClassName?: string
+  footerClassName?: string
 }
 
 export function Modal({
@@ -25,7 +27,9 @@ export function Modal({
   footer,
   size = 'md',
   className,
+  headerClassName,
   bodyClassName,
+  footerClassName,
 }: ModalProps) {
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
@@ -169,7 +173,12 @@ export function Modal({
         </div>
 
         {(title || description) && (
-          <div className="flex items-start justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-border/70 shrink-0">
+          <div
+            className={cn(
+              'flex items-start justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-border/70 shrink-0',
+              headerClassName,
+            )}
+          >
             <div className="min-w-0 flex-1">
               {title && (
                 <h2 id="modal-title" className="text-base sm:text-lg font-bold text-text leading-snug">
@@ -198,7 +207,12 @@ export function Modal({
 
         {/* Pinned Footer (always reachable above virtual keyboard) */}
         {footer && (
-          <div className="shrink-0 border-t border-border/70 bg-surface-elevated/95 px-4 sm:px-5 py-3 pb-[max(env(safe-area-inset-bottom),0.75rem)]">
+          <div
+            className={cn(
+              'shrink-0 border-t border-border/70 bg-surface-elevated/95 px-4 sm:px-5 py-3 pb-[max(env(safe-area-inset-bottom),0.75rem)]',
+              footerClassName,
+            )}
+          >
             {footer}
           </div>
         )}

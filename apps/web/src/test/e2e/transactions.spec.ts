@@ -636,4 +636,118 @@ test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
     await toggle.click()
     await expect(toggle).toContainText(/today|आज/i)
   })
+
+  test('Quick Add modal and Transaction Editor fit 360x800 cleanly with single-row Category and collapsed MRU Account', async ({
+    page,
+  }) => {
+    await seedAccounts(page, [
+      { id: 'acc-card', name: 'HDFC Regalia', kind: 'credit_card', openingBalanceMinor: -50000 },
+      { id: 'acc-savings', name: 'SBI Savings', kind: 'bank', openingBalanceMinor: 800000 },
+      { id: 'acc-upi', name: 'PhonePe Wallet', kind: 'wallet', openingBalanceMinor: 12000 },
+    ])
+    await page.evaluate(async (userId) => {
+      const win = window as unknown as {
+        __SANCHAY_DB__?: { categories: { bulkPut: (rows: unknown[]) => Promise<void> } }
+      }
+      const now = new Date().toISOString()
+      const extraCats = [
+        'Groceries',
+        'Dining Out',
+        'Commute Fuel',
+        'Utilities & Internet',
+        'Pharmacy & Care',
+        'Entertainment',
+        'Subscriptions',
+        'Coffee & Snacks',
+      ].map((name, i) => ({
+        id: `cat-360-${i}`,
+        userId,
+        name,
+        kind: 'expense',
+        parentId: null,
+        icon: 'tag',
+        color: '#10b981',
+        sortOrder: i,
+        systemKey: null,
+        archivedAt: null,
+        createdAt: now,
+        updatedAt: now,
+        deletedAt: null,
+        serverSeq: null,
+        version: 1,
+      }))
+      await win.__SANCHAY_DB__?.categories.bulkPut(extraCats)
+    }, TEST_USER_ID)
+
+    await page.setViewportSize({ width: 360, height: 800 })
+    await page.goto('/transactions')
+    await page.getByRole('button', { name: /add transaction/i }).click()
+
+    // On <768px phones, Add Transaction opens full /transactions/new TransactionEditorScreen
+    await page.waitForURL('**/transactions/new**')
+    await expect(page.getByTestId('tx-save')).toBeVisible()
+    await expect(page.getByTestId('editor-category-all-chip')).toBeAttached()
+    await expect(page.getByTestId('account-change-toggle')).toHaveAttribute('aria-expanded', 'false')
+    await expect(page.getByTestId('more-details-toggle')).toHaveAttribute('aria-expanded', 'false')
+
+    const editorMetrics = await page.evaluate(() => {
+      const catGroup = document.querySelector('[aria-label="Category"]') as HTMLElement
+      const catChips = Array.from(catGroup.querySelectorAll('button'))
+      const catYs = new Set(catChips.map((b) => Math.round(b.getBoundingClientRect().top)))
+      const mruAccounts = document.querySelectorAll('[data-testid^="from-account-"]')
+      const saveRect = document.querySelector('[data-testid="tx-save"]')!.getBoundingClientRect()
+      const moreRect = document.querySelector('[data-testid="more-details-toggle"]')!.getBoundingClientRect()
+      return {
+        catRowCount: catYs.size,
+        catRowHeight: Math.round(catGroup.getBoundingClientRect().height),
+        mruCount: mruAccounts.length,
+        moreAboveSaveBar: moreRect.bottom < saveRect.top,
+        saveInsideViewport: saveRect.bottom <= 800,
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      }
+    })
+
+    expect(editorMetrics.catRowCount).toBe(1)
+    expect(editorMetrics.catRowHeight).toBeLessThanOrEqual(56)
+    expect(editorMetrics.mruCount).toBeLessThanOrEqual(4)
+    expect(editorMetrics.moreAboveSaveBar).toBe(true)
+    expect(editorMetrics.saveInsideViewport).toBe(true)
+    expect(editorMetrics.overflow).toBeLessThanOrEqual(0)
+
+    // Expanding Change opens full rounded grouped picker cleanly
+    await page.getByTestId('account-change-toggle').click()
+    await expect(page.getByTestId('account-change-toggle')).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.getByTestId('from-account-acc-upi')).toBeVisible()
+
+    // On >=768px desktop/tablet, New Transaction opens QuickAddModal with single-row category & <=4 MRU accounts
+    await page.setViewportSize({ width: 1024, height: 768 })
+    await page.goto('/transactions')
+    await page.getByRole('button', { name: /new transaction/i }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByTestId('quick-add-amount')).toBeVisible()
+    await expect(dialog.getByTestId('quick-add-category-all-chip')).toBeAttached()
+    await expect(dialog.getByTestId('quick-add-more-details')).toHaveAttribute('aria-expanded', 'false')
+    await expect(dialog.getByTestId('quick-add-save')).toBeVisible()
+
+    const modalMetrics = await dialog.evaluate((dlg) => {
+      const catGroup = dlg.querySelector('[aria-label="Category"]') as HTMLElement
+      const catChips = Array.from(catGroup.querySelectorAll('button'))
+      const catTops = catChips.map((b) => Math.round(b.getBoundingClientRect().top))
+      const mruAccounts = dlg.querySelectorAll('[data-testid^="quick-add-account-acc-"]')
+      const saveRect = dlg.querySelector('[data-testid="quick-add-save"]')!.getBoundingClientRect()
+      const moreRect = dlg.querySelector('[data-testid="quick-add-more-details"]')!.getBoundingClientRect()
+      return {
+        catRowSpread: Math.max(...catTops) - Math.min(...catTops),
+        catFlexWrap: getComputedStyle(catGroup).flexWrap,
+        mruCount: mruAccounts.length,
+        allVisibleAboveFold: saveRect.bottom <= 768 && moreRect.bottom < saveRect.top,
+      }
+    })
+
+    expect(modalMetrics.catFlexWrap).toBe('nowrap')
+    expect(modalMetrics.catRowSpread).toBeLessThanOrEqual(2)
+    expect(modalMetrics.mruCount).toBeLessThanOrEqual(4)
+    expect(modalMetrics.allVisibleAboveFold).toBe(true)
+  })
 })
