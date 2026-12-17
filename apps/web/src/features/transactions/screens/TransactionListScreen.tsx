@@ -132,7 +132,7 @@ export default function TransactionListScreen() {
 
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
           <div className="xl:col-span-9 flex flex-col gap-2 md:gap-3">
-            <ReminderBanners />
+            <ReminderBanners surface="list" />
             <FilterBar
               isSearchVisible={list.isSearchVisible}
               searchQuery={list.searchQuery}

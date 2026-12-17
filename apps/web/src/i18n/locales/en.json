@@ -1187,6 +1187,7 @@
     "backupOverdueTitle": "Scheduled backup due",
     "backupOverdueDesc": "Save a local JSON or encrypted (.sanchay.enc) snapshot for extra peace of mind.",
     "backUpNow": "Back up now",
+    "backUpShort": "Back up",
     "logTodayTitle": "Log today's expenses",
     "logTodayDesc": "No transactions recorded yet today."
   },

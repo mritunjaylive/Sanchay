@@ -16,6 +16,7 @@ import {
   Button,
   Input,
   Badge,
+  Avatar,
   Modal,
   Logo,
   BrandName,
@@ -62,6 +63,8 @@ import {
   Download,
   CheckCircle2,
   ExternalLink,
+  Pencil,
+  ChevronRight,
 } from 'lucide-react'
 
 type SettingsTab = 'basic' | 'advanced' | 'security' | 'data' | 'about'
@@ -628,30 +631,32 @@ export default function SettingsScreen() {
         subtitle={t('settings.subtitle', 'Manage preferences, accent color, currency, security, and data')}
       />
 
-      {/* Profile Summary Hero Card */}
-      <Card variant="hero" className="p-4 sm:p-5 flex items-center gap-4">
-        {avatarUrl ? (
-          <img
+      {/* Compact single-row profile bar */}
+      <Card data-testid="settings-profile-card" className="p-3 sm:p-3.5 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <Avatar
             src={avatarUrl}
-            alt={displayName}
-            className="w-12 h-12 rounded-full object-cover shrink-0 ring-2 ring-primary/30"
+            name={displayName}
+            size="md"
+            className="ring-1 ring-border shrink-0"
           />
-        ) : (
-          <div className="w-12 h-12 rounded-full bg-primary/15 flex items-center justify-center shrink-0">
-            <span className="text-lg font-bold text-primary">
-              {displayName.charAt(0).toUpperCase()}
+          <div className="min-w-0">
+            <span className="text-sm font-bold text-text block truncate">{displayName}</span>
+            <span className="text-xs text-text-muted block truncate">
+              {user?.email || t('auth.offlineMode', 'Offline Account')} · {baseCurrency}
             </span>
           </div>
-        )}
-        <div className="min-w-0">
-          <span className="text-base font-bold text-text block truncate">{displayName}</span>
-          {user?.email && (
-            <span className="text-xs text-text-muted block truncate">{user.email}</span>
-          )}
-          <span className="text-xs text-text-muted mt-0.5 block">
-            {baseCurrency} · {t('settings.title', 'Settings')}
-          </span>
         </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          leftIcon={<Pencil size={13} />}
+          onClick={() => setIsEditProfileOpen(true)}
+          className="min-h-[44px] sm:min-h-[36px] shrink-0 text-xs whitespace-nowrap"
+        >
+          {t('settings.editProfile', 'Edit Profile')}
+        </Button>
       </Card>
 
       {/* Settings Quick Search Bar */}
@@ -682,27 +687,36 @@ export default function SettingsScreen() {
 
       {/* Grouped Tabs (hidden while actively filtering across all settings) */}
       {!isSearching && (
-        <div className="border-b border-border overflow-x-auto no-scrollbar -mx-1 px-1">
-          <div className="inline-flex items-center gap-1 min-w-full sm:min-w-0">
-            {navItems.map((item) => {
-              const Icon = item.icon
-              const isActive = activeTab === item.id
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setActiveTab(item.id)}
-                  className={`relative px-3.5 py-2.5 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors border-b-2 -mb-px ${
-                    isActive
-                      ? 'border-primary text-primary'
-                      : 'border-transparent text-text-muted hover:text-text'
-                  }`}
-                >
-                  <Icon size={14} />
-                  <span>{item.label}</span>
-                </button>
-              )
-            })}
+        <div className="relative">
+          <div className="border-b border-border overflow-x-auto no-scrollbar -mx-1 px-1 pr-7 sm:pr-1">
+            <div className="inline-flex items-center gap-1 min-w-full sm:min-w-0">
+              {navItems.map((item) => {
+                const Icon = item.icon
+                const isActive = activeTab === item.id
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setActiveTab(item.id)}
+                    className={`relative px-3.5 py-2.5 min-h-[44px] sm:min-h-0 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors border-b-2 -mb-px ${
+                      isActive
+                        ? 'border-primary text-primary'
+                        : 'border-transparent text-text-muted hover:text-text'
+                    }`}
+                  >
+                    <Icon size={14} />
+                    <span>{item.label}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+          <div
+            aria-hidden="true"
+            data-testid="settings-tabs-scroll-hint"
+            className="pointer-events-none absolute inset-y-0 right-0 flex items-center pl-4 pr-0.5 bg-gradient-to-l from-surface via-surface/90 to-transparent sm:hidden"
+          >
+            <ChevronRight size={14} className="text-text-muted" />
           </div>
         </div>
       )}
@@ -711,11 +725,6 @@ export default function SettingsScreen() {
       <div className="space-y-5 stagger-in">
         {(isSearching || activeTab === 'basic') && (
           <BasicSettings
-            displayName={displayName}
-            email={user?.email}
-            avatarUrl={avatarUrl}
-            profileCurrency={profile?.baseCurrency}
-            onOpenEditProfile={() => setIsEditProfileOpen(true)}
             theme={theme}
             setTheme={setTheme}
             accent={accent}

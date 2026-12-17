@@ -402,8 +402,12 @@ export function DailyHeader({
         </div>
       </div>
 
-      {/* Summary Strip: compact single ~52px bar on phones, full card header on desktop */}
-      <Card variant="default" className="p-0 overflow-hidden bg-surface-elevated/75 border-primary/20">
+      {/* Summary Strip: compact single ~52px bar on phones/tablets, hidden at xl+ where right rail shows Totals */}
+      <Card
+        variant="default"
+        data-testid="daily-summary-strip"
+        className="xl:hidden p-0 overflow-hidden bg-surface-elevated/75 border-primary/20"
+      >
         {summaryLabel && (
           <div className="hidden md:flex items-center justify-between px-3.5 py-1.5 bg-surface-elevated/60 border-b border-border/50 text-xs">
             <span className="font-semibold text-text-muted truncate">

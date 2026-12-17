@@ -108,4 +108,25 @@ test.describe('Step 4 — Desktop Persistent Collapsible Sidebar', () => {
       await page.waitForURL(`**${startRoute}`)
     }
   })
+
+  test('hides redundant Daily summary strip on xl desktop and shows single profile row in Settings', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto('/transactions', { waitUntil: 'domcontentloaded' })
+    await expect(page.getByTestId('daily-summary-strip')).toBeHidden()
+
+    await page.goto('/settings', { waitUntil: 'load', timeout: 60000 })
+    await expect(page.getByTestId('settings-profile-card')).toBeVisible({ timeout: 30000 })
+    await expect(page.getByRole('button', { name: /edit profile/i })).toHaveCount(1)
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/transactions', { waitUntil: 'load', timeout: 60000 })
+    await expect(page.getByTestId('daily-summary-strip')).toBeVisible()
+
+    await page.goto('/settings', { waitUntil: 'load', timeout: 60000 })
+    await expect(page.getByTestId('settings-profile-card')).toBeVisible({ timeout: 30000 })
+    await expect(page.getByRole('button', { name: /edit profile/i })).toHaveCount(1)
+    await expect(page.getByTestId('settings-tabs-scroll-hint')).toBeVisible()
+  })
 })

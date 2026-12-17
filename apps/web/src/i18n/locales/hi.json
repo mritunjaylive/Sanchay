@@ -1187,6 +1187,7 @@
     "backupOverdueTitle": "नियमित बैकअप का समय हो गया",
     "backupOverdueDesc": "अतिरिक्त सुरक्षा के लिए स्थानीय JSON या एन्क्रिप्टेड (.sanchay.enc) बैकअप सहेजें।",
     "backUpNow": "अभी बैकअप लें",
+    "backUpShort": "बैकअप",
     "logTodayTitle": "आज के खर्च दर्ज करें",
     "logTodayDesc": "आज अभी तक कोई लेन-देन दर्ज नहीं हुआ है।"
   },

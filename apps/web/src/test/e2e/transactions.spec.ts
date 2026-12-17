@@ -82,7 +82,8 @@ test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
 
     // Navigates back to transactions list
     await page.waitForURL('**/transactions')
-    await expect(page.locator('text=450.50').or(page.locator('text=450')).first()).toBeVisible()
+    await expect(page.getByText('Grocery Mart').first()).toBeVisible()
+    await expect(page.locator(':text("450.50"):visible').first()).toBeVisible()
   })
 
   test('adds an expense in 4 taps (amount, category chip, account, Save) at 390px without expanding More details', async ({
@@ -177,6 +178,7 @@ test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
     }
     await page.getByRole('button', { name: 'Select', exact: true }).click()
     await page.getByRole('button', { name: /selected/i }).click()
+    await expect(page.getByRole('button', { name: /1 selected/i })).toBeVisible()
 
     // Bulk delete opens custom ConfirmDialog modal
     await page.getByRole('button', { name: 'Delete', exact: true }).click()

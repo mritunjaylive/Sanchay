@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AlertTriangle, Check, Palette, Pencil, RotateCcw, Sparkles, User } from 'lucide-react'
+import { AlertTriangle, Check, Palette, RotateCcw, Sparkles } from 'lucide-react'
 import type { Theme } from '@sanchay/shared'
-import { Avatar, Badge, Button, Card, Input, SegmentedControl, Select } from '../../../ui'
+import { Button, Card, Input, SegmentedControl, Select } from '../../../ui'
 import { isLowEndAndroidDevice } from '../../../lib/platform'
 import {
   DEFAULT_CUSTOM_ACCENT,
@@ -23,11 +23,16 @@ const ACCENTS: Array<{ id: Exclude<Accent, 'custom'>; label: string; color: stri
 ]
 
 export interface BasicSettingsProps {
-  displayName: string
+  /** @deprecated Profile header now lives at the top of SettingsScreen. Kept optional for backwards-compatible callers. */
+  displayName?: string
+  /** @deprecated */
   email?: string | undefined
-  avatarUrl: string | null
+  /** @deprecated */
+  avatarUrl?: string | null
+  /** @deprecated */
   profileCurrency?: string | undefined
-  onOpenEditProfile: () => void
+  /** @deprecated */
+  onOpenEditProfile?: () => void
   theme: Theme
   setTheme: (theme: Theme) => void
   accent: Accent
@@ -60,11 +65,6 @@ function matchesQuery(q: string, keywords: string): boolean {
 }
 
 export function BasicSettings({
-  displayName,
-  email,
-  avatarUrl,
-  profileCurrency,
-  onOpenEditProfile,
   theme,
   setTheme,
   accent,
@@ -126,63 +126,17 @@ export function BasicSettings({
     }
   }
 
-  const showProfile = matchesQuery(q, 'profile name avatar account email edit')
   const showTheme = matchesQuery(q, 'theme appearance dark light system mode color accent brand')
   const showGlass = matchesQuery(q, 'glass translucency transparency blur opacity frosted background readability')
   const showTextSize = matchesQuery(q, 'text size font scale readability zoom')
   const showLocale = matchesQuery(q, 'language hindi english currency inr usd eur gbp start screen daily home calendar')
 
-  if (!showProfile && !showTheme && !showGlass && !showTextSize && !showLocale) {
+  if (!showTheme && !showGlass && !showTextSize && !showLocale) {
     return null
   }
 
   return (
     <div className="space-y-4">
-      {showProfile && (
-        <Card className="p-4 sm:p-5 space-y-4 rounded-2xl">
-          <div className="flex items-center justify-between pb-3 border-b border-border/60">
-            <div className="flex items-center gap-2">
-              <User size={17} className="text-primary" />
-              <h2 className="text-sm sm:text-base font-bold text-text">
-                {t('settings.profile', 'Profile')}
-              </h2>
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              leftIcon={<Pencil size={13} />}
-              onClick={onOpenEditProfile}
-              className="h-8 text-xs"
-            >
-              {t('settings.editProfile', 'Edit Profile')}
-            </Button>
-          </div>
-
-          <div className="flex items-center gap-4 p-3.5 bg-surface rounded-xl border border-border">
-            <Avatar
-              src={avatarUrl}
-              name={displayName}
-              size="lg"
-              className="ring-1 ring-border shrink-0"
-            />
-            <div className="min-w-0 flex-1">
-              <h3 className="text-base font-bold text-text truncate">{displayName}</h3>
-              <p className="text-xs text-text-muted truncate mt-0.5">
-                {email || t('auth.offlineMode', 'Offline Account')}
-              </p>
-              <div className="mt-2 flex items-center gap-1.5 flex-wrap">
-                <Badge variant="neutral" size="sm" className="font-mono text-xs">
-                  {profileCurrency || baseCurrency}
-                </Badge>
-                <Badge variant="neutral" size="sm" className="text-xs">
-                  {currentLang === 'hi' ? 'हिन्दी (Hindi)' : 'English'}
-                </Badge>
-              </div>
-            </div>
-          </div>
-        </Card>
-      )}
-
       {(showTheme || showGlass || showTextSize || showLocale) && (
         <Card className="p-5 sm:p-6 space-y-5 rounded-2xl">
           <div className="flex items-center gap-2 pb-3 border-b border-border/60">
