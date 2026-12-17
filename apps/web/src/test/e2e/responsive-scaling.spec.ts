@@ -280,7 +280,7 @@ test.describe('Responsive Scaling, Zero Overflow & Hide-on-Scroll', () => {
         })
         expect(budgetTopDiff).toBeLessThan(16)
 
-        // 4. Zero truncated PageHeader h1 titles & clean bottom-nav spacing around '+' button
+        // 4. Zero truncated PageHeader h1 titles (visible on non-report pages or md+, sr-only on <md /reports/*) & clean bottom-nav spacing around '+' button
         for (const [route, activeLabel] of [
           ['/budgets', 'Budget'],
           ['/reports/budget', 'Stats'],
@@ -288,24 +288,34 @@ test.describe('Responsive Scaling, Zero Overflow & Hide-on-Scroll', () => {
           ['/reports/summary', 'Stats'],
         ] as const) {
           await page.goto(route, { waitUntil: 'domcontentloaded' })
-          await page.locator('h1:not(.sr-only)').first().waitFor({ state: 'visible' })
-          const layoutChecks = await page.evaluate((tabLabel) => {
-            const h1 = document.querySelector('h1:not(.sr-only)')!
-            const nav = document.querySelector('nav[aria-label="Main navigation"]')!
-            const addBtn = nav.querySelector('button[aria-label="Add Transaction"]')!
-            const activeLink = Array.from(nav.querySelectorAll('a')).find(
-              (a) => a.textContent?.trim() === tabLabel,
-            )!
-            const pillSpan = activeLink.querySelector('span')!
-            const addRect = addBtn.getBoundingClientRect()
-            const pillRect = pillSpan.getBoundingClientRect()
-            const horizontalOverlap =
-              Math.min(addRect.right, pillRect.right) - Math.max(addRect.left, pillRect.left)
-            return {
-              titleClipped: h1.scrollWidth > h1.clientWidth + 1,
-              pillOverlapsAdd: horizontalOverlap > 0,
-            }
-          }, activeLabel)
+          if (route.startsWith('/reports/') && scenario.width < 768) {
+            await page.locator('[data-testid="report-tabs-track"]').waitFor({ state: 'visible' })
+            await page.locator('main h1').first().waitFor({ state: 'attached' })
+          } else {
+            await page.locator('h1:not(.sr-only)').first().waitFor({ state: 'visible' })
+          }
+          const layoutChecks = await page.evaluate(
+            ({ tabLabel, expectSrOnlyH1 }) => {
+              const h1 = document.querySelector('h1')!
+              const nav = document.querySelector('nav[aria-label="Main navigation"]')!
+              const addBtn = nav.querySelector('button[aria-label="Add Transaction"]')!
+              const activeLink = Array.from(nav.querySelectorAll('a')).find(
+                (a) => a.textContent?.trim() === tabLabel,
+              )!
+              const pillSpan = activeLink.querySelector('span')!
+              const addRect = addBtn.getBoundingClientRect()
+              const pillRect = pillSpan.getBoundingClientRect()
+              const horizontalOverlap =
+                Math.min(addRect.right, pillRect.right) - Math.max(addRect.left, pillRect.left)
+              return {
+                titleClipped: expectSrOnlyH1 ? false : h1.scrollWidth > h1.clientWidth + 1,
+                hasAccessibleH1: Boolean(h1?.textContent?.trim()),
+                pillOverlapsAdd: horizontalOverlap > 0,
+              }
+            },
+            { tabLabel: activeLabel, expectSrOnlyH1: route.startsWith('/reports/') && scenario.width < 768 },
+          )
+          expect(layoutChecks.hasAccessibleH1, `missing accessible h1 on ${route}`).toBe(true)
           expect(layoutChecks.titleClipped, `h1 clipped on ${route}`).toBe(false)
           expect(layoutChecks.pillOverlapsAdd, `nav pill overlaps '+' on ${route}`).toBe(false)
         }
@@ -524,6 +534,57 @@ test.describe('Responsive Scaling, Zero Overflow & Hide-on-Scroll', () => {
           return card.getBoundingClientRect().height
         })
         expect(Math.abs(cardHeightAfter - metrics.cardHeightBefore)).toBeLessThanOrEqual(42)
+      }
+    }
+  })
+
+  test('Stats sub-screens compact mobile layout at 360x800 starts KPI/chart near tabs with <=2-line budget legend and zero overflow', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 })
+    const routes = [
+      '/reports/budget',
+      '/reports/forecast',
+      '/reports/net-worth',
+      '/reports/cashback',
+      '/reports/summary',
+      '/reports/trends',
+    ]
+
+    for (const route of routes) {
+      await page.goto(route, { waitUntil: 'networkidle' })
+      await expect(page.getByTestId('report-tabs-track')).toBeVisible()
+      await page.locator('main h1').first().waitFor({ state: 'attached' })
+      const metrics = await page.evaluate(() => {
+        const trackRect = document.querySelector('[data-testid="report-tabs-track"]')!.getBoundingClientRect()
+        const main = document.querySelector('main')!
+        const firstVisual =
+          document.querySelector('[data-testid="budget-chart-card"]') ||
+          main.querySelector('[role="region"], section, .rounded-2xl, [class*="Card"]') ||
+          main.querySelector('div.grid > div, div.space-y-4 > div, div.space-y-3 > div')
+        const firstRect = firstVisual?.getBoundingClientRect()
+        const h1List = Array.from(main.querySelectorAll('h1'))
+        const h1 = h1List[0]
+        const style = h1 ? getComputedStyle(h1) : null
+        const h1SrOnly =
+          h1List.length === 1 &&
+          Boolean(style && (parseFloat(style.width) <= 2 || style.clip === 'rect(0px, 0px, 0px, 0px)'))
+        const budgetHeaderRow = document.querySelector('[data-testid="budget-chart-card"] > div:first-child')
+        return {
+          overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          deltaFromTabs: firstRect ? Math.round(firstRect.top - trackRect.bottom) : 999,
+          h1Count: h1List.length,
+          h1Debug: h1 ? `${h1.className} (w=${style?.width}, clip=${style?.clip})` : 'none',
+          h1SrOnly,
+          budgetLegendHeight: budgetHeaderRow ? Math.round(budgetHeaderRow.getBoundingClientRect().height) : 0,
+        }
+      })
+
+      expect(metrics.overflow, `${route} overflow`).toBeLessThanOrEqual(0)
+      expect(metrics.h1SrOnly, `${route} h1Count=${metrics.h1Count} ${metrics.h1Debug}`).toBe(true)
+      expect(metrics.deltaFromTabs, `${route} first card top delta`).toBeLessThanOrEqual(210)
+      if (route === '/reports/budget' && metrics.budgetLegendHeight > 0) {
+        expect(metrics.budgetLegendHeight).toBeLessThanOrEqual(56)
       }
     }
   })

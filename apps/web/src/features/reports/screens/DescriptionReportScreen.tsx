@@ -8,8 +8,8 @@ import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { calculateDescriptionBreakdown } from '../../../domain/reports'
 import { addOneMonth, periodForLabel, subtractOneMonth, todayLocal } from '../../../domain/dates'
-import { Amount, Card, EmptyState, Page, PageHeader, ProgressBar, SkeletonCard, useIsSmUp } from '../../../ui'
-import { ReportHeader } from '../components/ReportHeader'
+import { Amount, Card, EmptyState, Page, ProgressBar, SkeletonCard } from '../../../ui'
+import { ReportHeader, ReportPrintButton } from '../components/ReportHeader'
 import { CurrencyMigrationGate } from '../../fx/components/CurrencyMigrationGate'
 import { TransactionRow, useReceiptTransactionIds } from '../../transactions'
 import { cn } from '../../../lib/cn'
@@ -18,7 +18,6 @@ import type { Account, Category, Transaction } from '@sanchay/shared'
 export default function DescriptionReportScreen() {
   const { t } = useTranslation()
   const { baseCurrency } = useSettingsStore()
-  const isSmUp = useIsSmUp()
   const user = useAuthStore((s) => s.session?.user)
   const monthStartDay = useAuthStore((s) => s.profile?.monthStartDay) ?? 1
 
@@ -113,60 +112,62 @@ export default function DescriptionReportScreen() {
   }
 
   return (
-    <Page width="default" className="space-y-6 pb-10">
+    <Page width="default" className="space-y-3 md:space-y-5 pb-10">
       <ReportHeader />
 
-      <PageHeader
-        title={t('reports.descriptionReportTitle', 'Description & Notes')}
-        subtitle={
-          isSmUp
-            ? `${kind === 'expense' ? 'Spending' : 'Income'} grouped by note & payee (${start} → ${end})`
-            : `${start} → ${end}`
-        }
-        actions={
-          <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap -mx-1 px-1 py-0.5 max-w-full">
-            <div className="inline-flex shrink-0 rounded-xl border border-border/60 bg-surface-elevated p-0.5 text-xs">
-              {(['weekly', 'monthly', 'annually'] as const).map((pm) => (
-                <button
-                  key={pm}
-                  type="button"
-                  onClick={() => setPeriodMode(pm)}
-                  className={cn(
-                    'rounded-lg px-2 py-1 font-semibold capitalize transition-colors shrink-0',
-                    periodMode === pm
-                      ? 'bg-primary text-primary-foreground'
-                      : 'text-text-muted hover:text-text',
-                  )}
-                >
-                  {t(`reports.period_${pm}`, pm)}
-                </button>
-              ))}
-            </div>
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 md:gap-4">
+        <div className="min-w-0 md:flex-1">
+          <h1 className="sr-only md:not-sr-only text-2xl font-bold text-text tracking-tight truncate">
+            {t('reports.descriptionReportTitle', 'Description & Notes')}
+          </h1>
+          <p className="hidden md:block text-xs sm:text-sm text-text-muted mt-0.5">
+            {kind === 'expense' ? 'Spending' : 'Income'} grouped by note & payee ({start} → {end})
+          </p>
+        </div>
 
-            <div className="flex shrink-0 items-center gap-0.5 bg-surface-elevated border border-border/60 rounded-xl p-1 shadow-xs">
+        <div className="flex flex-nowrap items-center justify-between md:justify-end gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap py-0.5 max-w-full">
+          <div className="inline-flex shrink-0 rounded-xl border border-border/60 bg-surface-elevated p-0.5 text-xs">
+            {(['weekly', 'monthly', 'annually'] as const).map((pm) => (
               <button
+                key={pm}
                 type="button"
-                onClick={() => stepPeriod(-1)}
-                className="p-1 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay min-w-[28px] min-h-[28px] flex items-center justify-center"
-                aria-label="Previous period"
+                onClick={() => setPeriodMode(pm)}
+                className={cn(
+                  'rounded-lg px-2 py-1 font-semibold capitalize transition-colors shrink-0',
+                  periodMode === pm
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-text-muted hover:text-text',
+                )}
               >
-                <ChevronLeft size={16} />
+                {t(`reports.period_${pm}`, pm)}
               </button>
-              <span className="px-1.5 text-xs font-bold text-text min-w-[68px] text-center whitespace-nowrap">
-                {periodLabel}
-              </span>
-              <button
-                type="button"
-                onClick={() => stepPeriod(1)}
-                className="p-1 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay min-w-[28px] min-h-[28px] flex items-center justify-center"
-                aria-label="Next period"
-              >
-                <ChevronRight size={16} />
-              </button>
-            </div>
+            ))}
           </div>
-        }
-      />
+
+          <div className="flex shrink-0 items-center gap-0.5 bg-surface-elevated border border-border/60 rounded-xl p-1 shadow-xs">
+            <button
+              type="button"
+              onClick={() => stepPeriod(-1)}
+              className="p-1 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay min-w-[28px] min-h-[28px] flex items-center justify-center"
+              aria-label="Previous period"
+            >
+              <ChevronLeft size={16} />
+            </button>
+            <span className="px-1.5 text-xs font-bold text-text min-w-[64px] text-center whitespace-nowrap">
+              {periodLabel}
+            </span>
+            <button
+              type="button"
+              onClick={() => stepPeriod(1)}
+              className="p-1 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay min-w-[28px] min-h-[28px] flex items-center justify-center"
+              aria-label="Next period"
+            >
+              <ChevronRight size={16} />
+            </button>
+          </div>
+          <ReportPrintButton />
+        </div>
+      </div>
 
       {/* Expense / Income Tab Switcher */}
       <CurrencyMigrationGate>

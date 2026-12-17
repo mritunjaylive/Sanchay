@@ -527,7 +527,9 @@
     "remainingDays": "{{days}} days left in period",
     "deleteTitle": "End Budget",
     "budgetLabel": "Budget",
-    "spentLabel": "Spent"
+    "limitLabel": "Limit",
+    "spentLabel": "Spent",
+    "noBudgetsTitle": "No budgets configured"
   },
   "common": {
     "save": "Save",
@@ -684,6 +686,7 @@
   "accounts": {
     "title": "Accounts",
     "newAccount": "New Account",
+    "addAccount": "Add Account",
     "moreActions": "More account actions",
     "accountName": "Account Name",
     "accountNamePlaceholder": "e.g. HDFC Bank, Cash Wallet",

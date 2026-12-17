@@ -542,7 +542,9 @@
     "remainingDays": "इस अवधि में {{days}} दिन शेष",
     "deleteTitle": "बजट समाप्त करें",
     "budgetLabel": "बजट",
-    "spentLabel": "खर्च"
+    "limitLabel": "सीमा",
+    "spentLabel": "खर्च",
+    "noBudgetsTitle": "कोई बजट सेट नहीं है"
   },
   "common": {
     "save": "सहेजें",
@@ -684,6 +686,7 @@
   "accounts": {
     "title": "खाते",
     "newAccount": "नया खाता",
+    "addAccount": "खाता जोड़ें",
     "moreActions": "अन्य खाता विकल्प",
     "accountName": "खाता नाम",
     "accountNamePlaceholder": "जैसे HDFC Bank, Cash Wallet",

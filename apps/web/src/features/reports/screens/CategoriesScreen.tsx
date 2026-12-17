@@ -12,7 +12,6 @@ import { formatMoney } from '../../../lib/money'
 import { useReducedMotion } from '../../../lib/reducedMotion'
 import {
   Page,
-  PageHeader,
   Card,
   Amount,
   Button,
@@ -26,7 +25,7 @@ import {
   CHART_TOOLTIP_LABEL_STYLE,
   CHART_TOOLTIP_STYLE,
 } from '../../../ui/chartTheme'
-import { ReportHeader } from '../components/ReportHeader'
+import { ReportHeader, ReportPrintButton } from '../components/ReportHeader'
 import { CurrencyMigrationGate } from '../../fx/components/CurrencyMigrationGate'
 import { PieChart, Table as TableIcon, ChevronLeft, ChevronRight, FolderMinus } from 'lucide-react'
 import { cn } from '../../../lib/cn'
@@ -156,69 +155,75 @@ export default function CategoriesScreen() {
   }
 
   return (
-    <Page width="default" className="space-y-6">
+    <Page width="default" className="space-y-3 md:space-y-5">
       <ReportHeader />
 
-      <PageHeader
-        title={t('reports.categoryBreakdown', 'Category Breakdown')}
-        subtitle={`${kind === 'expense' ? 'Spending distribution' : 'Income distribution'} (${start} → ${end})`}
-        action={
-          <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap -mx-1 px-1 py-0.5 max-w-full">
-            {/* Period Granularity Selector: Weekly | Monthly | Annually */}
-            <div className="inline-flex shrink-0 rounded-xl border border-border/60 bg-surface-elevated p-0.5 text-xs">
-              {(['weekly', 'monthly', 'annually'] as const).map((pm) => (
-                <button
-                  key={pm}
-                  type="button"
-                  onClick={() => setPeriodMode(pm)}
-                  className={cn(
-                    'rounded-lg px-2 py-1 font-semibold capitalize transition-colors shrink-0',
-                    periodMode === pm
-                      ? 'bg-primary text-primary-foreground'
-                      : 'text-text-muted hover:text-text',
-                  )}
-                >
-                  {t(`reports.period_${pm}`, pm)}
-                </button>
-              ))}
-            </div>
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 md:gap-4">
+        <div className="min-w-0 md:flex-1">
+          <h1 className="sr-only md:not-sr-only text-2xl font-bold text-text tracking-tight truncate">
+            {t('reports.categoryBreakdown', 'Category Breakdown')}
+          </h1>
+          <p className="hidden md:block text-xs sm:text-sm text-text-muted mt-0.5">
+            {kind === 'expense' ? 'Spending distribution' : 'Income distribution'} ({start} → {end})
+          </p>
+        </div>
 
-            {/* Period Switcher */}
-            <div className="flex shrink-0 items-center gap-0.5 bg-surface-elevated border border-border/60 rounded-xl p-1 shadow-xs">
+        <div className="flex flex-nowrap items-center justify-between md:justify-end gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap py-0.5 max-w-full">
+          {/* Period Granularity Selector: Weekly | Monthly | Annually */}
+          <div className="inline-flex shrink-0 rounded-xl border border-border/60 bg-surface-elevated p-0.5 text-xs">
+            {(['weekly', 'monthly', 'annually'] as const).map((pm) => (
               <button
+                key={pm}
                 type="button"
-                onClick={() => stepPeriod(-1)}
-                className="p-1 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay focus:outline-none focus:ring-1 focus:ring-primary min-w-[28px] min-h-[28px] flex items-center justify-center transition-colors"
-                aria-label="Previous period"
+                onClick={() => setPeriodMode(pm)}
+                className={cn(
+                  'rounded-lg px-2 py-1 font-semibold capitalize transition-colors shrink-0',
+                  periodMode === pm
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-text-muted hover:text-text',
+                )}
               >
-                <ChevronLeft size={16} />
+                {t(`reports.period_${pm}`, pm)}
               </button>
-              <span className="px-1.5 text-xs font-bold text-text min-w-[68px] text-center whitespace-nowrap">
-                {periodLabel}
-              </span>
-              <button
-                type="button"
-                onClick={() => stepPeriod(1)}
-                className="p-1 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay focus:outline-none focus:ring-1 focus:ring-primary min-w-[28px] min-h-[28px] flex items-center justify-center transition-colors"
-                aria-label="Next period"
-              >
-                <ChevronRight size={16} />
-              </button>
-            </div>
-
-            {/* View Mode Toggle */}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setViewMode(viewMode === 'visual' ? 'table' : 'visual')}
-              aria-label={viewMode === 'visual' ? 'View as table' : 'View chart'}
-              className="h-9 px-2.5 shrink-0"
-            >
-              {viewMode === 'visual' ? <TableIcon size={16} /> : <PieChart size={16} />}
-            </Button>
+            ))}
           </div>
-        }
-      />
+
+          {/* Period Switcher */}
+          <div className="flex shrink-0 items-center gap-0.5 bg-surface-elevated border border-border/60 rounded-xl p-1 shadow-xs">
+            <button
+              type="button"
+              onClick={() => stepPeriod(-1)}
+              className="p-1 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay focus:outline-none focus:ring-1 focus:ring-primary min-w-[28px] min-h-[28px] flex items-center justify-center transition-colors"
+              aria-label="Previous period"
+            >
+              <ChevronLeft size={16} />
+            </button>
+            <span className="px-1.5 text-xs font-bold text-text min-w-[64px] text-center whitespace-nowrap">
+              {periodLabel}
+            </span>
+            <button
+              type="button"
+              onClick={() => stepPeriod(1)}
+              className="p-1 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay focus:outline-none focus:ring-1 focus:ring-primary min-w-[28px] min-h-[28px] flex items-center justify-center transition-colors"
+              aria-label="Next period"
+            >
+              <ChevronRight size={16} />
+            </button>
+          </div>
+
+          {/* View Mode Toggle + Print */}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setViewMode(viewMode === 'visual' ? 'table' : 'visual')}
+            aria-label={viewMode === 'visual' ? 'View as table' : 'View chart'}
+            className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:h-9 px-2.5 shrink-0"
+          >
+            {viewMode === 'visual' ? <TableIcon size={16} /> : <PieChart size={16} />}
+          </Button>
+          <ReportPrintButton />
+        </div>
+      </div>
 
       {/* Money Manager 2-Tab Header Showing Live Totals (Income ₹... | Expenses ₹...) */}
       <CurrencyMigrationGate>

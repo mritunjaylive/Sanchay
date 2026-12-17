@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import { db } from '../../../db/db'
@@ -11,7 +12,6 @@ import { calculateCashbackRoi } from '../../../domain/reports'
 import { periodFor, periodForLabel, subtractOneMonth, todayLocal } from '../../../domain/dates'
 import {
   Page,
-  PageHeader,
   Card,
   Amount,
   Badge,
@@ -19,13 +19,14 @@ import {
   EmptyState,
   SkeletonCard,
 } from '../../../ui'
-import { ReportHeader } from '../components/ReportHeader'
+import { ReportHeader, ReportPrintButton } from '../components/ReportHeader'
 import { Award, CreditCard, Smartphone, Sparkles } from 'lucide-react'
 
 type PeriodPreset = 'thisMonth' | 'lastMonth' | 'thisYear' | 'all'
 
 export default function CashbackRoiScreen() {
   const { t } = useTranslation()
+  const navigate = useNavigate()
   const { baseCurrency } = useSettingsStore()
   const monthStartDay = useAuthStore((s) => s.profile?.monthStartDay) ?? 1
 
@@ -87,17 +88,25 @@ export default function CashbackRoiScreen() {
   }
 
   return (
-    <Page width="default" className="space-y-6 pb-20">
+    <Page width="default" className="space-y-3 md:space-y-5 pb-20">
       <ReportHeader />
 
-      <PageHeader
-        title={t('cashback.title', 'Card & Wallet Cashback ROI')}
-        subtitle={t(
-          'cashback.subtitle',
-          'Track total rewards earned vs spend across your credit cards, PayLater accounts, and wallets',
-        )}
-        actions={
-          <div className="inline-flex flex-nowrap items-center rounded-lg border border-border bg-surface p-0.5 gap-0.5 overflow-x-auto no-scrollbar whitespace-nowrap max-w-full">
+      {/* On <md, hide duplicate "Cashback ROI" H1 and show presets + print on one row */}
+      <div className="flex items-center justify-between gap-2 md:gap-4">
+        <div className="min-w-0 md:flex-1">
+          <h1 className="sr-only md:not-sr-only text-2xl font-bold text-text tracking-tight truncate">
+            {t('cashback.title', 'Card & Wallet Cashback ROI')}
+          </h1>
+          <p className="hidden md:block text-xs sm:text-sm text-text-muted mt-0.5">
+            {t(
+              'cashback.subtitle',
+              'Track total rewards earned vs spend across your credit cards, PayLater accounts, and wallets',
+            )}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-1 md:flex-none min-w-0">
+          <div className="grid grid-cols-4 flex-1 md:inline-flex md:flex-none rounded-xl border border-border bg-surface-overlay/85 p-0.5 gap-0.5 whitespace-nowrap">
             {(
               [
                 ['thisMonth', t('reports.thisMonth', 'Month')],
@@ -110,9 +119,9 @@ export default function CashbackRoiScreen() {
                 key={key}
                 type="button"
                 onClick={() => setPreset(key)}
-                className={`shrink-0 px-2.5 py-1 text-xs font-semibold rounded-md transition-colors ${
+                className={`px-2 py-1.5 min-h-[36px] text-xs font-semibold rounded-lg transition-colors truncate text-center ${
                   preset === key
-                    ? 'bg-primary text-primary-foreground'
+                    ? 'bg-primary text-primary-foreground shadow-xs'
                     : 'text-text-muted hover:text-text'
                 }`}
               >
@@ -120,14 +129,15 @@ export default function CashbackRoiScreen() {
               </button>
             ))}
           </div>
-        }
-      />
+          <ReportPrintButton />
+        </div>
+      </div>
 
       {/* Aggregate Rewards KPI */}
       <CurrencyMigrationGate>
       <FxUnavailableNotice missingCurrencies={missingFxCurrencies} baseCurrency={baseCurrency} />
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 stagger-in">
-        <Card className="p-4 space-y-1 overflow-hidden">
+      <div data-testid="cashback-kpi-grid" className="grid grid-cols-1 md:grid-cols-3 gap-2.5 sm:gap-4 stagger-in">
+        <Card className="p-3.5 sm:p-4 space-y-1 overflow-hidden">
           <span className="text-xs font-semibold text-text-muted">
             {t('cashback.totalRewards', 'Total Cashback & Rewards')}
           </span>
@@ -180,12 +190,15 @@ export default function CashbackRoiScreen() {
 
         {rows.length === 0 ? (
           <EmptyState
+            className="py-5 sm:py-8"
             icon={<Sparkles size={28} />}
             title={t('cashback.noData', 'No card or wallet activity yet')}
             description={t(
               'cashback.noDataDesc',
               'Record expenses on your credit cards or wallets and log cashback credits to compare effective ROI.',
             )}
+            actionLabel={t('transactions.addExpense', 'Add Expense')}
+            onAction={() => navigate('/transactions/new?type=expense')}
           />
         ) : (
           <div className="space-y-4">

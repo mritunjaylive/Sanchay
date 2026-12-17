@@ -1,4 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import {
@@ -19,7 +20,6 @@ import { formatMoney } from '../../../lib/money'
 import { useReducedMotion } from '../../../lib/reducedMotion'
 import {
   Page,
-  PageHeader,
   Card,
   Amount,
   Button,
@@ -34,7 +34,7 @@ import {
   CHART_TOOLTIP_STYLE,
   formatCompactAxisCurrency,
 } from '../../../ui/chartTheme'
-import { ReportHeader } from '../components/ReportHeader'
+import { ReportHeader, ReportPrintButton } from '../components/ReportHeader'
 import { ShieldCheck, TrendingUp, Table as TableIcon, AreaChart as AreaChartIcon } from 'lucide-react'
 
 import { useFxRatesMap } from '../../fx/hooks/useFxRatesMap'
@@ -42,6 +42,7 @@ import { CurrencyMigrationGate, FxUnavailableNotice } from '../../fx/components/
 
 export default function NetWorthScreen() {
   const { t } = useTranslation()
+  const navigate = useNavigate()
   const { baseCurrency, locale, useMarketValueInNetWorth } = useSettingsStore()
   const reduceMotion = useReducedMotion()
   const [viewMode, setViewMode] = useState<'visual' | 'table'>('visual')
@@ -115,31 +116,39 @@ export default function NetWorthScreen() {
   }
 
   return (
-    <Page width="default" className="space-y-6">
+    <Page width="default" className="space-y-3 md:space-y-5">
       <ReportHeader />
 
-      <PageHeader
-        title={t('reports.netWorthHistory', 'Net Worth History')}
-        subtitle="Assets vs Liabilities trajectory over the last 6 months"
-        hideSubtitleOnMobile
-        action={
+      {/* On <md, hide duplicate "Net Worth" H1 and keep concise 6M subtitle + controls on one row */}
+      <div className="flex items-center justify-between gap-2 md:gap-4">
+        <div className="min-w-0 flex-1">
+          <h1 className="sr-only md:not-sr-only text-2xl font-bold text-text tracking-tight truncate">
+            {t('reports.netWorthHistory', 'Net Worth History')}
+          </h1>
+          <p className="text-xs sm:text-sm text-text-muted md:mt-0.5 truncate">
+            Assets vs Liabilities · Last 6 months
+          </p>
+        </div>
+
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <Button
             variant="outline"
             size="sm"
             onClick={() => setViewMode(viewMode === 'visual' ? 'table' : 'visual')}
             aria-label={viewMode === 'visual' ? 'View as table' : 'View chart'}
-            className="h-9 px-2.5"
+            className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:h-9 px-2.5"
           >
             {viewMode === 'visual' ? <TableIcon size={16} /> : <AreaChartIcon size={16} />}
           </Button>
-        }
-      />
+          <ReportPrintButton />
+        </div>
+      </div>
 
       <CurrencyMigrationGate>
       <FxUnavailableNotice missingCurrencies={missingFxCurrencies} baseCurrency={baseCurrency} />
 
       {/* Hero Net Worth Card */}
-      <Card variant="hero" className="p-6 rounded-3xl relative overflow-hidden space-y-4">
+      <Card data-testid="networth-hero-card" variant="hero" className="p-4 sm:p-6 rounded-2xl sm:rounded-3xl relative overflow-hidden space-y-3 sm:space-y-4">
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold text-text-muted">
             Current Net Worth
@@ -184,22 +193,25 @@ export default function NetWorthScreen() {
 
       {accounts.length === 0 ? (
         <EmptyState
-          icon={<ShieldCheck size={32} />}
+          className="py-5 sm:py-8"
+          icon={<ShieldCheck size={28} />}
           title="No accounts found"
           description="Add bank accounts, credit cards, or investments to start tracking your net worth."
+          actionLabel={t('accounts.addAccount', 'Add Account')}
+          onAction={() => navigate('/accounts')}
         />
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-4 sm:space-y-6">
           {viewMode === 'visual' ? (
-            <Card className="p-6 rounded-2xl space-y-4">
-              <div className="flex items-center justify-between pb-2 border-b border-border/40 text-xs">
+            <Card className="p-3.5 sm:p-5 rounded-2xl space-y-2.5 sm:space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pb-2 border-b border-border/40 text-xs">
                 <span className="font-bold text-text-muted">
                   6-Month Valuation Trajectory
                 </span>
                 <span className="text-text-muted font-medium">Month-end balances</span>
               </div>
 
-              <div className="h-72 w-full pt-2">
+              <div className="h-52 sm:h-72 w-full pt-1">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={monthlyHistory} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                     <defs>
