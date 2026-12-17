@@ -11,6 +11,7 @@ import {
   upsertWithOutbox,
   softDeleteWithOutbox,
   bulkUpsertWithOutbox,
+  smartDeleteBatchWithOutbox,
   notifyOutboxWrite,
 } from '../outboxHelper'
 import { uuidv7 } from '../../lib/ids'
@@ -108,6 +109,24 @@ export class MissingRestoreAccountError extends Error {
     this.name = 'MissingRestoreAccountError'
     this.missingTransactionIds = missingTransactionIds
   }
+}
+
+export type ServerPurgeErrorCode = 'offline' | 'missing_rpc' | 'auth' | 'server'
+
+export class ServerPurgeError extends Error {
+  readonly code: ServerPurgeErrorCode
+  constructor(code: ServerPurgeErrorCode, message: string) {
+    super(message)
+    this.name = 'ServerPurgeError'
+    this.code = code
+  }
+}
+
+export interface PurgeEverywhereResult {
+  serverPurgedCount: number
+  localPurgedCount: number
+  remainingServerDeleted: number
+  cancelled: boolean
 }
 
 export const transactionRepo = {
@@ -367,10 +386,14 @@ export const transactionRepo = {
       'rw',
       [db.transactions, db.transactionTags, db.transactionSplits, db.outbox],
       async () => {
-        await softDeleteWithOutbox(db.transactions, 'transactions', id)
+        await softDeleteWithOutbox(db.transactions, 'transactions', id, {
+          cancelPendingCreateIfUnsynced: true,
+        })
         const activeSplits = await this.getSplitsForTransaction(id)
         for (const s of activeSplits) {
-          await softDeleteWithOutbox(db.transactionSplits, 'transaction_splits', s.id)
+          await softDeleteWithOutbox(db.transactionSplits, 'transaction_splits', s.id, {
+            cancelPendingCreateIfUnsynced: true,
+          })
         }
       },
     )
@@ -776,6 +799,169 @@ export const transactionRepo = {
     })
   },
 
+  /**
+   * Permanently deletes deleted transactions both in Supabase (`purge_old_deleted_transactions`)
+   * and locally in IndexedDB/outbox, in safe batches with cancellation & progress reporting.
+   */
+  async purgeTransactionsEverywhere(
+    ids: string[],
+    options?: Pick<TrashBulkOptions, 'selectAllMatching' | 'excludedIds' | 'onProgress' | 'signal'> & {
+      emptyAll?: boolean | undefined
+      olderThanDays?: number | undefined
+    },
+  ): Promise<PurgeEverywhereResult> {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      throw new ServerPurgeError(
+        'offline',
+        'You are offline. Connect to the internet to purge deleted transactions from cloud sync.',
+      )
+    }
+
+    const { supabase } = await import('../../lib/supabase')
+    const emptyAll = options?.emptyAll ?? false
+    const selectAllMatching = emptyAll || (options?.selectAllMatching ?? false)
+    const excludedIds = options?.excludedIds
+    const olderThanDays = options?.olderThanDays ?? 0
+    const onProgress = options?.onProgress
+    const signal = options?.signal
+
+    let serverPurgedCount = 0
+    let localPurgedCount = 0
+    let remainingServerDeleted = 0
+    const attachmentPathsToRemove: string[] = []
+
+    const callServerPurge = async (batchIds: string[] | null) => {
+      const { data, error } = await supabase.rpc('purge_old_deleted_transactions', {
+        p_older_than_days: olderThanDays,
+        p_ids: batchIds,
+        p_batch_limit: 1000,
+      })
+      if (error) {
+        const msg = error.message || 'Server purge failed'
+        const code = String(error.code ?? '')
+        if (
+          code === 'PGRST202' ||
+          code === '42883' ||
+          msg.toLowerCase().includes('could not find the function') ||
+          msg.toLowerCase().includes('does not exist')
+        ) {
+          throw new ServerPurgeError(
+            'missing_rpc',
+            'Cloud purge is unavailable on this server until the database migration is applied.',
+          )
+        }
+        if (code === '42501' || msg.toLowerCase().includes('not authenticated')) {
+          throw new ServerPurgeError('auth', msg)
+        }
+        throw new ServerPurgeError('server', msg)
+      }
+      return (data ?? {}) as {
+        purged_count?: number
+        purged_ids?: string[]
+        attachment_paths?: string[]
+        remaining_deleted?: number
+        has_more?: boolean
+      }
+    }
+
+    const cleanLocalOutboxForIds = async (targetIds: string[]) => {
+      if (targetIds.length === 0) return
+      const keyPairs = targetIds.map((rowId) => ['transactions', rowId] as ['transactions', string])
+      const rows = await db.outbox.where('[table+rowId]').anyOf(keyPairs).toArray()
+      const rowIds = rows.map((r) => r.id).filter((id): id is number => id !== undefined)
+      if (rowIds.length > 0) {
+        await db.outbox.bulkDelete(rowIds)
+        notifyOutboxWrite()
+      }
+    }
+
+    if (emptyAll) {
+      const initialLocalTotal = await this.countDeleted()
+      let hasMore = true
+      while (hasMore) {
+        if (signal?.aborted) {
+          return {
+            serverPurgedCount,
+            localPurgedCount,
+            remainingServerDeleted,
+            cancelled: true,
+          }
+        }
+        const res = await callServerPurge(null)
+        serverPurgedCount += Number(res.purged_count ?? 0)
+        remainingServerDeleted = Number(res.remaining_deleted ?? 0)
+        hasMore = Boolean(res.has_more)
+        const purgedIds = Array.isArray(res.purged_ids) ? res.purged_ids : []
+        if (Array.isArray(res.attachment_paths)) {
+          attachmentPathsToRemove.push(...res.attachment_paths)
+        }
+        if (purgedIds.length > 0) {
+          const localRes = await this.purgeTransactionsLocally(purgedIds)
+          localPurgedCount += localRes.processedCount
+          await cleanLocalOutboxForIds(purgedIds)
+        }
+        onProgress?.({
+          processed: Math.max(serverPurgedCount, localPurgedCount),
+          total: Math.max(initialLocalTotal, serverPurgedCount + remainingServerDeleted),
+        })
+      }
+
+      // Also clear any purely local-only deleted transactions that never had server rows
+      const remLocal = await this.emptyTrashLocally({
+        ...(signal ? { signal } : {}),
+      })
+      localPurgedCount += remLocal.processedCount
+    } else {
+      let targetIds = Array.from(new Set(ids)).filter(Boolean)
+      if (selectAllMatching) {
+        targetIds = (
+          (await db.transactions
+            .where('deletedAt')
+            .above('')
+            .primaryKeys()) as string[]
+        ).filter((txId) => !excludedIds?.has(txId))
+      }
+
+      const CHUNK = 500
+      for (let i = 0; i < targetIds.length; i += CHUNK) {
+        if (signal?.aborted) {
+          return {
+            serverPurgedCount,
+            localPurgedCount,
+            remainingServerDeleted,
+            cancelled: true,
+          }
+        }
+        const chunkIds = targetIds.slice(i, i + CHUNK)
+        const res = await callServerPurge(chunkIds)
+        serverPurgedCount += Number(res.purged_count ?? 0)
+        remainingServerDeleted = Number(res.remaining_deleted ?? 0)
+        if (Array.isArray(res.attachment_paths)) {
+          attachmentPathsToRemove.push(...res.attachment_paths)
+        }
+        const localRes = await this.purgeTransactionsLocally(chunkIds)
+        localPurgedCount += localRes.processedCount
+        await cleanLocalOutboxForIds(chunkIds)
+        onProgress?.({ processed: Math.min(i + chunkIds.length, targetIds.length), total: targetIds.length })
+      }
+    }
+
+    if (attachmentPathsToRemove.length > 0) {
+      try {
+        await supabase.storage.from('receipts').remove(attachmentPathsToRemove)
+      } catch {
+        // Best-effort Storage object cleanup; DB tombstones & metadata are already purged.
+      }
+    }
+
+    return {
+      serverPurgedCount,
+      localPurgedCount,
+      remainingServerDeleted,
+      cancelled: false,
+    }
+  },
+
   async purgeExpiredDeletedTransactions(retentionDays = 90, now = new Date()): Promise<number> {
     const cutoffIso = new Date(now.getTime() - retentionDays * 86_400_000).toISOString()
     // Read ONLY up to a capped number of primary keys cleanly via the deletedAt index
@@ -853,6 +1039,99 @@ export const transactionRepo = {
     for (const id of ids) {
       await this.delete(id)
     }
+  },
+
+  /**
+   * Deletes imported/duplicate transactions safely:
+   * - Unsynced offline imports (`serverSeq === null` with pending `'upsert'` in outbox) are
+   *   hard-deleted locally and removed from outbox so they create 0 tombstones in Trash/cloud.
+   * - Already-synced imports are soft-deleted and queued for server propagation.
+   */
+  async smartDeleteImportedTransactions(ids: string[]): Promise<number> {
+    const uniqueIds = Array.from(new Set(ids)).filter(Boolean)
+    if (uniqueIds.length === 0) return 0
+
+    let deletedCount = 0
+    const CHUNK = 500
+    for (let i = 0; i < uniqueIds.length; i += CHUNK) {
+      const chunk = uniqueIds.slice(i, i + CHUNK)
+      const isLast = i + CHUNK >= uniqueIds.length
+      const { hardDeletedIds, softDeletedIds } = await smartDeleteBatchWithOutbox(
+        db.transactions,
+        'transactions',
+        chunk,
+        !isLast,
+      )
+      deletedCount += hardDeletedIds.length + softDeletedIds.length
+
+      if (hardDeletedIds.length > 0) {
+        await db.transaction(
+          'rw',
+          [db.transactionTags, db.transactionSplits, db.attachments, db.pendingUploads, db.outbox],
+          async () => {
+            const [tagCount, splitCount, attCount] = await Promise.all([
+              db.transactionTags.count(),
+              db.transactionSplits.count(),
+              db.attachments.count(),
+            ])
+
+            if (tagCount > 0) {
+              const tagIds = (await db.transactionTags
+                .where('transactionId')
+                .anyOf(hardDeletedIds)
+                .primaryKeys()) as string[]
+              if (tagIds.length > 0) {
+                await db.transactionTags.bulkDelete(tagIds)
+                const tagOutbox = await db.outbox
+                  .where('[table+rowId]')
+                  .anyOf(tagIds.map((rid) => ['transaction_tags', rid] as ['transaction_tags', string]))
+                  .primaryKeys()
+                if (tagOutbox.length > 0) await db.outbox.bulkDelete(tagOutbox)
+              }
+            }
+
+            if (splitCount > 0) {
+              const splitIds = (await db.transactionSplits
+                .where('transactionId')
+                .anyOf(hardDeletedIds)
+                .primaryKeys()) as string[]
+              if (splitIds.length > 0) {
+                await db.transactionSplits.bulkDelete(splitIds)
+                const splitOutbox = await db.outbox
+                  .where('[table+rowId]')
+                  .anyOf(splitIds.map((rid) => ['transaction_splits', rid] as ['transaction_splits', string]))
+                  .primaryKeys()
+                if (splitOutbox.length > 0) await db.outbox.bulkDelete(splitOutbox)
+              }
+            }
+
+            if (attCount > 0) {
+              const attIds = (await db.attachments
+                .where('transactionId')
+                .anyOf(hardDeletedIds)
+                .primaryKeys()) as string[]
+              if (attIds.length > 0) {
+                await db.pendingUploads.where('attachmentId').anyOf(attIds).delete()
+                await db.attachments.bulkDelete(attIds)
+              }
+            }
+          },
+        )
+      }
+
+      if (softDeletedIds.length > 0) {
+        const activeSplits = await db.transactionSplits
+          .where('transactionId')
+          .anyOf(softDeletedIds)
+          .filter((s) => !s.deletedAt)
+          .toArray()
+        for (const split of activeSplits) {
+          await softDeleteWithOutbox(db.transactionSplits, 'transaction_splits', split.id)
+        }
+      }
+    }
+
+    return deletedCount
   },
 
   async bulkUpdate(

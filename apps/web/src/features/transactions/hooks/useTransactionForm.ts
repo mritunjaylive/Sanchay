@@ -25,7 +25,9 @@ import {
   suggestCategoryForPayee,
   suggestCategoryForTimeOfDay,
   rankQuickCategories,
+  rankQuickAccounts,
 } from '../../../domain/suggestions'
+import { accountBalance } from '../../../domain/balance'
 import {
   checkBudgetThreshold,
   getEffectiveBudget,
@@ -89,7 +91,7 @@ export function useTransactionForm(id: string | undefined) {
   const [isBookmarksOpen, setIsBookmarksOpen] = useState(false)
   const [bookmarks, setBookmarks] = useState<TransactionBookmark[]>(() => loadBookmarks(user?.id))
   const [isCategoryGridOpen, setIsCategoryGridOpen] = useState(false)
-  const [isAccountGridOpen, setIsAccountGridOpen] = useState(true)
+  const [isAccountGridOpen, setIsAccountGridOpen] = useState(false)
   const [activeTransferSlot, setActiveTransferSlot] = useState<'from' | 'to' | null>('from')
   const [isMoreOptionsOpen, setIsMoreOptionsOpen] = useState(() => quickAddShowDetails)
   const userTouchedAccountRef = useRef(Boolean(searchParams.get('accountId')))
@@ -294,6 +296,20 @@ export function useTransactionForm(id: string | undefined) {
   const quickCategories = useMemo(
     () => rankQuickCategories(allTxs ?? [], relevantCategories, type, todayStr, 8),
     [allTxs, relevantCategories, type, todayStr],
+  )
+
+  const accountBalances = useMemo(() => {
+    const map = new Map<string, number>()
+    if (!accounts || !allTxs) return map
+    for (const a of accounts) {
+      map.set(a.id, accountBalance(a, allTxs))
+    }
+    return map
+  }, [accounts, allTxs])
+
+  const quickAccounts = useMemo(
+    () => rankQuickAccounts(allTxs ?? [], accounts ?? [], todayStr, 4, accountId),
+    [allTxs, accounts, todayStr, accountId],
   )
 
   // Smart default account & smart category suggestion (time-of-day -> last-used)
@@ -1118,6 +1134,8 @@ export function useTransactionForm(id: string | undefined) {
     todayStr,
     yesterdayStr,
     accounts,
+    quickAccounts,
+    accountBalances,
     categories,
     tags,
     relevantCategories,

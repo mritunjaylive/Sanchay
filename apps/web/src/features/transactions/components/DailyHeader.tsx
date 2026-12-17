@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react'
+import React, { useState, useRef, useEffect, useLayoutEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
@@ -99,6 +99,49 @@ export function DailyHeader({
   const [pickerYear, setPickerYear] = useState(() => Number(monthCursor.split('-')[0]) || 2026)
   const pickerRef = useRef<HTMLDivElement>(null)
   const bookmarksRef = useRef<HTMLDivElement>(null)
+  const summaryRowRef = useRef<HTMLDivElement>(null)
+  const lastStackedWidthRef = useRef<number>(0)
+  const [isSummaryStacked, setIsSummaryStacked] = useState(false)
+
+  // Reset stacked fallback whenever formatted figures or scope change so single-row fit is re-evaluated cleanly
+  useLayoutEffect(() => {
+    setIsSummaryStacked(false)
+  }, [incomeMinor, expenseMinor, netMinor, baseCurrency, locale, summaryScope])
+
+  // Dynamically measure whether 3 equal columns fit on one row; fall back to stacked only on real overflow
+  useLayoutEffect(() => {
+    const row = summaryRowRef.current
+    if (!row) return
+
+    const measureFit = () => {
+      if (row.clientWidth === 0) return
+      const hasOverflow = Array.from(row.children).some((child) => {
+        const el = child as HTMLElement
+        return el.scrollWidth > el.clientWidth + 1
+      })
+      if (hasOverflow) {
+        lastStackedWidthRef.current = row.clientWidth
+        setIsSummaryStacked(true)
+      }
+    }
+
+    if (!isSummaryStacked) {
+      measureFit()
+    }
+
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect.width ?? row.clientWidth
+      if (width === 0) return
+      if (isSummaryStacked && width > lastStackedWidthRef.current + 4) {
+        setIsSummaryStacked(false)
+      } else if (!isSummaryStacked) {
+        measureFit()
+      }
+    })
+    ro.observe(row)
+    return () => ro.disconnect()
+  }, [isSummaryStacked, incomeMinor, expenseMinor, netMinor, baseCurrency, locale, summaryScope])
 
   useEffect(() => {
     const y = Number(monthCursor.split('-')[0])
@@ -124,7 +167,7 @@ export function DailyHeader({
     <div
       data-testid="daily-sticky-header"
       className={cn(
-        'sticky top-0 z-20 -mx-4 sm:-mx-5 lg:-mx-7 px-4 sm:px-5 lg:px-7 pt-1.5 md:pt-2 pb-1.5 md:pb-2.5 glass border-x-0 border-t-0 space-y-1.5 md:space-y-2 transition-transform duration-200 motion-reduce:transition-none will-change-transform',
+        'sticky top-0 z-20 -mx-4 sm:-mx-5 lg:-mx-7 px-4 sm:px-5 lg:px-7 pt-0.5 md:pt-2 pb-1 md:pb-2.5 glass-bar space-y-1 md:space-y-2 transition-transform duration-200 motion-reduce:transition-none will-change-transform',
         isHidden ? '-translate-y-full pointer-events-none' : 'translate-y-0',
       )}
     >
@@ -402,88 +445,21 @@ export function DailyHeader({
         </div>
       </div>
 
-      {/* Summary Strip: compact single ~52px bar on phones/tablets, hidden at xl+ where right rail shows Totals */}
+      {/* Summary Strip: single compact row at 320px+, stacked only when large scale/amounts truly overflow */}
       <Card
         variant="default"
         data-testid="daily-summary-strip"
         className="xl:hidden p-0 overflow-hidden bg-surface-elevated/75 border-primary/20"
       >
-        {summaryLabel && (
-          <div className="hidden md:flex items-center justify-between px-3.5 py-1.5 bg-surface-elevated/60 border-b border-border/50 text-xs">
-            <span className="font-semibold text-text-muted truncate">
-              {summaryLabel}
+        {(summaryLabel || onToggleSummaryScope) && (
+          <div className="flex items-center justify-between gap-2 px-2.5 sm:px-3.5 py-[2px] bg-surface-elevated/60 border-b border-border/50 text-xs leading-none">
+            <span className="font-medium text-text-muted truncate">
+              {summaryLabel ||
+                (summaryScope === 'day'
+                  ? t('transactions.scopeToday', 'Today')
+                  : monthCursorLabel)}
             </span>
             {onToggleSummaryScope && (
-              <button
-                type="button"
-                onClick={onToggleSummaryScope}
-                className="font-semibold text-primary hover:underline shrink-0 ml-2"
-              >
-                {summaryScope === 'day'
-                  ? t('transactions.showMonthTotals', 'Switch to Month')
-                  : t('transactions.showTodayTotals', 'Switch to Today')}
-              </button>
-            )}
-          </div>
-        )}
-        <div
-          className={cn(
-            'grid divide-y divide-border/60 min-[380px]:divide-y-0 min-[380px]:divide-x text-center items-center',
-            onToggleSummaryScope
-              ? 'grid-cols-2 min-[380px]:grid-cols-[1fr_1fr_1fr_auto] md:grid-cols-3'
-              : 'grid-cols-2 min-[380px]:grid-cols-3',
-          )}
-        >
-          <div
-            className="px-1.5 py-1 md:py-2 sm:px-4 min-w-0"
-            aria-label={`${t('reports.income', 'Income')}: ${formatMoney(incomeMinor, baseCurrency, locale)}`}
-          >
-            <span className="text-xs font-medium text-text-muted block truncate leading-tight">
-              {t('reports.income', 'Income')}
-            </span>
-            <Amount
-              minor={incomeMinor}
-              currency={baseCurrency}
-              tone="income"
-              showSign={true}
-              className="text-[13px] sm:text-base font-bold text-income block mt-0.5 tabular-nums break-words leading-tight"
-            />
-          </div>
-          <div
-            className="px-1.5 py-1 md:py-2 sm:px-4 min-w-0 border-l border-border/60 min-[380px]:border-l-0"
-            aria-label={`${t('reports.expenses', 'Expenses')}: ${formatMoney(expenseMinor, baseCurrency, locale)}`}
-          >
-            <span className="text-xs font-medium text-text-muted block truncate leading-tight">
-              {t('reports.expenses', 'Expenses')}
-            </span>
-            <Amount
-              minor={expenseMinor}
-              currency={baseCurrency}
-              tone="expense"
-              showSign={true}
-              className="text-[13px] sm:text-base font-bold text-expense block mt-0.5 tabular-nums break-words leading-tight"
-            />
-          </div>
-          <div
-            className="px-1.5 py-1 md:py-2 sm:px-4 min-w-0"
-            aria-label={`${t('accounts.totalShort', 'Total')}: ${formatMoney(netMinor, baseCurrency, locale)}`}
-          >
-            <span className="text-xs font-medium text-text-muted block truncate leading-tight">
-              {t('accounts.totalShort', 'Total')}
-            </span>
-            <Amount
-              minor={netMinor}
-              currency={baseCurrency}
-              tone={netMinor > 0 ? 'income' : netMinor < 0 ? 'expense' : 'neutral'}
-              showSign={true}
-              className={cn(
-                'text-[13px] sm:text-base font-bold block mt-0.5 tabular-nums break-words leading-tight',
-                netMinor < 0 ? 'text-expense' : 'text-text',
-              )}
-            />
-          </div>
-          {onToggleSummaryScope && (
-            <div className="px-1.5 py-1 md:hidden shrink-0 flex items-center justify-center border-l border-border/60 min-[380px]:border-l-0">
               <button
                 type="button"
                 onClick={onToggleSummaryScope}
@@ -493,14 +469,79 @@ export function DailyHeader({
                     ? t('transactions.showMonthTotals', 'Switch to Month')
                     : t('transactions.showTodayTotals', 'Switch to Today')
                 }
-                className="relative px-2 py-1 rounded-lg bg-surface-overlay border border-border text-xs font-semibold text-primary hover:bg-primary/10 whitespace-nowrap before:content-[''] before:absolute before:-inset-y-1.5 before:-inset-x-1"
+                className="relative inline-flex items-center gap-1 font-semibold text-primary hover:underline shrink-0 before:content-[''] before:absolute before:-inset-y-2.5 before:-inset-x-2"
               >
-                {summaryScope === 'day'
-                  ? t('transactions.scopeToday', 'Today')
-                  : t('transactions.scopeMonth', 'Month')}
+                <span>
+                  {summaryScope === 'day'
+                    ? t('transactions.scopeToday', 'Today')
+                    : t('transactions.scopeMonth', 'Month')}
+                </span>
+                <span aria-hidden="true" className="text-text-muted font-normal">
+                  ⇄
+                </span>
               </button>
-            </div>
+            )}
+          </div>
+        )}
+        <div
+          ref={summaryRowRef}
+          data-testid="daily-summary-values"
+          data-stacked={isSummaryStacked ? 'true' : 'false'}
+          className={cn(
+            'grid text-center items-center',
+            isSummaryStacked
+              ? 'grid-cols-1 divide-y divide-border/60'
+              : 'grid-cols-3 divide-x divide-border/60',
           )}
+        >
+          <div
+            className="px-1.5 py-[3px] md:py-1.5 sm:px-4 min-w-0"
+            aria-label={`${t('reports.income', 'Income')}: ${formatMoney(incomeMinor, baseCurrency, locale)}`}
+          >
+            <span className="text-xs font-medium text-text-muted block truncate leading-[1.15]">
+              {t('reports.income', 'Income')}
+            </span>
+            <Amount
+              minor={incomeMinor}
+              currency={baseCurrency}
+              tone="income"
+              showSign={true}
+              className="text-[15px] sm:text-base font-bold text-income block tabular-nums whitespace-nowrap leading-[1.2]"
+            />
+          </div>
+          <div
+            className="px-1.5 py-[3px] md:py-1.5 sm:px-4 min-w-0"
+            aria-label={`${t('reports.expenses', 'Expenses')}: ${formatMoney(expenseMinor, baseCurrency, locale)}`}
+          >
+            <span className="text-xs font-medium text-text-muted block truncate leading-[1.15]">
+              {t('reports.expenses', 'Expenses')}
+            </span>
+            <Amount
+              minor={expenseMinor}
+              currency={baseCurrency}
+              tone="expense"
+              showSign={true}
+              className="text-[15px] sm:text-base font-bold text-expense block tabular-nums whitespace-nowrap leading-[1.2]"
+            />
+          </div>
+          <div
+            className="px-1.5 py-[3px] md:py-1.5 sm:px-4 min-w-0"
+            aria-label={`${t('accounts.totalShort', 'Total')}: ${formatMoney(netMinor, baseCurrency, locale)}`}
+          >
+            <span className="text-xs font-medium text-text-muted block truncate leading-[1.15]">
+              {t('accounts.totalShort', 'Total')}
+            </span>
+            <Amount
+              minor={netMinor}
+              currency={baseCurrency}
+              tone={netMinor > 0 ? 'income' : netMinor < 0 ? 'expense' : 'neutral'}
+              showSign={true}
+              className={cn(
+                'text-[15px] sm:text-base font-bold block tabular-nums whitespace-nowrap leading-[1.2]',
+                netMinor < 0 ? 'text-expense' : 'text-text',
+              )}
+            />
+          </div>
         </div>
       </Card>
 

@@ -6,6 +6,8 @@ import {
   AlertTriangle,
   ArrowLeft,
   CheckSquare,
+  ChevronDown,
+  ChevronUp,
   Info,
   RotateCcw,
   Square,
@@ -15,6 +17,7 @@ import type { Account, Category, Transaction } from '@sanchay/shared'
 import { db } from '../../../db/db'
 import {
   MissingRestoreAccountError,
+  ServerPurgeError,
   transactionRepo,
   type DeletedCursor,
 } from '../../../db/repositories/transactionRepo'
@@ -196,9 +199,13 @@ const TrashRow = React.memo(function TrashRow({
 export default function TrashScreen() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
+  const session = useAuthStore((s) => s.session)
   const profile = useAuthStore((s) => s.profile)
   const fontScale = useSettingsStore((s) => s.fontScale)
   const baseCurrency = profile?.baseCurrency ?? 'INR'
+  const hasCloudSession = Boolean(
+    session?.user && session.access_token && session.access_token !== 'offline_token',
+  )
 
   const [items, setItems] = useState<Transaction[]>([])
   const [totalCount, setTotalCount] = useState<number | null>(null)
@@ -232,6 +239,75 @@ export default function TrashScreen() {
   const [scrollMargin, setScrollMargin] = useState(0)
   const loadingMoreRef = useRef(false)
   const nowMsRef = useRef(Date.now())
+  const [collapsedBatches, setCollapsedBatches] = useState<Set<string>>(() => new Set())
+
+  const displayEntries = useMemo(() => {
+    type DisplayEntry =
+      | {
+          kind: 'batch'
+          key: string
+          ids: string[]
+          timeLabel: string
+          sourceLabel: string
+          isPartial: boolean
+        }
+      | {
+          kind: 'row'
+          tx: Transaction
+        }
+
+    const entries: DisplayEntry[] = []
+    let i = 0
+    while (i < items.length) {
+      const first = items[i]!
+      const minuteKey = first.deletedAt ? first.deletedAt.slice(0, 16) : ''
+      const src = first.source ?? 'manual'
+      let j = i + 1
+      if (minuteKey) {
+        while (j < items.length) {
+          const cur = items[j]!
+          if ((cur.deletedAt ? cur.deletedAt.slice(0, 16) : '') === minuteKey && (cur.source ?? 'manual') === src) {
+            j++
+          } else {
+            break
+          }
+        }
+      }
+      const runLen = j - i
+      if (runLen >= 3) {
+        const key = `${minuteKey}|${src}|${first.id}`
+        const batchIds = items.slice(i, j).map((r) => r.id)
+        const parsedMs = first.deletedAt ? Date.parse(first.deletedAt) : Number.NaN
+        const timeLabel = Number.isFinite(parsedMs)
+          ? new Date(parsedMs).toLocaleString(i18n.language, {
+              month: 'short',
+              day: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit',
+            })
+          : minuteKey
+        entries.push({
+          kind: 'batch',
+          key,
+          ids: batchIds,
+          timeLabel,
+          sourceLabel: src,
+          isPartial: hasMore && j === items.length,
+        })
+        if (!collapsedBatches.has(key)) {
+          for (let k = i; k < j; k++) {
+            entries.push({ kind: 'row', tx: items[k]! })
+          }
+        }
+      } else {
+        for (let k = i; k < j; k++) {
+          entries.push({ kind: 'row', tx: items[k]! })
+        }
+      }
+      i = j
+    }
+    return entries
+  }, [items, collapsedBatches, hasMore, i18n.language])
 
   const loadReferenceMaps = useCallback(async () => {
     const [accounts, categories] = await Promise.all([
@@ -332,10 +408,10 @@ export default function TrashScreen() {
   }, [isInitialLoading, items.length])
 
   const virtualizer = useVirtualizer({
-    count: items.length,
+    count: displayEntries.length,
     getScrollElement: () =>
       typeof document !== 'undefined' ? document.getElementById('main-content') : null,
-    estimateSize: () => 88,
+    estimateSize: (index) => (displayEntries[index]?.kind === 'batch' ? 56 : 88),
     overscan: 6,
     scrollMargin,
     initialRect: { width: 390, height: 800 },
@@ -343,16 +419,16 @@ export default function TrashScreen() {
 
   useLayoutEffect(() => {
     virtualizer.measure()
-  }, [fontScale, items.length, virtualizer])
+  }, [fontScale, displayEntries.length, virtualizer])
 
   const virtualItems = virtualizer.getVirtualItems()
   const lastVirtualIndex = virtualItems[virtualItems.length - 1]?.index ?? 0
 
   useEffect(() => {
-    if (hasMore && !isLoadingMore && items.length > 0 && lastVirtualIndex >= items.length - 10) {
+    if (hasMore && !isLoadingMore && displayEntries.length > 0 && lastVirtualIndex >= displayEntries.length - 10) {
       void loadNextPage()
     }
-  }, [hasMore, isLoadingMore, items.length, lastVirtualIndex, loadNextPage])
+  }, [hasMore, isLoadingMore, displayEntries.length, lastVirtualIndex, loadNextPage])
 
   const paddingTop =
     virtualItems.length > 0 ? Math.max(0, virtualItems[0]!.start - scrollMargin) : 0
@@ -539,6 +615,70 @@ export default function TrashScreen() {
           )
         }
         await reloadFirstPage()
+      } finally {
+        abortControllerRef.current = null
+        setBulkProgress(null)
+      }
+    },
+    [excludedIds, reloadFirstPage, resolvedTotal, selectedCount, t],
+  )
+
+  const performPurgeEverywhere = useCallback(
+    async (ids: string[], useSelectAll: boolean, isEmptyAll = false) => {
+      const targetTotal = isEmptyAll ? resolvedTotal : useSelectAll ? selectedCount : ids.length
+      if (targetTotal <= 0) return
+
+      const ok = await confirmDialog({
+        title: isEmptyAll
+          ? t('transactions.emptyTrashEverywhereTitle', 'Empty trash everywhere?')
+          : t('transactions.purgeEverywhereTitle', {
+              count: targetTotal,
+              defaultValue: `Delete ${targetTotal} item(s) permanently everywhere?`,
+            }),
+        message: t(
+          'transactions.purgeEverywhereWarning',
+          'Permanently deletes these records from cloud sync AND removes them from this device. Other synced devices will reset their history to match; offline unsynced edits on another device cannot be undone. This cannot be reversed.',
+        ),
+        confirmLabel: isEmptyAll
+          ? t('transactions.emptyTrashEverywhere', 'Empty trash everywhere')
+          : t('transactions.purgeEverywhere', 'Delete permanently everywhere'),
+        cancelLabel: t('common.cancel', 'Cancel'),
+        variant: 'danger',
+      })
+      if (!ok) return
+
+      const controller = new AbortController()
+      abortControllerRef.current = controller
+      setBulkProgress({ action: 'purge', processed: 0, total: targetTotal })
+
+      try {
+        const result = await transactionRepo.purgeTransactionsEverywhere(ids, {
+          emptyAll: isEmptyAll,
+          selectAllMatching: useSelectAll,
+          excludedIds: useSelectAll ? excludedIds : undefined,
+          signal: controller.signal,
+          onProgress: (prog) => setBulkProgress({ action: 'purge', ...prog }),
+        })
+
+        lightTap()
+        if (result.cancelled) {
+          toast.info(t('transactions.operationCancelled', 'Operation cancelled.'))
+        } else {
+          toast.success(
+            t('transactions.purgedEverywhereSuccess', {
+              serverCount: result.serverPurgedCount,
+              localCount: result.localPurgedCount,
+              defaultValue: `Permanently deleted ${result.serverPurgedCount} cloud and ${result.localPurgedCount} local items.`,
+            }),
+          )
+        }
+        await reloadFirstPage()
+      } catch (err) {
+        toast.error(
+          err instanceof ServerPurgeError || err instanceof Error
+            ? err.message
+            : t('common.error', 'Something went wrong'),
+        )
       } finally {
         abortControllerRef.current = null
         setBulkProgress(null)
@@ -788,6 +928,26 @@ export default function TrashScreen() {
                   >
                     {t('transactions.deleteForever', 'Delete forever')}
                   </Button>
+                  {hasCloudSession && (
+                    <Button
+                      type="button"
+                      variant="danger"
+                      size="sm"
+                      data-testid="purge-selected-everywhere"
+                      disabled={isBusy}
+                      leftIcon={<Trash2 size={14} aria-hidden="true" />}
+                      onClick={() =>
+                        void performPurgeEverywhere(
+                          selectAllMatching ? [] : Array.from(selectedIds),
+                          selectAllMatching,
+                          false,
+                        )
+                      }
+                      className="min-h-[40px]"
+                    >
+                      {t('transactions.purgeEverywhere', 'Delete permanently everywhere')}
+                    </Button>
+                  )}
                 </>
               )}
               <Button
@@ -801,6 +961,20 @@ export default function TrashScreen() {
               >
                 {t('transactions.emptyTrash', 'Empty Trash')}
               </Button>
+              {hasCloudSession && (
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  data-testid="empty-trash-everywhere"
+                  disabled={isBusy}
+                  leftIcon={<Trash2 size={14} aria-hidden="true" />}
+                  onClick={() => void performPurgeEverywhere([], true, true)}
+                  className="min-h-[40px]"
+                >
+                  {t('transactions.emptyTrashEverywhere', 'Empty trash everywhere')}
+                </Button>
+              )}
             </div>
           </Card>
 
@@ -812,8 +986,67 @@ export default function TrashScreen() {
               className="relative"
             >
               {virtualItems.map((virtualRow) => {
-                const tx = items[virtualRow.index]
-                if (!tx) return null
+                const entry = displayEntries[virtualRow.index]
+                if (!entry) return null
+                if (entry.kind === 'batch') {
+                  const isCollapsed = collapsedBatches.has(entry.key)
+                  return (
+                    <div
+                      key={entry.key}
+                      ref={virtualizer.measureElement}
+                      data-index={virtualRow.index}
+                      data-testid="trash-batch-header"
+                      className="flex flex-wrap items-center justify-between gap-2 px-3.5 sm:px-4 py-2.5 bg-surface-overlay/70 border-b border-border/70 text-xs"
+                    >
+                      <button
+                        type="button"
+                        aria-expanded={!isCollapsed}
+                        onClick={() =>
+                          setCollapsedBatches((prev) => {
+                            const next = new Set(prev)
+                            if (next.has(entry.key)) next.delete(entry.key)
+                            else next.add(entry.key)
+                            return next
+                          })
+                        }
+                        className="inline-flex items-center gap-1.5 font-semibold text-text hover:text-primary text-left min-h-[36px]"
+                      >
+                        {isCollapsed ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
+                        <span>
+                          {t('transactions.trashBatchSummary', 'Deleted {{countLabel}} items · {{time}} ({{source}})', {
+                            countLabel: `${entry.ids.length}${entry.isPartial ? '+' : ''}`,
+                            time: entry.timeLabel,
+                            source: entry.sourceLabel,
+                          })}
+                        </span>
+                      </button>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={isBusy}
+                          onClick={() => void performRestore(entry.ids, false)}
+                          className="h-8 px-2 text-xs"
+                        >
+                          {t('transactions.restoreBatch', 'Restore batch')}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={isBusy}
+                          onClick={() => void performPurge(entry.ids, false, false)}
+                          className="h-8 px-2 text-xs text-danger hover:bg-danger/10"
+                        >
+                          {t('transactions.deleteBatch', 'Delete batch')}
+                        </Button>
+                      </div>
+                    </div>
+                  )
+                }
+
+                const tx = entry.tx
                 const cat = tx.categoryId ? categoryMap.get(tx.categoryId) : undefined
                 const acc = accountMap.get(tx.accountId)
                 const toAcc = tx.toAccountId ? accountMap.get(tx.toAccountId) : undefined

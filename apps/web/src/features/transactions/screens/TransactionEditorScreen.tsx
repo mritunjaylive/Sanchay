@@ -74,7 +74,7 @@ export default function TransactionEditorScreen() {
     (form.note.trim() ? 1 : 0)
 
   return (
-    <Page width="narrow" className="max-w-4xl space-y-4 pb-24 md:pb-6">
+    <Page width="narrow" className="max-w-4xl space-y-3 sm:space-y-4 pb-24 md:pb-6">
       <PageHeader
         title={headerTypeTitle}
         backTo={form.exitDestination}
@@ -316,8 +316,8 @@ export default function TransactionEditorScreen() {
       )}
 
       {/* Main Editor Grid: Amount -> Category -> Account -> More Details (matching Quick Add) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        <div className="lg:col-span-6 space-y-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-start">
+        <div className="lg:col-span-6 space-y-3 sm:space-y-4">
           {/* 2. Amount first (matches Quick Add) */}
           <AmountSection
             type={form.type}
@@ -344,7 +344,6 @@ export default function TransactionEditorScreen() {
               const nextStep = form.inputOrder === 'category_first' ? 'account' : 'category'
               form.setActiveField(nextStep)
               if (nextStep === 'category') form.setIsCategoryGridOpen(true)
-              else form.setIsAccountGridOpen(true)
             }}
           />
 
@@ -394,7 +393,6 @@ export default function TransactionEditorScreen() {
                     form.setIsCategoryGridOpen(false)
                     if (!form.isEditing) {
                       form.setActiveField('account')
-                      form.setIsAccountGridOpen(true)
                     }
                   }}
                   testIdPrefix="editor-category"
@@ -414,7 +412,6 @@ export default function TransactionEditorScreen() {
                     form.setIsCategoryGridOpen(false)
                     if (!form.isEditing) {
                       form.setActiveField('account')
-                      form.setIsAccountGridOpen(true)
                     }
                   }}
                   onOpenNewCategory={() => form.setIsNewCatModalOpen(true)}
@@ -425,10 +422,13 @@ export default function TransactionEditorScreen() {
         </div>
 
         {/* 4. Account & 5. More Details (Date, Time, Payee, Note, Tags, Split, Receipt, FX) */}
-        <div className="lg:col-span-6 space-y-4">
+        <div className="lg:col-span-6 space-y-3 sm:space-y-4">
           <AccountGridPicker
             type={form.type}
             accounts={form.accounts ?? []}
+            quickAccounts={form.quickAccounts}
+            accountBalances={form.accountBalances}
+            locale={form.locale}
             accountId={form.accountId}
             toAccountId={form.toAccountId}
             toAmountExpr={form.toAmountExpr}
@@ -615,7 +615,7 @@ export default function TransactionEditorScreen() {
       {/* Bottom Action Bar: fixed above keyboard on mobile, sticky inside container on desktop */}
       <div
         style={vvBottomInsetPx > 0 ? { bottom: `${vvBottomInsetPx}px` } : undefined}
-        className="fixed bottom-0 inset-x-0 md:sticky md:bottom-0 glass border-x-0 border-b-0 border-t border-border/60 p-3.5 pb-[max(env(safe-area-inset-bottom),0.875rem)] z-30 md:rounded-2xl md:border md:shadow-md"
+        className="fixed bottom-0 inset-x-0 md:sticky md:bottom-0 glass border-x-0 border-b-0 border-t border-border/60 px-3.5 py-2 sm:py-3 pb-[max(env(safe-area-inset-bottom),0.5rem)] z-30 md:rounded-2xl md:border md:shadow-md"
       >
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-2.5">
           <span className="hidden lg:inline text-xs text-text-muted shrink-0">

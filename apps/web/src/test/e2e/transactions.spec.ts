@@ -590,4 +590,227 @@ test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
     expect(amtBox.length).toBeGreaterThanOrEqual(2)
     expect(amtBox.every((a) => !a.clipped)).toBe(true)
   })
+
+  test('Daily summary strip fits Income, Expenses, and Total in one compact row (<=64px) on 360x800 EN and HI', async ({
+    page,
+  }) => {
+    await seedTransactions(page, [
+      { id: 'tx-360-inc', accountId: 'acc-bank', amountMinor: 6553700, type: 'income', payee: 'Salary' },
+      { id: 'tx-360-exp', accountId: 'acc-bank', amountMinor: 2789200, type: 'expense', payee: 'Rent' },
+    ])
+
+    await page.setViewportSize({ width: 360, height: 800 })
+    for (const lang of ['en', 'hi'] as const) {
+      await page.evaluate((lng) => localStorage.setItem('i18nextLng', lng), lang)
+      await page.goto('/transactions')
+
+      const strip = page.getByTestId('daily-summary-strip')
+      const valuesRow = page.getByTestId('daily-summary-values')
+      await expect(strip).toBeVisible()
+      await expect(valuesRow).toBeVisible()
+
+      const metrics = await strip.evaluate((stripEl) => {
+        const row = stripEl.querySelector('[data-testid="daily-summary-values"]')
+        const cells = row ? Array.from(row.children) : []
+        const ys = cells.map((c) => Math.round(c.getBoundingClientRect().top))
+        const clipped = cells.some((c) => (c as HTMLElement).scrollWidth > (c as HTMLElement).clientWidth + 1)
+        return {
+          stripHeight: Math.round(stripEl.getBoundingClientRect().height),
+          cellCount: cells.length,
+          ys,
+          clipped,
+          docOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        }
+      })
+
+      expect(metrics.cellCount).toBe(3)
+      expect(Math.max(...metrics.ys) - Math.min(...metrics.ys)).toBeLessThanOrEqual(2)
+      expect(metrics.stripHeight).toBeLessThanOrEqual(64)
+      expect(metrics.clipped).toBe(false)
+      expect(metrics.docOverflow).toBeLessThanOrEqual(0)
+    }
+
+    // Scope toggle in caption row switches Month <-> Today
+    const toggle = page.getByTestId('mobile-summary-scope-toggle')
+    await expect(toggle).toBeVisible()
+    await toggle.click()
+    await expect(toggle).toContainText(/today|आज/i)
+  })
+
+  test('Quick Add modal and Transaction Editor fit 360x800 cleanly with single-row Category and collapsed MRU Account', async ({
+    page,
+  }) => {
+    await seedAccounts(page, [
+      { id: 'acc-card', name: 'HDFC Regalia', kind: 'credit_card', openingBalanceMinor: -50000 },
+      { id: 'acc-savings', name: 'SBI Savings', kind: 'bank', openingBalanceMinor: 800000 },
+      { id: 'acc-upi', name: 'PhonePe Wallet', kind: 'wallet', openingBalanceMinor: 12000 },
+    ])
+    await page.evaluate(async (userId) => {
+      const win = window as unknown as {
+        __SANCHAY_DB__?: { categories: { bulkPut: (rows: unknown[]) => Promise<void> } }
+      }
+      const now = new Date().toISOString()
+      const extraCats = [
+        'Groceries',
+        'Dining Out',
+        'Commute Fuel',
+        'Utilities & Internet',
+        'Pharmacy & Care',
+        'Entertainment',
+        'Subscriptions',
+        'Coffee & Snacks',
+      ].map((name, i) => ({
+        id: `cat-360-${i}`,
+        userId,
+        name,
+        kind: 'expense',
+        parentId: null,
+        icon: 'tag',
+        color: '#10b981',
+        sortOrder: i,
+        systemKey: null,
+        archivedAt: null,
+        createdAt: now,
+        updatedAt: now,
+        deletedAt: null,
+        serverSeq: null,
+        version: 1,
+      }))
+      await win.__SANCHAY_DB__?.categories.bulkPut(extraCats)
+    }, TEST_USER_ID)
+
+    await page.setViewportSize({ width: 360, height: 800 })
+    await page.goto('/transactions')
+    await page.getByRole('button', { name: /add transaction/i }).click()
+
+    // On <768px phones, Add Transaction opens full /transactions/new TransactionEditorScreen
+    await page.waitForURL('**/transactions/new**')
+    await expect(page.getByTestId('tx-save')).toBeVisible()
+    await expect(page.getByTestId('editor-category-all-chip')).toBeAttached()
+    await expect(page.getByTestId('account-change-toggle')).toHaveAttribute('aria-expanded', 'false')
+    await expect(page.getByTestId('more-details-toggle')).toHaveAttribute('aria-expanded', 'false')
+
+    const editorMetrics = await page.evaluate(() => {
+      const catGroup = document.querySelector('[aria-label="Category"]') as HTMLElement
+      const catChips = Array.from(catGroup.querySelectorAll('button'))
+      const catYs = new Set(catChips.map((b) => Math.round(b.getBoundingClientRect().top)))
+      const mruAccounts = document.querySelectorAll('[data-testid^="from-account-"]')
+      const saveRect = document.querySelector('[data-testid="tx-save"]')!.getBoundingClientRect()
+      const moreRect = document.querySelector('[data-testid="more-details-toggle"]')!.getBoundingClientRect()
+      return {
+        catRowCount: catYs.size,
+        catRowHeight: Math.round(catGroup.getBoundingClientRect().height),
+        mruCount: mruAccounts.length,
+        moreAboveSaveBar: moreRect.bottom < saveRect.top,
+        saveInsideViewport: saveRect.bottom <= 800,
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      }
+    })
+
+    expect(editorMetrics.catRowCount).toBe(1)
+    expect(editorMetrics.catRowHeight).toBeLessThanOrEqual(56)
+    expect(editorMetrics.mruCount).toBeLessThanOrEqual(4)
+    expect(editorMetrics.moreAboveSaveBar).toBe(true)
+    expect(editorMetrics.saveInsideViewport).toBe(true)
+    expect(editorMetrics.overflow).toBeLessThanOrEqual(0)
+
+    // Expanding Change opens full rounded grouped picker cleanly
+    await page.getByTestId('account-change-toggle').click()
+    await expect(page.getByTestId('account-change-toggle')).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.getByTestId('from-account-acc-upi')).toBeVisible()
+
+    // On >=768px desktop/tablet, New Transaction opens QuickAddModal with single-row category & <=4 MRU accounts
+    await page.setViewportSize({ width: 1024, height: 768 })
+    await page.goto('/transactions')
+    await page.getByRole('button', { name: /new transaction/i }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByTestId('quick-add-amount')).toBeVisible()
+    await expect(dialog.getByTestId('quick-add-category-all-chip')).toBeAttached()
+    await expect(dialog.getByTestId('quick-add-more-details')).toHaveAttribute('aria-expanded', 'false')
+    await expect(dialog.getByTestId('quick-add-save')).toBeVisible()
+
+    const modalMetrics = await dialog.evaluate((dlg) => {
+      const catGroup = dlg.querySelector('[aria-label="Category"]') as HTMLElement
+      const catChips = Array.from(catGroup.querySelectorAll('button'))
+      const catTops = catChips.map((b) => Math.round(b.getBoundingClientRect().top))
+      const mruAccounts = dlg.querySelectorAll('[data-testid^="quick-add-account-acc-"]')
+      const saveRect = dlg.querySelector('[data-testid="quick-add-save"]')!.getBoundingClientRect()
+      const moreRect = dlg.querySelector('[data-testid="quick-add-more-details"]')!.getBoundingClientRect()
+      return {
+        catRowSpread: Math.max(...catTops) - Math.min(...catTops),
+        catFlexWrap: getComputedStyle(catGroup).flexWrap,
+        mruCount: mruAccounts.length,
+        allVisibleAboveFold: saveRect.bottom <= 768 && moreRect.bottom < saveRect.top,
+      }
+    })
+
+    expect(modalMetrics.catFlexWrap).toBe('nowrap')
+    expect(modalMetrics.catRowSpread).toBeLessThanOrEqual(2)
+    expect(modalMetrics.mruCount).toBeLessThanOrEqual(4)
+    expect(modalMetrics.allVisibleAboveFold).toBe(true)
+  })
+
+  test('Large Trash (>1,000 deleted rows) shows dismissible Settings nudge and Trash batch grouping', async ({
+    page,
+  }) => {
+    await page.goto('/settings', { waitUntil: 'domcontentloaded' })
+    await page.evaluate(async () => {
+      const req = indexedDB.open('sanchay')
+      const idb = await new Promise<IDBDatabase>((resolve, reject) => {
+        req.onsuccess = () => resolve(req.result)
+        req.onerror = () => reject(req.error)
+      })
+      const tx = idb.transaction(['transactions'], 'readwrite')
+      const store = tx.objectStore('transactions')
+      const deletedAt = '2026-12-08T14:30:00.000Z'
+      for (let i = 0; i < 1050; i++) {
+        store.put({
+          id: `00000000-0000-4000-8800-${String(i + 1).padStart(12, '0')}`,
+          userId: 'test-user-1',
+          type: 'expense',
+          accountId: 'acc-bank',
+          toAccountId: null,
+          amountMinor: 2500 + i,
+          toAmountMinor: null,
+          baseAmountMinor: 2500 + i,
+          fxRate: '1',
+          occurredOn: '2026-12-08',
+          occurredTime: '14:30',
+          categoryId: null,
+          payee: `Nudge Trash ${i + 1}`,
+          note: null,
+          paymentMethod: null,
+          source: 'import',
+          recurringRuleId: null,
+          recurringOccurrenceDate: null,
+          personId: null,
+          iouDirection: null,
+          adjustmentSign: null,
+          createdAt: deletedAt,
+          updatedAt: deletedAt,
+          deletedAt,
+          serverSeq: i + 1,
+          version: 2,
+        })
+      }
+      await new Promise<void>((resolve, reject) => {
+        tx.oncomplete = () => resolve()
+        tx.onerror = () => reject(tx.error)
+      })
+      idb.close()
+    })
+
+    await page.goto('/settings?tab=data')
+    const nudge = page.getByTestId('trash-large-nudge')
+    await expect(nudge).toBeVisible()
+    await expect(nudge).toContainText(/1,?050/)
+    await nudge.getByRole('button', { name: /dismiss/i }).click()
+    await expect(nudge).toHaveCount(0)
+
+    await page.goto('/transactions/trash')
+    const batchHeader = page.getByTestId('trash-batch-header').first()
+    await expect(batchHeader).toBeVisible()
+    await expect(batchHeader).toContainText(/import/i)
+  })
 })

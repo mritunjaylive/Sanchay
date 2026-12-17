@@ -84,7 +84,7 @@ export default function TransactionListScreen() {
 
   return (
     <PullToRefresh onRefresh={list.handleRefresh}>
-      <Page width="wide" className="space-y-2 md:space-y-3 px-4 sm:px-5 lg:px-7 pt-0 sm:pt-0">
+      <Page width="wide" className="space-y-1.5 md:space-y-3 px-4 sm:px-5 lg:px-7 pt-0 sm:pt-0">
         {/* Sticky Daily Header */}
         <DailyHeader
           monthCursor={list.monthCursor}

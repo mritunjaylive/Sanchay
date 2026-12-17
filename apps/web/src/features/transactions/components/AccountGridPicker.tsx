@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { ArrowUpDown, ChevronDown, ChevronUp, Pencil, Search } from 'lucide-react'
 import type { Account, TransactionType } from '@sanchay/shared'
 import { Card, Input } from '../../../ui'
+import { formatMoney } from '../../../lib/money'
 import { lightTap } from '../../../lib/haptics'
 import { cn } from '../../../lib/cn'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
@@ -14,6 +15,9 @@ export type TransferSlot = 'from' | 'to' | null
 export interface AccountGridPickerProps {
   type: TransactionType
   accounts: Account[]
+  quickAccounts?: Account[] | undefined
+  accountBalances?: Map<string, number> | undefined
+  locale?: string | undefined
   accountId: string
   toAccountId: string
   toAmountExpr: string
@@ -33,6 +37,9 @@ export interface AccountGridPickerProps {
 export function AccountGridPicker({
   type,
   accounts,
+  quickAccounts,
+  accountBalances,
+  locale = 'en-IN',
   accountId,
   toAccountId,
   toAmountExpr,
@@ -82,18 +89,45 @@ export function AccountGridPicker({
     [pickerList, accountGroupOrder],
   )
 
+  const mruAccounts = useMemo(() => {
+    const active = accounts.filter((a) => !a.deletedAt && !a.archivedAt)
+    if (quickAccounts && quickAccounts.length > 0) return quickAccounts.slice(0, 4)
+    const slice = active.slice(0, 4)
+    if (accountId && !slice.some((a) => a.id === accountId)) {
+      const selected = active.find((a) => a.id === accountId)
+      if (selected) {
+        return slice.length >= 4 ? [...slice.slice(0, 3), selected] : [...slice, selected]
+      }
+    }
+    return slice
+  }, [accounts, quickAccounts, accountId])
+
+  const selectedBalance = fromAccount
+    ? accountBalances?.get(fromAccount.id) ?? fromAccount.openingBalanceMinor
+    : null
+
   return (
     <Card className="overflow-hidden p-0">
-      <div className="flex items-center justify-between bg-surface-elevated px-3.5 py-2.5 border-b border-border/60 gap-2">
-        <span className="text-xs font-semibold text-text shrink-0">
-          {isTransfer
-            ? t('transactions.transferAccounts', 'Transfer Accounts')
-            : t('transaction.account', 'Account')}
-        </span>
-        <div className="flex items-center gap-2">
+      <div className="flex items-center justify-between bg-surface-elevated px-3.5 py-2 border-b border-border/60 gap-2">
+        <div className="min-w-0 flex items-center gap-2">
+          <span className="text-xs font-semibold text-text shrink-0">
+            {isTransfer
+              ? t('transactions.transferAccounts', 'Transfer Accounts')
+              : t('transaction.account', 'Account')}
+          </span>
+          {!isTransfer && fromAccount && (
+            <span className="text-xs text-text-muted truncate">
+              {fromAccount.name}
+              {selectedBalance !== null
+                ? ` · ${formatMoney(selectedBalance, fromAccount.currency, locale)}`
+                : ` (${fromAccount.currency})`}
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
           <Link
             to="/accounts"
-            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-text-muted hover:text-primary"
+            className="inline-flex items-center gap-1 rounded px-1.5 py-1 text-xs text-text-muted hover:text-primary"
           >
             <Pencil size={12} />
             <span>{t('common.edit', 'Edit')}</span>
@@ -101,15 +135,65 @@ export function AccountGridPicker({
           {!isTransfer && (
             <button
               type="button"
+              data-testid="account-change-toggle"
+              aria-expanded={isOpen}
               onClick={onToggleOpen}
-              className="p-0.5 text-text-muted hover:text-text"
-              aria-label={t('common.toggle', 'Toggle')}
+              className="inline-flex items-center gap-1 rounded-lg border border-border/70 bg-surface px-2.5 py-1 min-h-[36px] text-xs font-semibold text-primary hover:bg-surface-overlay transition-colors"
             >
-              {isOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+              <span>{isOpen ? t('common.hide', 'Hide') : t('common.change', 'Change')}</span>
+              {isOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
             </button>
           )}
         </div>
       </div>
+
+      {/* Collapsed single-row MRU chips (1-tap quick switch for non-transfer) */}
+      {!isTransfer && !isOpen && mruAccounts.length > 0 && (
+        <div
+          role="group"
+          aria-label={t('transaction.account', 'Account')}
+          className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar px-3 py-2"
+        >
+          {mruAccounts.map((acc) => {
+            const isSelected = accountId === acc.id
+            const bal = accountBalances?.get(acc.id) ?? acc.openingBalanceMinor
+            return (
+              <button
+                key={acc.id}
+                type="button"
+                data-testid={`from-account-${acc.id}`}
+                aria-pressed={isSelected}
+                title={`${acc.name} (${formatMoney(bal, acc.currency, locale)})`}
+                onClick={() => {
+                  lightTap()
+                  onSelectAccount(acc.id)
+                }}
+                className={cn(
+                  'inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-xl border text-xs font-medium whitespace-nowrap shrink-0 transition-colors',
+                  isSelected
+                    ? 'border-primary bg-primary/12 text-primary font-semibold'
+                    : 'border-border bg-surface text-text hover:bg-surface-overlay',
+                )}
+              >
+                <span className="truncate max-w-[8rem]">{acc.name}</span>
+                {acc.currency !== activeAccountCurrency && (
+                  <span className="text-xs text-text-muted">({acc.currency})</span>
+                )}
+              </button>
+            )
+          })}
+          {accounts.length > mruAccounts.length && (
+            <button
+              type="button"
+              onClick={onToggleOpen}
+              className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[36px] px-2.5 py-1.5 rounded-xl border border-dashed border-border bg-surface-overlay/50 text-xs font-semibold text-text-muted hover:text-text whitespace-nowrap shrink-0 transition-colors"
+            >
+              <span>{t('transactions.all', 'All')}</span>
+              <ChevronDown size={13} />
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Transfer Mode: Two compact selector rows (From / To) + Swap button, single active grid below */}
       {isTransfer && (
@@ -219,15 +303,15 @@ export function AccountGridPicker({
               <div
                 key={def.id}
                 className={cn(
-                  'rounded-lg border border-border/60 overflow-hidden',
+                  'rounded-xl border border-border/60 overflow-hidden bg-surface-elevated/40',
                   def.borderClass,
                 )}
               >
-                <div className="px-2.5 py-1 bg-surface-overlay/45 text-xs font-bold text-text-muted flex items-center gap-1.5">
+                <div className="px-2.5 py-1.5 bg-surface-overlay/45 border-b border-border/40 text-xs font-bold text-text-muted flex items-center gap-1.5">
                   <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', def.dotClass)} />
                   <span>{t(def.titleKey, def.fallbackTitle)}</span>
                 </div>
-                <div className="grid grid-cols-3 divide-x divide-y divide-border/40">
+                <div className="p-1.5 grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                   {items.map((acc) => {
                     const isSelected = selectingTo
                       ? toAccountId === acc.id
@@ -246,10 +330,10 @@ export function AccountGridPicker({
                           }
                         }}
                         className={cn(
-                          'flex flex-col items-center justify-center px-2 py-2.5 text-center transition-colors',
+                          'flex flex-col items-center justify-center px-2 py-2 min-h-[44px] rounded-lg border text-center transition-colors',
                           isSelected
-                            ? 'bg-primary/12 text-primary font-semibold'
-                            : 'bg-surface text-text hover:bg-surface-overlay',
+                            ? 'border-primary/60 bg-primary/12 text-primary font-semibold'
+                            : 'border-border/50 bg-surface text-text hover:bg-surface-overlay',
                         )}
                       >
                         <span className="text-xs truncate max-w-full">{acc.name}</span>

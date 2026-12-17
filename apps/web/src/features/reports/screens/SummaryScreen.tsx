@@ -34,7 +34,6 @@ import { formatMoney } from '../../../lib/money'
 import { perfMark, perfMeasure } from '../../../lib/perfMarks'
 import {
   Page,
-  PageHeader,
   Card,
   Amount,
   ProgressBar,
@@ -52,7 +51,7 @@ import {
   CHART_TOOLTIP_STYLE,
   formatCompactAxisCurrency,
 } from '../../../ui/chartTheme'
-import { ReportHeader } from '../components/ReportHeader'
+import { ReportHeader, ReportPrintButton } from '../components/ReportHeader'
 import { useReducedMotion } from '../../../lib/reducedMotion'
 import { TrendingUp, TrendingDown, PiggyBank, Receipt, CalendarRange, ArrowUpRight } from 'lucide-react'
 
@@ -187,14 +186,21 @@ export default function SummaryScreen() {
   ]
 
   return (
-    <Page width="wide" className="space-y-5">
+    <Page width="wide" className="space-y-3 md:space-y-5">
       <ReportHeader />
 
-      <div className="space-y-3">
-        <PageHeader
-          title={t('reports.financialSummary', 'Financial Summary')}
-          subtitle={`${start} → ${end}`}
-        />
+      <div className="space-y-2 sm:space-y-3">
+        <div className="flex items-center justify-between gap-2 md:gap-4">
+          <div className="min-w-0 flex-1">
+            <h1 className="sr-only md:not-sr-only text-2xl font-bold text-text tracking-tight truncate">
+              {t('reports.financialSummary', 'Financial Summary')}
+            </h1>
+            <p className="text-xs sm:text-sm text-text-muted md:mt-0.5 tabular-nums truncate">
+              {start} → {end}
+            </p>
+          </div>
+          <ReportPrintButton />
+        </div>
 
         {/* Interactive Date Range Pills & Custom Picker */}
         <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap -mx-1 px-1 py-0.5">

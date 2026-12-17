@@ -14,7 +14,6 @@ import { formatDayLabel } from '../../../lib/formatDayLabel'
 import { cn } from '../../../lib/cn'
 import {
   Page,
-  PageHeader,
   Card,
   Amount,
   Badge,
@@ -183,12 +182,15 @@ export default function CalendarScreen() {
   }
 
   return (
-    <Page width="wide" className="space-y-5">
-      <PageHeader
-        title={t('calendar.title', 'Financial Calendar')}
-        subtitle="Daily cash flow distribution, transactions, and scheduled bills"
-        hideSubtitleOnMobile
-      />
+    <Page width="wide" className="space-y-3 md:space-y-5">
+      <div>
+        <h1 className="sr-only md:not-sr-only text-2xl font-bold text-text tracking-tight">
+          {t('calendar.title', 'Financial Calendar')}
+        </h1>
+        <p className="hidden md:block text-xs sm:text-sm text-text-muted mt-0.5">
+          Daily cash flow distribution, transactions, and scheduled bills
+        </p>
+      </div>
 
       <ActivityViewTabs />
 

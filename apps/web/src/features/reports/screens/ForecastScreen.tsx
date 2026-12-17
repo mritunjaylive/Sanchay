@@ -22,7 +22,6 @@ import { formatDayLabel } from '../../../lib/formatDayLabel'
 import { useReducedMotion } from '../../../lib/reducedMotion'
 import {
   Page,
-  PageHeader,
   Card,
   Amount,
   Badge,
@@ -37,7 +36,7 @@ import {
   CHART_TOOLTIP_STYLE,
   formatCompactAxisCurrency,
 } from '../../../ui/chartTheme'
-import { ReportHeader } from '../components/ReportHeader'
+import { ReportHeader, ReportPrintButton } from '../components/ReportHeader'
 import { CurrencyMigrationGate, FxUnavailableNotice } from '../../fx/components/CurrencyMigrationGate'
 import { ShieldCheck, CalendarClock, CreditCard, Receipt, Building } from 'lucide-react'
 
@@ -130,26 +129,33 @@ export default function ForecastScreen() {
   }
 
   return (
-    <Page width="default" className="space-y-6 pb-20">
+    <Page width="default" className="space-y-3 md:space-y-5 pb-20">
       <ReportHeader />
 
-      <PageHeader
-        title={t('forecast.title', 'Cashflow Forecast')}
-        subtitle={t(
-          'forecast.subtitle',
-          'Liquid cash minus upcoming card dues, scheduled bills, and loan EMIs',
-        )}
-        hideSubtitleOnMobile
-        actions={
-          <div className="inline-flex flex-nowrap items-center rounded-lg border border-border bg-surface p-0.5 gap-0.5 overflow-x-auto no-scrollbar whitespace-nowrap max-w-full">
+      {/* On <md, hide duplicate "Forecast" H1 and expand 7d/14d/30d/60d segmented control across one controls row */}
+      <div className="flex items-center justify-between gap-2 md:gap-4">
+        <div className="min-w-0 md:flex-1">
+          <h1 className="sr-only md:not-sr-only text-2xl font-bold text-text tracking-tight truncate">
+            {t('forecast.title', 'Cashflow Forecast')}
+          </h1>
+          <p className="hidden md:block text-xs sm:text-sm text-text-muted mt-0.5">
+            {t(
+              'forecast.subtitle',
+              'Liquid cash minus upcoming card dues, scheduled bills, and loan EMIs',
+            )}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-1 md:flex-none min-w-0">
+          <div className="grid grid-cols-4 flex-1 md:inline-flex md:flex-none rounded-xl border border-border bg-surface-overlay/85 p-0.5 gap-0.5 whitespace-nowrap">
             {([7, 14, 30, 60] as const).map((days) => (
               <button
                 key={days}
                 type="button"
                 onClick={() => setHorizonDays(days)}
-                className={`shrink-0 px-2.5 py-1 text-xs font-semibold rounded-md transition-colors ${
+                className={`px-2.5 py-1.5 min-h-[36px] text-xs font-semibold rounded-lg transition-colors text-center ${
                   horizonDays === days
-                    ? 'bg-primary text-primary-foreground'
+                    ? 'bg-primary text-primary-foreground shadow-xs'
                     : 'text-text-muted hover:text-text'
                 }`}
               >
@@ -157,13 +163,14 @@ export default function ForecastScreen() {
               </button>
             ))}
           </div>
-        }
-      />
+          <ReportPrintButton />
+        </div>
+      </div>
 
       {/* Safe to Spend Hero */}
       <CurrencyMigrationGate>
       <FxUnavailableNotice missingCurrencies={missingFxCurrencies} baseCurrency={baseCurrency} />
-      <Card variant="hero" className="p-6 rounded-3xl space-y-4 overflow-hidden">
+      <Card data-testid="forecast-hero-card" variant="hero" className="p-4 sm:p-6 rounded-2xl sm:rounded-3xl space-y-3 sm:space-y-4 overflow-hidden">
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold text-text-muted">
             {t('forecast.safeToSpendLabel', 'Safe to Spend ({{days}}-Day Horizon)', {
@@ -225,7 +232,7 @@ export default function ForecastScreen() {
           </span>
         </div>
 
-        <div className="h-64 w-full">
+        <div className="h-52 sm:h-64 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={chartData} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
               <defs>

@@ -96,8 +96,10 @@ export async function softDeleteWithOutbox<T extends SyncableEntity>(
   table: Table<T>,
   serverTableName: TableName,
   id: string,
+  options?: { cancelPendingCreateIfUnsynced?: boolean },
 ): Promise<void> {
   let modified = false
+  const cancelUnsynced = options?.cancelPendingCreateIfUnsynced ?? false
 
   await db.transaction('rw', [table, db.outbox], async () => {
     const existing = await table.get(id as unknown as string)
@@ -119,7 +121,11 @@ export async function softDeleteWithOutbox<T extends SyncableEntity>(
       .equals([serverTableName, updated.id])
       .first()
 
-    if (outboxEntry?.id) {
+    if (cancelUnsynced && existing.serverSeq === null && outboxEntry?.op === 'upsert' && outboxEntry.id) {
+      // Created offline and never uploaded: keep local soft-delete for Trash/Undo recovery,
+      // and cancel the pending create outbox entry instead of pushing a pointless tombstone.
+      await db.outbox.delete(outboxEntry.id)
+    } else if (outboxEntry?.id) {
       await db.outbox.update(outboxEntry.id, {
         op: 'delete',
         snapshot,
@@ -254,4 +260,73 @@ export async function bulkSoftDeleteWithOutbox<T extends SyncableEntity>(
   if (tombstones.length === 0) return 0
   await bulkUpsertWithOutbox(table, serverTableName, tombstones, suppressNotify)
   return tombstones.length
+}
+
+/**
+ * Deletes a batch of records safely without generating server tombstones for
+ * unsynced creations (`serverSeq === null && pending 'upsert'` in outbox):
+ * - Unsynced creations are hard-deleted locally and their pending outbox entries removed.
+ * - Already-synced records are soft-deleted and queued as `'delete'` tombstones.
+ */
+export async function smartDeleteBatchWithOutbox<T extends SyncableEntity>(
+  table: Table<T>,
+  serverTableName: TableName,
+  ids: string[],
+  suppressNotify = false,
+): Promise<{ hardDeletedIds: string[]; softDeletedIds: string[] }> {
+  if (ids.length === 0) return { hardDeletedIds: [], softDeletedIds: [] }
+
+  const uniqueIds = Array.from(new Set(ids)).filter(Boolean)
+  const hardDeletedIds: string[] = []
+  const softDeletedItems: T[] = []
+  const softDeletedIds: string[] = []
+  const outboxIdsToDelete: number[] = []
+  const now = new Date().toISOString()
+
+  await db.transaction('rw', [table, db.outbox], async () => {
+    const idSet = new Set(uniqueIds)
+    const fetched = await table.bulkGet(uniqueIds as unknown as string[])
+    const existingOutbox =
+      uniqueIds.length <= 32
+        ? await db.outbox
+            .where('[table+rowId]')
+            .anyOf(uniqueIds.map((rowId) => [serverTableName, rowId] as [TableName, string]))
+            .toArray()
+        : (await db.outbox.where('table').equals(serverTableName).toArray()).filter((e) =>
+            idSet.has(e.rowId),
+          )
+    const outboxByRowId = new Map(existingOutbox.map((e) => [e.rowId, e]))
+
+    for (const row of fetched) {
+      if (!row || row.deletedAt) continue
+      const outboxEntry = outboxByRowId.get(row.id)
+      if (row.serverSeq === null && outboxEntry?.op === 'upsert' && outboxEntry.id !== undefined) {
+        hardDeletedIds.push(row.id)
+        outboxIdsToDelete.push(outboxEntry.id)
+      } else {
+        softDeletedIds.push(row.id)
+        softDeletedItems.push({
+          ...row,
+          deletedAt: now,
+          updatedAt: now,
+          version: (row.version ?? 1) + 1,
+        })
+      }
+    }
+
+    if (outboxIdsToDelete.length > 0) {
+      await db.outbox.bulkDelete(outboxIdsToDelete)
+    }
+    if (hardDeletedIds.length > 0) {
+      await table.bulkDelete(hardDeletedIds as unknown as string[])
+    }
+  })
+
+  if (softDeletedItems.length > 0) {
+    await bulkUpsertWithOutbox(table, serverTableName, softDeletedItems, suppressNotify)
+  } else if (!suppressNotify && outboxIdsToDelete.length > 0) {
+    _onOutboxWrite?.()
+  }
+
+  return { hardDeletedIds, softDeletedIds }
 }

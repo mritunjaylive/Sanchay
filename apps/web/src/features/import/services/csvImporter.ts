@@ -1,6 +1,7 @@
 import type { Account, AccountKind, Category, CategoryKind, Transaction, TransactionTag, TransactionType } from '@sanchay/shared'
 import { db } from '../../../db/db'
-import { bulkUpsertWithOutbox, bulkSoftDeleteWithOutbox } from '../../../db/outboxHelper'
+import { bulkUpsertWithOutbox } from '../../../db/outboxHelper'
+import { transactionRepo } from '../../../db/repositories/transactionRepo'
 import { accountRepo } from '../../../db/repositories/accountRepo'
 import { categoryRepo, tagRepo, cleanEntityName } from '../../../db/repositories/categoryRepo'
 import { fxService } from '../../fx/services/fxService'
@@ -745,15 +746,7 @@ export function inspectCsvDuplicates(params: {
 }
 
 export async function removeExcessCsvDuplicates(ids: string[]): Promise<number> {
-  if (ids.length === 0) return 0
-  let deleted = 0
-  const CHUNK_SIZE = 500
-  for (let i = 0; i < ids.length; i += CHUNK_SIZE) {
-    const chunk = ids.slice(i, i + CHUNK_SIZE)
-    const isLast = i + CHUNK_SIZE >= ids.length
-    deleted += await bulkSoftDeleteWithOutbox(db.transactions, 'transactions', chunk, !isLast)
-  }
-  return deleted
+  return transactionRepo.smartDeleteImportedTransactions(ids)
 }
 
 export async function listImportBatches(): Promise<ImportBatchInfo[]> {
@@ -802,7 +795,7 @@ export async function importCsvBatch(params: {
     fallbackAccountId,
     accountOverrides,
     categoryOverrides,
-    skipDuplicates = false,
+    skipDuplicates = true,
     onProgress,
   } = params
   const batchId = crypto.randomUUID()

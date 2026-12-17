@@ -58,5 +58,51 @@ describe('DailyHeader signed totals and accessibility labels', () => {
     expect(screen.getByText('+₹246.00')).toBeInTheDocument()
     expect(screen.getByLabelText('Income: ₹500.00')).toBeInTheDocument()
     expect(screen.getByLabelText('Expenses: ₹254.00')).toBeInTheDocument()
+    expect(screen.getByTestId('daily-summary-values').className).toContain('grid-cols-3')
+  })
+
+  it('places the Month/Today scope toggle in the strip caption outside the 3-column grid', () => {
+    const onToggle = vi.fn()
+    render(
+      <MemoryRouter>
+        <DailyHeader
+          monthCursor="2026-12"
+          monthCursorLabel="Dec 2026"
+          dateFrom="2026-12-01"
+          dateTo="2026-12-31"
+          onStepMonth={vi.fn()}
+          onSelectMonth={vi.fn()}
+          onClearMonth={vi.fn()}
+          isSearchVisible={false}
+          searchQuery=""
+          onToggleSearch={vi.fn()}
+          hasActiveFilters={false}
+          activeFilterCount={0}
+          onOpenFilterModal={vi.fn()}
+          bookmarks={[]}
+          onRefreshBookmarks={vi.fn()}
+          onRemoveBookmark={vi.fn()}
+          isSelectMode={false}
+          onToggleSelectMode={vi.fn()}
+          hasTransactions={true}
+          onExportCSV={vi.fn()}
+          incomeMinor={100000}
+          expenseMinor={40000}
+          netMinor={60000}
+          summaryLabel="Dec 2026"
+          summaryScope="month"
+          onToggleSummaryScope={onToggle}
+          baseCurrency="INR"
+          locale="en-IN"
+        />
+      </MemoryRouter>,
+    )
+
+    const toggle = screen.getByTestId('mobile-summary-scope-toggle')
+    const grid = screen.getByTestId('daily-summary-values')
+    expect(grid.contains(toggle)).toBe(false)
+    expect(grid.children).toHaveLength(3)
+    toggle.click()
+    expect(onToggle).toHaveBeenCalledTimes(1)
   })
 })

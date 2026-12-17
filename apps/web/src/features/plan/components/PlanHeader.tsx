@@ -31,15 +31,16 @@ export function PlanHeader({ rightElement }: PlanHeaderProps) {
 
   return (
     <div
+      data-testid="plan-sticky-header"
       className={cn(
-        'sticky top-0 z-20 -mx-3 sm:mx-0 px-3 sm:px-0 py-1.5 pb-2 glass border-x-0 border-t-0 flex items-center justify-between gap-2 border-b border-border transition-transform duration-200 motion-reduce:transition-none will-change-transform',
+        'sticky top-0 z-20 -mx-3 sm:-mx-5 lg:-mx-7 -mt-2.5 sm:-mt-4 px-3 sm:px-5 lg:px-7 py-2 glass-bar flex items-center justify-between gap-2 transition-transform duration-200 motion-reduce:transition-none will-change-transform',
         isHidden ? '-translate-y-full pointer-events-none' : 'translate-y-0',
       )}
     >
       <div className="flex-1 min-w-0">
         <nav
           aria-label="Plan navigation"
-          className="w-full sm:w-auto grid grid-cols-4 sm:inline-flex p-1 bg-surface-overlay rounded-xl border border-border gap-0.5 sm:gap-1"
+          className="w-full sm:w-auto grid grid-cols-4 sm:inline-flex p-1 bg-surface-overlay/85 rounded-xl border border-border gap-0.5 sm:gap-1"
         >
           {tabs.map((tab) => {
             const Icon = tab.icon

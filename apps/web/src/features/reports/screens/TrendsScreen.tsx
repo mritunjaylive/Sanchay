@@ -20,7 +20,6 @@ import { formatMoney } from '../../../lib/money'
 import { useReducedMotion } from '../../../lib/reducedMotion'
 import {
   Page,
-  PageHeader,
   Card,
   Amount,
   Button,
@@ -36,7 +35,7 @@ import {
   CHART_TOOLTIP_STYLE,
   formatCompactAxisCurrency,
 } from '../../../ui/chartTheme'
-import { ReportHeader } from '../components/ReportHeader'
+import { ReportHeader, ReportPrintButton } from '../components/ReportHeader'
 import { Table as TableIcon, BarChart3, TrendingUp, TrendingDown, LineChart, ArrowUpRight } from 'lucide-react'
 
 type Horizon = '3m' | '6m' | '12m' | '24m' | 'all'
@@ -121,18 +120,22 @@ export default function TrendsScreen() {
   }
 
   return (
-    <Page width="wide" className="space-y-5">
+    <Page width="wide" className="space-y-3 md:space-y-5">
       <ReportHeader />
 
-      <div className="space-y-3">
-        <PageHeader
-          title={t('reports.monthlyTrends', 'Monthly Cash Flow Trends')}
-          subtitle={`Income vs Expense across ${monthList.length} month(s)`}
-        />
+      <div className="space-y-2 sm:space-y-3">
+        <div>
+          <h1 className="sr-only md:not-sr-only text-2xl font-bold text-text tracking-tight">
+            {t('reports.monthlyTrends', 'Monthly Cash Flow Trends')}
+          </h1>
+          <p className="hidden md:block text-xs sm:text-sm text-text-muted mt-0.5">
+            Income vs Expense across {monthList.length} month(s)
+          </p>
+        </div>
 
-        {/* Single-Row Interactive Horizon Pills + View Mode Toggle */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap flex-1 min-w-0 -mx-1 px-1 py-0.5">
+        {/* Single-Row Interactive Horizon Pills + View Mode Toggle + Print */}
+        <div className="flex items-center justify-between gap-1.5 sm:gap-2">
+          <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap flex-1 min-w-0 py-0.5">
             {(
               [
                 { id: '3m', label: '3M' },
@@ -146,7 +149,7 @@ export default function TrendsScreen() {
                 key={h.id}
                 type="button"
                 onClick={() => setHorizon(h.id)}
-                className={`shrink-0 px-3 py-1 rounded-lg text-xs font-semibold border transition-colors ${
+                className={`shrink-0 px-3 py-1.5 min-h-[36px] rounded-lg text-xs font-semibold border transition-colors ${
                   horizon === h.id
                     ? 'bg-primary text-primary-foreground border-primary'
                     : 'bg-surface border-border text-text-muted hover:text-text hover:bg-surface-overlay'
@@ -162,18 +165,19 @@ export default function TrendsScreen() {
             size="sm"
             onClick={() => setViewMode(viewMode === 'visual' ? 'table' : 'visual')}
             aria-label={viewMode === 'visual' ? 'View as table' : 'View chart'}
-            className="h-9 px-2.5 shrink-0"
+            className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:h-9 px-2.5 shrink-0"
           >
             {viewMode === 'visual' ? <TableIcon size={16} /> : <BarChart3 size={16} />}
           </Button>
+          <ReportPrintButton />
         </div>
       </div>
 
       {/* Desktop Split: Left 6-Month Summary Rail + Right Trajectory Chart/Table */}
       <CurrencyMigrationGate>
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-      <div className="lg:col-span-4 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-3.5 stagger-in">
-        <Card className="p-4 rounded-2xl space-y-2">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
+      <div data-testid="trends-kpi-grid" className="lg:col-span-4 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-2.5 sm:gap-3.5 stagger-in">
+        <Card className="p-3.5 sm:p-4 rounded-2xl space-y-1.5 sm:space-y-2">
           <div className="flex items-center justify-between text-xs text-text-muted">
             <span className="font-semibold">Avg Monthly Income</span>
             <div className="w-7 h-7 rounded-lg bg-success/10 text-success flex items-center justify-center">
@@ -265,26 +269,26 @@ export default function TrendsScreen() {
       ) : (
         <div className="space-y-6">
           {viewMode === 'visual' ? (
-            <Card className="p-6 rounded-2xl space-y-4">
+            <Card className="p-3.5 sm:p-5 rounded-2xl space-y-2.5 sm:space-y-4">
               {/* Legend */}
-              <div className="flex items-center justify-between text-xs pb-2 border-b border-border/40">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs pb-2 border-b border-border/40">
                 <span className="font-bold text-text-muted">
                   {monthList.length}-Month Trajectory
                 </span>
-                <div className="flex items-center gap-4 font-semibold">
+                <div className="flex items-center gap-3 font-medium shrink-0">
                   <div className="flex items-center gap-1.5">
-                    <span className="w-3 h-3 rounded-full bg-success/80" />
-                    <span className="text-text">{t('reports.income', 'Income')} (Area)</span>
+                    <span className="w-2.5 h-2.5 rounded-full bg-income" />
+                    <span className="text-text">{t('reports.income', 'Income')}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className="w-3 h-3 rounded-sm bg-primary" />
-                    <span className="text-text">{t('reports.expenses', 'Expenses')} (Bar)</span>
+                    <span className="w-2.5 h-2.5 rounded-full bg-primary" />
+                    <span className="text-text">{t('reports.expenses', 'Expenses')}</span>
                   </div>
                 </div>
               </div>
 
               {/* Recharts ComposedChart: Area (Income) + Bar (Expense) */}
-              <div className="h-72 w-full pt-2">
+              <div className="h-52 sm:h-72 w-full pt-1">
                 <ResponsiveContainer width="100%" height="100%">
                   <ComposedChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                     <defs>
