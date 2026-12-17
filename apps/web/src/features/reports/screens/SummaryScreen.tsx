@@ -52,7 +52,7 @@ import {
   CHART_TOOLTIP_STYLE,
   formatCompactAxisCurrency,
 } from '../../../ui/chartTheme'
-import { ReportHeader } from '../components/ReportHeader'
+import { ReportHeader, ReportPrintButton } from '../components/ReportHeader'
 import { useReducedMotion } from '../../../lib/reducedMotion'
 import { TrendingUp, TrendingDown, PiggyBank, Receipt, CalendarRange, ArrowUpRight } from 'lucide-react'
 
@@ -194,6 +194,7 @@ export default function SummaryScreen() {
         <PageHeader
           title={t('reports.financialSummary', 'Financial Summary')}
           subtitle={`${start} → ${end}`}
+          action={<ReportPrintButton />}
         />
 
         {/* Interactive Date Range Pills & Custom Picker */}

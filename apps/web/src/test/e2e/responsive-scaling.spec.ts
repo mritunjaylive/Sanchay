@@ -207,24 +207,34 @@ test.describe('Responsive Scaling, Zero Overflow & Hide-on-Scroll', () => {
       }
 
       if (scenario.isMobile) {
-        // 1. ReportHeader print button shares one row with report tabs + single-row filter bars + weekday 7-col grid
+        // 1. ReportHeader sticky strip is hairline-only (no top/side box borders), tabs do not clip rounded outer track, and Print lives in screen controls
         await page.goto('/reports/summary', { waitUntil: 'domcontentloaded' })
         await page.locator('nav[aria-label="Report navigation"]').waitFor({ state: 'visible' })
         await page.getByRole('button', { name: 'Sun', exact: true }).waitFor({ state: 'visible' })
         await page.waitForTimeout(200)
         const summaryMetrics = await page.evaluate(() => {
-          const nav = document.querySelector('nav[aria-label="Report navigation"]')!.getBoundingClientRect()
-          const printBtn = document.querySelector('button[aria-label="Print Report"]')!.getBoundingClientRect()
+          const sticky = document.querySelector('[data-testid="report-sticky-header"]') as HTMLElement
+          const stickyStyle = getComputedStyle(sticky)
+          const track = document.querySelector('[data-testid="report-tabs-track"]')!
+          const printBtn = document.querySelector('button[aria-label="Print Report"]')!
           const sundayBtn = Array.from(document.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Sun')!
           const saturdayBtn = Array.from(document.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Sat')!
           const preset7d = Array.from(document.querySelectorAll('button')).find((b) => b.textContent?.trim() === '7D')!
           return {
-            sameRow: printBtn.top >= nav.top - 6 && printBtn.bottom <= nav.bottom + 6,
+            stickyNoBoxBorders:
+              stickyStyle.borderTopWidth === '0px' &&
+              stickyStyle.borderLeftWidth === '0px' &&
+              stickyStyle.borderRightWidth === '0px' &&
+              stickyStyle.borderBottomWidth === '1px',
+            printOutsideHeader: !sticky.contains(printBtn),
+            trackNoDocOverflow: track.getBoundingClientRect().right <= document.documentElement.clientWidth,
             weekdaySameRow: Math.abs(sundayBtn.getBoundingClientRect().top - saturdayBtn.getBoundingClientRect().top) <= 2,
             presetParentHeight: preset7d.parentElement!.getBoundingClientRect().height,
           }
         })
-        expect(summaryMetrics.sameRow).toBe(true)
+        expect(summaryMetrics.stickyNoBoxBorders).toBe(true)
+        expect(summaryMetrics.printOutsideHeader).toBe(true)
+        expect(summaryMetrics.trackNoDocOverflow).toBe(true)
         expect(summaryMetrics.weekdaySameRow).toBe(true)
         expect(summaryMetrics.presetParentHeight).toBeLessThan(56)
 
@@ -242,17 +252,23 @@ test.describe('Responsive Scaling, Zero Overflow & Hide-on-Scroll', () => {
             /^\d{4}-\d{2}-\d{2}\s*–\s*\d{4}-\d{2}-\d{2}$/.test(s.textContent?.trim() ?? ''),
           )
           const dateRect = dateSpan?.getBoundingClientRect()
+          const track = document.querySelector('[data-testid="report-tabs-track"]')!.getBoundingClientRect()
+          const activeTab = document
+            .querySelector('nav[aria-label="Report navigation"] a[aria-current="page"]')!
+            .getBoundingClientRect()
           return {
             rawVarAttrs,
             dateHeight: dateRect?.height ?? 0,
             dateRight: dateRect?.right ?? 0,
             innerWidth: window.innerWidth,
+            activeTabInsideTrack: activeTab.left >= track.left - 2 && activeTab.right <= track.right + 2,
           }
         })
         expect(forecastMetrics.rawVarAttrs).toBe(0)
         expect(forecastMetrics.dateHeight).toBeGreaterThan(0)
         expect(forecastMetrics.dateHeight).toBeLessThan(28)
         expect(forecastMetrics.dateRight).toBeLessThanOrEqual(forecastMetrics.innerWidth)
+        expect(forecastMetrics.activeTabInsideTrack).toBe(true)
 
         // 3. Budget Edit/Delete sit on top-right same header row as title
         await page.goto('/budgets', { waitUntil: 'domcontentloaded' })

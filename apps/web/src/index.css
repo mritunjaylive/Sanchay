@@ -521,6 +521,19 @@ html[lang='hi'] body {
     box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.08);
   }
 
+  /* Full-bleed sticky subheaders: translucent glass with bottom hairline only (no top/side outline) */
+  .glass-bar {
+    background: hsl(var(--color-surface-elevated) / var(--glass-alpha, 0.708));
+    -webkit-backdrop-filter: blur(var(--glass-blur, 20px)) saturate(170%);
+    backdrop-filter: blur(var(--glass-blur, 20px)) saturate(170%);
+    border: 0;
+    border-bottom: 1px solid hsl(var(--color-border) / 0.75);
+  }
+
+  .dark .glass-bar {
+    border-bottom-color: hsl(0 0% 100% / 0.09);
+  }
+
   .glass-card {
     background: linear-gradient(
       135deg,
@@ -613,6 +626,7 @@ html[lang='hi'] body {
   }
 
   html[data-glass='off'] .glass,
+  html[data-glass='off'] .glass-bar,
   html[data-glass='off'] .glass-card,
   html[data-glass='off'] .glass-strong,
   html[data-glass='off'] .glass-lite {
@@ -635,6 +649,7 @@ html[lang='hi'] body {
 
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     .glass,
+    .glass-bar,
     .glass-strong,
     .glass-lite {
       background: hsl(var(--color-surface-elevated) / 0.98);
@@ -651,6 +666,7 @@ html[lang='hi'] body {
 
   @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
     .glass,
+    .glass-bar,
     .glass-strong,
     .glass-lite {
       background: hsl(var(--color-surface-elevated));
