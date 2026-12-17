@@ -96,6 +96,32 @@ export const CATEGORY_COLOR_OPTIONS = [
   '#64748b',
 ] as const
 
+const DERIVED_CATEGORY_PALETTE = [
+  '#0D9488',
+  '#3B82F6',
+  '#0EA5E9',
+  '#8B5CF6',
+  '#EC4899',
+  '#F97316',
+  '#10B981',
+  '#6366F1',
+  '#06B6D4',
+  '#D946EF',
+  '#D97706',
+  '#22C55E',
+] as const
+
+/** Deterministically maps an uncolored category's name/ID to a vibrant fallback hex hue. */
+export function deriveCategoryColor(seed: string): string {
+  let hash = 2166136261
+  for (let i = 0; i < seed.length; i += 1) {
+    hash ^= seed.charCodeAt(i)
+    hash = Math.imul(hash, 16777619)
+  }
+  const index = Math.abs(hash) % DERIVED_CATEGORY_PALETTE.length
+  return DERIVED_CATEGORY_PALETTE[index] ?? '#0D9488'
+}
+
 // Fallback icon resolver based on category name
 function resolveIconByName(name?: string | null): LucideIcon {
   if (!name) return Tag
@@ -150,7 +176,9 @@ export interface CategoryIconProps {
   icon?: string | null | undefined
   name?: string | null | undefined
   color?: string | null | undefined
-  kind?: 'expense' | 'income' | string | undefined
+  /** Stable identifier (e.g. category.id) used to derive a consistent hue when color is unset. */
+  colorSeed?: string | null | undefined
+  kind?: 'expense' | 'income' | 'transfer' | string | undefined
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | undefined
   className?: string | undefined
 }
@@ -159,13 +187,17 @@ export function CategoryIcon({
   icon,
   name,
   color,
+  colorSeed,
   kind = 'expense',
   size = 'md',
   className,
 }: CategoryIconProps) {
+  const isIncome = kind === 'income'
+  const isTransfer = kind === 'transfer'
+
   const IconComponent =
     (icon && ICON_MAP[icon]) ||
-    resolveIconByName(name) ||
+    (isTransfer && !name ? ArrowLeftRight : resolveIconByName(name)) ||
     HelpCircle
 
   // Size scales
@@ -179,25 +211,26 @@ export function CategoryIcon({
 
   const { box, iconSize } = sizeMap[size]
 
-  const isIncome = kind === 'income'
-  const isTransfer = kind === 'transfer'
-  const tint = !isIncome && !isTransfer && color && /^#[0-9a-fA-F]{6}$/.test(color) ? color : null
+  const storedTint = color && /^#[0-9a-fA-F]{6}$/.test(color) ? color : null
+  const seed = colorSeed?.trim() || name?.trim() || ''
+  const tint = isTransfer ? null : storedTint ?? (seed ? deriveCategoryColor(seed) : null)
 
   return (
     <div
+      data-category-tint={tint ?? undefined}
       className={cn(
         'inline-flex items-center justify-center shrink-0 border select-none transition-colors',
-        isIncome
-          ? 'bg-income/10 border-income/25 text-income'
-          : isTransfer
-            ? 'bg-primary/10 border-primary/25 text-primary'
-            : tint
-              ? 'border-transparent'
-              : 'bg-surface-overlay border-border text-text',
+        isTransfer
+          ? 'bg-slate-500/12 border-slate-500/25 text-slate-600 dark:text-slate-300'
+          : tint
+            ? 'border-transparent'
+            : isIncome
+              ? 'bg-income/10 border-income/25 text-income'
+              : 'bg-surface-overlay border-border text-text-muted',
         box,
         className,
       )}
-      style={tint ? { backgroundColor: `${tint}26`, color: tint } : undefined}
+      style={tint ? { backgroundColor: `${tint}22`, color: tint } : undefined}
       aria-hidden="true"
     >
       <IconComponent size={iconSize} strokeWidth={2.25} />

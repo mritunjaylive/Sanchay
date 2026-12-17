@@ -346,7 +346,7 @@ function TransactionRowInner({
           transform: swipeEnabled && swipeOffset !== 0 ? `translateX(${swipeOffset}px)` : undefined,
         }}
         className={cn(
-          'relative group flex items-center justify-between gap-3.5 px-4 py-3.5 min-h-[72px] bg-surface',
+          'relative group flex items-center justify-between gap-3 px-4 py-3 min-h-[64px] bg-surface',
           !isSwiping && 'transition-transform duration-200 ease-out',
           'hover:bg-surface-overlay/70 active:scale-[0.98] cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/40',
           selected && 'bg-primary/10 hover:bg-primary/15',
@@ -373,17 +373,21 @@ function TransactionRowInner({
           )}
 
           {isTransfer ? (
-            <div className="w-11 h-11 rounded-2xl bg-amber-500/12 text-amber-500 border border-amber-500/20 flex items-center justify-center shrink-0">
-              <ArrowRight size={20} />
+            <div
+              data-testid="transaction-transfer-icon"
+              className="w-9 h-9 rounded-xl bg-slate-500/12 text-slate-600 dark:text-slate-300 border border-slate-500/25 flex items-center justify-center shrink-0"
+            >
+              <ArrowRight size={17} aria-hidden="true" />
             </div>
           ) : (
             <CategoryIcon
               icon={category?.icon}
               name={category?.name}
               color={category?.color}
+              colorSeed={category?.id ?? category?.name}
               kind={category?.kind}
               size="md"
-              className="w-11 h-11 rounded-2xl"
+              className="w-9 h-9 rounded-xl"
             />
           )}
 
