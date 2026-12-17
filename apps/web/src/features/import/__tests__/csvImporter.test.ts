@@ -2,7 +2,9 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import 'fake-indexeddb/auto'
 import { db } from '../../../db/db'
 import { accountRepo } from '../../../db/repositories/accountRepo'
+import { transactionRepo } from '../../../db/repositories/transactionRepo'
 import { cleanEntityName } from '../../../db/repositories/categoryRepo'
+import { undoImportBatch } from '../services/mmbakParser'
 import {
   parseCsvText,
   normalizeCsvDate,
@@ -10,6 +12,7 @@ import {
   inspectCsvCategories,
   inspectCsvDuplicates,
   removeExcessCsvDuplicates,
+  purgeAllImportedTransactions,
   importCsvBatch,
 } from '../services/csvImporter'
 import { calculatePeriodSummary } from '../../../domain/reports'
@@ -312,5 +315,112 @@ describe('Full Multi-Account CSV Importer', () => {
     const saved = await db.transactions.filter((t) => !t.deletedAt).toArray()
     expect(saved).toHaveLength(1)
     expect(saved[0]?.occurredOn).toBe('2026-03-15')
+  })
+
+  it('reproduces 3,000-row CSV import + undo offline without leaving tombstones in Trash or delete outbox', async () => {
+    const header = 'Date,Time,Type,Amount,Currency,Account,To Account,Category,Payee,Note,Tag'
+    const lines = [header]
+    for (let i = 1; i <= 3000; i++) {
+      lines.push(`2026-01-${String(((i - 1) % 28) + 1).padStart(2, '0')},10:00,expense,${10 + (i % 90)},INR,Cash,,Food,Merchant ${i},Batch row ${i},`)
+    }
+    const parsed = parseCsvText(lines.join('\n'))
+    const summary = await importCsvBatch({
+      rows: parsed.rows,
+      mapping: parsed.detectedMapping,
+      userId: USER_ID,
+      baseCurrency: 'INR',
+      skipDuplicates: false,
+    })
+
+    expect(summary.createdCount).toBe(3000)
+    expect(await db.transactions.where('deletedAt').above('').count()).toBe(0)
+
+    const undone = await undoImportBatch(summary.batchId)
+    expect(undone).toBe(3000)
+    expect(await db.transactions.count()).toBe(0)
+    expect(await db.outbox.where('table').equals('transactions').count()).toBe(0)
+    expect(await db.outbox.filter((o) => o.table === 'transactions' && o.op === 'delete').count()).toBe(0)
+  }, 180_000)
+
+  it('purges unsynced imported rows cleanly and defaults skipDuplicates to true', async () => {
+    const csv = [
+      'Date,Time,Type,Amount,Currency,Account,To Account,Category,Payee,Note,Tag',
+      '2026-02-01,10:00,expense,50,INR,Cash,,Food,Bakery,Bun,',
+      '2026-02-02,11:00,expense,80,INR,Cash,,Food,Cafe,Tea,',
+    ].join('\n')
+    const parsed = parseCsvText(csv)
+    const first = await importCsvBatch({
+      rows: parsed.rows,
+      mapping: parsed.detectedMapping,
+      userId: USER_ID,
+      baseCurrency: 'INR',
+    })
+    expect(first.createdCount).toBe(2)
+
+    // Calling importCsvBatch again without explicit skipDuplicates deduplicates automatically
+    const duplicateRun = await importCsvBatch({
+      rows: parsed.rows,
+      mapping: parsed.detectedMapping,
+      userId: USER_ID,
+      baseCurrency: 'INR',
+    })
+    expect(duplicateRun.createdCount).toBe(0)
+    expect(duplicateRun.skippedDuplicates).toBe(2)
+
+    const purged = await purgeAllImportedTransactions()
+    expect(purged).toBe(2)
+    expect(await db.transactions.where('deletedAt').above('').count()).toBe(0)
+    expect(await db.outbox.filter((o) => o.table === 'transactions' && o.op === 'delete').count()).toBe(0)
+  })
+
+  it('preserves local Trash recovery for unsynced manual deletes without queuing server delete tombstones', async () => {
+    const acc = await accountRepo.create({
+      userId: USER_ID,
+      name: 'Wallet',
+      kind: 'cash',
+      currency: 'INR',
+      openingBalanceMinor: 50000,
+      openingDate: '2026-01-01',
+      icon: null,
+      color: null,
+      sortOrder: 0,
+      archivedAt: null,
+      excludeFromNetWorth: false,
+      creditLimitMinor: null,
+      statementDay: null,
+      dueDay: null,
+      note: null,
+    })
+    const tx = await transactionRepo.create({
+      userId: USER_ID,
+      type: 'expense',
+      accountId: acc.id,
+      toAccountId: null,
+      amountMinor: 25000,
+      toAmountMinor: null,
+      baseAmountMinor: 25000,
+      fxRate: '1',
+      occurredOn: '2026-06-01',
+      categoryId: null,
+      payee: 'Local Shop',
+      note: null,
+      paymentMethod: null,
+      recurringRuleId: null,
+      recurringOccurrenceDate: null,
+      adjustmentSign: null,
+    })
+    expect(await db.outbox.where('[table+rowId]').equals(['transactions', tx.id]).count()).toBe(1)
+
+    await transactionRepo.delete(tx.id)
+
+    // Still recoverable in local Trash, yet 0 delete tombstones queued for cloud sync
+    const stored = await db.transactions.get(tx.id)
+    expect(stored?.deletedAt).toBeTruthy()
+    expect(await db.outbox.where('[table+rowId]').equals(['transactions', tx.id]).count()).toBe(0)
+
+    await transactionRepo.restore(tx.id)
+    const restored = await db.transactions.get(tx.id)
+    expect(restored?.deletedAt).toBeNull()
+    expect(await db.outbox.where('[table+rowId]').equals(['transactions', tx.id]).count()).toBe(1)
   })
 })

@@ -750,4 +750,67 @@ test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
     expect(modalMetrics.mruCount).toBeLessThanOrEqual(4)
     expect(modalMetrics.allVisibleAboveFold).toBe(true)
   })
+
+  test('Large Trash (>1,000 deleted rows) shows dismissible Settings nudge and Trash batch grouping', async ({
+    page,
+  }) => {
+    await page.goto('/settings', { waitUntil: 'domcontentloaded' })
+    await page.evaluate(async () => {
+      const req = indexedDB.open('sanchay')
+      const idb = await new Promise<IDBDatabase>((resolve, reject) => {
+        req.onsuccess = () => resolve(req.result)
+        req.onerror = () => reject(req.error)
+      })
+      const tx = idb.transaction(['transactions'], 'readwrite')
+      const store = tx.objectStore('transactions')
+      const deletedAt = '2026-12-08T14:30:00.000Z'
+      for (let i = 0; i < 1050; i++) {
+        store.put({
+          id: `00000000-0000-4000-8800-${String(i + 1).padStart(12, '0')}`,
+          userId: 'test-user-1',
+          type: 'expense',
+          accountId: 'acc-bank',
+          toAccountId: null,
+          amountMinor: 2500 + i,
+          toAmountMinor: null,
+          baseAmountMinor: 2500 + i,
+          fxRate: '1',
+          occurredOn: '2026-12-08',
+          occurredTime: '14:30',
+          categoryId: null,
+          payee: `Nudge Trash ${i + 1}`,
+          note: null,
+          paymentMethod: null,
+          source: 'import',
+          recurringRuleId: null,
+          recurringOccurrenceDate: null,
+          personId: null,
+          iouDirection: null,
+          adjustmentSign: null,
+          createdAt: deletedAt,
+          updatedAt: deletedAt,
+          deletedAt,
+          serverSeq: i + 1,
+          version: 2,
+        })
+      }
+      await new Promise<void>((resolve, reject) => {
+        tx.oncomplete = () => resolve()
+        tx.onerror = () => reject(tx.error)
+      })
+      idb.close()
+    })
+
+    await page.goto('/settings?tab=data')
+    const nudge = page.getByTestId('trash-large-nudge')
+    await expect(nudge).toBeVisible()
+    await expect(nudge).toContainText(/1,?050/)
+    await nudge.getByRole('button', { name: /dismiss/i }).click()
+    await expect(nudge).toHaveCount(0)
+
+    await page.goto('/transactions/trash')
+    const batchHeader = page.getByTestId('trash-batch-header').first()
+    await expect(batchHeader).toBeVisible()
+    await expect(batchHeader).toContainText(/import/i)
+  })
 })

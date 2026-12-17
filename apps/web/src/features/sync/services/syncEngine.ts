@@ -38,7 +38,7 @@ export const LARGE_OUTBOX_DRAIN_THRESHOLD = 500
 export const PULL_BATCH_SIZE = 500
 
 export interface SyncPushResult {
-  accepted?: Array<{ table: string; id: string; version: number; server_seq: number }>
+  accepted?: Array<{ table: string; id: string; version: number; server_seq: number | null }>
   rejected?: Array<{
     table: string
     /** Row id (older servers only send `row`; see `rejectedRowId`). */
@@ -165,6 +165,7 @@ export interface SyncNetworkClient {
     p_tables: TableName[]
     p_page_size: number
     p_apply_overlap?: boolean
+    p_include_deleted?: boolean
   }) => Promise<{
     data?: SyncPullResult | null
     error?: Error | null
@@ -994,11 +995,19 @@ export class SyncEngine {
     let completed = false
 
     while (hasMore) {
+      const skipDeletedOnEmptyInitialPull =
+        isFirstPage &&
+        currentCursor === 0 &&
+        !resetSeenIds &&
+        table === 'transactions' &&
+        (await db.transactions.count()) === 0
+
       const { data, error } = await this.networkClient.pull({
         p_cursor: currentCursor,
         p_tables: [table],
         p_page_size: PULL_BATCH_SIZE,
         p_apply_overlap: isFirstPage,
+        ...(skipDeletedOnEmptyInitialPull ? { p_include_deleted: false } : {}),
       })
 
       if (error) throw error

@@ -1,7 +1,7 @@
-import React, { useRef } from 'react'
+import React, { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Bell, Clock, CopyCheck, Database, Download, KeyRound, RefreshCw, RotateCcw, Trash2, Upload } from 'lucide-react'
+import { AlertTriangle, Bell, Clock, CopyCheck, Database, Download, KeyRound, RefreshCw, RotateCcw, Trash2, Upload } from 'lucide-react'
 import { Badge, Button, Card, Select, TimeInput } from '../../../ui'
 import type { BackupReminderDays } from '../stores/settingsStore'
 
@@ -30,6 +30,7 @@ export interface DataBackupSettingsProps {
   syncReceiptPhotos: boolean
   onToggleSyncReceiptPhotos: (enabled: boolean) => void
   onOpenDuplicateScanner: () => void
+  deletedTxCount?: number
   query?: string
 }
 
@@ -63,11 +64,22 @@ export function DataBackupSettings({
   syncReceiptPhotos,
   onToggleSyncReceiptPhotos,
   onOpenDuplicateScanner,
+  deletedTxCount = 0,
   query = '',
 }: DataBackupSettingsProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const restoreInputRef = useRef<HTMLInputElement>(null)
+  const [dismissedTrashAtCount, setDismissedTrashAtCount] = useState<number>(() => {
+    try {
+      return Number(localStorage.getItem('sanchay_dismissed_trash_nudge_count') ?? '0')
+    } catch {
+      return 0
+    }
+  })
+  const showLargeTrashNudge =
+    deletedTxCount > 1000 &&
+    (dismissedTrashAtCount === 0 || deletedTxCount >= dismissedTrashAtCount + 500)
   const q = query.trim().toLowerCase()
 
   const showSyncBackup = matchesQuery(
@@ -261,6 +273,7 @@ export function DataBackupSettings({
             <div>
               <span className="text-xs font-semibold text-text block">
                 {t('transactions.recentlyDeleted', 'Recently deleted')}
+                {deletedTxCount > 0 ? ` (${deletedTxCount.toLocaleString()})` : ''}
               </span>
               <span className="text-xs text-text-muted">
                 {t(
@@ -280,6 +293,57 @@ export function DataBackupSettings({
               {t('common.open', 'Open')}
             </Button>
           </div>
+
+          {showLargeTrashNudge && (
+            <div
+              data-testid="trash-large-nudge"
+              className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs"
+            >
+              <div className="flex items-start gap-2 min-w-0">
+                <AlertTriangle size={16} className="text-amber-500 shrink-0 mt-0.5" aria-hidden="true" />
+                <div className="min-w-0 space-y-0.5">
+                  <span className="font-bold text-text block">
+                    {t('transactions.trashLargeNudgeTitle', 'Large Trash backlog ({{countLabel}} deleted transactions)', {
+                      countLabel: deletedTxCount.toLocaleString(),
+                    })}
+                  </span>
+                  <span className="text-text-muted block">
+                    {t(
+                      'transactions.trashLargeNudgeDesc',
+                      'Emptying Trash frees local & cloud storage and keeps sync fast.',
+                    )}
+                  </span>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => navigate('/transactions/trash')}
+                  className="h-8 text-xs"
+                >
+                  {t('transactions.openTrash', 'Open Trash')}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    try {
+                      localStorage.setItem('sanchay_dismissed_trash_nudge_count', String(deletedTxCount))
+                    } catch {
+                      // Ignore storage restrictions
+                    }
+                    setDismissedTrashAtCount(deletedTxCount)
+                  }}
+                  className="h-8 text-xs text-text-muted"
+                >
+                  {t('common.dismiss', 'Dismiss')}
+                </Button>
+              </div>
+            </div>
+          )}
         </>
       )}
 

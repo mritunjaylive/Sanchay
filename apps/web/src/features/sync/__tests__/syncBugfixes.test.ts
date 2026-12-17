@@ -7,6 +7,8 @@
  *  - timestamp comparison is numeric, not lexical
  */
 import { describe, it, expect, beforeEach } from 'vitest'
+import fs from 'node:fs'
+import path from 'node:path'
 import 'fake-indexeddb/auto'
 import { db } from '../../../db/db'
 import { SyncEngine, isLater, rejectedRowId, type SyncNetworkClient } from '../services/syncEngine'
@@ -425,5 +427,104 @@ describe('sync bug fixes', () => {
     expect(pullCalled).toBe(false)
     expect(useSyncStore.getState().status).toBe('auth_required')
     engine.destroy()
+  })
+
+  it('requests p_include_deleted=false only on initial empty local transactions pull, and handles server_seq=null no-op delete accept', async () => {
+    const pullParams: Array<{ table: string; p_include_deleted?: boolean | undefined }> = []
+    await db.transactions.put({
+      id: 'tx-noop-del',
+      userId: USER,
+      type: 'expense',
+      accountId: 'acc-1',
+      toAccountId: null,
+      amountMinor: 1000,
+      toAmountMinor: null,
+      baseAmountMinor: 1000,
+      fxRate: '1',
+      occurredOn: '2026-01-01',
+      occurredTime: null,
+      categoryId: null,
+      payee: null,
+      note: null,
+      paymentMethod: null,
+      recurringRuleId: null,
+      recurringOccurrenceDate: null,
+      personId: null,
+      iouDirection: null,
+      adjustmentSign: null,
+      source: 'manual',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-02T00:00:00.000Z',
+      deletedAt: '2026-01-02T00:00:00.000Z',
+      serverSeq: 5,
+      version: 2,
+    })
+    await db.outbox.add({
+      table: 'transactions',
+      rowId: 'tx-noop-del',
+      op: 'delete',
+      snapshot: { id: 'tx-noop-del', deleted_at: '2026-01-02T00:00:00.000Z', version: 2, server_seq: 5 },
+      updatedAt: '2026-01-02T00:00:00.000Z',
+      attempt: 0,
+      attempts: 0,
+      lastError: null,
+      lastAttemptAt: null,
+      status: 'pending',
+    })
+
+    const engine = new SyncEngine({
+      networkClient: client({
+        push: async (changes) => ({
+          data: {
+            accepted: changes.map((c) => ({
+              table: c.table,
+              id: String((c.row as { id: string }).id),
+              version: 2,
+              server_seq: null,
+            })),
+            rejected: [],
+          },
+          error: null,
+        }),
+        pull: async (params) => {
+          pullParams.push({ table: params.p_tables[0]!, p_include_deleted: params.p_include_deleted })
+          return { data: { rows: [], next_cursor: 5, has_more: false }, error: null }
+        },
+      }),
+    })
+    engine.setLeader(true)
+    await engine.sync()
+
+    // Outbox entry is cleared cleanly even when server_seq is null (no-op delete)
+    expect(await db.outbox.where('rowId').equals('tx-noop-del').count()).toBe(0)
+    // Transactions was non-empty above so p_include_deleted omitted; clear & verify initial empty device passes false
+    await db.transactions.clear()
+    await db.syncState.clear()
+    pullParams.length = 0
+    await engine.sync()
+    const txPull = pullParams.find((p) => p.table === 'transactions')
+    expect(txPull?.p_include_deleted).toBe(false)
+    engine.destroy()
+  })
+
+  it('validates purge_old_deleted_transactions migration and paired rollback SQL contracts', () => {
+    const repoRoot = path.resolve(process.cwd(), '../..')
+    const upPath = path.join(repoRoot, 'supabase/migrations/20261217000000_purge_deleted_transactions_and_watermark.sql')
+    const downPath = path.join(
+      repoRoot,
+      'supabase/migrations/rollbacks/20261217000000_purge_deleted_transactions_and_watermark.down.sql',
+    )
+    const upSql = fs.readFileSync(upPath, 'utf8')
+    const downSql = fs.readFileSync(downPath, 'utf8')
+
+    expect(upSql).toContain('create or replace function public.purge_old_deleted_transactions')
+    expect(upSql).toContain('v_user_id uuid := auth.uid()')
+    expect(upSql).toContain('insert into public.sync_purge_state')
+    expect(upSql).toContain('grant execute on function public.purge_old_deleted_transactions(int, uuid[], int) to authenticated')
+    expect(upSql).toContain('drop function if exists public.sync_pull(bigint, text[], int, boolean)')
+    expect(upSql).toContain('p_include_deleted boolean default true')
+
+    expect(downSql).toContain('drop function if exists public.purge_old_deleted_transactions(int, uuid[], int)')
+    expect(downSql).toContain('drop function if exists public.sync_pull(bigint, text[], int, boolean, boolean)')
   })
 })

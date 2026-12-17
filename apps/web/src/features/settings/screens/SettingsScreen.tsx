@@ -8,6 +8,7 @@ import { useSettingsStore } from '../stores/settingsStore'
 import { useSyncStore } from '../../sync/stores/syncStore'
 import { syncEngine } from '../../sync/services/syncEngine'
 import { profileRepo } from '../../../db/repositories/profileRepo'
+import { transactionRepo } from '../../../db/repositories/transactionRepo'
 import { db } from '../../../db/db'
 import {
   Page,
@@ -76,6 +77,7 @@ export default function SettingsScreen() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const requestedTab = searchParams.get('tab')
+  const deletedTxCount = useLiveQuery(() => transactionRepo.countDeleted(), [], 0)
   const user = useAuthStore((s) => s.session?.user)
   const profile = useAuthStore((s) => s.profile)
   const signOut = useAuthStore((s) => s.signOut)
@@ -846,6 +848,7 @@ export default function SettingsScreen() {
               if (enabled) syncEngine.triggerSync(true)
             }}
             onOpenDuplicateScanner={() => setIsDuplicateScannerOpen(true)}
+            deletedTxCount={deletedTxCount ?? 0}
             query={searchQuery}
           />
         )}

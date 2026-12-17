@@ -1,4 +1,5 @@
 import React, { Suspense, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../../db/db'
@@ -36,12 +37,20 @@ interface SyncDiagnosticsModalProps {
 
 export function SyncDiagnosticsModal({ isOpen, onClose }: SyncDiagnosticsModalProps) {
   const { t } = useTranslation()
+  const navigate = useNavigate()
   const { status, pendingCount, syncProgress, lastSyncAt, lastError, lastErrorDetail } = useSyncStore()
   const userEmail = useAuthStore((s) => s.session?.user?.email ?? '')
   const [showTechDetails, setShowTechDetails] = useState(false)
   const [copied, setCopied] = useState(false)
   const [confirmDiscardId, setConfirmDiscardId] = useState<number | null>(null)
   const [isAppealOpen, setIsAppealOpen] = useState(false)
+  const [dismissedTrashAtCount, setDismissedTrashAtCount] = useState<number>(() => {
+    try {
+      return Number(localStorage.getItem('sanchay_dismissed_trash_nudge_count') ?? '0')
+    } catch {
+      return 0
+    }
+  })
 
   const failedItems = useLiveQuery(
     () => db.outbox.where('status').equals('failed').toArray(),
@@ -241,6 +250,63 @@ export function SyncDiagnosticsModal({ isOpen, onClose }: SyncDiagnosticsModalPr
             <p className="font-mono text-xs break-words">{lastError}</p>
           </div>
         )}
+
+        {/* Dismissible >1,000 deleted transactions nudge */}
+        {trashDiagnostics &&
+          trashDiagnostics.totalDeleted > 1000 &&
+          (dismissedTrashAtCount === 0 ||
+            trashDiagnostics.totalDeleted >= dismissedTrashAtCount + 500) && (
+            <div
+              data-testid="sync-trash-large-nudge"
+              className="p-3 rounded-xl border border-amber-500/40 bg-amber-500/10 text-xs space-y-2"
+            >
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                <div className="space-y-0.5">
+                  <p className="font-semibold text-text">
+                    {t('transactions.trashLargeNudgeTitle', 'Large Trash backlog ({{countLabel}} deleted transactions)', {
+                      countLabel: trashDiagnostics.totalDeleted.toLocaleString(),
+                    })}
+                  </p>
+                  <p className="text-text-muted">
+                    {t(
+                      'transactions.trashLargeNudgeDesc',
+                      'Emptying Trash frees local & cloud storage and keeps sync fast.',
+                    )}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 justify-end">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    try {
+                      localStorage.setItem(
+                        'sanchay_dismissed_trash_nudge_count',
+                        String(trashDiagnostics.totalDeleted),
+                      )
+                    } catch {
+                      // Ignore storage errors
+                    }
+                    setDismissedTrashAtCount(trashDiagnostics.totalDeleted)
+                  }}
+                >
+                  {t('common.dismiss', 'Dismiss')}
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    onClose()
+                    navigate('/transactions/trash')
+                  }}
+                >
+                  {t('transactions.openTrash', 'Open Trash')}
+                </Button>
+              </div>
+            </div>
+          )}
 
         {/* Actions row */}
         <div className="flex gap-2">
