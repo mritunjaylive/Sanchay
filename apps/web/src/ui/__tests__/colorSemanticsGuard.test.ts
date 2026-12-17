@@ -12,9 +12,8 @@ const SRC_ROOT = path.resolve(__dirname, '../..')
  * `text-income` / `text-expense` / `text-danger` / `text-text` tokens instead.
  */
 const NON_MONEY_COLOR_ALLOWLIST: Record<string, number> = {
-  // Admin / ban dark alert banners
+  // Admin dark alert banner
   'src/features/admin/screens/AdminLoginScreen.tsx': 1,
-  'src/features/auth/components/BanAppealModal.tsx': 1,
   // File format icon accents (XLSX, PDF, CSV) — not currency values
   'src/features/export/screens/ExportScreen.tsx': 3,
   // AI payee-category suggestion sparkle icon

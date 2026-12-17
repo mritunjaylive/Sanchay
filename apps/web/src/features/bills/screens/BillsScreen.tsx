@@ -20,7 +20,8 @@ import {
   Button,
   Input,
   Select,
-  Modal,
+  BottomSheet,
+  SheetFooterActions,
   Badge,
   Amount,
   CategoryIcon,
@@ -579,12 +580,27 @@ export default function BillsScreen() {
       )}
 
       {/* Add Recurring Rule Modal */}
-      <Modal
+      <BottomSheet
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         title="New Recurring Rule"
+        footer={
+          <SheetFooterActions>
+            <Button
+              type="button"
+              variant="outline"
+              className="flex-1 sm:flex-none h-11 sm:h-10"
+              onClick={() => setIsModalOpen(false)}
+            >
+              {t('common.cancel', 'Cancel')}
+            </Button>
+            <Button type="submit" form="bill-rule-form" variant="primary" className="flex-1 sm:flex-none h-11 sm:h-10">
+              {t('common.save', 'Save Rule')}
+            </Button>
+          </SheetFooterActions>
+        }
       >
-        <form onSubmit={handleSaveRule} className="space-y-4 py-1">
+        <form id="bill-rule-form" onSubmit={handleSaveRule} className="space-y-4">
           <Input
             label="Title / Description"
             placeholder="e.g. Netflix, Rent, WiFi"
@@ -679,22 +695,8 @@ export default function BillsScreen() {
               required
             />
           </div>
-
-          <div className="flex items-center gap-3 pt-3 border-t border-border">
-            <Button
-              type="button"
-              variant="outline"
-              className="flex-1"
-              onClick={() => setIsModalOpen(false)}
-            >
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button type="submit" variant="primary" className="flex-1">
-              {t('common.save', 'Save Rule')}
-            </Button>
-          </div>
         </form>
-      </Modal>
+      </BottomSheet>
     </Page>
   )
 }

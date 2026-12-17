@@ -169,10 +169,10 @@ export function Modal({
         </div>
 
         {(title || description) && (
-          <div className="flex items-start justify-between px-5 py-3.5 sm:py-4 border-b border-border/70 shrink-0">
-            <div>
+          <div className="flex items-start justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-border/70 shrink-0">
+            <div className="min-w-0 flex-1">
               {title && (
-                <h2 id="modal-title" className="text-lg font-bold text-text leading-snug">
+                <h2 id="modal-title" className="text-base sm:text-lg font-bold text-text leading-snug">
                   {title}
                 </h2>
               )}
@@ -185,7 +185,7 @@ export function Modal({
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[44px] min-w-[44px] -mr-2 -my-1.5 inline-flex items-center justify-center rounded-xl text-text-muted hover:text-text hover:bg-surface-overlay transition-colors"
+              className="min-h-[44px] min-w-[44px] -mr-2 -my-1.5 inline-flex items-center justify-center rounded-xl text-text-muted hover:text-text hover:bg-surface-overlay transition-colors shrink-0"
               aria-label="Close dialog"
             >
               <X size={18} />
@@ -194,7 +194,7 @@ export function Modal({
         )}
 
         {/* Modal Scrollable Body */}
-        <div className={cn('p-5 overflow-y-auto flex-1', bodyClassName)}>{children}</div>
+        <div className={cn('p-4 sm:p-5 overflow-y-auto flex-1', bodyClassName)}>{children}</div>
 
         {/* Pinned Footer (always reachable above virtual keyboard) */}
         {footer && (

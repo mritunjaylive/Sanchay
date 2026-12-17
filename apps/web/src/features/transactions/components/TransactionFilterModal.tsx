@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import type { Account, Category } from '@sanchay/shared'
-import { Button, Input, Modal, Select } from '../../../ui'
+import { BottomSheet, Button, Input, Select, SheetFooterActions } from '../../../ui'
 
 interface TransactionFilterModalProps {
   isOpen: boolean
@@ -52,12 +52,29 @@ export function TransactionFilterModal({
   const isLast30 = Boolean(todayStr) && dateFrom !== '' && dateTo === todayStr && !dateFrom.endsWith('-01-01')
 
   return (
-    <Modal
+    <BottomSheet
       isOpen={isOpen}
       onClose={onClose}
       title={t('transactions.filter', 'Filter Transactions')}
+      footer={
+        <SheetFooterActions>
+          <Button
+            variant="outline"
+            className="flex-1 sm:flex-none h-11 sm:h-10"
+            onClick={() => {
+              onClearAll()
+              onClose()
+            }}
+          >
+            {t('transactions.clearAll', 'Clear All')}
+          </Button>
+          <Button variant="primary" className="flex-1 sm:flex-none h-11 sm:h-10" onClick={onClose}>
+            {t('common.done', 'Done')}
+          </Button>
+        </SheetFooterActions>
+      }
     >
-      <div className="space-y-4 py-2">
+      <div className="space-y-4">
         {onApplyPreset && (
           <div className="space-y-1.5 md:hidden">
             <span className="text-xs font-semibold text-text-muted block">
@@ -178,23 +195,7 @@ export function TransactionFilterModal({
             </Button>
           </div>
         )}
-
-        <div className="flex items-center gap-3 pt-4 border-t border-border">
-          <Button
-            variant="outline"
-            className="flex-1"
-            onClick={() => {
-              onClearAll()
-              onClose()
-            }}
-          >
-            {t('transactions.clearAll', 'Clear All')}
-          </Button>
-          <Button variant="primary" className="flex-1" onClick={onClose}>
-            {t('common.done', 'Done')}
-          </Button>
-        </div>
       </div>
-    </Modal>
+    </BottomSheet>
   )
 }

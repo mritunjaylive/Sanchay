@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Category, CategoryKind } from '@sanchay/shared'
 import { categoryRepo, cleanEntityName } from '../../../db/repositories/categoryRepo'
-import { Button, Input, Modal, Select, toast } from '../../../ui'
+import { BottomSheet, Button, Input, Select, SheetFooterActions, toast } from '../../../ui'
 import { CategoryIcon, CATEGORY_ICON_OPTIONS, CATEGORY_COLOR_OPTIONS } from '../../../ui/CategoryIcon'
 import { cn } from '../../../lib/cn'
 
@@ -26,6 +26,7 @@ export function CategoryFormModal({
   onSaved,
 }: CategoryFormModalProps) {
   const { t } = useTranslation()
+  const formId = useId()
   const [name, setName] = useState('')
   const [kind, setKind] = useState<CategoryKind>(initialKind)
   const [parentId, setParentId] = useState<string>('')
@@ -119,12 +120,22 @@ export function CategoryFormModal({
   }
 
   return (
-    <Modal
+    <BottomSheet
       isOpen={isOpen}
       onClose={onClose}
       title={editingCategory ? t('categories.editTitle', 'Edit Category') : t('categories.newTitle', 'New Category')}
+      footer={
+        <SheetFooterActions>
+          <Button type="button" variant="outline" className="flex-1 sm:flex-none h-11 sm:h-10" onClick={onClose}>
+            {t('common.cancel', 'Cancel')}
+          </Button>
+          <Button type="submit" form={formId} variant="primary" className="flex-1 sm:flex-none h-11 sm:h-10" isLoading={isSaving}>
+            {t('common.save', 'Save')}
+          </Button>
+        </SheetFooterActions>
+      }
     >
-      <form onSubmit={handleSubmit} className="space-y-4 py-1">
+      <form id={formId} onSubmit={handleSubmit} className="space-y-4">
         {error && (
           <div className="p-2.5 rounded-xl bg-danger/10 border border-danger/30 text-xs text-danger font-medium">
             {error}
@@ -220,16 +231,7 @@ export function CategoryFormModal({
             })}
           </div>
         </div>
-
-        <div className="flex items-center gap-3 pt-3 border-t border-border">
-          <Button type="button" variant="outline" className="flex-1" onClick={onClose}>
-            {t('common.cancel', 'Cancel')}
-          </Button>
-          <Button type="submit" variant="primary" className="flex-1" isLoading={isSaving}>
-            {t('common.save', 'Save')}
-          </Button>
-        </div>
       </form>
-    </Modal>
+    </BottomSheet>
   )
 }

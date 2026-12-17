@@ -36,31 +36,42 @@ export function ConfirmDialog({
       : t('common.confirmTitle', 'Please confirm'))
 
   return (
-    <Modal isOpen={isOpen} onClose={onCancel} title={resolvedTitle} size="sm">
-      <div className="space-y-4">
-        <div className="flex items-start gap-3">
-          {variant === 'danger' && (
-            <div className="w-9 h-9 rounded-full bg-danger/10 text-danger flex items-center justify-center shrink-0">
-              <AlertTriangle size={18} />
-            </div>
-          )}
-          <p className="text-sm text-text leading-relaxed">{message}</p>
-        </div>
-
-        <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-border/60">
-          <Button type="button" variant="outline" size="sm" onClick={onCancel}>
+    <Modal
+      isOpen={isOpen}
+      onClose={onCancel}
+      title={resolvedTitle}
+      size="sm"
+      footer={
+        <div className="flex items-center justify-end gap-2.5">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="flex-1 sm:flex-none min-h-[40px] sm:min-h-[36px]"
+            onClick={onCancel}
+          >
             {cancelLabel ?? t('common.cancel', 'Cancel')}
           </Button>
           <Button
             type="button"
             variant={variant === 'danger' ? 'danger' : 'primary'}
             size="sm"
+            className="flex-1 sm:flex-none min-h-[40px] sm:min-h-[36px]"
             onClick={onConfirm}
           >
             {confirmLabel ??
               (variant === 'danger' ? t('common.delete', 'Delete') : t('common.confirm', 'Confirm'))}
           </Button>
         </div>
+      }
+    >
+      <div className="flex items-start gap-3">
+        {variant === 'danger' && (
+          <div className="w-9 h-9 rounded-full bg-danger/10 text-danger flex items-center justify-center shrink-0">
+            <AlertTriangle size={18} />
+          </div>
+        )}
+        <p className="text-sm text-text leading-relaxed">{message}</p>
       </div>
     </Modal>
   )

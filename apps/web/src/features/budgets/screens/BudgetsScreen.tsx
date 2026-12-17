@@ -23,7 +23,8 @@ import {
   Button,
   Input,
   Select,
-  Modal,
+  BottomSheet,
+  SheetFooterActions,
   Badge,
   Amount,
   ProgressBar,
@@ -510,12 +511,27 @@ export default function BudgetsScreen() {
       </div>
 
       {/* Add / Edit Budget Modal */}
-      <Modal
+      <BottomSheet
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         title={editingBudget ? t('budgets.editBudget', 'Edit Budget') : t('budgets.setBudget', 'Set Budget')}
+        footer={
+          <SheetFooterActions>
+            <Button
+              type="button"
+              variant="outline"
+              className="flex-1 sm:flex-none h-11 sm:h-10"
+              onClick={() => setIsModalOpen(false)}
+            >
+              {t('common.cancel', 'Cancel')}
+            </Button>
+            <Button type="submit" form="budget-form" variant="primary" className="flex-1 sm:flex-none h-11 sm:h-10">
+              {t('common.save', 'Save')}
+            </Button>
+          </SheetFooterActions>
+        }
       >
-        <form onSubmit={handleSave} className="space-y-4 py-1">
+        <form id="budget-form" onSubmit={handleSave} className="space-y-4">
           <Select
             label={t('transaction.category', 'Category')}
             value={selectedCategory}
@@ -563,22 +579,8 @@ export default function BudgetsScreen() {
               </label>
             </div>
           </div>
-
-          <div className="flex items-center gap-3 pt-3 border-t border-border">
-            <Button
-              type="button"
-              variant="outline"
-              className="flex-1"
-              onClick={() => setIsModalOpen(false)}
-            >
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button type="submit" variant="primary" className="flex-1">
-              {t('common.save', 'Save')}
-            </Button>
-          </div>
         </form>
-      </Modal>
+      </BottomSheet>
     </Page>
   )
 }

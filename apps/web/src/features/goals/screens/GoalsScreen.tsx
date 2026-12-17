@@ -17,7 +17,8 @@ import {
   Button,
   Input,
   Select,
-  Modal,
+  BottomSheet,
+  SheetFooterActions,
   Badge,
   Amount,
   ProgressRing,
@@ -413,12 +414,27 @@ export default function GoalsScreen() {
       )}
 
       {/* Create Goal Modal */}
-      <Modal
+      <BottomSheet
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         title={t('goals.createGoal', 'New Savings Goal')}
+        footer={
+          <SheetFooterActions>
+            <Button
+              type="button"
+              variant="outline"
+              className="flex-1 sm:flex-none h-11 sm:h-10"
+              onClick={() => setIsModalOpen(false)}
+            >
+              {t('common.cancel', 'Cancel')}
+            </Button>
+            <Button type="submit" form="goal-form" variant="primary" className="flex-1 sm:flex-none h-11 sm:h-10">
+              {t('common.save', 'Save Goal')}
+            </Button>
+          </SheetFooterActions>
+        }
       >
-        <form onSubmit={handleSaveGoal} className="space-y-4 py-1">
+        <form id="goal-form" onSubmit={handleSaveGoal} className="space-y-4">
           <Input
             label={t('common.name', 'Goal Name')}
             placeholder="e.g. Emergency Fund, Japan Trip, MacBook"
@@ -453,30 +469,31 @@ export default function GoalsScreen() {
               ...(accounts?.map((a) => ({ value: a.id, label: `${a.name} (${a.currency})` })) ?? []),
             ]}
           />
-
-          <div className="flex items-center gap-3 pt-3 border-t border-border">
-            <Button
-              type="button"
-              variant="outline"
-              className="flex-1"
-              onClick={() => setIsModalOpen(false)}
-            >
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button type="submit" variant="primary" className="flex-1">
-              {t('common.save', 'Save Goal')}
-            </Button>
-          </div>
         </form>
-      </Modal>
+      </BottomSheet>
 
       {/* Add Contribution Modal */}
-      <Modal
+      <BottomSheet
         isOpen={isContributionOpen}
         onClose={() => setIsContributionOpen(false)}
         title={selectedGoal ? `Add Funds to ${selectedGoal.name}` : 'Add Funds'}
+        footer={
+          <SheetFooterActions>
+            <Button
+              type="button"
+              variant="outline"
+              className="flex-1 sm:flex-none h-11 sm:h-10"
+              onClick={() => setIsContributionOpen(false)}
+            >
+              {t('common.cancel', 'Cancel')}
+            </Button>
+            <Button type="submit" form="goal-contrib-form" variant="primary" className="flex-1 sm:flex-none h-11 sm:h-10">
+              Deposit
+            </Button>
+          </SheetFooterActions>
+        }
       >
-        <form onSubmit={handleAddContribution} className="space-y-4 py-1">
+        <form id="goal-contrib-form" onSubmit={handleAddContribution} className="space-y-4">
           <Input
             type="text"
             inputMode="decimal"
@@ -493,22 +510,8 @@ export default function GoalsScreen() {
             value={contribNote}
             onChange={(e) => setContribNote(e.target.value)}
           />
-
-          <div className="flex items-center gap-3 pt-3 border-t border-border">
-            <Button
-              type="button"
-              variant="outline"
-              className="flex-1"
-              onClick={() => setIsContributionOpen(false)}
-            >
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button type="submit" variant="primary" className="flex-1">
-              Deposit
-            </Button>
-          </div>
         </form>
-      </Modal>
+      </BottomSheet>
     </Page>
   )
 }

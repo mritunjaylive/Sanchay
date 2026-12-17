@@ -1,10 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useId, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import { db } from '../../../db/db'
 import { transactionRepo, type BulkUpdateUndoSnapshot } from '../../../db/repositories/transactionRepo'
 import { useToastStore } from '../../../ui/Toast'
-import { Button, Modal, Select } from '../../../ui'
+import { BottomSheet, Button, Select, SheetFooterActions } from '../../../ui'
 import { cn } from '../../../lib/cn'
 
 interface BulkEditModalProps {
@@ -21,6 +21,7 @@ export function BulkEditModal({
   onCompleted,
 }: BulkEditModalProps) {
   const { t } = useTranslation()
+  const formId = useId()
   const showToast = useToastStore((s) => s.showToast)
 
   const [categoryAction, setCategoryAction] = useState<string>('__unchanged__')
@@ -142,7 +143,7 @@ export function BulkEditModal({
   }
 
   return (
-    <Modal
+    <BottomSheet
       isOpen={isOpen}
       onClose={() => {
         if (!isSaving) onClose()
@@ -151,8 +152,31 @@ export function BulkEditModal({
         count: selectedIds.length,
         defaultValue: `Bulk Edit (${selectedIds.length} selected)`,
       })}
+      footer={
+        <SheetFooterActions>
+          <Button
+            type="button"
+            variant="outline"
+            className="flex-1 sm:flex-none h-11 sm:h-10"
+            onClick={onClose}
+            disabled={isSaving}
+          >
+            {t('common.cancel', 'Cancel')}
+          </Button>
+          <Button
+            type="submit"
+            form={formId}
+            variant="primary"
+            className="flex-1 sm:flex-none h-11 sm:h-10"
+            disabled={!hasChanges || isSaving}
+            isLoading={isSaving}
+          >
+            {t('transactions.applyChanges', 'Apply Changes')}
+          </Button>
+        </SheetFooterActions>
+      }
     >
-      <form onSubmit={(e) => void handleApply(e)} className="space-y-4">
+      <form id={formId} onSubmit={(e) => void handleApply(e)} className="space-y-4">
         <div>
           <Select
             label={t('transactions.changeCategory', 'Change Category')}
@@ -240,16 +264,7 @@ export function BulkEditModal({
             </div>
           </div>
         )}
-
-        <div className="flex justify-end gap-2.5 pt-3 border-t border-border">
-          <Button type="button" variant="outline" onClick={onClose} disabled={isSaving}>
-            {t('common.cancel', 'Cancel')}
-          </Button>
-          <Button type="submit" variant="primary" disabled={!hasChanges || isSaving} isLoading={isSaving}>
-            {t('transactions.applyChanges', 'Apply Changes')}
-          </Button>
-        </div>
       </form>
-    </Modal>
+    </BottomSheet>
   )
 }

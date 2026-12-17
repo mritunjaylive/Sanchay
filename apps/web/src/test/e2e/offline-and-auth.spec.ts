@@ -250,17 +250,19 @@ test.describe('Glassmorphism Sliders, Visual Diff & Max-Transparency Contrast', 
           glassBlur: 24,
           glassBackdrop: 'vivid',
         }
-        parsed.version = 2
+        parsed.version = 3
         localStorage.setItem('sanchay-settings', JSON.stringify(parsed))
         sessionStorage.setItem('sanchay_start_applied', '1')
       }, themeMode)
 
       for (const route of routes) {
-        await page.goto(route)
-        await page.waitForTimeout(250)
-        await page.evaluate(() => {
+        await page.goto(route, { waitUntil: 'load' })
+        await page.evaluate(async () => {
           const main = document.getElementById('main-content')
           if (main) main.scrollTop = 120
+          await Promise.all(
+            document.getAnimations().map((anim) => anim.finished.catch(() => undefined)),
+          )
         })
         await page.addScriptTag({ content: axeSource })
         const violations = await page.evaluate(async () => {
