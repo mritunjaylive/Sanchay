@@ -851,7 +851,7 @@ export default function SettingsScreen() {
         )}
 
         {(isSearching ? showAboutSearch : activeTab === 'about') && (
-          <Card className="p-5 sm:p-6 space-y-5 rounded-2xl">
+          <Card className="p-4 sm:p-6 space-y-2 sm:space-y-5 rounded-2xl">
             <div className="flex items-center gap-2 pb-3 border-b border-border/60">
               <Info size={17} className="text-primary" />
               <h2 className="text-sm sm:text-base font-bold text-text">{t('settings.about', 'About')}</h2>
@@ -871,7 +871,7 @@ export default function SettingsScreen() {
               </Badge>
             </div>
 
-            <div className="p-4 rounded-lg bg-surface border border-border text-xs space-y-1.5">
+            <div className="py-3 border-t border-border/50 sm:p-4 sm:rounded-lg sm:bg-surface sm:border sm:border-border text-xs space-y-1.5">
               <p className="font-semibold text-text">Project Contact</p>
               <p className="text-text-muted">Support, feedback, and inquiries for Sanchay:</p>
               <a
@@ -882,7 +882,7 @@ export default function SettingsScreen() {
               </a>
             </div>
 
-            <div className="p-4 rounded-lg bg-surface border border-border text-xs space-y-1">
+            <div className="py-3 border-t border-border/50 sm:p-4 sm:rounded-lg sm:bg-surface sm:border sm:border-border text-xs space-y-1">
               <p className="font-semibold text-text">Developer Information</p>
               <p className="text-text-muted">Mritunjay Pandey</p>
               <p className="text-text-muted">GitHub: @mritunjaylive</p>
@@ -890,7 +890,7 @@ export default function SettingsScreen() {
               <p className="text-text-muted">Email: mritunjay@mritunjaylive.in</p>
             </div>
 
-            <div className="p-4 rounded-lg bg-surface border border-border flex items-center justify-between gap-3">
+            <div className="pt-3 border-t border-border/50 sm:p-4 sm:rounded-lg sm:bg-surface sm:border sm:border-border flex items-center justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold text-text">
                   {t('settings.helpGuideTitle', 'Help & Guide')}

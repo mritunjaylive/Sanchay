@@ -213,7 +213,7 @@ export function BasicSettings({
                   })}
                 </div>
 
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-lg border border-border bg-surface">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-border/50 sm:p-3 sm:rounded-lg sm:border sm:border-border sm:bg-surface">
                   <div className="flex items-center gap-3">
                     <label
                       htmlFor="custom-accent-picker"
@@ -488,7 +488,7 @@ export function BasicSettings({
               />
               <div
                 data-testid="font-scale-preview"
-                className="rounded-xl border border-border bg-surface px-3.5 py-2.5 flex items-center justify-between gap-3"
+                className="rounded-xl border border-border/60 sm:border-border bg-surface-overlay/40 sm:bg-surface px-3 py-2.5 flex items-center justify-between gap-3"
               >
                 <span className="text-sm font-medium text-text truncate">
                   {t('settings.textSizePreview', 'Sample grocery expense')}

@@ -64,7 +64,7 @@ export function SecuritySettings({
   return (
     <div className="space-y-5">
       {showSecurityCard && (
-        <Card className="p-5 sm:p-6 space-y-5 rounded-2xl">
+        <Card className="p-4 sm:p-6 space-y-1 sm:space-y-4 rounded-2xl">
           <div className="flex items-center gap-2 pb-3 border-b border-border/60">
             <Shield size={17} className="text-primary" />
             <h2 className="text-sm sm:text-base font-bold text-text">
@@ -72,7 +72,7 @@ export function SecuritySettings({
             </h2>
           </div>
 
-          <div className="flex items-center justify-between p-3.5 bg-surface rounded-lg border border-border">
+          <div className="flex items-center justify-between gap-3 py-3 border-b border-border/50 sm:border sm:border-border sm:p-3.5 sm:bg-surface sm:rounded-lg">
             <div>
               <span className="text-sm font-semibold text-text block">
                 {t('settings.hideBalances', 'Hide Account Balances')}
@@ -91,7 +91,7 @@ export function SecuritySettings({
             </Button>
           </div>
 
-          <div className="flex items-center justify-between p-3.5 bg-surface rounded-lg border border-border">
+          <div className="flex items-center justify-between gap-3 py-3 border-b border-border/50 sm:border sm:border-border sm:p-3.5 sm:bg-surface sm:rounded-lg">
             <div>
               <span className="text-sm font-semibold text-text block">
                 {t('settings.pinLock', 'PIN App Lock')}
@@ -132,7 +132,7 @@ export function SecuritySettings({
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-3 p-3.5 bg-surface rounded-lg border border-border">
+          <div className="flex items-center justify-between gap-3 py-3 border-b border-border/50 sm:border sm:border-border sm:p-3.5 sm:bg-surface sm:rounded-lg">
             <div>
               <span className="text-sm font-semibold text-text block">
                 {t('auth.password', 'Password')}
@@ -163,7 +163,7 @@ export function SecuritySettings({
           </div>
 
           {hasPin && (
-            <div className="space-y-4 p-3.5 bg-surface rounded-lg border border-border">
+            <div className="space-y-4 pt-3 sm:p-3.5 sm:bg-surface sm:rounded-lg sm:border sm:border-border">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <span className="text-sm font-semibold text-text block">

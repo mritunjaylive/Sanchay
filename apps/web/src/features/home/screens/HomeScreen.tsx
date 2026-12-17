@@ -767,11 +767,11 @@ export default function HomeScreen() {
             </div>
 
             {forecastExpanded && cashflowForecast.obligations.length > 0 && (
-              <div className="pt-2.5 border-t border-border/60 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              <div className="pt-2 border-t border-border/60 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-0 sm:gap-2 divide-y divide-border/50 sm:divide-y-0">
                 {cashflowForecast.obligations.slice(0, 6).map((ob) => (
                   <div
                     key={ob.id}
-                    className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-surface-overlay/50 border border-border/50 text-xs"
+                    className="flex items-center justify-between gap-2 py-2 sm:px-3 sm:py-2 sm:rounded-xl sm:bg-surface-overlay/50 sm:border sm:border-border/50 text-xs"
                   >
                     <div className="min-w-0">
                       <p className="font-semibold text-text truncate">{ob.title}</p>
@@ -979,7 +979,7 @@ export default function HomeScreen() {
                   </Link>
                 </div>
               ) : (
-                <div className="space-y-2.5">
+                <div className="divide-y divide-border/50 sm:divide-y-0 space-y-0 sm:space-y-2.5">
                   {goals.slice(0, 3).map((goal) => {
                     const linkedAccount = goal.linkedAccountId
                       ? accountMap.get(goal.linkedAccountId)
@@ -998,7 +998,7 @@ export default function HomeScreen() {
                     return (
                       <div
                         key={goal.id}
-                        className="flex items-center justify-between gap-3 p-2.5 rounded-lg bg-surface border border-border/70"
+                        className="flex items-center justify-between gap-3 py-2.5 sm:p-2.5 sm:rounded-lg sm:bg-surface sm:border sm:border-border/70"
                       >
                         <div className="min-w-0">
                           <p className="text-sm font-semibold text-text truncate">{goal.name}</p>

@@ -80,7 +80,7 @@ export function DataBackupSettings({
   if (!showSyncBackup && !showBackupReminder && !showDailyReminder) return null
 
   return (
-    <Card className="p-5 sm:p-6 space-y-5 rounded-2xl">
+    <Card className="p-4 sm:p-6 space-y-2 sm:space-y-5 rounded-2xl">
       <div className="flex items-center gap-2 pb-3 border-b border-border/60">
         <Database size={17} className="text-primary" />
         <h2 className="text-sm sm:text-base font-bold text-text">
@@ -90,7 +90,7 @@ export function DataBackupSettings({
 
       {showSyncBackup && (
         <>
-          <div className="flex items-center justify-between p-3.5 bg-surface rounded-lg border border-border text-xs">
+          <div className="flex items-center justify-between gap-3 py-3 border-b border-border/50 sm:p-3.5 sm:bg-surface sm:rounded-lg sm:border sm:border-border text-xs">
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-semibold text-text">
@@ -168,8 +168,8 @@ export function DataBackupSettings({
             </div>
           </div>
 
-          <div className="pt-4 border-t border-border/60 grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="flex items-center justify-between gap-3 p-3.5 bg-surface rounded-lg border border-border">
+          <div className="pt-2 sm:pt-4 border-t border-border/60 grid grid-cols-1 sm:grid-cols-2 gap-0 sm:gap-3 divide-y divide-border/50 sm:divide-y-0">
+            <div className="flex items-center justify-between gap-3 py-3 sm:p-3.5 sm:bg-surface sm:rounded-lg sm:border sm:border-border">
               <div>
                 <span className="text-xs font-semibold text-text block">
                   {t('settings.importDataTitle', 'Import Data')}
@@ -189,7 +189,7 @@ export function DataBackupSettings({
               </Button>
             </div>
 
-            <div className="flex items-center justify-between gap-3 p-3.5 bg-surface rounded-lg border border-border">
+            <div className="flex items-center justify-between gap-3 py-3 sm:p-3.5 sm:bg-surface sm:rounded-lg sm:border sm:border-border">
               <div>
                 <span className="text-xs font-semibold text-text block">
                   {t('export.title', 'Export Data')}
@@ -210,7 +210,7 @@ export function DataBackupSettings({
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-3 p-3.5 bg-surface rounded-lg border border-border">
+          <div className="flex items-center justify-between gap-3 py-3 border-t border-border/50 sm:p-3.5 sm:bg-surface sm:rounded-lg sm:border sm:border-border">
             <div>
               <span className="text-xs font-semibold text-text block">
                 {t('settings.syncReceiptPhotos', 'Sync Receipt Photos to Cloud')}
@@ -233,7 +233,7 @@ export function DataBackupSettings({
             </Button>
           </div>
 
-          <div className="flex items-center justify-between gap-3 p-3.5 bg-surface rounded-lg border border-border">
+          <div className="flex items-center justify-between gap-3 py-3 border-t border-border/50 sm:p-3.5 sm:bg-surface sm:rounded-lg sm:border sm:border-border">
             <div>
               <span className="text-xs font-semibold text-text block">
                 {t('transactions.duplicateScannerTitle', 'Duplicate Transaction Detector')}
@@ -257,7 +257,7 @@ export function DataBackupSettings({
             </Button>
           </div>
 
-          <div className="flex items-center justify-between gap-3 p-3.5 bg-surface rounded-lg border border-border">
+          <div className="flex items-center justify-between gap-3 py-3 border-t border-border/50 sm:p-3.5 sm:bg-surface sm:rounded-lg sm:border sm:border-border">
             <div>
               <span className="text-xs font-semibold text-text block">
                 {t('transactions.recentlyDeleted', 'Recently deleted')}
@@ -383,7 +383,7 @@ export function DataBackupSettings({
           )}
 
           {dailyReminderEnabled && (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-lg bg-surface border border-border">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-border/50 sm:p-3 sm:rounded-lg sm:bg-surface sm:border sm:border-border">
               <div className="text-xs text-text-muted">
                 <span>{t('settings.reminderTimeLabel', 'Preferred reminder time (local)')}</span>
                 {pushSupported && (
