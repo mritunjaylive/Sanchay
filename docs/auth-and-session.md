@@ -117,3 +117,16 @@ Before signing out, the application checks `db.outbox`:
   - `BREVO_FROM_NAME`: Sender display name (defaults to `Sanchay`)
   - `APP_URL`: Canonical frontend origin for email CTA and logo links
   - `SEND_EMAIL_HOOK_SECRET`: Optional Standard Webhooks secret when enabling the Auth Send Email Hook
+
+## 7. Local Data Vault
+
+- On first use, the local vault requires a separate passphrase (minimum 12 characters). The passphrase derives a wrapping key with PBKDF2-HMAC-SHA-256 (600,000 iterations); AES-256-GCM encrypts local record contents.
+- A randomly generated recovery key can decrypt the data key if the passphrase is forgotten. Users must download and securely store it; Sanchay does not retain either key. Recovery requires setting a replacement passphrase and saving a new recovery key.
+- Existing local records are encrypted in resumable batches before the app opens. If migration is interrupted, the vault remains gated and migration can be retried after unlocking.
+- Indexed fields (for example IDs, dates, types, and relation keys) remain available to IndexedDB for offline querying; those metadata values are not encrypted. The vault protects record contents, not a compromised running browser origin or device memory.
+- The PIN app lock remains a privacy screen. It is not the vault key and removing it does not decrypt the database.
+
+## 8. Native Auth Links
+
+- Native auth redirects use `https://sanchay.mritunjaylive.in/auth/callback`. Configure this URL in the Supabase redirect allowlist and publish `/.well-known/assetlinks.json` with the app package and distribution signing-certificate fingerprints to enable Android App Link verification.
+- The `sanchay://` scheme is reserved for non-sensitive in-app routes. Native auth callbacks reject credentials delivered through that unverified custom scheme.

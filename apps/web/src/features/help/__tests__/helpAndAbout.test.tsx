@@ -111,7 +111,7 @@ describe('Version consistency and Sanchay project contact email', () => {
     )
   })
 
-  it('omits internal framework/stack jargon from user-facing Settings About, Help, and Onboarding copy while preserving unencrypted storage disclosure', () => {
+  it('omits internal framework jargon and explains vault encryption separately from the PIN screen', () => {
     const stackPattern = /\b(dexie(?:\.js)?|supabase|indexeddb|react|vite|tailwind|capacitor|typescript)\b/i
 
     for (const file of ['en.json', 'hi.json']) {
@@ -130,8 +130,8 @@ describe('Version consistency and Sanchay project contact email', () => {
         }
       }
 
-      expect(String(data.settings.pinPrivacyScreenNote)).toMatch(/unencrypted|अनएन्क्रिप्टेड/i)
-      expect(String(data.settings.pinModalDesc)).toMatch(/unencrypted|अनएन्क्रिप्टेड/i)
+      expect(String(data.settings.pinPrivacyScreenNote)).toMatch(/encrypt|एन्क्रिप्ट/i)
+      expect(String(data.settings.pinModalDesc)).toMatch(/encrypt|एन्क्रिप्ट/i)
     }
 
     const { container } = render(

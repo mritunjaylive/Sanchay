@@ -1022,7 +1022,7 @@ export default function SettingsScreen() {
           <p className="text-xs text-text-muted leading-relaxed">
             {t(
               'settings.pinModalDesc',
-              'Choose a 4 to 6 digit privacy-screen PIN. Your PIN is hashed locally using PBKDF2, while stored local records remain unencrypted on this device.',
+              'The separate vault passphrase encrypts local records. The 4 to 6 digit PIN only hides the app screen.',
             )}
           </p>
 

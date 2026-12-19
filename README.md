@@ -9,7 +9,7 @@
 
 **Sanchay** (from Sanskrit *संचय* — accumulation or saving) is an offline-first, privacy-focused Progressive Web Application (PWA) for managing personal finances across mobile phones, tablets, and desktops.
 
-Every read and write commits immediately to a versioned local IndexedDB database (`SanchayDB`, Dexie schema v7) so the UI never blocks on the network. When online and signed in, a single-tab background sync engine pushes queued outbox mutations and pulls sequence-paginated remote updates from Supabase PostgreSQL.
+Every read and write commits immediately to a versioned local IndexedDB database (`SanchayDB`, Dexie schema v9) so the UI never blocks on the network. Local record contents are encrypted before persistence. When online and signed in, a single-tab background sync engine pushes queued outbox mutations and pulls sequence-paginated remote updates from Supabase PostgreSQL.
 
 ---
 
@@ -43,7 +43,7 @@ Every read and write commits immediately to a versioned local IndexedDB database
 - **100% Local Import & Web Share Target:** Client-side CSV and Money Manager SQLite (`.mmbak`, `.sqlite`) backup importer (`sql.js` WASM + `fflate`) with multi-account mapping, duplicate scanner/cleanup, batch undo, and `/share-target` PWA Share Target support.
 - **Multi-Format Export & Encrypted Backups:** Export to **CSV**, **Excel (`.xlsx`)**, **PDF**, schema-validated **JSON**, or AES-256-GCM **`.sanchay.enc`** archives (600,000-iteration PBKDF2-HMAC-SHA-256, >= 12-character passphrase, bounded decryption iterations). Restores run inside a single atomic Dexie transaction and normalize account ownership.
 - **Authentication:** Supabase Email/Password, Magic Link, OAuth callback handling, password reset completion (`/auth/update-password`), and in-app Change / Set Password modal (`10`-character shared password minimum).
-- **Local Privacy & Hardening:** 310,000-iteration PBKDF2-HMAC-SHA-256 app-lock privacy screen (`4–6` numeric digits matched to stored `pinLength`, mutex-serialized unlock attempts, escalating lockout timer, optional WebAuthn biometrics — note that on-device IndexedDB data remains plaintext locally), balance masking (`hideBalances`), custom focus-trapped modals, strict pinned CSP/COOP/HSTS/no-cache headers (`apps/web/public/_headers`), and production gating of debug globals.
+- **Local Privacy & Hardening:** Passphrase-encrypted local record contents (AES-256-GCM; 600,000-iteration PBKDF2 key wrapping) with a downloadable recovery key and first-use migration; indexed fields such as IDs, dates, and types remain locally searchable. The separate 4–6 digit PIN is a UI privacy screen, not the encryption key. Also includes escalating PIN lockout, optional WebAuthn biometrics, balance masking, strict CSP/COOP/HSTS/no-cache headers, and production gating of debug globals.
 - **Localization, Scaling & PWA:** English (`en`) and Hindi (`hi`) localization with **1,062** synchronized keys, global Text Size scaling (`Normal` 100%, `Large` 106.25%, `Extra Large` 112.5%), 7 theme accents (plus custom hex picker), and Workbox 7 `injectManifest` offline precaching (`/` + `/index.html` navigation fallback via `createHandlerBoundToURL`).
 
 ---
@@ -54,7 +54,7 @@ Every read and write commits immediately to a versioned local IndexedDB database
 |---|---|
 | **Frontend Framework** | React 18, TypeScript (`strict`, `exactOptionalPropertyTypes`), Vite 5 |
 | **Styling & UI** | Tailwind CSS (HSL CSS-variable tokens), Radix UI primitives, Lucide icons, Recharts |
-| **Local Storage** | Dexie.js 4 (IndexedDB schema v7), `fake-indexeddb` for tests |
+| **Local Storage** | Dexie.js 4 (IndexedDB schema v9), AES-256-GCM vault encryption, `fake-indexeddb` for tests |
 | **PWA & Service Worker** | `vite-plugin-pwa`, Workbox 7 (`injectManifest`) |
 | **Backend & Sync** | Supabase (PostgreSQL, Row Level Security, RPCs, Deno Edge Functions) |
 | **Parsing & Validation** | Zod (`@sanchay/shared`), `sql.js` (WASM), `fflate` |
@@ -72,7 +72,7 @@ Sanchay/
 │       ├── scripts/             # check-i18n.mjs parity checker
 │       └── src/
 │           ├── app/             # AppShell, router, ThemeProvider, error boundaries
-│           ├── db/              # Dexie schema (v1 -> v7), repositories, atomic outbox helper
+│           ├── db/              # Dexie schema (v1 -> v9), encrypted vault, repositories, atomic outbox helper
 │           ├── domain/          # Pure domain engines (money, loans, budgets, recurrence, forecast, smsParser, rules)
 │           ├── features/        # 21 feature modules (accounts, auth, bills, budgets, categories, export, fx,
 │           │                    # goals, help, home, import, loans, navigation, notifications, onboarding,

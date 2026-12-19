@@ -104,7 +104,7 @@ export function SecuritySettings({
               <span className="text-xs text-text-subtle block mt-0.5">
                 {t(
                   'settings.pinPrivacyScreenNote',
-                  'Privacy screen for shared devices — local financial data remains unencrypted on-device.',
+                  'Local record contents are encrypted with your vault passphrase; search and date indexes stay locally searchable.',
                 )}
               </span>
             </div>

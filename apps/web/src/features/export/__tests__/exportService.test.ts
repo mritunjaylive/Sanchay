@@ -100,6 +100,19 @@ describe('exportService (CSV, TSV, XLSX, PDF)', () => {
     expect(tsv).toContain('Date\tTime\tType')
   })
 
+  it('neutralizes spreadsheet formulas in untrusted exported text fields', () => {
+    const dataset = buildExportDataset(sampleTransactions, sampleAccounts, sampleCategories, {
+      baseCurrency: 'INR',
+    })
+    dataset.rows[0]!.payee = ' \t=HYPERLINK("https://example.invalid","open")'
+    dataset.rows[0]!.note = '@SUM(1,2)'
+    const csv = new TextDecoder().decode(generateCsvBytes(dataset))
+
+    expect(csv).toContain(`"' \t=HYPERLINK(""https://example.invalid"",""open"")"`)
+    expect(csv).toContain(`"'@SUM(1,2)"`)
+    expect(csv).toContain(',-450.50,')
+  })
+
   it('generates valid multi-sheet OOXML .xlsx zip archive', () => {
     const dataset = buildExportDataset(sampleTransactions, sampleAccounts, sampleCategories, {
       baseCurrency: 'INR',
