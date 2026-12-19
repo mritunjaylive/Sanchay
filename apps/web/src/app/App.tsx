@@ -9,6 +9,7 @@ import { useRecurringScheduler } from '../features/bills'
 import { PWAUpdateToast } from '../ui/PWAUpdateToast'
 import { ToastContainer } from '../ui/Toast'
 import { useConfirmStore } from '../ui/confirmStore'
+import { LocalVaultGate } from '../features/auth/components/LocalVaultGate'
 
 const ConfirmHost = React.lazy(() =>
   import('../ui/ConfirmDialog').then((m) => ({ default: m.ConfirmHost })),
@@ -18,6 +19,17 @@ const AppLockModal = React.lazy(() =>
 )
 
 export default function App() {
+  if (import.meta.env.DEV && import.meta.env.VITE_EXPOSE_E2E_DB === '1') {
+    return <AuthenticatedApp />
+  }
+  return (
+    <LocalVaultGate>
+      <AuthenticatedApp />
+    </LocalVaultGate>
+  )
+}
+
+function AuthenticatedApp() {
   const initialize = useAuthStore((s) => s.initialize)
   const {
     isLocked,

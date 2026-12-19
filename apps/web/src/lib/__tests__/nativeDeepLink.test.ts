@@ -62,14 +62,17 @@ describe('nativeDeepLink.ts', () => {
     }
   })
 
-  it('exchanges PKCE auth code and navigates home on sanchay://auth/callback', async () => {
+  it('exchanges PKCE auth code from the verified HTTPS callback and navigates home', async () => {
     mockExchangeCodeForSession.mockResolvedValue({
       data: { session: { user: { id: 'user-1', email: 'a@b.com' } } },
       error: null,
     })
     const navigate = vi.fn()
 
-    await handleNativeAppUrl('sanchay://auth/callback?code=pkce-123', navigate)
+    await handleNativeAppUrl(
+      'https://sanchay.mritunjaylive.in/auth/callback?code=pkce-123',
+      navigate,
+    )
 
     expect(mockExchangeCodeForSession).toHaveBeenCalledWith('pkce-123')
     expect(mockEnsureLocalUser).toHaveBeenCalledWith('user-1')
@@ -84,7 +87,7 @@ describe('nativeDeepLink.ts', () => {
     const navigate = vi.fn()
 
     await handleNativeAppUrl(
-      'sanchay://auth/callback#access_token=at-1&refresh_token=rt-1&type=recovery',
+      'https://sanchay.mritunjaylive.in/auth/callback#access_token=at-1&refresh_token=rt-1&type=recovery',
       navigate,
     )
 
@@ -103,7 +106,7 @@ describe('nativeDeepLink.ts', () => {
     const navigate = vi.fn()
 
     await handleNativeAppUrl(
-      'sanchay://auth/callback?token_hash=th-xyz&type=magiclink',
+      'https://sanchay.mritunjaylive.in/auth/callback?token_hash=th-xyz&type=magiclink',
       navigate,
     )
 
@@ -118,7 +121,7 @@ describe('nativeDeepLink.ts', () => {
     const navigate = vi.fn()
 
     await handleNativeAppUrl(
-      'sanchay://auth/callback?error_description=Access%20denied',
+      'https://sanchay.mritunjaylive.in/auth/callback?error_description=Access%20denied',
       navigate,
     )
 
@@ -127,6 +130,17 @@ describe('nativeDeepLink.ts', () => {
       '/auth/callback?error_description=Access%20denied',
       { replace: true },
     )
+  })
+
+  it('ignores authentication material delivered through an unverified custom scheme', async () => {
+    const navigate = vi.fn()
+
+    await handleNativeAppUrl('sanchay://auth/callback?token_hash=stolen&type=magiclink', navigate)
+    await handleNativeAppUrl('sanchay://transactions/new?access_token=stolen', navigate)
+
+    expect(mockVerifyOtp).not.toHaveBeenCalled()
+    expect(mockSetSession).not.toHaveBeenCalled()
+    expect(navigate).not.toHaveBeenCalled()
   })
 
   it('navigates to non-auth sanchay:// deep links directly', async () => {

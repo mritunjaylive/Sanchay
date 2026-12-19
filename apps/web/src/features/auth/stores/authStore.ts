@@ -29,7 +29,7 @@ import { isNativePlatform } from '../../../lib/platform'
 
 function getAuthRedirectUrl(path: string): string {
   if (isNativePlatform()) {
-    return `sanchay://${path.replace(/^\/+/, '')}`
+    return new URL(path, 'https://sanchay.mritunjaylive.in').toString()
   }
   return `${window.location.origin}${path}`
 }

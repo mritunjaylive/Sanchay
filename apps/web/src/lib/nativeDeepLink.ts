@@ -26,7 +26,7 @@ function extractAppPath(parsed: URL): string {
 
 /**
  * Processes an incoming deep-link or App Link URL:
- * - Auth callbacks (`sanchay://auth/callback` or `/auth/callback` with `code`,
+ * - Auth callbacks (`https://sanchay.mritunjaylive.in/auth/callback` with `code`,
  *   `access_token`, `token_hash`, or `error_description`) are exchanged with
  *   Supabase and routed to the appropriate screen.
  * - Other `sanchay://` routes navigate directly within the app router.
@@ -49,10 +49,24 @@ export async function handleNativeAppUrl(
   const isAuthCallback =
     appPath === '/auth/callback' ||
     searchParams.has('code') ||
+    searchParams.has('access_token') ||
+    searchParams.has('refresh_token') ||
     searchParams.has('token_hash') ||
+    hashParams.has('token_hash') ||
     hashParams.has('access_token') ||
+    hashParams.has('refresh_token') ||
     searchParams.has('error_description') ||
     hashParams.has('error_description')
+
+  if (
+    isAuthCallback &&
+    (parsed.protocol !== 'https:' ||
+      parsed.hostname !== 'sanchay.mritunjaylive.in' ||
+      parsed.port !== '' ||
+      appPath !== '/auth/callback')
+  ) {
+    return
+  }
 
   if (!isAuthCallback) {
     if (parsed.protocol === 'sanchay:' && appPath !== '/') {

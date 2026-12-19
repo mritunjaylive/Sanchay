@@ -146,11 +146,16 @@ export function buildExportDataset(
   }
 }
 
-function escapeDelimited(val: string, delim: ',' | '\t'): string {
+function escapeDelimited(val: string, delim: ',' | '\t', untrustedText = false): string {
+  const safeValue =
+    untrustedText && /^\s*[=+\-@]/.test(val) ? `'${val}` : val
   const needsQuotes =
-    val.includes(delim) || val.includes('"') || val.includes('\n') || val.includes('\r')
-  if (!needsQuotes) return val
-  return `"${val.replace(/"/g, '""')}"`
+    safeValue.includes(delim) ||
+    safeValue.includes('"') ||
+    safeValue.includes('\n') ||
+    safeValue.includes('\r')
+  if (!needsQuotes) return safeValue
+  return `"${safeValue.replace(/"/g, '""')}"`
 }
 
 export function generateCsvBytes(dataset: ExportDataset, delimiter: ',' | '\t' = ','): Uint8Array {
@@ -186,7 +191,9 @@ export function generateCsvBytes(dataset: ExportDataset, delimiter: ',' | '\t' =
         r.baseCurrency,
         r.note,
       ]
-        .map((v) => escapeDelimited(v, delimiter))
+        .map((value, index) =>
+          escapeDelimited(value, delimiter, [3, 4, 5, 6, 11].includes(index)),
+        )
         .join(delimiter),
     ),
   ]

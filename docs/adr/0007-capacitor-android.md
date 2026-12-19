@@ -41,7 +41,8 @@ Wrap the compiled `apps/web/dist` static bundle with **Capacitor** (`@capacitor/
 
 ### 5. Auth & OAuth Deep Links
 
-- Configure Android App Links (`assetlinks.json`) and custom URI scheme (`in.mritunjaylive.sanchay://auth/callback`) in Capacitor so Google OAuth / magic link / password recovery links return cleanly to `AuthCallbackScreen.tsx`.
+- Auth and OAuth callbacks use the verified HTTPS App Link `https://sanchay.mritunjaylive.in/auth/callback`; the `sanchay://` scheme remains limited to non-sensitive in-app routes such as the Quick-Add widget.
+- Publish `/.well-known/assetlinks.json` for `sanchay.mritunjaylive.in` with the Android package name and SHA-256 fingerprints of every signing certificate used for distribution. Until domain verification is configured, auth links safely continue in the browser rather than falling back to an unverified custom scheme.
 
 ## Consequences
 

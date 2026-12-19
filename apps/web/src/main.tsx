@@ -23,7 +23,7 @@ import { db } from './db/db'
 
 if (
   typeof window !== 'undefined' &&
-  (import.meta.env.DEV || import.meta.env.VITE_EXPOSE_E2E_DB === '1')
+  import.meta.env.DEV
 ) {
   ;(window as unknown as { __SANCHAY_DB__: typeof db }).__SANCHAY_DB__ = db
 }

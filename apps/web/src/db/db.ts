@@ -6,6 +6,7 @@ import type {
 } from '@sanchay/shared'
 import type { OutboxEntry, SyncState } from '@sanchay/shared'
 import { toServer } from './mapper'
+import { localVaultMiddleware } from './localVault'
 
 /**
  * Local-only types (not in shared package)
@@ -452,6 +453,47 @@ class SanchayDB extends Dexie {
       kv: 'key',
     })
 
+    /**
+     * Version 9: Remove the payee index so merchant names remain encrypted at rest.
+     */
+    this.version(9).stores({
+      profiles: 'id, userId, updatedAt',
+      accounts: 'id, userId, kind, updatedAt, archivedAt, sortOrder',
+      loanTerms: 'id, accountId, userId, updatedAt',
+      categories: 'id, userId, kind, parentId, updatedAt, archivedAt, sortOrder',
+      tags: 'id, userId, updatedAt',
+      categorizationRules: 'id, userId, priority, enabled, updatedAt',
+      people: 'id, userId, updatedAt, deletedAt',
+      transactions: [
+        'id',
+        'userId',
+        'occurredOn',
+        'updatedAt',
+        '[accountId+occurredOn]',
+        '[categoryId+occurredOn]',
+        '[type+occurredOn]',
+        'recurringRuleId',
+        'personId',
+        'deletedAt',
+        '[deletedAt+id]',
+      ].join(', '),
+      transactionTags: 'id, transactionId, tagId, updatedAt',
+      transactionSplits: 'id, transactionId, categoryId, updatedAt, deletedAt',
+      attachments: 'id, transactionId, uploadState, updatedAt',
+      budgets: 'id, categoryId, effectiveFrom, userId, updatedAt',
+      recurringRules: 'id, userId, mode, updatedAt',
+      recurringOverrides: 'id, ruleId, occurrenceDate, updatedAt',
+      goals: 'id, userId, updatedAt, completedAt',
+      goalContributions: 'id, goalId, occurredOn, updatedAt',
+      savedFilters: 'id, userId, updatedAt',
+      notifications: 'id, userId, readAt, dedupeKey, updatedAt',
+      fxRates: '[date+quote], date, quote',
+      outbox: '++id, table, rowId, [table+rowId], updatedAt, attempt, status',
+      syncState: 'table',
+      pendingUploads: '++id, attachmentId, attempt',
+      kv: 'key',
+    })
+
     // Watch for full-table transactions.clear() via DBCore deleteRange so the
     // in-memory transaction store resets cleanly even outside wipeAll().
     this.use({
@@ -479,6 +521,8 @@ class SanchayDB extends Dexie {
         }
       },
     })
+
+    this.use(localVaultMiddleware)
   }
 
   /** Wipe all local IndexedDB tables and app-level caches cleanly. */
