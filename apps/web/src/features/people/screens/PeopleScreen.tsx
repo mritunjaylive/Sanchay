@@ -1,16 +1,15 @@
 import React, { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import { db } from '../../../db/db'
 import { useAllTransactions } from '../../../db/transactionStore'
 import { personRepo } from '../../../db/repositories/personRepo'
-import { transactionRepo } from '../../../db/repositories/transactionRepo'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { calculatePeopleLedger, type PersonLedgerItem } from '../../../domain/people'
-import { todayLocal } from '../../../domain/dates'
-import { fxService } from '../../fx/services/fxService'
-import { minorToDecimalString, parseAmountToMinor } from '../../../lib/money'
+import { PersonEntryModal } from '../components/PersonEntryModal'
+import { SettleUpModal } from '../components/SettleUpModal'
 import {
   Page,
   PageHeader,
@@ -18,7 +17,6 @@ import {
   Amount,
   Button,
   Input,
-  Select,
   Modal,
   Badge,
   EmptyState,
@@ -35,19 +33,23 @@ import {
   Trash2,
   ChevronDown,
   Phone,
+  NotebookPen,
 } from 'lucide-react'
-import type { Account, Category, Person } from '@sanchay/shared'
+import type { Account, Category, Person, PersonEntry } from '@sanchay/shared'
 
 export default function PeopleScreen() {
   const { t } = useTranslation()
   const user = useAuthStore((s) => s.session?.user)
-  const { baseCurrency, hideBalances } = useSettingsStore()
+  const { baseCurrency, hideBalances, locale } = useSettingsStore()
 
-  const todayStr = todayLocal()
   const people = useLiveQuery(() => db.people.filter((p) => !p.deletedAt).sortBy('name'), [])
+  const entries = useLiveQuery(() => db.personEntries.filter((e) => !e.deletedAt).toArray(), [])
   const transactions = useAllTransactions()
   const receiptTxIds = useReceiptTransactionIds()
-  const accounts = useLiveQuery(() => db.accounts.filter((a) => !a.deletedAt && !a.archivedAt).sortBy('sortOrder'), [])
+  const accounts = useLiveQuery(
+    () => db.accounts.filter((a) => !a.deletedAt && !a.archivedAt).sortBy('sortOrder'),
+    [],
+  )
   const categories = useLiveQuery(() => db.categories.filter((c) => !c.deletedAt).toArray(), [])
 
   const [expandedId, setExpandedId] = useState<string | null>(null)
@@ -58,10 +60,8 @@ export default function PeopleScreen() {
   const [noteInput, setNoteInput] = useState('')
 
   const [settlingItem, setSettlingItem] = useState<PersonLedgerItem | null>(null)
-  const [settleAccountId, setSettleAccountId] = useState('')
-  const [settleAmountStr, setSettleAmountStr] = useState('')
-  const [settleDate, setSettleDate] = useState(todayStr)
-  const [settleNote, setSettleNote] = useState('')
+  const [entryPerson, setEntryPerson] = useState<Person | null>(null)
+  const [editingEntry, setEditingEntry] = useState<PersonEntry | null>(null)
 
   const accountMap = useMemo(() => {
     const map = new Map<string, Account>()
@@ -75,18 +75,10 @@ export default function PeopleScreen() {
     return map
   }, [categories])
 
-  const liquidAccounts = useMemo(
-    () =>
-      (accounts ?? []).filter(
-        (a) => a.kind === 'cash' || a.kind === 'bank' || a.kind === 'wallet',
-      ),
-    [accounts],
-  )
-
   const summary = useMemo(() => {
-    if (!people || !transactions) return null
-    return calculatePeopleLedger(people, transactions)
-  }, [people, transactions])
+    if (!people || !transactions || !entries) return null
+    return calculatePeopleLedger(people, transactions, entries)
+  }, [people, transactions, entries])
 
   if (!summary) {
     return (
@@ -151,82 +143,6 @@ export default function PeopleScreen() {
     }
   }
 
-  const openSettleModal = (item: PersonLedgerItem) => {
-    const defaultAcc = liquidAccounts[0] ?? accounts?.[0]
-    const accCurr = defaultAcc?.currency ?? baseCurrency
-    setSettlingItem(item)
-    setSettleAccountId(defaultAcc?.id ?? '')
-    setSettleAmountStr(minorToDecimalString(Math.abs(item.netMinor), accCurr))
-    setSettleDate(todayStr)
-    setSettleNote(
-      item.netMinor >= 0
-        ? `Received settlement from ${item.person.name}`
-        : `Settled IOU with ${item.person.name}`,
-    )
-  }
-
-  const handleSettleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!settlingItem || !user?.id || !settleAccountId) return
-    const acc = accountMap.get(settleAccountId)
-    if (!acc) return
-
-    const amountMinor = Math.abs(parseAmountToMinor(settleAmountStr || '0', acc.currency))
-    if (amountMinor <= 0) return
-
-    const fxRes = await fxService.convert(
-      amountMinor,
-      acc.currency,
-      baseCurrency,
-      settleDate,
-    )
-    if (fxRes.status === 'unavailable' || fxRes.baseAmountMinor === null || fxRes.rate === null) {
-      toast.error(
-        t('transactions.fxRateUnavailable', {
-          from: acc.currency,
-          to: baseCurrency,
-          defaultValue: `Exchange rate unavailable for ${acc.currency} → ${baseCurrency}. Sync rates online first.`,
-        }),
-      )
-      return
-    }
-
-    // Positive net = they owe you -> settling means you receive income back.
-    // Negative net = you owe them -> settling means you pay expense out.
-    const txType = settlingItem.netMinor >= 0 ? 'income' : 'expense'
-
-    await transactionRepo.create({
-      userId: user.id,
-      type: txType,
-      accountId: acc.id,
-      toAccountId: null,
-      amountMinor,
-      toAmountMinor: null,
-      baseAmountMinor: fxRes.baseAmountMinor,
-      fxRate: fxRes.rate,
-      occurredOn: settleDate,
-      occurredTime: null,
-      categoryId: null,
-      payee: settlingItem.person.name,
-      note: settleNote.trim() || null,
-      paymentMethod: null,
-      adjustmentSign: null,
-      recurringRuleId: null,
-      recurringOccurrenceDate: null,
-      personId: settlingItem.person.id,
-      iouDirection: 'settled',
-      source: 'manual',
-    })
-
-    toast.success(
-      t('people.settledToast', {
-        name: settlingItem.person.name,
-        defaultValue: `Recorded settlement with ${settlingItem.person.name}`,
-      }),
-    )
-    setSettlingItem(null)
-  }
-
   return (
     <Page width="default" className="space-y-3 sm:space-y-5 pb-20">
       <PageHeader
@@ -237,12 +153,7 @@ export default function PeopleScreen() {
         )}
         hideSubtitleOnMobile
         actions={
-          <Button
-            variant="primary"
-            size="sm"
-            leftIcon={<Plus size={15} />}
-            onClick={openAddModal}
-          >
+          <Button variant="primary" size="sm" leftIcon={<Plus size={15} />} onClick={openAddModal}>
             {t('people.addPerson', 'Add Person')}
           </Button>
         }
@@ -301,7 +212,7 @@ export default function PeopleScreen() {
                   summary.netBalanceMinor > 0
                     ? 'income'
                     : summary.netBalanceMinor < 0
-                      ? 'danger'
+                      ? 'expense'
                       : 'neutral'
                 }
                 showSign={true}
@@ -320,7 +231,7 @@ export default function PeopleScreen() {
           title={t('people.emptyTitle', 'No contacts in your IOU ledger yet')}
           description={t(
             'people.emptyDesc',
-            'Add a friend or colleague, then tag lent or borrowed expenses in More Options while logging a transaction.',
+            'Add a friend or colleague, then record account-less entries or tag lent/borrowed transactions.',
           )}
         />
       ) : (
@@ -335,30 +246,39 @@ export default function PeopleScreen() {
                 : item.netMinor < 0
                   ? t('people.youOweShort', 'You owe')
                   : t('people.settled', 'Settled')
+            const totalRecords = item.txCount + item.entryCount
+            const displayRows = [...item.timeline].reverse()
 
             return (
               <Card key={item.person.id} className="p-0 rounded-2xl overflow-hidden">
                 <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 flex-wrap gap-y-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setExpandedId(isExpanded ? null : item.person.id)}
-                    className="flex items-center gap-3 min-w-0 text-left flex-1"
-                  >
-                    <div className="w-10 h-10 rounded-full bg-primary/10 text-primary font-bold text-sm flex items-center justify-center shrink-0">
+                  <div className="flex items-center gap-3 min-w-0 text-left flex-1">
+                    <Link
+                      to={`/people/${item.person.id}`}
+                      aria-label={item.person.name}
+                      className="w-10 h-10 rounded-full bg-primary/10 text-primary font-bold text-sm flex items-center justify-center shrink-0 hover:bg-primary/20 transition-colors"
+                    >
                       {item.person.name.charAt(0).toUpperCase()}
-                    </div>
+                    </Link>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-bold text-[15px] text-text truncate">
+                        <Link
+                          to={`/people/${item.person.id}`}
+                          className="font-bold text-[15px] text-text truncate hover:underline"
+                        >
                           {item.person.name}
-                        </span>
+                        </Link>
                         <Badge variant={statusVariant} size="sm">
                           {statusLabel}
                         </Badge>
                       </div>
-                      <div className="flex items-center gap-3 text-xs text-text-muted mt-0.5 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => setExpandedId(isExpanded ? null : item.person.id)}
+                        className="flex items-center gap-3 text-xs text-text-muted mt-0.5 flex-wrap hover:text-text"
+                      >
                         <span>
-                          {item.txCount} {t('people.entries', 'entries')}
+                          {totalRecords} {t('people.entries', 'entries')}
                         </span>
                         {item.person.phone && (
                           <span className="inline-flex items-center gap-1">
@@ -369,9 +289,9 @@ export default function PeopleScreen() {
                         {item.person.note && (
                           <span className="truncate max-w-[200px]">{item.person.note}</span>
                         )}
-                      </div>
+                      </button>
                     </div>
-                  </button>
+                  </div>
 
                   <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 gap-y-1.5 shrink-0">
                     {!hideBalances && (
@@ -382,20 +302,33 @@ export default function PeopleScreen() {
                           item.netMinor > 0
                             ? 'income'
                             : item.netMinor < 0
-                              ? 'danger'
+                              ? 'expense'
                               : 'neutral'
                         }
                         showSign={false}
                         className="font-bold text-sm tabular-nums"
                       />
                     )}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      leftIcon={<NotebookPen size={14} />}
+                      onClick={() => {
+                        setEditingEntry(null)
+                        setEntryPerson(item.person)
+                      }}
+                      className="h-8 text-xs"
+                    >
+                      {t('people.addEntry', 'Add entry')}
+                    </Button>
                     {item.netMinor !== 0 && (
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
                         leftIcon={<CheckCircle2 size={14} />}
-                        onClick={() => openSettleModal(item)}
+                        onClick={() => setSettlingItem(item)}
                         className="h-8 text-xs"
                       >
                         {t('people.settleUp', 'Settle Up')}
@@ -433,25 +366,72 @@ export default function PeopleScreen() {
 
                 {isExpanded && (
                   <div className="border-t border-border/60 bg-surface-overlay/20 divide-y divide-border/40">
-                    {item.transactions.length === 0 ? (
+                    {displayRows.length === 0 ? (
                       <p className="px-4 py-3 text-xs text-text-muted">
                         {t(
                           'people.noLinkedTxs',
-                          'No transactions linked to this contact yet.',
+                          'No entries or transactions linked to this contact yet.',
                         )}
                       </p>
                     ) : (
-                      item.transactions.map((tx) => (
-                        <TransactionRow
-                          key={tx.id}
-                          transaction={tx}
-                          category={tx.categoryId ? categoryMap.get(tx.categoryId) : undefined}
-                          account={accountMap.get(tx.accountId)}
-                          toAccount={tx.toAccountId ? accountMap.get(tx.toAccountId) : undefined}
-                          hasReceipt={receiptTxIds.has(tx.id)}
-                          showDate={true}
-                        />
-                      ))
+                      displayRows.map((row) =>
+                        row.kind === 'transaction' ? (
+                          <TransactionRow
+                            key={`tx-${row.id}`}
+                            transaction={row.ref}
+                            category={row.ref.categoryId ? categoryMap.get(row.ref.categoryId) : undefined}
+                            account={accountMap.get(row.ref.accountId)}
+                            toAccount={row.ref.toAccountId ? accountMap.get(row.ref.toAccountId) : undefined}
+                            hasReceipt={receiptTxIds.has(row.id)}
+                            showDate={true}
+                          />
+                        ) : (
+                          <div
+                            key={`entry-${row.id}`}
+                            className="px-4 py-3 flex items-center justify-between gap-3"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="text-sm font-medium text-text truncate">
+                                  {row.note ||
+                                    (row.direction === 'gave'
+                                      ? t('people.youGave', 'You gave')
+                                      : t('people.youGot', 'You got'))}
+                                </span>
+                                <Badge variant="neutral" size="sm">
+                                  {t('people.noAccountBadge', 'No account')}
+                                </Badge>
+                              </div>
+                              <span className="text-xs text-text-muted tabular-nums block mt-0.5">
+                                {row.occurredOn}
+                                {row.occurredTime ? ` · ${row.occurredTime}` : ''}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              {!hideBalances && (
+                                <Amount
+                                  minor={row.deltaMinor}
+                                  currency={baseCurrency}
+                                  tone={row.direction === 'gave' ? 'income' : 'expense'}
+                                  showSign={true}
+                                  className="text-sm font-bold tabular-nums"
+                                />
+                              )}
+                              <button
+                                type="button"
+                                aria-label={t('common.edit', 'Edit')}
+                                onClick={() => {
+                                  setEditingEntry(row.ref)
+                                  setEntryPerson(item.person)
+                                }}
+                                className="p-1.5 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay"
+                              >
+                                <Pencil size={13} />
+                              </button>
+                            </div>
+                          </div>
+                        ),
+                      )
                     )}
                   </div>
                 )}
@@ -508,83 +488,26 @@ export default function PeopleScreen() {
         </form>
       </Modal>
 
-      {/* Settle Up Modal */}
-      <Modal
-        isOpen={Boolean(settlingItem)}
+      <PersonEntryModal
+        isOpen={Boolean(entryPerson)}
+        onClose={() => {
+          setEntryPerson(null)
+          setEditingEntry(null)
+        }}
+        person={entryPerson}
+        entry={editingEntry}
+        userId={user?.id}
+        baseCurrency={baseCurrency}
+      />
+
+      <SettleUpModal
+        item={settlingItem}
         onClose={() => setSettlingItem(null)}
-        title={
-          settlingItem
-            ? t('people.settleWith', {
-                name: settlingItem.person.name,
-                defaultValue: `Settle Up with ${settlingItem.person.name}`,
-              })
-            : t('people.settleUp', 'Settle Up')
-        }
-        size="sm"
-      >
-        {settlingItem && (
-          <form onSubmit={handleSettleSubmit} className="space-y-4">
-            <div className="p-3 rounded-xl bg-surface-overlay/60 text-xs text-text-muted">
-              {settlingItem.netMinor >= 0
-                ? t('people.settleReceiveHint', {
-                    name: settlingItem.person.name,
-                    defaultValue: `Records money received back from ${settlingItem.person.name} into the selected account.`,
-                  })
-                : t('people.settlePayHint', {
-                    name: settlingItem.person.name,
-                    defaultValue: `Records money paid back to ${settlingItem.person.name} from the selected account.`,
-                  })}
-            </div>
-
-            <Select
-              label={t('transaction.account', 'Account')}
-              value={settleAccountId}
-              onChange={(e) => setSettleAccountId(e.target.value)}
-              options={(accounts ?? []).map((a) => ({
-                value: a.id,
-                label: `${a.name} (${a.currency})`,
-              }))}
-            />
-
-            <Input
-              type="text"
-              inputMode="decimal"
-              label={t('transaction.amount', 'Amount')}
-              value={settleAmountStr}
-              onChange={(e) => setSettleAmountStr(e.target.value)}
-              required
-            />
-
-            <Input
-              type="date"
-              label={t('transaction.date', 'Date')}
-              value={settleDate}
-              onChange={(e) => setSettleDate(e.target.value)}
-              required
-            />
-
-            <Input
-              label={t('transaction.note', 'Note')}
-              value={settleNote}
-              onChange={(e) => setSettleNote(e.target.value)}
-            />
-
-            <div className="flex items-center gap-3 pt-2 border-t border-border">
-              <Button
-                type="button"
-                variant="outline"
-                className="flex-1"
-                onClick={() => setSettlingItem(null)}
-              >
-                {t('common.cancel', 'Cancel')}
-              </Button>
-              <Button type="submit" variant="primary" className="flex-1">
-                {t('people.confirmSettle', 'Record Settlement')}
-              </Button>
-            </div>
-          </form>
-        )}
-      </Modal>
+        accounts={accounts ?? []}
+        userId={user?.id}
+        baseCurrency={baseCurrency}
+        locale={locale}
+      />
     </Page>
   )
 }

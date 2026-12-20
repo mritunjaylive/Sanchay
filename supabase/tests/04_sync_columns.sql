@@ -7,9 +7,9 @@
 -- ============================================================================
 
 begin;
-select plan(60);
+select plan(63);
 
--- 1-36: whitelist == real columns, both directions, for every synced table
+-- 1-38: whitelist == real columns, both directions, for every synced table
 select is_empty(
   format($q$
     select c.column_name::text from information_schema.columns c
@@ -21,7 +21,7 @@ select is_empty(
 )
 from unnest(array[
   'profiles','accounts','loan_terms','categories','tags','categorization_rules',
-  'people','recurring_rules','recurring_overrides','goals','goal_contributions',
+  'people','person_entries','recurring_rules','recurring_overrides','goals','goal_contributions',
   'transactions','transaction_tags','transaction_splits','attachments','budgets',
   'saved_filters','notifications'
 ]) as t;
@@ -37,12 +37,12 @@ select is_empty(
 )
 from unnest(array[
   'profiles','accounts','loan_terms','categories','tags','categorization_rules',
-  'people','recurring_rules','recurring_overrides','goals','goal_contributions',
+  'people','person_entries','recurring_rules','recurring_overrides','goals','goal_contributions',
   'transactions','transaction_tags','transaction_splits','attachments','budgets',
   'saved_filters','notifications'
 ]) as t;
 
--- 37-54: clients must write through sync_push, not directly
+-- 39-57: clients must write through sync_push, not directly
 select ok(
   not (
     has_table_privilege('authenticated', 'public.' || t, 'INSERT')
@@ -53,7 +53,7 @@ select ok(
 )
 from unnest(array[
   'profiles','accounts','loan_terms','categories','tags','categorization_rules',
-  'people','recurring_rules','recurring_overrides','goals','goal_contributions',
+  'people','person_entries','recurring_rules','recurring_overrides','goals','goal_contributions',
   'transactions','transaction_tags','transaction_splits','attachments','budgets',
   'saved_filters','notifications'
 ]) as t;

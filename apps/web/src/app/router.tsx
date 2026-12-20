@@ -20,6 +20,7 @@ const BillsPage = lazy(() => import('../features/bills/screens/BillsScreen'))
 const LoansPage = lazy(() => import('../features/loans/screens/LoansScreen'))
 const GoalsPage = lazy(() => import('../features/goals/screens/GoalsScreen'))
 const PeoplePage = lazy(() => import('../features/people/screens/PeopleScreen'))
+const PersonDetailPage = lazy(() => import('../features/people/screens/PersonDetailScreen'))
 const ReportSummaryPage = lazy(() => import('../features/reports/screens/SummaryScreen'))
 const ReportCategoriesPage = lazy(() => import('../features/reports/screens/CategoriesScreen'))
 const ReportDescriptionPage = lazy(() => import('../features/reports/screens/DescriptionReportScreen'))
@@ -300,6 +301,7 @@ export const router = createBrowserRouter([
       { path: 'loans', element: <LoansPage />, handle: { titleKey: 'nav.loans' } },
       { path: 'goals', element: <GoalsPage />, handle: { titleKey: 'nav.goals' } },
       { path: 'people', element: <PeoplePage />, handle: { titleKey: 'nav.people' } },
+      { path: 'people/:personId', element: <PersonDetailPage />, handle: { titleKey: 'people.personDetailTitle' } },
       { path: 'reports/summary', element: <ReportSummaryPage />, handle: { titleKey: 'nav.reportsSummary' } },
       { path: 'reports/categories', element: <ReportCategoriesPage />, handle: { titleKey: 'nav.reportsCategories' } },
       { path: 'reports/description', element: <ReportDescriptionPage />, handle: { titleKey: 'nav.reportsDescription' } },

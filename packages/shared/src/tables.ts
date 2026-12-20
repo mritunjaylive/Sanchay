@@ -10,6 +10,7 @@ export const TABLES = [
   'tags',
   'categorization_rules',
   'people',
+  'person_entries',
   'recurring_rules',
   'recurring_overrides',
   'goals',

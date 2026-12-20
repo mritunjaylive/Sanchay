@@ -3,7 +3,8 @@
  * All writes go through outboxHelper so changes sync across devices.
  */
 import { db } from '../db'
-import { softDeleteWithOutbox, upsertWithOutbox } from '../outboxHelper'
+import { notifyOutboxWrite, softDeleteWithOutbox, upsertWithOutbox } from '../outboxHelper'
+import { toServer } from '../mapper'
 import { uuidv7 } from '../../lib/ids'
 import type { Person } from '@sanchay/shared'
 
@@ -50,6 +51,59 @@ export const personRepo = {
   },
 
   async delete(id: string): Promise<void> {
-    await softDeleteWithOutbox(db.people, 'people', id)
+    let changed = false
+    await db.transaction('rw', [db.people, db.personEntries, db.outbox], async () => {
+      const existing = await db.people.get(id)
+      if (!existing) return
+      const entries = await db.personEntries
+        .where('personId')
+        .equals(id)
+        .filter((e) => !e.deletedAt)
+        .toArray()
+
+      const now = new Date().toISOString()
+      for (const entry of entries) {
+        const deletedEntry = {
+          ...entry,
+          deletedAt: now,
+          updatedAt: now,
+          version: (entry.version ?? 1) + 1,
+        }
+        await db.personEntries.put(deletedEntry)
+        const existingOutbox = await db.outbox
+          .where('[table+rowId]')
+          .equals(['person_entries', entry.id])
+          .first()
+        const snapshot = toServer(deletedEntry as unknown as Record<string, unknown>)
+        if (existingOutbox?.id) {
+          await db.outbox.update(existingOutbox.id, {
+            op: 'delete',
+            snapshot,
+            updatedAt: now,
+            attempt: 0,
+            attempts: 0,
+            lastError: null,
+            status: 'pending',
+          })
+        } else {
+          await db.outbox.add({
+            table: 'person_entries',
+            rowId: entry.id,
+            op: 'delete',
+            snapshot,
+            updatedAt: now,
+            attempt: 0,
+            attempts: 0,
+            lastError: null,
+            lastAttemptAt: null,
+            status: 'pending',
+          })
+        }
+      }
+
+      await softDeleteWithOutbox(db.people, 'people', id)
+      changed = true
+    })
+    if (changed) notifyOutboxWrite()
   },
 }

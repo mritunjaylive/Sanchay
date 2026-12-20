@@ -141,6 +141,11 @@ function isDependentOf(
       )
     case 'tags':
       return child.table === 'transaction_tags' && snap.tag_id === parentRowId
+    case 'people':
+      return (
+        (child.table === 'person_entries' && snap.person_id === parentRowId) ||
+        (child.table === 'transactions' && snap.person_id === parentRowId)
+      )
     default:
       return false
   }
@@ -1170,6 +1175,7 @@ export class SyncEngine {
       case 'tags': return db.tags
       case 'categorization_rules': return db.categorizationRules
       case 'people': return db.people
+      case 'person_entries': return db.personEntries
       case 'transactions': return db.transactions
       case 'transaction_tags': return db.transactionTags
       case 'transaction_splits': return db.transactionSplits

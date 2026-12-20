@@ -24,6 +24,7 @@ import {
   goalContributionSchema,
   goalSchema,
   loanTermsSchema,
+  personEntrySchema,
   personSchema,
   profileSchema,
   recurringOverrideSchema,
@@ -49,6 +50,7 @@ export interface SanchayBackupPayload {
   tags?: Array<Record<string, unknown>>
   categorizationRules?: Array<Record<string, unknown>>
   people?: Array<Record<string, unknown>>
+  personEntries?: Array<Record<string, unknown>>
   transactions?: Array<Record<string, unknown>>
   transactionTags?: Array<Record<string, unknown>>
   transactionSplits?: Array<Record<string, unknown>>
@@ -105,6 +107,7 @@ export async function collectFullBackupPayload(): Promise<SanchayBackupPayload> 
     tags: (await db.tags.toArray()) as unknown as Array<Record<string, unknown>>,
     categorizationRules: (await db.categorizationRules.toArray()) as unknown as Array<Record<string, unknown>>,
     people: (await db.people.toArray()) as unknown as Array<Record<string, unknown>>,
+    personEntries: (await db.personEntries.toArray()) as unknown as Array<Record<string, unknown>>,
     transactions: (await db.transactions.toArray()) as unknown as Array<Record<string, unknown>>,
     transactionTags: (await db.transactionTags.toArray()) as unknown as Array<Record<string, unknown>>,
     transactionSplits: (await db.transactionSplits.toArray()) as unknown as Array<Record<string, unknown>>,
@@ -137,6 +140,7 @@ export function summarizeBackupPayload(payload: SanchayBackupPayload): BackupRes
     payload.tags,
     payload.categorizationRules,
     payload.people,
+    payload.personEntries,
     payload.recurringRules,
     payload.recurringOverrides,
     payload.goals,
@@ -260,6 +264,7 @@ export async function restoreBackupPayload(
     { rows: payload.tags, table: db.tags as unknown as Table<SyncableEntity, string>, tableName: 'tags', schema: tagSchema },
     { rows: payload.categorizationRules, table: db.categorizationRules as unknown as Table<SyncableEntity, string>, tableName: 'categorization_rules', schema: categorizationRuleSchema },
     { rows: payload.people, table: db.people as unknown as Table<SyncableEntity, string>, tableName: 'people', schema: personSchema },
+    { rows: payload.personEntries, table: db.personEntries as unknown as Table<SyncableEntity, string>, tableName: 'person_entries', schema: personEntrySchema },
     { rows: payload.recurringRules, table: db.recurringRules as unknown as Table<SyncableEntity, string>, tableName: 'recurring_rules', schema: recurringRuleSchema },
     { rows: payload.recurringOverrides, table: db.recurringOverrides as unknown as Table<SyncableEntity, string>, tableName: 'recurring_overrides', schema: recurringOverrideSchema },
     { rows: payload.goals, table: db.goals as unknown as Table<SyncableEntity, string>, tableName: 'goals', schema: goalSchema },
