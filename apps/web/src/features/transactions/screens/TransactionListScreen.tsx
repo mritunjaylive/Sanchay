@@ -191,20 +191,20 @@ export default function TransactionListScreen() {
                         list.applyMonthFilter(m.ym)
                         list.navigate('/transactions?view=daily')
                       }}
-                      className="w-full px-4 py-3.5 grid grid-cols-[4.5rem_1fr_1fr] items-center gap-2 hover:bg-surface-overlay/70 active:scale-[0.98] transition-all text-left"
+                      className="w-full px-3 sm:px-4 py-3 grid grid-cols-[minmax(4.25rem,auto)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-x-2 hover:bg-surface-overlay/70 active:scale-[0.98] transition-all text-left"
                     >
                       <div className="min-w-0">
-                        <span className="text-[15px] font-bold text-text block whitespace-nowrap">
+                        <span className="text-sm sm:text-[15px] font-bold text-text block whitespace-nowrap">
                           {formatMonthShort(m.ym, list.locale)}
                         </span>
                         <span className="text-xs text-text-muted whitespace-nowrap">
                           {m.count} {t('transactions.records', 'records')}
                         </span>
                       </div>
-                      <span className="text-right text-[13px] sm:text-sm font-bold font-mono tabular-nums break-words text-income">
+                      <span className="text-right text-xs min-[380px]:text-[13px] sm:text-sm font-bold tabular-nums whitespace-nowrap text-income">
                         +{formatMoney(m.incomeMinor, list.baseCurrency, list.locale)}
                       </span>
-                      <span className="text-right text-[13px] sm:text-sm font-bold font-mono tabular-nums break-words text-expense">
+                      <span className="text-right text-xs min-[380px]:text-[13px] sm:text-sm font-bold tabular-nums whitespace-nowrap text-expense">
                         -{formatMoney(m.expenseMinor, list.baseCurrency, list.locale)}
                       </span>
                     </button>
@@ -212,18 +212,21 @@ export default function TransactionListScreen() {
                 </Card>
               )
             ) : list.isYearlyView ? (
-              <Card variant="hero" className="p-5 space-y-4">
-                <div className="flex items-center justify-between border-b border-border/50 pb-3">
+              <Card variant="hero" className="p-3 sm:p-5 space-y-3">
+                <div className="flex items-center justify-between border-b border-border/50 pb-2">
                   <h3 className="text-sm font-bold text-text">
-                    {list.activeYear} · {t('transactions.yearlyOverview', 'Year Summary')}
+                    {t('transactions.yearlyOverview', 'Year Summary')}
                   </h3>
-                  <span className="text-xs text-text-muted">
+                  <span className="text-xs text-text-muted tabular-nums">
                     {list.headerSummary.count} {t('transactions.records', 'records')}
                   </span>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="p-3 rounded-xl bg-surface-elevated border border-border/50">
-                    <span className="text-xs text-text-muted block">
+                <div
+                  data-testid="yearly-summary-values"
+                  className="grid grid-cols-3 divide-x divide-border/60 rounded-xl bg-surface-elevated/75 border border-border/60 text-center items-center"
+                >
+                  <div className="px-1 py-2 sm:p-3 min-w-0">
+                    <span className="text-xs text-text-muted block truncate">
                       {t('reports.income', 'Income')}
                     </span>
                     <span
@@ -234,12 +237,12 @@ export default function TransactionListScreen() {
                         currency={list.baseCurrency}
                         tone="income"
                         showSign={true}
-                        className="text-lg font-bold tabular-nums"
+                        className="text-xs min-[400px]:text-[13px] sm:text-base font-bold block tabular-nums whitespace-nowrap"
                       />
                     </span>
                   </div>
-                  <div className="p-3 rounded-xl bg-surface-elevated border border-border/50">
-                    <span className="text-xs text-text-muted block">
+                  <div className="px-1 py-2 sm:p-3 min-w-0">
+                    <span className="text-xs text-text-muted block truncate">
                       {t('reports.expenses', 'Expenses')}
                     </span>
                     <span
@@ -250,12 +253,12 @@ export default function TransactionListScreen() {
                         currency={list.baseCurrency}
                         tone="expense"
                         showSign={true}
-                        className="text-lg font-bold tabular-nums"
+                        className="text-xs min-[400px]:text-[13px] sm:text-base font-bold block tabular-nums whitespace-nowrap"
                       />
                     </span>
                   </div>
-                  <div className="p-3 rounded-xl bg-surface-elevated border border-border/50">
-                    <span className="text-xs text-text-muted block">
+                  <div className="px-1 py-2 sm:p-3 min-w-0">
+                    <span className="text-xs text-text-muted block truncate">
                       {t('accounts.totalShort', 'Net Total')}
                     </span>
                     <span
@@ -273,7 +276,7 @@ export default function TransactionListScreen() {
                         }
                         showSign={true}
                         className={cn(
-                          'text-lg font-bold tabular-nums',
+                          'text-xs min-[400px]:text-[13px] sm:text-base font-bold block tabular-nums whitespace-nowrap',
                           list.headerSummary.netMinor < 0 ? 'text-expense' : 'text-text',
                         )}
                       />
@@ -281,7 +284,7 @@ export default function TransactionListScreen() {
                   </div>
                 </div>
                 {list.monthlyRollups.length > 0 && (
-                  <div className="divide-y divide-border/50 pt-2">
+                  <div className="divide-y divide-border/50 pt-1">
                     {list.monthlyRollups.map((m) => (
                       <button
                         key={m.ym}
@@ -290,15 +293,15 @@ export default function TransactionListScreen() {
                           list.applyMonthFilter(m.ym)
                           list.navigate('/transactions?view=daily')
                         }}
-                        className="w-full py-2.5 grid grid-cols-[4.5rem_1fr_1fr] items-center gap-2 hover:bg-surface-overlay/50 px-2 rounded-lg transition-colors text-left"
+                        className="w-full py-2.5 grid grid-cols-[minmax(3.75rem,auto)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-x-2 hover:bg-surface-overlay/50 px-1.5 sm:px-2 rounded-lg transition-colors text-left"
                       >
-                        <span className="text-xs font-bold text-text whitespace-nowrap min-w-0">
+                        <span className="text-xs sm:text-[13px] font-bold text-text whitespace-nowrap min-w-0">
                           {formatMonthShort(m.ym, list.locale)}
                         </span>
-                        <span className="text-right text-[13px] sm:text-sm font-bold font-mono tabular-nums break-words text-income">
+                        <span className="text-right text-xs min-[380px]:text-[13px] sm:text-sm font-bold tabular-nums whitespace-nowrap text-income">
                           +{formatMoney(m.incomeMinor, list.baseCurrency, list.locale)}
                         </span>
-                        <span className="text-right text-[13px] sm:text-sm font-bold font-mono tabular-nums break-words text-expense">
+                        <span className="text-right text-xs min-[380px]:text-[13px] sm:text-sm font-bold tabular-nums whitespace-nowrap text-expense">
                           -{formatMoney(m.expenseMinor, list.baseCurrency, list.locale)}
                         </span>
                       </button>

@@ -56,6 +56,7 @@ export function useIsSmUp(): boolean {
 export interface PageHeaderProps {
   title: React.ReactNode
   subtitle?: React.ReactNode | undefined
+  hideTitleOnMobile?: boolean | undefined
   hideSubtitleOnMobile?: boolean | undefined
   actions?: React.ReactNode | undefined
   action?: React.ReactNode | undefined
@@ -66,6 +67,7 @@ export interface PageHeaderProps {
 export function PageHeader({
   title,
   subtitle,
+  hideTitleOnMobile = false,
   hideSubtitleOnMobile = false,
   actions,
   action,
@@ -99,7 +101,14 @@ export function PageHeader({
         className,
       )}
     >
-      <div className="flex items-center gap-2 min-w-0 flex-none max-w-full sm:flex-1">
+      <div
+        className={cn(
+          'flex items-center gap-2 min-w-0',
+          hideTitleOnMobile && !backTo
+            ? 'sr-only sm:not-sr-only sm:flex-1'
+            : 'flex-none max-w-full sm:flex-1',
+        )}
+      >
         {backTo && (
           <button
             type="button"
@@ -111,7 +120,12 @@ export function PageHeader({
           </button>
         )}
         <div className="min-w-0">
-          <h1 className="text-lg sm:text-xl md:text-2xl font-bold tracking-tight text-text leading-tight sm:truncate">
+          <h1
+            className={cn(
+              'text-lg sm:text-xl md:text-2xl font-bold tracking-tight text-text leading-tight sm:truncate',
+              hideTitleOnMobile && backTo && 'sr-only sm:not-sr-only',
+            )}
+          >
             {title}
           </h1>
           {showSubtitle && (
@@ -123,7 +137,14 @@ export function PageHeader({
       </div>
 
       {headerActions && (
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0 ml-auto max-w-full sm:max-w-none">
+        <div
+          className={cn(
+            'flex flex-wrap items-center gap-1.5 sm:gap-2 max-w-full sm:max-w-none',
+            hideTitleOnMobile && !backTo
+              ? 'w-full sm:w-auto justify-between sm:justify-end'
+              : 'shrink-0 ml-auto',
+          )}
+        >
           {headerActions}
         </div>
       )}

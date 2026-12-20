@@ -241,9 +241,10 @@ export default function BudgetsScreen() {
       <PageHeader
         title={t('budgets.title', 'Budgets')}
         subtitle={t('budgets.subtitle', 'Track category spending limits and monitor rollovers')}
+        hideTitleOnMobile
         hideSubtitleOnMobile
         actions={
-          <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end">
+          <div className="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-2">
             {/* Month Navigation */}
             <div className="flex items-center gap-0.5 bg-surface-elevated border border-border/80 rounded-xl p-0.5 shadow-xs">
               <button

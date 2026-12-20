@@ -346,8 +346,9 @@ export default function AccountsScreen() {
               <Amount
                 minor={netWorthMinor}
                 currency={baseCurrency}
-                showSign={false}
-                className="text-2xl sm:text-[26px] font-extrabold text-text block mt-0.5 tabular-nums whitespace-nowrap"
+                tone={netWorthMinor > 0 ? 'income' : netWorthMinor < 0 ? 'expense' : 'neutral'}
+                showSign={netWorthMinor < 0}
+                className="text-2xl sm:text-[26px] font-extrabold block mt-0.5 tabular-nums whitespace-nowrap"
               />
             </div>
             <div className="grid grid-cols-2 gap-3 pt-2 border-t border-border/60 text-xs sm:text-sm">

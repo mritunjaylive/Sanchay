@@ -5,7 +5,7 @@ vi.mock('../../../pwa/register', () => ({
   initPWA: () => {},
   applyServiceWorkerUpdate: async () => {},
 }))
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { db } from '../../../db/db'
 import { accountRepo } from '../../../db/repositories/accountRepo'
@@ -106,10 +106,16 @@ describe('Accounts negative balance display, reconcile, and return navigation', 
     expect(credRow).toBeInTheDocument()
 
     // Should explicitly render negative sign so -₹2.00 is never mistaken for +₹2.00
-    const negAmt = await screen.findByText('-₹2.00')
+    const rowEl = credRow.closest('[role="button"]')
+    expect(rowEl).not.toBeNull()
+    const negAmt = await within(rowEl as HTMLElement).findByText('-₹2.00')
     expect(negAmt).toBeInTheDocument()
     expect(negAmt.className).toContain('text-expense')
     expect(negAmt.className).not.toContain('text-text')
+
+    const nwCard = screen.getByTestId('accounts-net-worth-card')
+    const nwAmt = within(nwCard).getByText('-₹2.00')
+    expect(nwAmt.className).toContain('text-expense')
   })
 
   it('reconciles negative wallet balance to 0 cleanly and stays on AccountDetailScreen', async () => {
