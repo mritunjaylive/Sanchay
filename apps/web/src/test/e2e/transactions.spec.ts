@@ -813,4 +813,92 @@ test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
     await expect(batchHeader).toBeVisible()
     await expect(batchHeader).toContainText(/import/i)
   })
+
+  test('Accounts negative Net Worth shows - sign and color, Monthly/Yearly keep 6-digit signs inline, and Budgets header stays on one compact row at 360x800', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 })
+    // Override default acc-bank (10,000) while accounting for acc-wallet (2,000) so total Assets = 1,03,344.63 and Liabilities = 1,04,457.19
+    await seedAccounts(page, [
+      { id: 'acc-bank', name: 'Bank Cash', kind: 'bank', openingBalanceMinor: 13741081 },
+      { id: 'acc-card', name: 'Credit Card', kind: 'credit_card', openingBalanceMinor: -10445719 },
+    ])
+    await seedTransactions(page, [
+      {
+        id: 'tx-m-nov-inc',
+        accountId: 'acc-bank',
+        amountMinor: 11640844,
+        type: 'income',
+        payee: 'Salary Nov',
+        occurredOn: '2026-11-10',
+      },
+      {
+        id: 'tx-m-nov-exp',
+        accountId: 'acc-bank',
+        amountMinor: 15247462,
+        type: 'expense',
+        payee: 'Rent Nov',
+        occurredOn: '2026-11-15',
+      },
+    ])
+
+    // 1. Accounts negative Net Worth: -₹1,112.56 in expense tone
+    await page.goto('/accounts')
+    const nwCard = page.getByTestId('accounts-net-worth-card')
+    await expect(nwCard).toContainText('-₹1,112.56')
+    const nwSpan = nwCard.locator('span', { hasText: '-₹1,112.56' }).first()
+    await expect(nwSpan).toHaveClass(/text-expense/)
+
+    // Also verify Home Net Worth reflects negative sign and expense tone
+    await page.goto('/home')
+    const homeNw = page.getByTestId('home-net-worth-value')
+    await expect(homeNw).toContainText('-₹1,112.56')
+    await expect(homeNw.locator('span', { hasText: '-₹1,112.56' }).first()).toHaveClass(/text-expense/)
+
+    // 2. Monthly 6-digit amounts stay on a single line (no wrapped + / - sign) and no duplicate month caption
+    await page.goto('/transactions?view=monthly')
+    await expect(page.getByTestId('daily-summary-strip')).not.toContainText('Dec 2026')
+    const monthlyCheck = await page.evaluate(() => {
+      const spans = Array.from(document.querySelectorAll('button span')).filter((el) =>
+        /^[+-]₹\d/.test(el.textContent?.trim() ?? ''),
+      )
+      return spans.map((el) => ({
+        text: el.textContent?.trim() ?? '',
+        height: Math.round(el.getBoundingClientRect().height),
+      }))
+    })
+    expect(monthlyCheck.length).toBeGreaterThanOrEqual(2)
+    for (const item of monthlyCheck) {
+      expect(item.height).toBeLessThanOrEqual(24)
+    }
+
+    // 3. Yearly view hides duplicate daily-summary-strip and uses compact 3-col Year Summary row
+    await page.goto('/transactions?view=yearly')
+    await expect(page.getByTestId('daily-summary-strip')).toHaveCount(0)
+    const yearlyRow = page.getByTestId('yearly-summary-values')
+    await expect(yearlyRow).toBeVisible()
+    const yearlyMetrics = await yearlyRow.evaluate((el) => {
+      const cells = Array.from(el.children)
+      const ys = cells.map((c) => Math.round(c.getBoundingClientRect().top))
+      return {
+        count: cells.length,
+        rowSpread: Math.max(...ys) - Math.min(...ys),
+        docOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      }
+    })
+    expect(yearlyMetrics.count).toBe(3)
+    expect(yearlyMetrics.rowSpread).toBeLessThanOrEqual(2)
+    expect(yearlyMetrics.docOverflow).toBeLessThanOrEqual(0)
+
+    // 4. Budgets hides duplicate mobile heading visually and aligns month switcher + Set Budget on one row
+    await page.goto('/budgets')
+    const budgetsH1 = page.locator('h1', { hasText: /budgets/i }).first()
+    const h1Box = await budgetsH1.boundingBox()
+    expect(h1Box ? h1Box.width : 0).toBeLessThanOrEqual(2)
+    const prevBtn = page.getByRole('button', { name: /previous month/i })
+    const setBudgetBtn = page.getByRole('button', { name: /set budget/i })
+    const prevBox = await prevBtn.boundingBox()
+    const setBox = await setBudgetBtn.boundingBox()
+    expect(prevBox && setBox && Math.abs(prevBox.y - setBox.y)).toBeLessThanOrEqual(10)
+  })
 })

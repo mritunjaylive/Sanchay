@@ -490,7 +490,14 @@ export default function HomeScreen() {
                   <AnimatedNumber
                     value={displayNw.netWorth}
                     formatFn={(val) => formatMoney(val, displayCurrency, locale)}
-                    className="text-money-hero text-text money block max-w-full break-words"
+                    className={cn(
+                      'text-money-hero money block max-w-full break-words',
+                      displayNw.netWorth > 0
+                        ? 'text-income'
+                        : displayNw.netWorth < 0
+                          ? 'text-expense'
+                          : 'text-text',
+                    )}
                   />
                 )}
               </div>

@@ -445,44 +445,53 @@ export function DailyHeader({
         </div>
       </div>
 
-      {/* Summary Strip: single compact row at 320px+, stacked only when large scale/amounts truly overflow */}
+      {/* Summary Strip: single compact row at 320px+, stacked only when large scale/amounts truly overflow. Hidden on Yearly where the Year Summary card owns totals. */}
+      {!isYearlyView && (
       <Card
         variant="default"
         data-testid="daily-summary-strip"
         className="xl:hidden p-0 overflow-hidden bg-surface-elevated/75 border-primary/20"
       >
-        {(summaryLabel || onToggleSummaryScope) && (
-          <div className="flex items-center justify-between gap-2 px-2.5 sm:px-3.5 py-[2px] bg-surface-elevated/60 border-b border-border/50 text-xs leading-none">
-            <span className="font-medium text-text-muted truncate">
-              {summaryLabel ||
-                (summaryScope === 'day'
-                  ? t('transactions.scopeToday', 'Today')
-                  : monthCursorLabel)}
-            </span>
-            {onToggleSummaryScope && (
-              <button
-                type="button"
-                onClick={onToggleSummaryScope}
-                data-testid="mobile-summary-scope-toggle"
-                aria-label={
-                  summaryScope === 'day'
-                    ? t('transactions.showMonthTotals', 'Switch to Month')
-                    : t('transactions.showTodayTotals', 'Switch to Today')
-                }
-                className="relative inline-flex items-center gap-1 font-semibold text-primary hover:underline shrink-0 before:content-[''] before:absolute before:-inset-y-2.5 before:-inset-x-2"
-              >
-                <span>
-                  {summaryScope === 'day'
-                    ? t('transactions.scopeToday', 'Today')
-                    : t('transactions.scopeMonth', 'Month')}
-                </span>
-                <span aria-hidden="true" className="text-text-muted font-normal">
-                  ⇄
-                </span>
-              </button>
-            )}
-          </div>
-        )}
+        {(() => {
+          const showCaptionLabel = Boolean(
+            summaryLabel && summaryLabel !== monthCursorLabel && summaryScope !== 'day',
+          )
+          if (!showCaptionLabel && !onToggleSummaryScope) return null
+          return (
+            <div
+              className={cn(
+                'flex items-center gap-2 px-2.5 sm:px-3.5 py-[2px] bg-surface-elevated/60 border-b border-border/50 text-xs leading-none',
+                showCaptionLabel ? 'justify-between' : 'justify-end',
+              )}
+            >
+              {showCaptionLabel && (
+                <span className="font-medium text-text-muted truncate">{summaryLabel}</span>
+              )}
+              {onToggleSummaryScope && (
+                <button
+                  type="button"
+                  onClick={onToggleSummaryScope}
+                  data-testid="mobile-summary-scope-toggle"
+                  aria-label={
+                    summaryScope === 'day'
+                      ? t('transactions.showMonthTotals', 'Switch to Month')
+                      : t('transactions.showTodayTotals', 'Switch to Today')
+                  }
+                  className="relative inline-flex items-center gap-1 font-semibold text-primary hover:underline shrink-0 before:content-[''] before:absolute before:-inset-y-2.5 before:-inset-x-2"
+                >
+                  <span>
+                    {summaryScope === 'day'
+                      ? t('transactions.scopeToday', 'Today')
+                      : t('transactions.scopeMonth', 'Month')}
+                  </span>
+                  <span aria-hidden="true" className="text-text-muted font-normal">
+                    ⇄
+                  </span>
+                </button>
+              )}
+            </div>
+          )
+        })()}
         <div
           ref={summaryRowRef}
           data-testid="daily-summary-values"
@@ -544,6 +553,7 @@ export function DailyHeader({
           </div>
         </div>
       </Card>
+      )}
 
       {/* Mobile Overflow Actions Modal (< md) */}
       <Modal

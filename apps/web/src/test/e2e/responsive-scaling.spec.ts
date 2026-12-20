@@ -280,7 +280,7 @@ test.describe('Responsive Scaling, Zero Overflow & Hide-on-Scroll', () => {
         })
         expect(budgetTopDiff).toBeLessThan(16)
 
-        // 4. Zero truncated PageHeader h1 titles (visible on non-report pages or md+, sr-only on <md /reports/*) & clean bottom-nav spacing around '+' button
+        // 4. Zero truncated PageHeader h1 titles (sr-only on <md /reports/* and <sm /budgets) & clean bottom-nav spacing around '+' button
         for (const [route, activeLabel] of [
           ['/budgets', 'Budget'],
           ['/reports/budget', 'Stats'],
@@ -288,14 +288,19 @@ test.describe('Responsive Scaling, Zero Overflow & Hide-on-Scroll', () => {
           ['/reports/summary', 'Stats'],
         ] as const) {
           await page.goto(route, { waitUntil: 'domcontentloaded' })
-          if (route.startsWith('/reports/') && scenario.width < 768) {
-            await page.locator('[data-testid="report-tabs-track"]').waitFor({ state: 'visible' })
+          const expectSrOnlyH1 =
+            (route.startsWith('/reports/') && scenario.width < 768) ||
+            (route === '/budgets' && scenario.width < 640)
+          if (expectSrOnlyH1) {
             await page.locator('main h1').first().waitFor({ state: 'attached' })
+            if (route.startsWith('/reports/')) {
+              await page.locator('[data-testid="report-tabs-track"]').waitFor({ state: 'visible' })
+            }
           } else {
             await page.locator('h1:not(.sr-only)').first().waitFor({ state: 'visible' })
           }
           const layoutChecks = await page.evaluate(
-            ({ tabLabel, expectSrOnlyH1 }) => {
+            ({ tabLabel, isSrOnly }) => {
               const h1 = document.querySelector('h1')!
               const nav = document.querySelector('nav[aria-label="Main navigation"]')!
               const addBtn = nav.querySelector('button[aria-label="Add Transaction"]')!
@@ -308,12 +313,12 @@ test.describe('Responsive Scaling, Zero Overflow & Hide-on-Scroll', () => {
               const horizontalOverlap =
                 Math.min(addRect.right, pillRect.right) - Math.max(addRect.left, pillRect.left)
               return {
-                titleClipped: expectSrOnlyH1 ? false : h1.scrollWidth > h1.clientWidth + 1,
+                titleClipped: isSrOnly ? false : h1.scrollWidth > h1.clientWidth + 1,
                 hasAccessibleH1: Boolean(h1?.textContent?.trim()),
                 pillOverlapsAdd: horizontalOverlap > 0,
               }
             },
-            { tabLabel: activeLabel, expectSrOnlyH1: route.startsWith('/reports/') && scenario.width < 768 },
+            { tabLabel: activeLabel, isSrOnly: expectSrOnlyH1 },
           )
           expect(layoutChecks.hasAccessibleH1, `missing accessible h1 on ${route}`).toBe(true)
           expect(layoutChecks.titleClipped, `h1 clipped on ${route}`).toBe(false)
