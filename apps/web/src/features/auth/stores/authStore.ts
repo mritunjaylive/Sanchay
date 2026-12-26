@@ -594,15 +594,20 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const { data: { session } } = await supabase.auth.getSession()
 
       if (session?.user) {
-        const switchResult = await ensureSingleLocalUser(session.user.id)
-        if (switchResult === 'blocked_unsynced') {
+        const switchResult = await ensureSingleLocalUser(session.user.id, {
+          promptBeforeSwitch: true,
+        })
+        if (switchResult === 'blocked_unsynced' || switchResult === 'cancelled') {
           await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
           set({
             session: null,
             profile: null,
             isLoading: false,
             hydrationStatus: 'ready',
-            error: 'Cannot switch accounts while unsynced local changes exist.',
+            error:
+              switchResult === 'blocked_unsynced'
+                ? 'Cannot switch accounts while unsynced local changes exist.'
+                : 'Account switch cancelled.',
           })
           return
         }

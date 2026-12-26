@@ -455,9 +455,35 @@ export class SyncEngine {
     }
   }
 
+  /**
+   * Returns true when local IndexedDB / last-user marker belongs to a different user
+   * than `sessionUserId`. Refusing sync in that state prevents cross-account leakage.
+   */
+  private async hasLocalOwnerMismatch(sessionUserId: string): Promise<boolean> {
+    if (!sessionUserId) return false
+    const lastUserId =
+      typeof localStorage !== 'undefined' ? localStorage.getItem('sanchay_last_user_id') : null
+    if (lastUserId && lastUserId !== sessionUserId) return true
+
+    const [existingProfile, existingAccount, existingTx] = await Promise.all([
+      db.profiles.toCollection().first(),
+      db.accounts.toCollection().first(),
+      db.transactions.toCollection().first(),
+    ])
+    const existingOwner =
+      existingProfile?.userId || existingAccount?.userId || existingTx?.userId
+    return Boolean(existingOwner && existingOwner !== sessionUserId)
+  }
+
   /** Run a single pull phase directly, e.g. during profile hydration */
   async pullOnce(): Promise<void> {
     if (!this.isOnline()) return
+    const res = await this.networkClient.getSession().catch(() => null)
+    const sessionUserId = res?.data?.session?.user?.id
+    if (sessionUserId && (await this.hasLocalOwnerMismatch(sessionUserId))) {
+      useSyncStore.getState().setStatus('auth_required')
+      return
+    }
     await this.pullPhase()
   }
 
@@ -522,6 +548,22 @@ export class SyncEngine {
     if (!session) {
       useSyncStore.getState().setStatus('auth_required')
       this.broadcastState({ status: 'auth_required' })
+      return
+    }
+
+    if (session.user?.id && (await this.hasLocalOwnerMismatch(session.user.id))) {
+      const detail: SyncErrorDetail = {
+        userMessage:
+          'Cloud sync paused because local data belongs to a different account.',
+      }
+      useSyncStore.getState().setStatus('auth_required')
+      useSyncStore.getState().setLastError(detail.userMessage)
+      useSyncStore.getState().setLastErrorDetail(detail)
+      this.broadcastState({
+        status: 'auth_required',
+        lastError: detail.userMessage,
+        lastErrorDetail: detail,
+      })
       return
     }
 
@@ -790,6 +832,11 @@ export class SyncEngine {
    * Pushes one batch of pending changes. Returns true if there are more pending entries.
    */
   private async pushPhase(): Promise<boolean> {
+    const sessionRes = await this.networkClient.getSession().catch(() => null)
+    const sessionUserId = sessionRes?.data?.session?.user?.id
+    if (sessionUserId && (await this.hasLocalOwnerMismatch(sessionUserId))) {
+      throw new Error('Local data owner mismatch: refusing to push outbox.')
+    }
     // Select pending entries in FK-dependency (table) order across batches, so a child row is
     // never pushed in an earlier batch than its parent. Failed / blocked entries are quarantined.
     const outboxEntries: OutboxEntry[] = []
@@ -960,6 +1007,11 @@ export class SyncEngine {
    * Pulls all tables, wrapping each table in its own try/catch to isolate failures.
    */
   private async pullPhase(): Promise<void> {
+    const sessionRes = await this.networkClient.getSession().catch(() => null)
+    const sessionUserId = sessionRes?.data?.session?.user?.id
+    if (sessionUserId && (await this.hasLocalOwnerMismatch(sessionUserId))) {
+      throw new Error('Local data owner mismatch: refusing to pull remote changes.')
+    }
     const tableErrors: Array<{ table: TableName; message: string }> = []
 
     for (const table of TABLES) {

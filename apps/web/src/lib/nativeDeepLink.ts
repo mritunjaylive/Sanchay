@@ -152,11 +152,6 @@ export async function handleNativeAppUrl(
       return
     }
 
-    if (flowType === 'recovery') {
-      navigate('/auth/update-password', { replace: true })
-      return
-    }
-
     if (flowType === 'signup') {
       const verifiedEmail = session.user?.email ?? ''
       await maybeSendWelcomeEmail(supabase, session, {
@@ -192,6 +187,12 @@ export async function handleNativeAppUrl(
         navigate(prevSession ? '/' : '/auth/sign-in', { replace: true })
         return
       }
+    }
+
+    if (flowType === 'recovery') {
+      useAuthStore.setState({ session })
+      navigate('/auth/update-password', { replace: true })
+      return
     }
 
     useAuthStore.setState({ session })

@@ -13,7 +13,7 @@ import { LoadingSpinner } from '../../../ui/LoadingSpinner'
 import { Button } from '../../../ui'
 import { AlertCircle } from 'lucide-react'
 import { maybeSendWelcomeEmail } from '../lib/welcomeEmail'
-import { useAuthStore } from '../stores/authStore'
+import { useAuthStore, setSuppressAutoLogin } from '../stores/authStore'
 
 const TIMEOUT_MS = 10_000
 
@@ -52,6 +52,8 @@ export default function AuthCallbackScreen() {
 
     // Import the supabase client — this triggers detectSessionInUrl processing
     const doCallback = async () => {
+      const prevSession = useAuthStore.getState().session
+      setSuppressAutoLogin(true)
       try {
         const { supabase } = await import('../../../lib/supabase')
 
@@ -81,9 +83,7 @@ export default function AuthCallbackScreen() {
 
         // Clean up the URL and redirect
         history.replaceState(null, '', window.location.pathname)
-        if (type === 'recovery') {
-          navigate('/auth/update-password', { replace: true })
-        } else if (type === 'signup') {
+        if (type === 'signup') {
           const verifiedEmail = session.user?.email ?? ''
           await maybeSendWelcomeEmail(supabase, session, {
             fromVerificationCallback: true,
@@ -97,27 +97,44 @@ export default function AuthCallbackScreen() {
               ...(verifiedEmail ? { email: verifiedEmail } : {}),
             },
           })
-        } else {
-          if (session.user?.id) {
-            const switchResult = await useAuthStore
-              .getState()
-              .ensureLocalUser(session.user.id, { promptBeforeSwitch: true })
-            if (switchResult === 'blocked_unsynced' || switchResult === 'cancelled') {
+          return
+        }
+
+        if (session.user?.id) {
+          const switchResult = await useAuthStore
+            .getState()
+            .ensureLocalUser(session.user.id, { promptBeforeSwitch: true })
+          if (switchResult === 'blocked_unsynced' || switchResult === 'cancelled') {
+            if (prevSession?.access_token && prevSession?.refresh_token) {
+              await supabase.auth
+                .setSession({
+                  access_token: prevSession.access_token,
+                  refresh_token: prevSession.refresh_token,
+                })
+                .catch(() => {})
+            } else {
               await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
-              if (!cancelled) {
-                setStatus('error')
-                setErrorMsg(
-                  switchResult === 'blocked_unsynced'
-                    ? t(
-                        'auth.errors.unsyncedAccountSwitch',
-                        'Cannot switch accounts while you have unsynced local changes. Please sync first.',
-                      )
-                    : t('auth.errors.switchCancelled', 'Account switch cancelled.'),
-                )
-              }
-              return
             }
+            if (!cancelled) {
+              setStatus('error')
+              setErrorMsg(
+                switchResult === 'blocked_unsynced'
+                  ? t(
+                      'auth.errors.unsyncedAccountSwitch',
+                      'Cannot switch accounts while you have unsynced local changes. Please sync first.',
+                    )
+                  : t('auth.errors.switchCancelled', 'Account switch cancelled.'),
+              )
+            }
+            return
           }
+        }
+
+        if (type === 'recovery') {
+          useAuthStore.setState({ session })
+          navigate('/auth/update-password', { replace: true })
+        } else {
+          useAuthStore.setState({ session })
           void maybeSendWelcomeEmail(supabase, session)
           navigate('/', { replace: true })
         }
@@ -126,6 +143,8 @@ export default function AuthCallbackScreen() {
           setStatus('error')
           setErrorMsg(e instanceof Error ? e.message : t('auth.errors.unknown', 'Something went wrong.'))
         }
+      } finally {
+        setSuppressAutoLogin(false)
       }
     }
 

@@ -213,6 +213,82 @@ describe('nativeDeepLink.ts', () => {
     expect(mockRemove).toHaveBeenCalled()
   })
 
+  it('checks account switch before recovery and blocks redirect when unsynced changes exist', async () => {
+    const prevSession = {
+      access_token: 'prev-at',
+      refresh_token: 'prev-rt',
+      user: { id: 'owner-user' },
+    }
+    mockGetSession.mockResolvedValue({ data: { session: prevSession } })
+    mockVerifyOtp.mockResolvedValue({
+      data: { session: { user: { id: 'other-user' } } },
+      error: null,
+    })
+    mockEnsureLocalUser.mockResolvedValue('blocked_unsynced')
+    const navigate = vi.fn()
+
+    await handleNativeAppUrl(
+      'sanchay://auth/callback?token_hash=th-rec&type=recovery',
+      navigate,
+    )
+
+    expect(mockEnsureLocalUser).toHaveBeenCalledWith('other-user', { promptBeforeSwitch: true })
+    expect(mockSetSession).toHaveBeenCalledWith({
+      access_token: 'prev-at',
+      refresh_token: 'prev-rt',
+    })
+    expect(navigate).not.toHaveBeenCalledWith('/auth/update-password', expect.anything())
+    expect(navigate).toHaveBeenCalledWith('/', { replace: true })
+  })
+
+  it('checks account switch before recovery and restores prior session when cancelled', async () => {
+    const prevSession = {
+      access_token: 'prev-at',
+      refresh_token: 'prev-rt',
+      user: { id: 'owner-user' },
+    }
+    mockGetSession.mockResolvedValue({ data: { session: prevSession } })
+    mockVerifyOtp.mockResolvedValue({
+      data: { session: { user: { id: 'other-user' } } },
+      error: null,
+    })
+    mockEnsureLocalUser.mockResolvedValue('cancelled')
+    const navigate = vi.fn()
+
+    await handleNativeAppUrl(
+      'sanchay://auth/callback?token_hash=th-rec&type=recovery',
+      navigate,
+    )
+
+    expect(mockEnsureLocalUser).toHaveBeenCalledWith('other-user', { promptBeforeSwitch: true })
+    expect(mockSetSession).toHaveBeenCalledWith({
+      access_token: 'prev-at',
+      refresh_token: 'prev-rt',
+    })
+    expect(navigate).not.toHaveBeenCalledWith('/auth/update-password', expect.anything())
+    expect(navigate).toHaveBeenCalledWith('/', { replace: true })
+  })
+
+  it('allows same-account recovery links to proceed to /auth/update-password', async () => {
+    mockGetSession.mockResolvedValue({
+      data: { session: { access_token: 'a', refresh_token: 'r', user: { id: 'owner-user' } } },
+    })
+    mockVerifyOtp.mockResolvedValue({
+      data: { session: { user: { id: 'owner-user' } } },
+      error: null,
+    })
+    mockEnsureLocalUser.mockResolvedValue('same_user')
+    const navigate = vi.fn()
+
+    await handleNativeAppUrl(
+      'sanchay://auth/callback?token_hash=th-same&type=recovery',
+      navigate,
+    )
+
+    expect(mockEnsureLocalUser).toHaveBeenCalledWith('owner-user', { promptBeforeSwitch: true })
+    expect(navigate).toHaveBeenCalledWith('/auth/update-password', { replace: true })
+  })
+
   it('handles cold-launch widget deep links via App.getLaunchUrl()', async () => {
     mockAddListener.mockResolvedValue({ remove: vi.fn().mockResolvedValue(undefined) })
     mockGetLaunchUrl.mockResolvedValue({ url: 'sanchay://transactions/new?type=income' })
