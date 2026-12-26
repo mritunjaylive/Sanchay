@@ -5,6 +5,7 @@ import {
   transactionSplitSchema,
   categorySchema,
   budgetSchema,
+  personEntrySchema,
   TABLES,
   currencyExponent,
 } from '../index.js'
@@ -18,6 +19,37 @@ describe('@sanchay/shared — Schema Validation & Business Rules', () => {
       const profileIdx = TABLES.indexOf('profiles')
       const txIdx = TABLES.indexOf('transactions')
       expect(profileIdx).toBeLessThan(txIdx)
+      // people must come before person_entries
+      expect(TABLES.indexOf('people')).toBeGreaterThanOrEqual(0)
+      expect(TABLES.indexOf('person_entries')).toBe(TABLES.indexOf('people') + 1)
+    })
+  })
+
+  describe('PersonEntry Schema', () => {
+    it('validates account-less IOU entries and rejects non-positive amounts or bad directions', () => {
+      const valid = {
+        id: '11111111-1111-7111-8111-111111111111',
+        userId: '22222222-2222-7222-8222-222222222222',
+        personId: '33333333-3333-7333-8333-333333333333',
+        direction: 'gave' as const,
+        amountMinor: 20000,
+        occurredOn: '2026-12-01',
+        occurredTime: '09:30',
+        note: 'Older due',
+        source: 'manual' as const,
+        importKey: null,
+        importBatchId: null,
+        createdAt: '2026-12-01T09:30:00.000Z',
+        updatedAt: '2026-12-01T09:30:00.000Z',
+        deletedAt: null,
+        serverSeq: null,
+        version: 1,
+      }
+      expect(personEntrySchema.safeParse(valid).success).toBe(true)
+      expect(personEntrySchema.safeParse({ ...valid, direction: 'got', occurredTime: null }).success).toBe(true)
+      expect(personEntrySchema.safeParse({ ...valid, amountMinor: 0 }).success).toBe(false)
+      expect(personEntrySchema.safeParse({ ...valid, amountMinor: -50 }).success).toBe(false)
+      expect(personEntrySchema.safeParse({ ...valid, direction: 'lent' }).success).toBe(false)
     })
   })
 

@@ -1,0 +1,4 @@
+person,date,direction,amount,note,phone,time,expected_balance
+Rahul,2026-11-01,gave,500.00,Tea & snacks,+91 9876543210,10:30,500.00
+Rahul,15/11/2026,got,200.00,Partial cash,,18:15,300.00
+Priya,02-12-2026,got,1000.00,Borrowed for cab,,,-1000.00

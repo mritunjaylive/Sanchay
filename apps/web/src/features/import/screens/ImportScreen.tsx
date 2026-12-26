@@ -6,7 +6,18 @@ import { useAuthStore } from '../../auth/stores/authStore'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { useSyncStore } from '../../sync/stores/syncStore'
 import { Page, PageHeader, Card, CardTitle, Button, toast, confirmDialog } from '../../../ui'
-import { Upload, CheckCircle2, RotateCcw, FileText, Database as DbIcon, AlertTriangle } from 'lucide-react'
+import { Upload, CheckCircle2, RotateCcw, FileText, Database as DbIcon, AlertTriangle, Users } from 'lucide-react'
+import { useAllTransactions } from '../../../db/transactionStore'
+import { calculatePeopleLedger } from '../../../domain/people'
+import {
+  parseIouEntriesCsv,
+  importIouEntriesBatch,
+  undoIouEntriesImportBatch,
+  type IouImportSummary,
+  type IouParseResult,
+  type PersonMappingChoice,
+} from '../services/iouEntriesImporter'
+import { IouEntriesPreviewPanel } from '../components/IouEntriesPreviewPanel'
 import { parseMmbak, importMmbakBatch, undoImportBatch, type MmbakParseResult } from '../services/mmbakParser'
 import {
   parseCsvText,
@@ -37,7 +48,14 @@ export default function ImportScreen() {
   const syncProgress = useSyncStore((s) => s.syncProgress)
   const syncPendingCount = useSyncStore((s) => s.pendingCount)
 
-  const [activeTab, setActiveTab] = useState<'csv' | 'mmbak'>('csv')
+  const [activeTab, setActiveTab] = useState<'csv' | 'mmbak' | 'iou'>('csv')
+
+  // IOU Entries CSV states
+  const [iouParseResult, setIouParseResult] = useState<IouParseResult | null>(null)
+  const [iouMappings, setIouMappings] = useState<Record<string, PersonMappingChoice>>({})
+  const [iouCutoffDate, setIouCutoffDate] = useState('')
+  const [isImportingIou, setIsImportingIou] = useState(false)
+  const [iouSummary, setIouSummary] = useState<IouImportSummary | null>(null)
 
   // CSV states
   const [headers, setHeaders] = useState<string[]>([])
@@ -89,6 +107,16 @@ export default function ImportScreen() {
 
   const accounts = useLiveQuery(() => db.accounts.filter((a) => !a.deletedAt).toArray(), [])
   const categories = useLiveQuery(() => db.categories.filter((c) => !c.deletedAt).toArray(), [])
+  const people = useLiveQuery(() => db.people.filter((p) => !p.deletedAt).sortBy('name'), [])
+  const personEntries = useLiveQuery(() => db.personEntries.filter((e) => !e.deletedAt).toArray(), [])
+  const allTransactions = useAllTransactions()
+  const personBalances = useMemo(() => {
+    const map = new Map<string, number>()
+    if (!people || !allTransactions || !personEntries) return map
+    const summary = calculatePeopleLedger(people, allTransactions, personEntries)
+    for (const item of summary.items) map.set(item.person.id, item.netMinor)
+    return map
+  }, [people, allTransactions, personEntries])
   const importedTxs = useLiveQuery(
     () => db.transactions.filter((tx) => !tx.deletedAt && tx.source === 'import').toArray(),
     [],
@@ -106,6 +134,8 @@ export default function ImportScreen() {
     } else if (lowerName.endsWith('.mmbak') || lowerName.endsWith('.sqlite') || lowerName.endsWith('.db')) {
       setActiveTab('mmbak')
       await handleMmbakUpload(file)
+    } else if (activeTab === 'iou') {
+      handleIouCsvUpload(file)
     } else {
       setActiveTab('csv')
       handleCsvUpload(file)
@@ -129,6 +159,50 @@ export default function ImportScreen() {
     if (!file) return
     await processImportedFile(file)
     e.target.value = ''
+  }
+
+  // Handle IOU Entries CSV upload
+  const handleIouCsvUpload = (file: File) => {
+    const reader = new FileReader()
+    reader.onload = (event) => {
+      const text = (event.target?.result as string) || ''
+      const parsed = parseIouEntriesCsv(text, baseCurrency)
+      setIouParseResult(parsed)
+      setIouMappings({})
+      setIouSummary(null)
+    }
+    reader.readAsText(file)
+  }
+
+  const handleIouImport = async () => {
+    if (!user || !iouParseResult || iouParseResult.rows.length === 0) return
+    setIsImportingIou(true)
+    try {
+      const res = await importIouEntriesBatch({
+        parseResult: iouParseResult,
+        userId: user.id,
+        mappings: iouMappings,
+        cutoffDate: iouCutoffDate || undefined,
+      })
+      setIouSummary(res)
+      toast.success(
+        t('import.iouImportedToast', {
+          count: res.createdEntriesCount,
+          defaultValue: `Imported ${res.createdEntriesCount} IOU entries`,
+        }),
+      )
+    } finally {
+      setIsImportingIou(false)
+    }
+  }
+
+  const handleIouUndo = async () => {
+    if (!iouSummary) return
+    await undoIouEntriesImportBatch(iouSummary.batchId, iouSummary.createdPersonIds)
+    setIouSummary(null)
+    setIouParseResult(null)
+    setIouMappings({})
+    toast.success(t('import.iouUndoneToast', 'IOU import undone'))
   }
 
   // Handle CSV file upload
@@ -383,6 +457,15 @@ export default function ImportScreen() {
               <DbIcon size={16} />
               Money Manager (.mmbak / .sqlite)
             </button>
+            <button
+              className={`px-4 py-2 text-sm font-semibold rounded-lg flex items-center gap-2 transition-colors ${
+                activeTab === 'iou' ? 'bg-primary text-primary-foreground' : 'text-text-muted hover:text-text bg-surface'
+              }`}
+              onClick={() => setActiveTab('iou')}
+            >
+              <Users size={16} />
+              {t('import.iouTabLabel', 'IOU Entries (CSV)')}
+            </button>
           </div>
 
           {/* Upload Box */}
@@ -397,15 +480,49 @@ export default function ImportScreen() {
             <label htmlFor="fileUploadInput" className="cursor-pointer block space-y-2">
               <Upload size={36} className="mx-auto text-primary" />
               <div className="font-semibold text-text text-sm">
-                Click to choose a file ({activeTab === 'csv' ? 'CSV Statement' : 'Money Manager .mmbak / .sqlite'})
+                Click to choose a file (
+                {activeTab === 'csv'
+                  ? 'CSV Statement'
+                  : activeTab === 'mmbak'
+                    ? 'Money Manager .mmbak / .sqlite'
+                    : t('import.iouTabLabel', 'IOU Entries (CSV)')}
+                )
               </div>
               <p className="text-xs text-text-muted">
                 {activeTab === 'csv'
                   ? 'Supports standard bank, card, and personal finance CSV exports'
-                  : '100% offline client-side parsing — files never leave your device'}
+                  : activeTab === 'mmbak'
+                    ? '100% offline client-side parsing — files never leave your device'
+                    : t(
+                        'import.iouUploadHint',
+                        'Import account-less personal IOU entries (e.g. Khatabook history) with balance verification',
+                      )}
               </p>
             </label>
           </Card>
+
+          {activeTab === 'iou' && (
+            <IouEntriesPreviewPanel
+              parseResult={iouParseResult}
+              existingPeople={people ?? []}
+              personBalances={personBalances}
+              mappings={iouMappings}
+              onMappingsChange={setIouMappings}
+              cutoffDate={iouCutoffDate}
+              onCutoffDateChange={setIouCutoffDate}
+              baseCurrency={baseCurrency}
+              locale={locale}
+              isImporting={isImportingIou}
+              onConfirmImport={() => void handleIouImport()}
+              summary={iouSummary}
+              onUndoImport={() => void handleIouUndo()}
+              onReset={() => {
+                setIouParseResult(null)
+                setIouSummary(null)
+                setIouMappings({})
+              }}
+            />
+          )}
 
           {isParsingMmbak && (
             <Card className="p-6 text-center text-text-muted text-sm">

@@ -54,6 +54,7 @@ Deno.serve(async (req) => {
       'tags',
       'categorization_rules',
       'people',
+      'person_entries',
       'transactions',
       'transaction_splits',
       'transaction_tags',

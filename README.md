@@ -36,7 +36,7 @@ Every read and write commits immediately to a versioned local IndexedDB database
 ### 4. Planning, People/IOUs & Financial Analytics
 - **Budgets, Bills & Goals:** Monthly category budgets with rollover and non-blocking 80% / 100% entry alerts, recurring schedules with `byMonthDay` / `byWeekday` / month-end clamping (`Jan 31` -> `Feb 28`) and skip/move overrides, and savings goal contribution tracking.
 - **Loans & Debt Payoff Simulator:** Fixed and reducing-balance EMI amortization schedules plus Snowball vs. Avalanche debt payoff comparison (handling overpaid loans safely).
-- **People & IOUs (`people`):** Dedicated counterparty ledger tracking lent/borrowed balances across tagged transactions.
+- **People & IOUs (`people`, `person_entries`):** Dedicated counterparty ledger tracking lent/borrowed balances across tagged transactions and account-less IOU entries (`gave`/`got`) with running-balance detail timelines, overpayment guards, and CSV import.
 - **8 Reports + Calendar Views:** `Summary`, `Categories`, `Description`, `Trends`, `Net Worth`, `Budget vs Actual`, `Forecast`, and `Cashback ROI`, alongside `Calendar` month schedule and year heatmap views with dark/light Recharts palettes and print support.
 
 ### 5. Imports, Multi-Format Exports, Auth & Security

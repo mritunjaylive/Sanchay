@@ -1,0 +1,5 @@
+person,date,direction,amount,note,phone,time,expected_balance
+Rahul,2026-11-01,gave,"1,500.50",Older cash,+91 9876543210,10:00,1500.50
+Rahul,15/11/2026,got,500.50,Partial return,,18:00,1000.00
+Priya,02-12-2026,got,300,Dinner split,,,-300
+BadRow,31/02/2026,gave,100,Invalid calendar date,,,
