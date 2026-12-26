@@ -155,8 +155,8 @@ export function AdminTicketDetailScreen() {
 
     if (loading && !ticket) {
         return (
-            <div className="min-h-screen bg-surface p-4 sm:p-6 text-text">
-                <div className="mx-auto max-w-4xl space-y-4">
+            <div className="min-h-screen bg-surface px-3 sm:px-5 lg:px-7 py-2.5 sm:py-4 text-text">
+                <div className="w-full space-y-4">
                     <div className="h-12 w-56 animate-pulse rounded-xl bg-surface-elevated" />
                     <div className="h-44 animate-pulse rounded-2xl border border-border bg-surface-elevated" />
                     <div className="h-32 animate-pulse rounded-2xl border border-border bg-surface-elevated" />
@@ -174,7 +174,7 @@ export function AdminTicketDetailScreen() {
     return (
         <div className="min-h-screen bg-surface text-text pb-[env(safe-area-inset-bottom)]">
             <header className="sticky top-0 z-20 glass border-x-0 border-t-0 border-b border-border pt-[env(safe-area-inset-top)]">
-                <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+                <div className="w-full flex items-center justify-between gap-3 px-3 sm:px-5 lg:px-7 py-3">
                     <div className="flex min-w-0 items-center gap-3">
                         <button
                             type="button"
@@ -208,7 +208,7 @@ export function AdminTicketDetailScreen() {
                 </div>
             </header>
 
-            <main className="mx-auto max-w-4xl space-y-5 p-4 sm:p-6">
+            <main className="w-full space-y-5 px-3 sm:px-5 lg:px-7 py-2.5 sm:py-4">
                 {feedback && (
                     <div className="flex items-center justify-between gap-3 rounded-2xl border border-success/30 bg-success/10 px-4 py-3 text-sm text-success">
                         <div className="flex items-center gap-2">

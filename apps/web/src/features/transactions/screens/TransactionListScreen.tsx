@@ -64,7 +64,7 @@ export default function TransactionListScreen() {
 
   if (list.isLoading) {
     return (
-      <Page width="wide" className="space-y-3 px-4 sm:px-5 lg:px-7">
+      <Page width="wide" className="space-y-3">
         <SkeletonCard className="h-28 rounded-2xl" />
         {[0, 1].map((idx) => (
           <div key={idx} className="rounded-2xl border border-border overflow-hidden">
@@ -84,7 +84,7 @@ export default function TransactionListScreen() {
 
   return (
     <PullToRefresh onRefresh={list.handleRefresh}>
-      <Page width="wide" className="space-y-1.5 md:space-y-3 px-4 sm:px-5 lg:px-7 pt-0 sm:pt-0">
+      <Page width="wide" className="space-y-1.5 md:space-y-3 pt-0 sm:pt-0">
         {/* Sticky Daily Header */}
         <DailyHeader
           monthCursor={list.monthCursor}

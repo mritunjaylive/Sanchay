@@ -74,7 +74,7 @@ export default function TransactionEditorScreen() {
     (form.note.trim() ? 1 : 0)
 
   return (
-    <Page width="narrow" className="max-w-4xl space-y-3 sm:space-y-4 pb-24 md:pb-6">
+    <Page width="full" className="space-y-3 sm:space-y-4 pb-24 md:pb-6">
       <PageHeader
         title={headerTypeTitle}
         backTo={form.exitDestination}
@@ -617,7 +617,7 @@ export default function TransactionEditorScreen() {
         style={vvBottomInsetPx > 0 ? { bottom: `${vvBottomInsetPx}px` } : undefined}
         className="fixed bottom-0 inset-x-0 md:sticky md:bottom-0 glass border-x-0 border-b-0 border-t border-border/60 px-3.5 py-2 sm:py-3 pb-[max(env(safe-area-inset-bottom),0.5rem)] z-30 md:rounded-2xl md:border md:shadow-md"
       >
-        <div className="max-w-4xl mx-auto flex items-center justify-between gap-2.5">
+        <div className="w-full flex items-center justify-between gap-2.5">
           <span className="hidden lg:inline text-xs text-text-muted shrink-0">
             Ctrl+Enter {t('common.save', 'Save')} · Ctrl+Shift+Enter{' '}
             {t('transaction.saveAndNew', 'Save & New')}

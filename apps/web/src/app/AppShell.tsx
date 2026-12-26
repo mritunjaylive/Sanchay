@@ -211,7 +211,7 @@ export function AppShell() {
       >
         <Suspense
           fallback={
-            <div className="p-4 sm:p-6 max-w-[1360px] mx-auto space-y-4">
+            <div className="w-full px-3 sm:px-5 lg:px-7 py-2.5 sm:py-4 space-y-4">
               <CardSkeleton />
               <CardSkeleton />
             </div>
@@ -220,7 +220,7 @@ export function AppShell() {
           {syncStatus === 'suspended' && (
             <div
               role="alert"
-              className="mx-auto max-w-[1360px] px-3 sm:px-5 lg:px-7 pt-3"
+              className="w-full px-3 sm:px-5 lg:px-7 pt-3"
             >
               <div className="rounded-2xl border border-danger/30 bg-danger/10 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-start gap-2.5 text-danger">

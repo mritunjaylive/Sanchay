@@ -12,10 +12,11 @@ export interface PageProps {
   id?: string | undefined
 }
 
+// All workspace screens span full viewport width on desktop so tab bars and headers stay aligned.
 const WIDTH_MAP: Record<PageWidth, string> = {
-  narrow: 'max-w-3xl',
-  default: 'max-w-[1160px]',
-  wide: 'max-w-[1400px]',
+  narrow: 'max-w-full',
+  default: 'max-w-full',
+  wide: 'max-w-full',
   full: 'max-w-full',
 }
 
