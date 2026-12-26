@@ -260,7 +260,7 @@ export default function SummaryScreen() {
               tone="income"
               showSign={false}
               size="lg"
-              className="font-bold block"
+              className="font-bold block whitespace-nowrap"
             />
           </Card>
 
@@ -278,7 +278,7 @@ export default function SummaryScreen() {
               tone="expense"
               showSign={summary.expenseMinor > 0}
               size="lg"
-              className="font-bold block"
+              className="font-bold block whitespace-nowrap"
             />
           </Card>
 
@@ -360,13 +360,13 @@ export default function SummaryScreen() {
                       dataKey="label"
                       stroke={CHART_COLORS.textMuted}
                       tick={{ fill: CHART_COLORS.textMuted }}
-                      fontSize={10}
+                      fontSize={12}
                       tickLine={false}
                     />
                     <YAxis
                       stroke={CHART_COLORS.textMuted}
                       tick={{ fill: CHART_COLORS.textMuted }}
-                      fontSize={11}
+                      fontSize={12}
                       tickLine={false}
                       width={48}
                       tickFormatter={(val) => formatCompactAxisCurrency(val, baseCurrency)}
@@ -429,13 +429,13 @@ export default function SummaryScreen() {
                     dataKey="label"
                     stroke={CHART_COLORS.textMuted}
                     tick={{ fill: CHART_COLORS.textMuted }}
-                    fontSize={11}
+                    fontSize={12}
                     tickLine={false}
                   />
                   <YAxis
                     stroke={CHART_COLORS.textMuted}
                     tick={{ fill: CHART_COLORS.textMuted }}
-                    fontSize={11}
+                    fontSize={12}
                     tickLine={false}
                     width={48}
                     tickFormatter={(val) => formatCompactAxisCurrency(val, baseCurrency)}

@@ -225,13 +225,13 @@ export default function NetWorthScreen() {
                       dataKey="monthLabel"
                       stroke={CHART_COLORS.textMuted}
                       tick={{ fill: CHART_COLORS.textMuted }}
-                      fontSize={11}
+                      fontSize={12}
                       tickLine={false}
                     />
                     <YAxis
                       stroke={CHART_COLORS.textMuted}
                       tick={{ fill: CHART_COLORS.textMuted }}
-                      fontSize={11}
+                      fontSize={12}
                       tickLine={false}
                       width={48}
                       tickFormatter={(val) => formatCompactAxisCurrency(val, baseCurrency)}

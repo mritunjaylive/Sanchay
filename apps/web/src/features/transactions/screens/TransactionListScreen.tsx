@@ -223,9 +223,9 @@ export default function TransactionListScreen() {
                 </div>
                 <div
                   data-testid="yearly-summary-values"
-                  className="grid grid-cols-3 divide-x divide-border/60 rounded-xl bg-surface-elevated/75 border border-border/60 text-center items-center"
+                  className="grid grid-cols-3 divide-x divide-border/60 rounded-xl bg-surface-elevated/75 border border-border/60 text-center items-center overflow-x-auto"
                 >
-                  <div className="px-1 py-2 sm:p-3 min-w-0">
+                  <div className="px-0.5 py-2 sm:p-3 min-w-0">
                     <span className="text-xs text-text-muted block truncate">
                       {t('reports.income', 'Income')}
                     </span>
@@ -238,11 +238,11 @@ export default function TransactionListScreen() {
                         currency={list.baseCurrency}
                         tone="income"
                         showSign={true}
-                        className="text-xs min-[400px]:text-[13px] sm:text-base font-bold block tabular-nums break-words sm:whitespace-nowrap"
+                        className="text-xs sm:text-base font-bold block tabular-nums whitespace-nowrap"
                       />
                     </span>
                   </div>
-                  <div className="px-1 py-2 sm:p-3 min-w-0">
+                  <div className="px-0.5 py-2 sm:p-3 min-w-0">
                     <span className="text-xs text-text-muted block truncate">
                       {t('reports.expenses', 'Expenses')}
                     </span>
@@ -255,11 +255,11 @@ export default function TransactionListScreen() {
                         currency={list.baseCurrency}
                         tone="expense"
                         showSign={true}
-                        className="text-xs min-[400px]:text-[13px] sm:text-base font-bold block tabular-nums break-words sm:whitespace-nowrap"
+                        className="text-xs sm:text-base font-bold block tabular-nums whitespace-nowrap"
                       />
                     </span>
                   </div>
-                  <div className="px-1 py-2 sm:p-3 min-w-0">
+                  <div className="px-0.5 py-2 sm:p-3 min-w-0">
                     <span className="text-xs text-text-muted block truncate">
                       {t('accounts.totalShort', 'Net Total')}
                     </span>
@@ -279,7 +279,7 @@ export default function TransactionListScreen() {
                         }
                         showSign={true}
                         className={cn(
-                          'text-xs min-[400px]:text-[13px] sm:text-base font-bold block tabular-nums break-words sm:whitespace-nowrap',
+                          'text-xs sm:text-base font-bold block tabular-nums whitespace-nowrap',
                           list.headerSummary.netMinor < 0 ? 'text-expense' : 'text-text',
                         )}
                       />
