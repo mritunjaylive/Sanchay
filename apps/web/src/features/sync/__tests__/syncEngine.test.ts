@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import 'fake-indexeddb/auto'
 import { db } from '../../../db/db'
 import {
@@ -82,6 +82,19 @@ function createMockNetworkClient(): SyncNetworkClient & {
 }
 
 describe('SyncEngine', () => {
+  const createdEngines: SyncEngine[] = []
+  const makeEngine = (opts?: ConstructorParameters<typeof SyncEngine>[0]) => {
+    const engine = new SyncEngine(opts)
+    createdEngines.push(engine)
+    return engine
+  }
+
+  afterEach(() => {
+    while (createdEngines.length > 0) {
+      createdEngines.pop()?.destroy()
+    }
+  })
+
   beforeEach(async () => {
     await db.transaction('rw', [db.outbox, db.accounts, db.categories, db.transactions, db.syncState], async () => {
       await db.outbox.clear()
@@ -158,7 +171,7 @@ describe('SyncEngine', () => {
       ],
     }
 
-    const engine = new SyncEngine({ networkClient: mockNetwork })
+    const engine = makeEngine({ networkClient: mockNetwork })
     engine.setLeader(true)
     await engine.sync()
 
@@ -220,7 +233,7 @@ describe('SyncEngine', () => {
       ],
     }
 
-    const engine = new SyncEngine({ networkClient: mockNetwork })
+    const engine = makeEngine({ networkClient: mockNetwork })
     engine.setLeader(true)
     await engine.sync()
 
@@ -255,7 +268,7 @@ describe('SyncEngine', () => {
       has_more: false,
     }
 
-    const engine = new SyncEngine({ networkClient: mockNetwork })
+    const engine = makeEngine({ networkClient: mockNetwork })
     engine.setLeader(true)
 
     // Pull once
@@ -269,7 +282,7 @@ describe('SyncEngine', () => {
   })
 
   it('calculates exponential backoff within bounds', () => {
-    const engine = new SyncEngine()
+    const engine = makeEngine()
     for (let retry = 1; retry <= 6; retry++) {
       const delay = engine.computeBackoffMs(retry)
       const minExpected = Math.min(60000, Math.pow(2, retry) * 1000)
@@ -281,7 +294,7 @@ describe('SyncEngine', () => {
   it('does not sync when offline and transitions state cleanly', async () => {
     let online = false
     const mockNetwork = createMockNetworkClient()
-    const engine = new SyncEngine({
+    const engine = makeEngine({
       networkClient: mockNetwork,
       isOnline: () => online,
     })
@@ -300,7 +313,7 @@ describe('SyncEngine', () => {
 
   it('respects leader election via lockRequester', async () => {
     let lockAcquired = false
-    const engine = new SyncEngine({
+    const engine = makeEngine({
       requestLock: async (_name, callback) => {
         lockAcquired = true
         await callback()
@@ -330,7 +343,7 @@ describe('SyncEngine', () => {
       has_more: false,
     }
 
-    const engine = new SyncEngine({
+    const engine = makeEngine({
       networkClient: mockNetwork,
       onResetRequired: async () => {
         resetCalled = true
@@ -345,7 +358,7 @@ describe('SyncEngine', () => {
   it('triggers onMaterialize hook after successful sync', async () => {
     let materializedUser: string | null = null
     const mockNetwork = createMockNetworkClient()
-    const engine = new SyncEngine({
+    const engine = makeEngine({
       networkClient: mockNetwork,
       onMaterialize: async (userId) => {
         materializedUser = userId
@@ -390,7 +403,7 @@ describe('SyncEngine', () => {
       return { data: { rows: [], next_cursor: 0, has_more: false }, error: null }
     }
 
-    const engine = new SyncEngine({ networkClient: mockNetwork })
+    const engine = makeEngine({ networkClient: mockNetwork })
     engine.setLeader(true)
     await engine.sync()
 
@@ -419,7 +432,7 @@ describe('SyncEngine', () => {
       }
     }
 
-    const engine = new SyncEngine({ networkClient: mockNetwork })
+    const engine = makeEngine({ networkClient: mockNetwork })
     engine.setLeader(true)
     await engine.sync()
 
@@ -476,7 +489,7 @@ describe('SyncEngine', () => {
       }
     })
 
-    const engine = new SyncEngine({
+    const engine = makeEngine({
       networkClient: mockClient,
       isOnline: () => true,
     })
@@ -598,7 +611,7 @@ describe('SyncEngine', () => {
     const bulkPutSpy = vi.spyOn(db.accounts, 'bulkPut')
     const putSpy = vi.spyOn(db.accounts, 'put')
 
-    const engine = new SyncEngine({ networkClient: createMockNetworkClient() })
+    const engine = makeEngine({ networkClient: createMockNetworkClient() })
     await (
       engine as unknown as {
         applyPulledRows: (t: 'accounts', rows: Array<Record<string, unknown>>) => Promise<void>
@@ -673,7 +686,7 @@ describe('SyncEngine', () => {
 
     const whereSpy = vi.spyOn(db.outbox, 'where')
     const bulkPutSpy = vi.spyOn(db.transactions, 'bulkPut')
-    const engine = new SyncEngine({ networkClient: createMockNetworkClient() })
+    const engine = makeEngine({ networkClient: createMockNetworkClient() })
 
     const t0 = performance.now()
     await (

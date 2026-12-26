@@ -51,9 +51,23 @@ export type EnsureLocalUserResult =
   | 'blocked_unsynced'
   | 'cancelled'
 
+export async function hasLocalOwner(): Promise<boolean> {
+  const lastUserId =
+    typeof localStorage !== 'undefined' ? localStorage.getItem(LAST_USER_STORAGE_KEY) : null
+  if (lastUserId) return true
+  const [existingProfile, existingAccount, existingTx] = await Promise.all([
+    db.profiles.toCollection().first(),
+    db.accounts.toCollection().first(),
+    db.transactions.toCollection().first(),
+  ])
+  return Boolean(existingProfile?.userId || existingAccount?.userId || existingTx?.userId)
+}
+
 export interface EnsureLocalUserOptions {
   /** Ask the user for confirmation before wiping local cache to switch accounts. */
   promptBeforeSwitch?: boolean
+  /** Avoid blocking startup when a PIN lock screen is active or still initializing. */
+  deferWhenLocked?: boolean
 }
 
 const LAST_USER_STORAGE_KEY = 'sanchay_last_user_id'
@@ -155,6 +169,18 @@ async function ensureSingleLocalUser(
     }
 
     if (opts?.promptBeforeSwitch) {
+      if (opts.deferWhenLocked) {
+        try {
+          const { useAppLockStore } = await import('./appLockStore')
+          const lockState = useAppLockStore.getState()
+          const hasStoredPin = Boolean(await db.kv.get('app_lock_pin_config'))
+          if (hasStoredPin || !lockState.isReady || lockState.isLocked) {
+            return 'cancelled'
+          }
+        } catch {
+          return 'cancelled'
+        }
+      }
       const { confirmDialog } = await import('../../../ui/confirmStore')
       const confirmed = await confirmDialog({
         title: 'Switch account?',
@@ -594,15 +620,21 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const { data: { session } } = await supabase.auth.getSession()
 
       if (session?.user) {
-        const switchResult = await ensureSingleLocalUser(session.user.id)
-        if (switchResult === 'blocked_unsynced') {
+        const switchResult = await ensureSingleLocalUser(session.user.id, {
+          promptBeforeSwitch: true,
+          deferWhenLocked: true,
+        })
+        if (switchResult === 'blocked_unsynced' || switchResult === 'cancelled') {
           await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
           set({
             session: null,
             profile: null,
             isLoading: false,
             hydrationStatus: 'ready',
-            error: 'Cannot switch accounts while unsynced local changes exist.',
+            error:
+              switchResult === 'blocked_unsynced'
+                ? 'Cannot switch accounts while unsynced local changes exist.'
+                : 'Session belongs to a different account. Unlock and sign in again to switch accounts.',
           })
           return
         }

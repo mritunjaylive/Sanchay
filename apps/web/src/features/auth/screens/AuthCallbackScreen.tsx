@@ -9,11 +9,13 @@
 import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import type { EmailOtpType, Session } from '@supabase/supabase-js'
 import { LoadingSpinner } from '../../../ui/LoadingSpinner'
 import { Button } from '../../../ui'
 import { AlertCircle } from 'lucide-react'
 import { maybeSendWelcomeEmail } from '../lib/welcomeEmail'
-import { useAuthStore } from '../stores/authStore'
+import { useAuthStore, setSuppressAutoLogin, hasLocalOwner } from '../stores/authStore'
+import { confirmDialog } from '../../../ui/confirmStore'
 
 const TIMEOUT_MS = 10_000
 
@@ -50,26 +52,58 @@ export default function AuthCallbackScreen() {
       return
     }
 
-    // Import the supabase client — this triggers detectSessionInUrl processing
+    // Manual PKCE/OTP exchange (detectSessionInUrl is disabled so prevSession is always preserved first).
     const doCallback = async () => {
+      setSuppressAutoLogin(true)
       try {
         const { supabase } = await import('../../../lib/supabase')
+        const { data: prevData } = await supabase.auth.getSession()
+        const prevSession: Session | null =
+          prevData?.session ?? useAuthStore.getState().session ?? null
 
-        // Poll for session (detectSessionInUrl runs asynchronously)
-        const deadline = Date.now() + TIMEOUT_MS
-        let session = null
+        const code = urlParams.get('code')
+        const tokenHash = urlParams.get('token_hash')
+        const type = urlParams.get('type') ?? hashParams.get('type')
+        const isTokenHashLink = Boolean(tokenHash && type)
 
-        while (Date.now() < deadline) {
-          if (cancelled) return
-          const { data } = await supabase.auth.getSession()
-          if (data.session) {
-            session = data.session
-            break
+        let session: Session | null = null
+        let authErrorMessage: string | null = null
+
+        if (code) {
+          const { data, error } = await supabase.auth.exchangeCodeForSession(code)
+          session = data.session
+          if (error) authErrorMessage = error.message
+        } else if (tokenHash && type) {
+          const { data, error } = await supabase.auth.verifyOtp({
+            token_hash: tokenHash,
+            type: type as EmailOtpType,
+          })
+          session = data.session
+          if (error) authErrorMessage = error.message
+        } else {
+          // Wait briefly if session is being restored externally
+          const deadline = Date.now() + TIMEOUT_MS
+          while (Date.now() < deadline) {
+            if (cancelled) return
+            const { data } = await supabase.auth.getSession()
+            if (data.session) {
+              session = data.session
+              break
+            }
+            await new Promise((r) => setTimeout(r, 300))
           }
-          await new Promise((r) => setTimeout(r, 300))
         }
 
         if (cancelled) return
+
+        // Clean up the URL immediately
+        history.replaceState(null, '', window.location.pathname)
+
+        if (authErrorMessage) {
+          setStatus('error')
+          setErrorMsg(authErrorMessage)
+          return
+        }
 
         if (!session) {
           setStatus('error')
@@ -77,19 +111,47 @@ export default function AuthCallbackScreen() {
           return
         }
 
-        const type = urlParams.get('type') ?? hashParams.get('type')
+        // Empty device + token_hash bearer link (sign-in, signup, or recovery):
+        // confirm the target email before any sync, welcome email, or navigation.
+        if (isTokenHashLink && !prevSession && !(await hasLocalOwner?.())) {
+          const targetEmail = session.user?.email || 'this account'
+          const confirmed = await confirmDialog({
+            title: t('auth.confirmTokenSignInTitle', 'Confirm account'),
+            message: t('auth.confirmTokenSignInMessage', {
+              email: targetEmail,
+              defaultValue: `Sign in as ${targetEmail}?`,
+            }),
+            confirmLabel: t('auth.confirmTokenSignInAction', 'Continue'),
+            cancelLabel: t('common.cancel', 'Cancel'),
+          })
+          if (!confirmed) {
+            await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
+            useAuthStore.setState({ session: null, profile: null })
+            if (!cancelled) {
+              setStatus('error')
+              setErrorMsg(t('auth.errors.switchCancelled', 'Account switch cancelled.'))
+            }
+            return
+          }
+        }
 
-        // Clean up the URL and redirect
-        history.replaceState(null, '', window.location.pathname)
-        if (type === 'recovery') {
-          navigate('/auth/update-password', { replace: true })
-        } else if (type === 'signup') {
+        if (type === 'signup') {
           const verifiedEmail = session.user?.email ?? ''
           await maybeSendWelcomeEmail(supabase, session, {
             fromVerificationCallback: true,
           })
-          await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
-          useAuthStore.setState({ session: null, profile: null })
+          if (prevSession?.access_token && prevSession?.refresh_token) {
+            await supabase.auth
+              .setSession({
+                access_token: prevSession.access_token,
+                refresh_token: prevSession.refresh_token,
+              })
+              .catch(() => {})
+            useAuthStore.setState({ session: prevSession })
+          } else {
+            await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
+            useAuthStore.setState({ session: null, profile: null })
+          }
           navigate('/auth/sign-in', {
             replace: true,
             state: {
@@ -97,27 +159,46 @@ export default function AuthCallbackScreen() {
               ...(verifiedEmail ? { email: verifiedEmail } : {}),
             },
           })
-        } else {
-          if (session.user?.id) {
-            const switchResult = await useAuthStore
-              .getState()
-              .ensureLocalUser(session.user.id, { promptBeforeSwitch: true })
-            if (switchResult === 'blocked_unsynced' || switchResult === 'cancelled') {
+          return
+        }
+
+        if (session.user?.id) {
+          const switchResult = await useAuthStore
+            .getState()
+            .ensureLocalUser(session.user.id, { promptBeforeSwitch: true })
+          if (switchResult === 'blocked_unsynced' || switchResult === 'cancelled') {
+            if (prevSession?.access_token && prevSession?.refresh_token) {
+              await supabase.auth
+                .setSession({
+                  access_token: prevSession.access_token,
+                  refresh_token: prevSession.refresh_token,
+                })
+                .catch(() => {})
+              useAuthStore.setState({ session: prevSession })
+            } else {
               await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
-              if (!cancelled) {
-                setStatus('error')
-                setErrorMsg(
-                  switchResult === 'blocked_unsynced'
-                    ? t(
-                        'auth.errors.unsyncedAccountSwitch',
-                        'Cannot switch accounts while you have unsynced local changes. Please sync first.',
-                      )
-                    : t('auth.errors.switchCancelled', 'Account switch cancelled.'),
-                )
-              }
-              return
+              useAuthStore.setState({ session: null, profile: null })
             }
+            if (!cancelled) {
+              setStatus('error')
+              setErrorMsg(
+                switchResult === 'blocked_unsynced'
+                  ? t(
+                      'auth.errors.unsyncedAccountSwitch',
+                      'Cannot switch accounts while you have unsynced local changes. Please sync first.',
+                    )
+                  : t('auth.errors.switchCancelled', 'Account switch cancelled.'),
+              )
+            }
+            return
           }
+        }
+
+        if (type === 'recovery') {
+          useAuthStore.setState({ session })
+          navigate('/auth/update-password', { replace: true })
+        } else {
+          useAuthStore.setState({ session })
           void maybeSendWelcomeEmail(supabase, session)
           navigate('/', { replace: true })
         }
@@ -126,6 +207,8 @@ export default function AuthCallbackScreen() {
           setStatus('error')
           setErrorMsg(e instanceof Error ? e.message : t('auth.errors.unknown', 'Something went wrong.'))
         }
+      } finally {
+        setSuppressAutoLogin(false)
       }
     }
 
