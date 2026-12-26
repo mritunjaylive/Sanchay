@@ -231,13 +231,14 @@ export default function TransactionListScreen() {
                     </span>
                     <span
                       aria-label={`${t('reports.income', 'Income')}: ${formatMoney(list.headerSummary.incomeMinor, list.baseCurrency, list.locale)}`}
+                      className="block min-w-0"
                     >
                       <Amount
                         minor={list.headerSummary.incomeMinor}
                         currency={list.baseCurrency}
                         tone="income"
                         showSign={true}
-                        className="text-xs min-[400px]:text-[13px] sm:text-base font-bold block tabular-nums whitespace-nowrap"
+                        className="text-xs min-[400px]:text-[13px] sm:text-base font-bold block tabular-nums break-words sm:whitespace-nowrap"
                       />
                     </span>
                   </div>
@@ -247,13 +248,14 @@ export default function TransactionListScreen() {
                     </span>
                     <span
                       aria-label={`${t('reports.expenses', 'Expenses')}: ${formatMoney(list.headerSummary.expenseMinor, list.baseCurrency, list.locale)}`}
+                      className="block min-w-0"
                     >
                       <Amount
                         minor={list.headerSummary.expenseMinor}
                         currency={list.baseCurrency}
                         tone="expense"
                         showSign={true}
-                        className="text-xs min-[400px]:text-[13px] sm:text-base font-bold block tabular-nums whitespace-nowrap"
+                        className="text-xs min-[400px]:text-[13px] sm:text-base font-bold block tabular-nums break-words sm:whitespace-nowrap"
                       />
                     </span>
                   </div>
@@ -263,6 +265,7 @@ export default function TransactionListScreen() {
                     </span>
                     <span
                       aria-label={`${t('accounts.totalShort', 'Net Total')}: ${formatMoney(list.headerSummary.netMinor, list.baseCurrency, list.locale)}`}
+                      className="block min-w-0"
                     >
                       <Amount
                         minor={list.headerSummary.netMinor}
@@ -276,7 +279,7 @@ export default function TransactionListScreen() {
                         }
                         showSign={true}
                         className={cn(
-                          'text-xs min-[400px]:text-[13px] sm:text-base font-bold block tabular-nums whitespace-nowrap',
+                          'text-xs min-[400px]:text-[13px] sm:text-base font-bold block tabular-nums break-words sm:whitespace-nowrap',
                           list.headerSummary.netMinor < 0 ? 'text-expense' : 'text-text',
                         )}
                       />
@@ -365,6 +368,11 @@ export default function TransactionListScreen() {
                     const group = list.groupedByDay[virtualGroup.index]
                     if (!group) return null
                     const parts = list.formatDayParts(group.date)
+                    const firstYm = list.groupedByDay[0]?.date.slice(0, 7)
+                    const showMonthYear =
+                      Boolean(list.dateFrom && list.dateTo && list.dateFrom.slice(0, 7) !== list.dateTo.slice(0, 7)) ||
+                      list.groupedByDay.some((g) => g.date.slice(0, 7) !== firstYm) ||
+                      (Boolean(firstYm) && firstYm !== list.monthCursor)
 
                     return (
                       <section
@@ -396,9 +404,11 @@ export default function TransactionListScreen() {
                                   {parts.dayName}
                                 </span>
                               )}
-                              <span className="text-xs sm:text-[13px] font-medium text-text-muted tabular-nums shrink-0 whitespace-nowrap">
-                                {parts.monthYear}
-                              </span>
+                              {showMonthYear && (
+                                <span className="text-xs sm:text-[13px] font-medium text-text-muted tabular-nums shrink-0 whitespace-nowrap">
+                                  {parts.monthYear}
+                                </span>
+                              )}
                             </div>
                             <div className="flex items-center gap-1.5 sm:gap-3 text-[13px] font-semibold tabular-nums shrink-0">
                               {group.dayIncomeMinor > 0 && (

@@ -196,7 +196,7 @@ export default function SummaryScreen() {
               {t('reports.financialSummary', 'Financial Summary')}
             </h1>
             <p className="text-xs sm:text-sm text-text-muted md:mt-0.5 tabular-nums truncate">
-              {start} → {end}
+              {formatCompactDateRange(start, end, locale)}
             </p>
           </div>
           <ReportPrintButton />
@@ -209,7 +209,7 @@ export default function SummaryScreen() {
               key={preset.id}
               type="button"
               onClick={() => setPeriodPreset(preset.id)}
-              className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+              className={`shrink-0 min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                 periodPreset === preset.id
                   ? 'bg-primary text-primary-foreground border-primary'
                   : 'bg-surface border-border text-text-muted hover:text-text hover:bg-surface-overlay'
@@ -244,8 +244,8 @@ export default function SummaryScreen() {
       {/* Desktop Split: Left KPI Stack + Right Top Payees */}
       <CurrencyMigrationGate>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Overview Metric Cards */}
-        <div className="lg:col-span-4 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-3.5 stagger-in">
+        {/* Overview Metric Cards — Income & Expense side by side on phone */}
+        <div className="lg:col-span-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-2.5 sm:gap-3.5 stagger-in">
           {/* Income */}
           <Card className="p-4 rounded-2xl relative overflow-hidden space-y-2">
             <div className="flex items-center justify-between text-text-muted text-xs">
@@ -283,7 +283,7 @@ export default function SummaryScreen() {
           </Card>
 
           {/* Net Savings */}
-          <Card variant="hero" className="p-4 rounded-2xl space-y-2">
+          <Card variant="hero" className="col-span-2 sm:col-span-1 p-4 rounded-2xl space-y-2">
             <div className="flex items-center justify-between text-text-muted text-xs">
               <span className="font-semibold">{t('reports.netSavings','Net Savings')}</span>
               <div className="flex items-center gap-1.5">

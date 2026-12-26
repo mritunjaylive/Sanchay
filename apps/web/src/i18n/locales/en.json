@@ -649,6 +649,7 @@
     "syncQueuedNote": "Queued {{count}} transactions — uploading in the background. Check the Sync badge for live progress.",
     "statusAria": "Sync status: {{status}}",
     "statusWithLastSync": "Sync status: {{status}} · Last synced {{time}}",
+    "tapForDetails": "Tap for details and how to fix.",
     "inProgressNote": "Sync in progress — uploading queued changes in background.",
     "pending": "{{count}} pending",
     "offline": "Offline",
