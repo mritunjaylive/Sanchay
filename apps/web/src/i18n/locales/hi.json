@@ -421,6 +421,7 @@
     "all": "सभी",
     "more": "अधिक",
     "openFullEditor": "पूर्ण संपादक खोलें",
+    "fullEditorShort": "पूर्ण संपादक",
     "saveTemplate": "टेम्पलेट सहेजें",
     "receiptLocalOnly": "रसीद केवल इस डिवाइस पर सहेजी गई (सिंक नहीं)",
     "searchAccount": "खाते फ़िल्टर करें…",
@@ -561,6 +562,8 @@
   "common": {
     "save": "सहेजें",
     "cancel": "रद्द करें",
+    "scrollLeft": "बाईं ओर स्क्रॉल करें",
+    "scrollRight": "दाईं ओर स्क्रॉल करें",
     "delete": "हटाएं",
     "edit": "संपादित करें",
     "change": "बदलें",

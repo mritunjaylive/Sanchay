@@ -49,6 +49,11 @@ import {
   setLastUsedCategoryId,
   type TransactionBookmark,
 } from '../lib/bookmarks'
+import {
+  clearTransactionDraft,
+  loadTransactionDraft,
+  saveTransactionDraft,
+} from '../lib/transactionDraft'
 import type { TransactionType, Category, IouDirection } from '@sanchay/shared'
 
 export type EditorField = 'date' | 'amount' | 'category' | 'account' | 'toAccount' | 'payee' | 'note'
@@ -93,56 +98,139 @@ export function useTransactionForm(id: string | undefined) {
   const [isCategoryGridOpen, setIsCategoryGridOpen] = useState(false)
   const [isAccountGridOpen, setIsAccountGridOpen] = useState(false)
   const [activeTransferSlot, setActiveTransferSlot] = useState<'from' | 'to' | null>('from')
-  const [isMoreOptionsOpen, setIsMoreOptionsOpen] = useState(() => quickAddShowDetails)
-  const userTouchedAccountRef = useRef(Boolean(searchParams.get('accountId')))
-  const userTouchedCategoryRef = useRef(false)
+  const initialDraftRef = useRef(
+    !isEditing ? loadTransactionDraft(user?.id) : null,
+  )
+  const skipNextDraftSaveRef = useRef(false)
+  const [isMoreOptionsOpen, setIsMoreOptionsOpen] = useState(() => {
+    const d = initialDraftRef.current
+    return Boolean(
+      quickAddShowDetails ||
+        (d && (d.payee || d.note || d.personId || d.selectedTagIds.length > 0 || d.isSplitMode)),
+    )
+  })
+  const userTouchedAccountRef = useRef(
+    Boolean(searchParams.get('accountId') || initialDraftRef.current?.accountId),
+  )
+  const userTouchedCategoryRef = useRef(Boolean(initialDraftRef.current?.categoryId))
   const amountInputRef = useRef<HTMLInputElement>(null)
 
   const [type, setType] = useState<TransactionType>(() => {
+    const d = initialDraftRef.current
+    if (d) return d.type
     const q = searchParams.get('type')
     return q === 'income' || q === 'transfer' || q === 'adjustment' ? q : 'expense'
   })
 
   useEffect(() => {
-    if (isEditing) return
+    if (isEditing || initialDraftRef.current) return
     const q = searchParams.get('type')
     if (q === 'expense' || q === 'income' || q === 'transfer' || q === 'adjustment') {
       setType(q)
     }
   }, [isEditing, searchParams])
-  const [amountExpr, setAmountExpr] = useState('0')
-  const [toAmountExpr, setToAmountExpr] = useState('')
-  const [customFxRate, setCustomFxRateState] = useState('1')
-  const [customFxRateTouched, setCustomFxRateTouched] = useState(false)
+  const [amountExpr, setAmountExpr] = useState(() => initialDraftRef.current?.amountExpr ?? '0')
+  const [toAmountExpr, setToAmountExpr] = useState(() => initialDraftRef.current?.toAmountExpr ?? '')
+  const [customFxRate, setCustomFxRateState] = useState(
+    () => initialDraftRef.current?.customFxRate ?? '1',
+  )
+  const [customFxRateTouched, setCustomFxRateTouched] = useState(
+    () => initialDraftRef.current?.customFxRateTouched ?? false,
+  )
   const [fxStatus, setFxStatus] = useState<'same_currency' | 'ok' | 'unavailable'>('same_currency')
   const setCustomFxRate = (val: string) => {
     setCustomFxRateTouched(true)
     setCustomFxRateState(val)
   }
-  const [accountId, setAccountId] = useState(() => searchParams.get('accountId') ?? '')
-  const [toAccountId, setToAccountId] = useState('')
-  const [categoryId, setCategoryId] = useState('')
+  const [accountId, setAccountId] = useState(
+    () => initialDraftRef.current?.accountId || searchParams.get('accountId') || '',
+  )
+  const [toAccountId, setToAccountId] = useState(() => initialDraftRef.current?.toAccountId ?? '')
+  const [categoryId, setCategoryId] = useState(() => initialDraftRef.current?.categoryId ?? '')
   const [occurredOn, setOccurredOn] = useState(() => {
+    const dDate = initialDraftRef.current?.occurredOn
+    if (dDate && /^\d{4}-\d{2}-\d{2}$/.test(dDate)) return dDate
     const qDate = searchParams.get('date')
     return qDate && /^\d{4}-\d{2}-\d{2}$/.test(qDate) ? qDate : todayLocal()
   })
   const [occurredTime, setOccurredTime] = useState(() => {
     if (isEditing) return ''
+    if (initialDraftRef.current?.occurredTime) return initialDraftRef.current.occurredTime
     const now = new Date()
     return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
   })
-  const [payee, setPayee] = useState('')
-  const [note, setNote] = useState('')
-  const [adjustmentSign, setAdjustmentSign] = useState<'+' | '-'>('+')
-  const [selectedTagIds, setSelectedTagIds] = useState<string[]>([])
-  const [personId, setPersonId] = useState('')
-  const [iouDirection, setIouDirection] = useState<IouDirection | null>(null)
+  const [payee, setPayee] = useState(() => initialDraftRef.current?.payee ?? '')
+  const [note, setNote] = useState(() => initialDraftRef.current?.note ?? '')
+  const [adjustmentSign, setAdjustmentSign] = useState<'+' | '-'>(
+    () => initialDraftRef.current?.adjustmentSign ?? '+',
+  )
+  const [selectedTagIds, setSelectedTagIds] = useState<string[]>(
+    () => initialDraftRef.current?.selectedTagIds ?? [],
+  )
+  const [personId, setPersonId] = useState(() => initialDraftRef.current?.personId ?? '')
+  const [iouDirection, setIouDirection] = useState<IouDirection | null>(
+    () => initialDraftRef.current?.iouDirection ?? null,
+  )
   const [showKeypad, setShowKeypad] = useState(false)
   const [budgetWarning, setBudgetWarning] = useState<string | null>(null)
 
   // Split transactions state
-  const [isSplitMode, setIsSplitMode] = useState(false)
-  const [splitRows, setSplitRows] = useState<SplitDraftRow[]>([])
+  const [isSplitMode, setIsSplitMode] = useState(
+    () => initialDraftRef.current?.isSplitMode ?? false,
+  )
+  const [splitRows, setSplitRows] = useState<SplitDraftRow[]>(
+    () => initialDraftRef.current?.splitRows ?? [],
+  )
+
+  // Auto-persist new transaction drafts across Full Editor & Manage People navigation
+  useEffect(() => {
+    if (isEditing) return
+    if (skipNextDraftSaveRef.current) {
+      skipNextDraftSaveRef.current = false
+      return
+    }
+    saveTransactionDraft(user?.id, {
+      type,
+      amountExpr,
+      toAmountExpr,
+      accountId,
+      toAccountId,
+      categoryId,
+      occurredOn,
+      occurredTime,
+      payee,
+      note,
+      adjustmentSign,
+      selectedTagIds,
+      personId,
+      iouDirection,
+      isSplitMode,
+      splitRows,
+      customFxRate,
+      customFxRateTouched,
+    })
+  }, [
+    isEditing,
+    user?.id,
+    type,
+    amountExpr,
+    toAmountExpr,
+    accountId,
+    toAccountId,
+    categoryId,
+    occurredOn,
+    occurredTime,
+    payee,
+    note,
+    adjustmentSign,
+    selectedTagIds,
+    personId,
+    iouDirection,
+    isSplitMode,
+    splitRows,
+    customFxRate,
+    customFxRateTouched,
+  ])
 
   // SMS/UPI paste modal fallback state
   const [isSmsModalOpen, setIsSmsModalOpen] = useState(false)
@@ -813,6 +901,11 @@ export function useTransactionForm(id: string | undefined) {
       }
     }
 
+    if (!isEditing) {
+      skipNextDraftSaveRef.current = true
+      clearTransactionDraft(user?.id)
+    }
+
     if (!isEditing && andAddAnother) {
       const now = new Date()
       setAmountExpr('0')
@@ -895,6 +988,10 @@ export function useTransactionForm(id: string | undefined) {
   }
 
   const handleCancel = () => {
+    if (!isEditing) {
+      skipNextDraftSaveRef.current = true
+      clearTransactionDraft(user?.id)
+    }
     if (safeReturnTo) {
       navigate(safeReturnTo, { replace: true })
     } else if (

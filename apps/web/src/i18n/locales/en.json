@@ -406,6 +406,7 @@
     "all": "All",
     "more": "More",
     "openFullEditor": "Open full editor",
+    "fullEditorShort": "Full Editor",
     "saveTemplate": "Save as template",
     "receiptLocalOnly": "Receipt saved locally (not synced)",
     "searchAccount": "Filter accounts…",
@@ -546,6 +547,8 @@
   "common": {
     "save": "Save",
     "cancel": "Cancel",
+    "scrollLeft": "Scroll left",
+    "scrollRight": "Scroll right",
     "delete": "Delete",
     "edit": "Edit",
     "change": "Change",

@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, ChevronUp, Grid2x2 } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Grid2x2 } from 'lucide-react'
 import type { Category, TransactionType } from '@sanchay/shared'
-import { CategoryIcon } from '../../../ui'
+import { CategoryIcon, useHorizontalScroll } from '../../../ui'
 import { cn } from '../../../lib/cn'
 import { lightTap } from '../../../lib/haptics'
 
@@ -29,8 +29,6 @@ export function QuickCategoryChips({
 }: QuickCategoryChipsProps) {
   const { t } = useTranslation()
   const scrollRef = useRef<HTMLDivElement>(null)
-  const [canScrollLeft, setCanScrollLeft] = useState(false)
-  const [canScrollRight, setCanScrollRight] = useState(false)
 
   // If the user selected a category outside the top ranked slice, include it so selection stays visible
   const displayChips = React.useMemo(() => {
@@ -45,21 +43,10 @@ export function QuickCategoryChips({
     return chips
   }, [type, rankedCategories, allCategories, selectedCategoryId])
 
-  const updateScrollFades = useCallback(() => {
-    const el = scrollRef.current
-    if (!el) return
-    setCanScrollLeft(el.scrollLeft > 4)
-    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4)
-  }, [])
-
-  useEffect(() => {
-    updateScrollFades()
-    const el = scrollRef.current
-    if (!el || typeof ResizeObserver === 'undefined') return
-    const ro = new ResizeObserver(updateScrollFades)
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [updateScrollFades, displayChips.length, type])
+  const { canScrollLeft, canScrollRight, updateScrollState, scrollByAmount } = useHorizontalScroll(
+    scrollRef,
+    [displayChips.length, type],
+  )
 
   useEffect(() => {
     if (!selectedCategoryId) return
@@ -70,9 +57,9 @@ export function QuickCategoryChips({
     )
     if (activeChip && typeof activeChip.scrollIntoView === 'function') {
       activeChip.scrollIntoView({ behavior: 'auto', block: 'nearest', inline: 'center' })
-      updateScrollFades()
+      updateScrollState()
     }
-  }, [selectedCategoryId, testIdPrefix, updateScrollFades])
+  }, [selectedCategoryId, testIdPrefix, updateScrollState])
 
   if (type === 'adjustment') return null
 
@@ -91,10 +78,31 @@ export function QuickCategoryChips({
         <span className="text-xs font-semibold text-text-muted">
           {t('transactions.category', 'Category')}
         </span>
+        {(canScrollLeft || canScrollRight) && (
+          <div className="hidden md:flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => scrollByAmount(-200)}
+              disabled={!canScrollLeft}
+              aria-label={t('common.scrollLeft', 'Scroll left')}
+              className="inline-flex items-center justify-center w-6 h-6 rounded-md border border-border bg-surface text-text-muted hover:text-text hover:bg-surface-overlay disabled:opacity-30 transition-colors"
+            >
+              <ChevronLeft size={13} />
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollByAmount(200)}
+              disabled={!canScrollRight}
+              aria-label={t('common.scrollRight', 'Scroll right')}
+              className="inline-flex items-center justify-center w-6 h-6 rounded-md border border-border bg-surface text-text-muted hover:text-text hover:bg-surface-overlay disabled:opacity-30 transition-colors"
+            >
+              <ChevronRight size={13} />
+            </button>
+          </div>
+        )}
       </div>
       <div
         ref={scrollRef}
-        onScroll={updateScrollFades}
         role="group"
         aria-label={t('transactions.category', 'Category')}
         style={

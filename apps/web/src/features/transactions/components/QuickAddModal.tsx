@@ -8,6 +8,8 @@ import {
   Calculator,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   Maximize2,
   MoreVertical,
@@ -49,8 +51,13 @@ import {
   TimeInput,
   confirmDialog,
   toast,
+  useHorizontalScroll,
   type SearchableSelectOption,
 } from '../../../ui'
+import {
+  clearTransactionDraft,
+  saveTransactionDraft,
+} from '../lib/transactionDraft'
 import {
   addBookmark,
   getLastUsedAccountId,
@@ -104,6 +111,7 @@ export function QuickAddModal({
   } = useSettingsStore()
 
   const amountInputRef = useRef<HTMLInputElement>(null)
+  const quickAccountScrollRef = useRef<HTMLDivElement>(null)
   const skipAutoAccountRef = useRef(false)
   const userTouchedCategoryRef = useRef(false)
 
@@ -257,6 +265,12 @@ export function QuickAddModal({
     () => rankQuickAccounts(allTransactions ?? [], accounts ?? [], occurredOn || todayLocal(), 4, accountId),
     [allTransactions, accounts, occurredOn, accountId],
   )
+
+  const {
+    canScrollLeft: canScrollAccountsLeft,
+    canScrollRight: canScrollAccountsRight,
+    scrollByAmount: scrollAccountsBy,
+  } = useHorizontalScroll(quickAccountScrollRef, [quickAccounts.length, type, isOpen])
 
   // Ensure a valid category for current type or auto-select CC Bill for transfer to credit line
   useEffect(() => {
@@ -521,6 +535,7 @@ export function QuickAddModal({
       })
 
       setLastUsedAccountId(type, accountId, user.id)
+      clearTransactionDraft(user.id)
       toast.success(t('transactions.savedSuccess', 'Transaction saved'))
 
       if (andAddAnother) {
@@ -623,6 +638,26 @@ export function QuickAddModal({
 
   const openFullEditor = () => {
     setIsMoreMenuOpen(false)
+    saveTransactionDraft(user?.id, {
+      type,
+      amountExpr: amountExpr || '0',
+      toAmountExpr: '',
+      accountId,
+      toAccountId,
+      categoryId,
+      occurredOn,
+      occurredTime,
+      payee,
+      note,
+      adjustmentSign: '+',
+      selectedTagIds: [],
+      personId: '',
+      iouDirection: null,
+      isSplitMode: false,
+      splitRows: [],
+      customFxRate: manualFxRate || '1',
+      customFxRateTouched: manualFxTouched,
+    })
     onClose()
     const params = new URLSearchParams({ type })
     if (accountId) params.set('accountId', accountId)
@@ -714,7 +749,19 @@ export function QuickAddModal({
             })}
           </div>
 
-          <div className="relative">
+          <div className="relative flex items-center gap-1.5">
+            <button
+              type="button"
+              data-testid="quick-add-open-full-editor"
+              onClick={openFullEditor}
+              title={t('transactions.openFullEditor', 'Open full editor')}
+              aria-label={t('transactions.openFullEditor', 'Open full editor')}
+              className="hidden sm:inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1.5 rounded-xl border border-border bg-surface text-xs font-semibold text-primary hover:bg-surface-overlay transition-colors"
+            >
+              <Maximize2 size={13} />
+              <span>{t('transactions.fullEditorShort', 'Full Editor')}</span>
+            </button>
+
             <button
               type="button"
               data-testid="quick-add-more-menu"
@@ -1056,11 +1103,23 @@ export function QuickAddModal({
                 </button>
               )}
             </div>
-            <div
-              role="group"
-              aria-label={t('transactions.account', 'Account')}
-              className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5"
-            >
+            <div className="relative flex items-center gap-1">
+              {canScrollAccountsLeft && (
+                <button
+                  type="button"
+                  onClick={() => scrollAccountsBy(-180)}
+                  aria-label={t('common.scrollLeft', 'Scroll left')}
+                  className="hidden md:inline-flex items-center justify-center w-6 h-6 rounded-md border border-border bg-surface text-text-muted hover:text-text hover:bg-surface-overlay shrink-0"
+                >
+                  <ChevronLeft size={13} />
+                </button>
+              )}
+              <div
+                ref={quickAccountScrollRef}
+                role="group"
+                aria-label={t('transactions.account', 'Account')}
+                className="flex flex-1 min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5"
+              >
               {quickAccounts.map((acc) => {
                 const isSelected = accountId === acc.id
                 return (
@@ -1104,6 +1163,17 @@ export function QuickAddModal({
                 >
                   <span>{t('transactions.all', 'All')}</span>
                   {isAccountAllOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                </button>
+              )}
+              </div>
+              {canScrollAccountsRight && (
+                <button
+                  type="button"
+                  onClick={() => scrollAccountsBy(180)}
+                  aria-label={t('common.scrollRight', 'Scroll right')}
+                  className="hidden md:inline-flex items-center justify-center w-6 h-6 rounded-md border border-border bg-surface text-text-muted hover:text-text hover:bg-surface-overlay shrink-0"
+                >
+                  <ChevronRight size={13} />
                 </button>
               )}
             </div>

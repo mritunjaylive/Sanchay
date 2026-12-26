@@ -45,7 +45,7 @@ import {
   ChevronRight,
   ChevronDown,
 } from 'lucide-react'
-import type { RecurringRule, Account, Category } from '@sanchay/shared'
+import { LIABILITY_KINDS, type RecurringRule, type Account, type Category } from '@sanchay/shared'
 
 export default function HomeScreen() {
   const { t } = useTranslation()
@@ -948,8 +948,16 @@ export default function HomeScreen() {
                         <Amount
                           minor={currentBalanceMinor}
                           currency={acc.currency}
-                          showSign={false}
-                          className="text-[15px] font-bold text-text shrink-0"
+                          tone={
+                            currentBalanceMinor < 0
+                              ? 'expense'
+                              : currentBalanceMinor > 0 &&
+                                  LIABILITY_KINDS.includes(acc.kind as (typeof LIABILITY_KINDS)[number])
+                                ? 'income'
+                                : 'neutral'
+                          }
+                          showSign={currentBalanceMinor < 0}
+                          className="text-[15px] font-bold shrink-0"
                         />
                       </button>
                     )

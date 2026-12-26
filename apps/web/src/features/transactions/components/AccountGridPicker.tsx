@@ -1,9 +1,9 @@
-import React, { useMemo, useState } from 'react'
+import React, { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowUpDown, ChevronDown, ChevronUp, Pencil, Search } from 'lucide-react'
+import { ArrowUpDown, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Pencil, Search } from 'lucide-react'
 import type { Account, TransactionType } from '@sanchay/shared'
-import { Card, Input } from '../../../ui'
+import { Card, Input, useHorizontalScroll } from '../../../ui'
 import { formatMoney } from '../../../lib/money'
 import { lightTap } from '../../../lib/haptics'
 import { cn } from '../../../lib/cn'
@@ -58,6 +58,12 @@ export function AccountGridPicker({
   const { t } = useTranslation()
   const { accountGroupOrder } = useSettingsStore()
   const [filterQuery, setFilterQuery] = useState('')
+  const mruScrollRef = useRef<HTMLDivElement>(null)
+  const { canScrollLeft, canScrollRight, scrollByAmount } = useHorizontalScroll(mruScrollRef, [
+    accounts.length,
+    isOpen,
+    type,
+  ])
 
   const fromAccount = useMemo(
     () => accounts.find((a) => a.id === accountId),
@@ -149,11 +155,23 @@ export function AccountGridPicker({
 
       {/* Collapsed single-row MRU chips (1-tap quick switch for non-transfer) */}
       {!isTransfer && !isOpen && mruAccounts.length > 0 && (
-        <div
-          role="group"
-          aria-label={t('transaction.account', 'Account')}
-          className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar px-3 py-2"
-        >
+        <div className="relative flex items-center gap-1 px-3 py-2">
+          {canScrollLeft && (
+            <button
+              type="button"
+              onClick={() => scrollByAmount(-180)}
+              aria-label={t('common.scrollLeft', 'Scroll left')}
+              className="hidden md:inline-flex items-center justify-center w-6 h-6 rounded-md border border-border bg-surface text-text-muted hover:text-text hover:bg-surface-overlay shrink-0"
+            >
+              <ChevronLeft size={13} />
+            </button>
+          )}
+          <div
+            ref={mruScrollRef}
+            role="group"
+            aria-label={t('transaction.account', 'Account')}
+            className="flex flex-1 min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar"
+          >
           {mruAccounts.map((acc) => {
             const isSelected = accountId === acc.id
             const bal = accountBalances?.get(acc.id) ?? acc.openingBalanceMinor
@@ -190,6 +208,17 @@ export function AccountGridPicker({
             >
               <span>{t('transactions.all', 'All')}</span>
               <ChevronDown size={13} />
+            </button>
+          )}
+          </div>
+          {canScrollRight && (
+            <button
+              type="button"
+              onClick={() => scrollByAmount(180)}
+              aria-label={t('common.scrollRight', 'Scroll right')}
+              className="hidden md:inline-flex items-center justify-center w-6 h-6 rounded-md border border-border bg-surface text-text-muted hover:text-text hover:bg-surface-overlay shrink-0"
+            >
+              <ChevronRight size={13} />
             </button>
           )}
         </div>

@@ -36,7 +36,7 @@ export function PWAUpdateToast() {
       className="fixed bottom-20 md:bottom-4 left-4 right-4 md:left-auto md:right-4 md:max-w-sm z-50 animate-slide-up"
     >
       {showUpdate && (
-        <div className="glass-card p-4 flex items-center justify-between gap-3">
+        <div className="glass-card rounded-2xl overflow-hidden p-4 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <Logo size={32} className="shadow-sm rounded-lg" />
             <div>
@@ -55,7 +55,7 @@ export function PWAUpdateToast() {
         </div>
       )}
       {showOfflineReady && (
-        <div className="glass-card p-4">
+        <div className="glass-card rounded-2xl overflow-hidden p-4">
           <p className="font-medium text-sm">Ready to work offline ✓</p>
         </div>
       )}

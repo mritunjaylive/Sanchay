@@ -1,8 +1,8 @@
-import React from 'react'
+import React, { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Search } from 'lucide-react'
 import type { Account, Category } from '@sanchay/shared'
-import { Chip, Input } from '../../../ui'
+import { Chip, Input, useHorizontalScroll } from '../../../ui'
 
 export interface FilterBarProps {
   isSearchVisible: boolean
@@ -48,6 +48,8 @@ export function FilterBar({
   hasActiveFilters,
 }: FilterBarProps) {
   const { t } = useTranslation()
+  const presetBarRef = useRef<HTMLDivElement>(null)
+  useHorizontalScroll(presetBarRef, [availableYears.length])
 
   const thisMonthPrefix = todayStr.substring(0, 7)
   const isThisMonth = dateFrom === `${thisMonthPrefix}-01` && dateTo.startsWith(thisMonthPrefix)
@@ -69,7 +71,7 @@ export function FilterBar({
 
   return (
     <div
-      className={`bg-surface space-y-2 ${
+      className={`space-y-2 ${
         showAnyRow ? 'pt-0.5 pb-1' : 'hidden md:block pt-0.5 pb-1'
       }`}
     >
@@ -86,7 +88,10 @@ export function FilterBar({
       )}
 
       {/* Quick Date Preset Bar (desktop inline; moved to Filter modal on phones) */}
-      <div className="hidden md:flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+      <div
+        ref={presetBarRef}
+        className="hidden md:flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5"
+      >
         <button
           type="button"
           onClick={() => onApplyPreset('all')}
