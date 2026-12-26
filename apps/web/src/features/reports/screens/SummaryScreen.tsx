@@ -247,11 +247,11 @@ export default function SummaryScreen() {
         {/* Overview Metric Cards — Income & Expense side by side on phone */}
         <div className="lg:col-span-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-2.5 sm:gap-3.5 stagger-in">
           {/* Income */}
-          <Card className="p-4 rounded-2xl relative overflow-hidden space-y-2">
-            <div className="flex items-center justify-between text-text-muted text-xs">
-              <span className="font-semibold">{t('reports.totalIncome','Income')}</span>
-              <div className="w-8 h-8 rounded-xl bg-success/10 text-success flex items-center justify-center">
-                <TrendingUp size={16} />
+          <Card className="p-3 sm:p-4 rounded-2xl relative overflow-hidden space-y-1.5 sm:space-y-2">
+            <div className="flex items-center justify-between text-text-muted text-xs gap-1">
+              <span className="font-semibold truncate">{t('reports.totalIncome','Income')}</span>
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-success/10 text-success flex items-center justify-center shrink-0">
+                <TrendingUp size={15} />
               </div>
             </div>
             <Amount
@@ -259,17 +259,16 @@ export default function SummaryScreen() {
               currency={baseCurrency}
               tone="income"
               showSign={false}
-              size="lg"
-              className="font-bold block whitespace-nowrap"
+              className="text-[13px] min-[400px]:text-sm sm:text-xl font-bold block whitespace-nowrap"
             />
           </Card>
 
           {/* Expense */}
-          <Card className="p-4 rounded-2xl relative overflow-hidden space-y-2">
-            <div className="flex items-center justify-between text-text-muted text-xs">
-              <span className="font-semibold">{t('reports.totalExpense','Expense')}</span>
-              <div className="w-8 h-8 rounded-xl bg-danger/10 text-danger flex items-center justify-center">
-                <TrendingDown size={16} />
+          <Card className="p-3 sm:p-4 rounded-2xl relative overflow-hidden space-y-1.5 sm:space-y-2">
+            <div className="flex items-center justify-between text-text-muted text-xs gap-1">
+              <span className="font-semibold truncate">{t('reports.totalExpense','Expense')}</span>
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-danger/10 text-danger flex items-center justify-center shrink-0">
+                <TrendingDown size={15} />
               </div>
             </div>
             <Amount
@@ -277,8 +276,7 @@ export default function SummaryScreen() {
               currency={baseCurrency}
               tone="expense"
               showSign={summary.expenseMinor > 0}
-              size="lg"
-              className="font-bold block whitespace-nowrap"
+              className="text-[13px] min-[400px]:text-sm sm:text-xl font-bold block whitespace-nowrap"
             />
           </Card>
 

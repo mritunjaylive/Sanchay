@@ -74,9 +74,7 @@ export function SyncStatusBadge() {
           aria-hidden="true"
           className={cn(status === 'syncing' && 'animate-spin')}
         />
-        <span className={cn(isAttentionState ? 'inline' : 'hidden sm:inline')}>
-          {label}
-        </span>
+        <span className="hidden sm:inline">{label}</span>
       </button>
 
       {isModalOpen && (
