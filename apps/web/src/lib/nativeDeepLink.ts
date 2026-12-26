@@ -108,7 +108,7 @@ export async function handleNativeAppUrl(
   const flowType = searchParams.get('type') ?? hashParams.get('type')
 
   const { supabase } = await import('./supabase')
-  const { useAuthStore, setSuppressAutoLogin } = await import(
+  const { useAuthStore, setSuppressAutoLogin, hasLocalOwner } = await import(
     '../features/auth/stores/authStore'
   )
   const { maybeSendWelcomeEmail } = await import(
@@ -117,6 +117,7 @@ export async function handleNativeAppUrl(
 
   const { data: prevData } = await supabase.auth.getSession()
   const prevSession = prevData.session
+  const isTokenHashLink = Boolean(tokenHash && flowType)
 
   setSuppressAutoLogin(true)
   try {
@@ -150,6 +151,25 @@ export async function handleNativeAppUrl(
     if (!session) {
       navigate('/auth/sign-in', { replace: true })
       return
+    }
+
+    // On an empty device with a bearer-style token_hash link (sign-in, signup, or recovery),
+    // explicitly confirm the target account email before any sync, welcome email, or navigation.
+    if (isTokenHashLink && !prevSession && !(await hasLocalOwner?.())) {
+      const { confirmDialog } = await import('../ui/confirmStore')
+      const targetEmail = session.user?.email || 'this account'
+      const confirmed = await confirmDialog({
+        title: 'Confirm account',
+        message: `Sign in as ${targetEmail}?`,
+        confirmLabel: 'Continue',
+        cancelLabel: 'Cancel',
+      })
+      if (!confirmed) {
+        await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
+        useAuthStore.setState({ session: null, profile: null })
+        navigate('/auth/sign-in', { replace: true })
+        return
+      }
     }
 
     if (flowType === 'signup') {

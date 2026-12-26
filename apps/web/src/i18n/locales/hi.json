@@ -149,6 +149,9 @@
       "unsyncedAccountSwitch": "असिंक किए गए स्थानीय बदलाव मौजूद होने पर खाता बदला नहीं जा सकता। कृपया पहले सिंक करें।",
       "switchCancelled": "खाता बदलना रद्द कर दिया गया।"
     },
+    "confirmTokenSignInTitle": "खाते की पुष्टि करें",
+    "confirmTokenSignInMessage": "{{email}} के रूप में साइन इन करें?",
+    "confirmTokenSignInAction": "जारी रखें",
     "magicLinkTitle": "पासवर्ड-मुक्त साइन इन",
     "magicLinkSubtitle": "अपना ईमेल दर्ज करें और हम तुरंत साइन इन करने के लिए एक लिंक भेजेंगे।",
     "magicLinkSent": "जादुई लिंक भेज दिया गया!",

@@ -149,6 +149,9 @@
       "unsyncedAccountSwitch": "Cannot switch accounts while you have unsynced local changes. Please sync first.",
       "switchCancelled": "Account switch cancelled."
     },
+    "confirmTokenSignInTitle": "Confirm account",
+    "confirmTokenSignInMessage": "Sign in as {{email}}?",
+    "confirmTokenSignInAction": "Continue",
     "magicLinkTitle": "Passwordless Sign In",
     "magicLinkSubtitle": "Enter your email and we'll send you a link to sign in instantly.",
     "magicLinkSent": "Magic link sent!",

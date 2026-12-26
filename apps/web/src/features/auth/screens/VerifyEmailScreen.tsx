@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import type { EmailOtpType } from '@supabase/supabase-js'
 import { AlertCircle, CheckCircle, Mail } from 'lucide-react'
 import { Button, Logo } from '../../../ui'
 import { LoadingSpinner } from '../../../ui/LoadingSpinner'
 import { maybeSendWelcomeEmail } from '../lib/welcomeEmail'
-import { useAuthStore } from '../stores/authStore'
+import { useAuthStore, setSuppressAutoLogin } from '../stores/authStore'
+import { confirmDialog } from '../../../ui/confirmStore'
 
 const SESSION_POLL_MS = 6_000
 
@@ -52,23 +54,57 @@ export default function VerifyEmailScreen() {
     }
 
     const confirmAndRedirectToSignIn = async () => {
+      setSuppressAutoLogin(true)
       try {
         const { supabase } = await import('../../../lib/supabase')
-        const deadline = Date.now() + SESSION_POLL_MS
-        let session = null
+        const code = urlParams.get('code')
+        const tokenHash = urlParams.get('token_hash')
+        const flowType = (urlParams.get('type') ?? 'signup') as EmailOtpType
+        const isTokenHashLink = Boolean(tokenHash)
 
-        while (Date.now() < deadline) {
-          if (cancelled) return
-          const { data } = await supabase.auth.getSession()
-          if (data.session) {
-            session = data.session
-            break
+        let session = null
+        if (code && typeof supabase.auth.exchangeCodeForSession === 'function') {
+          const { data } = await supabase.auth.exchangeCodeForSession(code)
+          session = data?.session ?? null
+        } else if (tokenHash && typeof supabase.auth.verifyOtp === 'function') {
+          const { data } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: flowType })
+          session = data?.session ?? null
+        }
+
+        if (!session) {
+          const deadline = Date.now() + SESSION_POLL_MS
+          while (Date.now() < deadline) {
+            if (cancelled) return
+            const { data } = await supabase.auth.getSession()
+            if (data.session) {
+              session = data.session
+              break
+            }
+            await new Promise((r) => setTimeout(r, 250))
           }
-          await new Promise((r) => setTimeout(r, 250))
         }
 
         if (cancelled) return
         history.replaceState(null, '', window.location.pathname)
+
+        if (isTokenHashLink && session?.user) {
+          const targetEmail = session.user.email || 'this account'
+          const confirmed = await confirmDialog({
+            title: t('auth.confirmTokenSignInTitle', 'Confirm account'),
+            message: t('auth.confirmTokenSignInMessage', {
+              email: targetEmail,
+              defaultValue: `Sign in as ${targetEmail}?`,
+            }),
+            confirmLabel: t('auth.confirmTokenSignInAction', 'Continue'),
+            cancelLabel: t('common.cancel', 'Cancel'),
+          })
+          if (!confirmed) {
+            await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
+            useAuthStore.setState({ session: null, profile: null })
+            navigate('/auth/sign-in', { replace: true })
+            return
+          }
+        }
 
         const verifiedEmail = session?.user?.email ?? ''
         if (session?.user) {
@@ -91,6 +127,8 @@ export default function VerifyEmailScreen() {
               : t('auth.errors.unknown', 'Something went wrong.'),
           )
         }
+      } finally {
+        setSuppressAutoLogin(false)
       }
     }
 

@@ -8,6 +8,8 @@ const mockGetSession = vi.fn()
 const mockSignOut = vi.fn()
 const mockEnsureLocalUser = vi.fn()
 const mockSetSuppressAutoLogin = vi.fn()
+const mockHasLocalOwner = vi.fn()
+const mockConfirmDialog = vi.fn()
 const mockMaybeSendWelcomeEmail = vi.fn()
 const mockAddListener = vi.fn()
 const mockGetLaunchUrl = vi.fn()
@@ -33,6 +35,11 @@ vi.mock('../../features/auth/stores/authStore', () => ({
     setState: vi.fn(),
   },
   setSuppressAutoLogin: (...args: unknown[]) => mockSetSuppressAutoLogin(...args),
+  hasLocalOwner: (...args: unknown[]) => mockHasLocalOwner(...args),
+}))
+
+vi.mock('../../ui/confirmStore', () => ({
+  confirmDialog: (...args: unknown[]) => mockConfirmDialog(...args),
 }))
 
 vi.mock('../../features/auth/lib/welcomeEmail', () => ({
@@ -61,6 +68,8 @@ describe('nativeDeepLink.ts', () => {
     mockSetSession.mockResolvedValue({ data: { session: null }, error: null })
     mockSignOut.mockResolvedValue({ error: null })
     mockEnsureLocalUser.mockResolvedValue('same_user')
+    mockHasLocalOwner.mockResolvedValue(true)
+    mockConfirmDialog.mockResolvedValue(true)
     mockMaybeSendWelcomeEmail.mockResolvedValue(undefined)
     mockGetLaunchUrl.mockResolvedValue(undefined)
   })
@@ -287,6 +296,63 @@ describe('nativeDeepLink.ts', () => {
 
     expect(mockEnsureLocalUser).toHaveBeenCalledWith('owner-user', { promptBeforeSwitch: true })
     expect(navigate).toHaveBeenCalledWith('/auth/update-password', { replace: true })
+  })
+
+  it('prompts "Sign in as <email>?" on empty device for token_hash magiclink and signs out on cancel', async () => {
+    mockGetSession.mockResolvedValue({ data: { session: null } })
+    mockHasLocalOwner.mockResolvedValue(false)
+    mockVerifyOtp.mockResolvedValue({
+      data: { session: { user: { id: 'new-user', email: 'stranger@example.com' } } },
+      error: null,
+    })
+    mockConfirmDialog.mockResolvedValue(false)
+    const navigate = vi.fn()
+
+    await handleNativeAppUrl(
+      'sanchay://auth/callback?token_hash=th-empty&type=magiclink',
+      navigate,
+    )
+
+    expect(mockConfirmDialog).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Sign in as stranger@example.com?' }),
+    )
+    expect(mockSignOut).toHaveBeenCalledWith({ scope: 'local' })
+    expect(mockEnsureLocalUser).not.toHaveBeenCalled()
+    expect(mockMaybeSendWelcomeEmail).not.toHaveBeenCalled()
+    expect(navigate).toHaveBeenCalledWith('/auth/sign-in', { replace: true })
+  })
+
+  it('prompts "Sign in as <email>?" on empty device for token_hash signup and recovery', async () => {
+    mockGetSession.mockResolvedValue({ data: { session: null } })
+    mockHasLocalOwner.mockResolvedValue(false)
+    mockVerifyOtp.mockResolvedValue({
+      data: { session: { user: { id: 'new-user', email: 'new@example.com' } } },
+      error: null,
+    })
+    mockConfirmDialog.mockResolvedValue(false)
+    const navigate = vi.fn()
+
+    await handleNativeAppUrl(
+      'sanchay://auth/callback?token_hash=th-signup&type=signup',
+      navigate,
+    )
+    expect(mockConfirmDialog).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Sign in as new@example.com?' }),
+    )
+    expect(mockMaybeSendWelcomeEmail).not.toHaveBeenCalled()
+    expect(mockSignOut).toHaveBeenCalledWith({ scope: 'local' })
+
+    mockConfirmDialog.mockClear()
+    mockSignOut.mockClear()
+    await handleNativeAppUrl(
+      'sanchay://auth/callback?token_hash=th-rec&type=recovery',
+      navigate,
+    )
+    expect(mockConfirmDialog).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Sign in as new@example.com?' }),
+    )
+    expect(navigate).not.toHaveBeenCalledWith('/auth/update-password', expect.anything())
+    expect(mockSignOut).toHaveBeenCalledWith({ scope: 'local' })
   })
 
   it('handles cold-launch widget deep links via App.getLaunchUrl()', async () => {
