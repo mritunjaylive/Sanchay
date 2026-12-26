@@ -373,9 +373,18 @@ export class SyncEngine {
       this.releaseLock = null
     }
     this.isLeader = false
-    if (this.debounceTimer) clearTimeout(this.debounceTimer)
-    if (this.triggerTimer) clearTimeout(this.triggerTimer)
-    if (this.retryTimer) clearTimeout(this.retryTimer)
+    if (this.debounceTimer) {
+      clearTimeout(this.debounceTimer)
+      this.debounceTimer = null
+    }
+    if (this.triggerTimer) {
+      clearTimeout(this.triggerTimer)
+      this.triggerTimer = null
+    }
+    if (this.retryTimer) {
+      clearTimeout(this.retryTimer)
+      this.retryTimer = null
+    }
 
     if (this.onOnlineListener && typeof window !== 'undefined') {
       window.removeEventListener('online', this.onOnlineListener)
@@ -640,8 +649,10 @@ export class SyncEngine {
       // When draining a large post-import outbox (>500 rows), keep pushing across
       // continuation cycles before pulling, so pull runs once the outbox drains.
       if (shouldContinueDraining && isLargeOutboxDrain) {
-        setTimeout(() => {
-          if (this.isOnline()) {
+        if (this.triggerTimer) clearTimeout(this.triggerTimer)
+        this.triggerTimer = window.setTimeout(() => {
+          this.triggerTimer = null
+          if (this.isLeader && this.isOnline()) {
             this.triggerSync(false)
           }
         }, 50)
