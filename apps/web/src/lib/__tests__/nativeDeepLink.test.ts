@@ -7,9 +7,11 @@ const mockVerifyOtp = vi.fn()
 const mockGetSession = vi.fn()
 const mockSignOut = vi.fn()
 const mockEnsureLocalUser = vi.fn()
+const mockSetSuppressAutoLogin = vi.fn()
 const mockMaybeSendWelcomeEmail = vi.fn()
 const mockAddListener = vi.fn()
 const mockGetLaunchUrl = vi.fn()
+const mockToastError = vi.fn()
 
 vi.mock('../supabase', () => ({
   supabase: {
@@ -30,10 +32,17 @@ vi.mock('../../features/auth/stores/authStore', () => ({
     }),
     setState: vi.fn(),
   },
+  setSuppressAutoLogin: (...args: unknown[]) => mockSetSuppressAutoLogin(...args),
 }))
 
 vi.mock('../../features/auth/lib/welcomeEmail', () => ({
   maybeSendWelcomeEmail: (...args: unknown[]) => mockMaybeSendWelcomeEmail(...args),
+}))
+
+vi.mock('../../ui/Toast', () => ({
+  toast: {
+    error: (...args: unknown[]) => mockToastError(...args),
+  },
 }))
 
 vi.mock('@capacitor/app', () => ({
@@ -48,8 +57,10 @@ describe('nativeDeepLink.ts', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    mockGetSession.mockResolvedValue({ data: { session: null } })
+    mockSetSession.mockResolvedValue({ data: { session: null }, error: null })
     mockSignOut.mockResolvedValue({ error: null })
-    mockEnsureLocalUser.mockResolvedValue(undefined)
+    mockEnsureLocalUser.mockResolvedValue('same_user')
     mockMaybeSendWelcomeEmail.mockResolvedValue(undefined)
     mockGetLaunchUrl.mockResolvedValue(undefined)
   })
@@ -62,7 +73,7 @@ describe('nativeDeepLink.ts', () => {
     }
   })
 
-  it('exchanges PKCE auth code and navigates home on sanchay://auth/callback', async () => {
+  it('exchanges PKCE auth code, prompts before account switch, and navigates home', async () => {
     mockExchangeCodeForSession.mockResolvedValue({
       data: { session: { user: { id: 'user-1', email: 'a@b.com' } } },
       error: null,
@@ -71,16 +82,14 @@ describe('nativeDeepLink.ts', () => {
 
     await handleNativeAppUrl('sanchay://auth/callback?code=pkce-123', navigate)
 
+    expect(mockSetSuppressAutoLogin).toHaveBeenCalledWith(true)
     expect(mockExchangeCodeForSession).toHaveBeenCalledWith('pkce-123')
-    expect(mockEnsureLocalUser).toHaveBeenCalledWith('user-1')
+    expect(mockEnsureLocalUser).toHaveBeenCalledWith('user-1', { promptBeforeSwitch: true })
+    expect(mockSetSuppressAutoLogin).toHaveBeenCalledWith(false)
     expect(navigate).toHaveBeenCalledWith('/', { replace: true })
   })
 
-  it('sets implicit session and routes recovery links to /auth/update-password', async () => {
-    mockSetSession.mockResolvedValue({
-      data: { session: { user: { id: 'user-2' } } },
-      error: null,
-    })
+  it('rejects implicit hash-fragment #access_token= links without calling setSession', async () => {
     const navigate = vi.fn()
 
     await handleNativeAppUrl(
@@ -88,14 +97,16 @@ describe('nativeDeepLink.ts', () => {
       navigate,
     )
 
-    expect(mockSetSession).toHaveBeenCalledWith({
-      access_token: 'at-1',
-      refresh_token: 'rt-1',
-    })
-    expect(navigate).toHaveBeenCalledWith('/auth/update-password', { replace: true })
+    expect(mockSetSession).not.toHaveBeenCalled()
+    expect(mockExchangeCodeForSession).not.toHaveBeenCalled()
+    expect(mockEnsureLocalUser).not.toHaveBeenCalled()
+    expect(navigate).toHaveBeenCalledWith(
+      expect.stringContaining('/auth/callback?error_description='),
+      { replace: true },
+    )
   })
 
-  it('verifies token_hash OTP links and navigates home', async () => {
+  it('verifies token_hash OTP links and prompts before switching accounts', async () => {
     mockVerifyOtp.mockResolvedValue({
       data: { session: { user: { id: 'user-3' } } },
       error: null,
@@ -111,7 +122,50 @@ describe('nativeDeepLink.ts', () => {
       token_hash: 'th-xyz',
       type: 'magiclink',
     })
+    expect(mockEnsureLocalUser).toHaveBeenCalledWith('user-3', { promptBeforeSwitch: true })
     expect(navigate).toHaveBeenCalledWith('/', { replace: true })
+  })
+
+  it('blocks switching when unsynced local changes exist and restores previous session', async () => {
+    const prevSession = {
+      access_token: 'prev-at',
+      refresh_token: 'prev-rt',
+      user: { id: 'owner-user' },
+    }
+    mockGetSession.mockResolvedValue({ data: { session: prevSession } })
+    mockVerifyOtp.mockResolvedValue({
+      data: { session: { user: { id: 'other-user' } } },
+      error: null,
+    })
+    mockEnsureLocalUser.mockResolvedValue('blocked_unsynced')
+    const navigate = vi.fn()
+
+    await handleNativeAppUrl(
+      'sanchay://auth/callback?token_hash=th-other&type=magiclink',
+      navigate,
+    )
+
+    expect(mockSetSession).toHaveBeenCalledWith({
+      access_token: 'prev-at',
+      refresh_token: 'prev-rt',
+    })
+    expect(mockToastError).toHaveBeenCalled()
+    expect(navigate).toHaveBeenCalledWith('/', { replace: true })
+  })
+
+  it('signs out locally if user cancels account switch with no prior session', async () => {
+    mockGetSession.mockResolvedValue({ data: { session: null } })
+    mockExchangeCodeForSession.mockResolvedValue({
+      data: { session: { user: { id: 'other-user' } } },
+      error: null,
+    })
+    mockEnsureLocalUser.mockResolvedValue('cancelled')
+    const navigate = vi.fn()
+
+    await handleNativeAppUrl('sanchay://auth/callback?code=pkce-other', navigate)
+
+    expect(mockSignOut).toHaveBeenCalledWith({ scope: 'local' })
+    expect(navigate).toHaveBeenCalledWith('/auth/sign-in', { replace: true })
   })
 
   it('routes auth error_description URLs to /auth/callback error view', async () => {

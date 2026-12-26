@@ -10,6 +10,7 @@ import { useAppLockStore } from '../stores/appLockStore'
 
 export function useAppLock() {
   const isReady = useAppLockStore((s) => s.isReady)
+  const loadError = useAppLockStore((s) => s.loadError)
   const hasPin = useAppLockStore((s) => s.hasPin)
   const pinLength = useAppLockStore((s) => s.pinLength)
   const hasBiometric = useAppLockStore((s) => s.hasBiometric)
@@ -38,6 +39,8 @@ export function useAppLock() {
 
   return {
     isReady,
+    loadError,
+    init,
     hasPin,
     pinLength,
     hasBiometric,

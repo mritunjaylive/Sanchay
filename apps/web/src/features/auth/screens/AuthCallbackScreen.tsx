@@ -29,6 +29,19 @@ export default function AuthCallbackScreen() {
     const urlParams = new URLSearchParams(window.location.search)
     const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''))
 
+    // Check for rejected implicit hash tokens first
+    if (hashParams.has('access_token') || hashParams.has('refresh_token')) {
+      history.replaceState(null, '', window.location.pathname)
+      setStatus('error')
+      setErrorMsg(
+        t(
+          'auth.errors.unsupportedLinkFormat',
+          'This sign-in link format is no longer supported. Please request a new link.',
+        ),
+      )
+      return
+    }
+
     // Check for error in URL first
     const urlError = urlParams.get('error_description') ?? hashParams.get('error_description')
     if (urlError) {
@@ -75,7 +88,7 @@ export default function AuthCallbackScreen() {
           await maybeSendWelcomeEmail(supabase, session, {
             fromVerificationCallback: true,
           })
-          await supabase.auth.signOut().catch(() => {})
+          await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
           useAuthStore.setState({ session: null, profile: null })
           navigate('/auth/sign-in', {
             replace: true,
@@ -86,7 +99,24 @@ export default function AuthCallbackScreen() {
           })
         } else {
           if (session.user?.id) {
-            await useAuthStore.getState().ensureLocalUser(session.user.id)
+            const switchResult = await useAuthStore
+              .getState()
+              .ensureLocalUser(session.user.id, { promptBeforeSwitch: true })
+            if (switchResult === 'blocked_unsynced' || switchResult === 'cancelled') {
+              await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
+              if (!cancelled) {
+                setStatus('error')
+                setErrorMsg(
+                  switchResult === 'blocked_unsynced'
+                    ? t(
+                        'auth.errors.unsyncedAccountSwitch',
+                        'Cannot switch accounts while you have unsynced local changes. Please sync first.',
+                      )
+                    : t('auth.errors.switchCancelled', 'Account switch cancelled.'),
+                )
+              }
+              return
+            }
           }
           void maybeSendWelcomeEmail(supabase, session)
           navigate('/', { replace: true })

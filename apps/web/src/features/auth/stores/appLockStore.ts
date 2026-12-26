@@ -26,7 +26,7 @@ import {
   enrollBiometricLock,
   verifyBiometricUnlock,
 } from '../../../lib/webauthn'
-import { isNativeAndroid } from '../../../lib/platform'
+import { isNativeAndroid, setNativeScreenPrivacy } from '../../../lib/platform'
 import {
   isNativeBiometricAvailable,
   verifyNativeBiometric,
@@ -109,6 +109,7 @@ export interface AppLockState {
   lockoutMonoUntil: number | null
   lastHiddenMonoAt: number | null
   isReady: boolean
+  loadError: boolean
 
   // Actions
   init: (clock?: () => number) => Promise<void>
@@ -142,6 +143,7 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
   lockoutMonoUntil: null,
   lastHiddenMonoAt: null,
   isReady: false,
+  loadError: false,
 
   init: async (clock = Date.now) => {
     try {
@@ -172,7 +174,9 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
           biometricCredentialId: biometricCredId,
           isLocked: true, // Always lock on cold start if PIN is configured
           autoLockMinutes,
+          loadError: false,
         })
+        void setNativeScreenPrivacy(true)
       } else {
         set({
           hasPin: false,
@@ -181,7 +185,9 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
           biometricEnabled: false,
           biometricCredentialId: null,
           isLocked: false,
+          loadError: false,
         })
+        void setNativeScreenPrivacy(false)
       }
 
       if (lockoutEntry?.value) {
@@ -219,6 +225,13 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
       }
     } catch (err) {
       console.error('Failed to initialize appLockStore:', err)
+      // Fail closed: keep sensitive screens blocked when lock configuration cannot be read.
+      set({
+        hasPin: true,
+        isLocked: true,
+        loadError: true,
+      })
+      void setNativeScreenPrivacy(true)
     } finally {
       set({ isReady: true })
     }
@@ -293,7 +306,9 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
       failedAttempts: 0,
       lockoutUntil: null,
       lockoutMonoUntil: null,
+      loadError: false,
     })
+    void setNativeScreenPrivacy(true)
   },
 
   enableBiometric: async (userLabel = 'Sanchay User') => {
@@ -454,7 +469,9 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
         failedAttempts: 0,
         lockoutUntil: null,
         lockoutMonoUntil: null,
+        loadError: false,
       })
+      void setNativeScreenPrivacy(false)
 
       return { success: true }
     }),
@@ -477,8 +494,18 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
         return { success: false, lockoutSeconds: activeRemaining }
       }
 
-      const entry = await db.kv.get(PIN_CONFIG_KEY)
+      let entry: { key: string; value: unknown } | undefined
+      try {
+        entry = await db.kv.get(PIN_CONFIG_KEY)
+      } catch {
+        set({ hasPin: true, isLocked: true, loadError: true })
+        return { success: false }
+      }
       if (!entry?.value) {
+        if (get().loadError) {
+          set({ hasPin: true, isLocked: true })
+          return { success: false }
+        }
         set({ isLocked: false })
         return { success: true }
       }

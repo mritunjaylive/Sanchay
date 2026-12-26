@@ -371,7 +371,7 @@ describe('AdminRoute & AdminDashboardScreen', () => {
       isLoading: false,
       hydrationStatus: 'ready',
     })
-    vi.spyOn(useAuthStore.getState(), 'ensureLocalUser').mockResolvedValue(undefined)
+    vi.spyOn(useAuthStore.getState(), 'ensureLocalUser').mockResolvedValue('same_user')
     vi.spyOn(useAuthStore.getState(), 'hydrateProfile').mockResolvedValue(undefined)
     vi.spyOn(useAuthStore.getState(), 'initialize').mockResolvedValue(undefined)
 

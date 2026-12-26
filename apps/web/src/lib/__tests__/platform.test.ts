@@ -120,9 +120,10 @@ describe('platform.ts — native platform detection', () => {
 
     await saveExportedFile('Amount,₹1200\n', 'sanchay.csv', 'text/csv')
     expect(mockWriteFile).toHaveBeenCalledWith({
-      path: 'sanchay.csv',
+      path: 'exports/sanchay.csv',
       data: expect.any(String),
       directory: 'CACHE',
+      recursive: true,
     })
     expect(mockShare).toHaveBeenCalledWith({
       title: 'sanchay.csv',

@@ -18,11 +18,9 @@ function jsonResponse(body: unknown, status = 200) {
 }
 
 function getClientIp(req: Request): string {
+    // Only trust edge-assigned Cloudflare IP; never read client-spoofable x-forwarded-for.
     const cfIp = req.headers.get('cf-connecting-ip')?.trim();
-    if (cfIp) return cfIp;
-    const xff = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
-    if (xff) return xff;
-    return req.headers.get('x-real-ip')?.trim() || 'unknown';
+    return cfIp || 'unknown';
 }
 
 Deno.serve(async (req) => {
@@ -91,8 +89,9 @@ Deno.serve(async (req) => {
             message: GENERIC_APPEAL_MESSAGE,
         });
     } catch (err) {
+        console.error('submit-ban-appeal failed:', err);
         return jsonResponse(
-            { error: err instanceof Error ? err.message : 'Unexpected error' },
+            { error: 'Unable to submit ban appeal right now' },
             500,
         );
     }

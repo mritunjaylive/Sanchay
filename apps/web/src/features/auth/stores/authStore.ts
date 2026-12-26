@@ -41,6 +41,21 @@ let _liveQueryUnsubscribe: (() => void) | null = null
 let _suppressAutoLogin = false
 let _validateInFlight: Promise<{ valid: boolean; offline?: boolean; reason?: string }> | null = null
 
+export function setSuppressAutoLogin(suppress: boolean): void {
+  _suppressAutoLogin = suppress
+}
+
+export type EnsureLocalUserResult =
+  | 'same_user'
+  | 'switched'
+  | 'blocked_unsynced'
+  | 'cancelled'
+
+export interface EnsureLocalUserOptions {
+  /** Ask the user for confirmation before wiping local cache to switch accounts. */
+  promptBeforeSwitch?: boolean
+}
+
 const LAST_USER_STORAGE_KEY = 'sanchay_last_user_id'
 
 function isSignupCallbackUrl(): boolean {
@@ -97,7 +112,10 @@ async function resetUserStores(): Promise<void> {
       lockoutMonoUntil: null,
       hasBiometric: false,
       biometricEnabled: false,
+      loadError: false,
     })
+    const { setNativeScreenPrivacy } = await import('../../../lib/platform')
+    void setNativeScreenPrivacy(false)
   } catch {
     // ignore
   }
@@ -105,10 +123,14 @@ async function resetUserStores(): Promise<void> {
 
 /**
  * Ensures local IndexedDB contains at most one user's data.
- * If another user previously owned local Dexie rows, wipes old data before syncing the new user.
+ * Never wipes local data while unsynced outbox changes exist.
+ * When `promptBeforeSwitch` is true, asks the user before switching accounts.
  */
-async function ensureSingleLocalUser(newUserId: string): Promise<void> {
-  if (!newUserId) return
+async function ensureSingleLocalUser(
+  newUserId: string,
+  opts?: EnsureLocalUserOptions,
+): Promise<EnsureLocalUserResult> {
+  if (!newUserId) return 'same_user'
   const lastUserId =
     typeof localStorage !== 'undefined' ? localStorage.getItem(LAST_USER_STORAGE_KEY) : null
 
@@ -127,14 +149,39 @@ async function ensureSingleLocalUser(newUserId: string): Promise<void> {
   }
 
   if (mismatchedLocalUser) {
+    const pendingCount = await db.outbox.count().catch(() => 1)
+    if (pendingCount > 0) {
+      return 'blocked_unsynced'
+    }
+
+    if (opts?.promptBeforeSwitch) {
+      const { confirmDialog } = await import('../../../ui/confirmStore')
+      const confirmed = await confirmDialog({
+        title: 'Switch account?',
+        message:
+          'This sign-in belongs to a different account than the one currently stored on this device. Switching will clear the local cache for the previous account.',
+        confirmLabel: 'Switch account',
+        cancelLabel: 'Keep current account',
+        variant: 'danger',
+      })
+      if (!confirmed) {
+        return 'cancelled'
+      }
+    }
+
     clearUserScopedLocalStorage()
     await db.wipeAll()
     await resetUserStores()
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(LAST_USER_STORAGE_KEY, newUserId)
+    }
+    return 'switched'
   }
 
   if (typeof localStorage !== 'undefined') {
     localStorage.setItem(LAST_USER_STORAGE_KEY, newUserId)
   }
+  return 'same_user'
 }
 
 function isNetworkOrFetchError(err: unknown): boolean {
@@ -233,7 +280,7 @@ async function scrubOversizedAvatarFromMetadata(
 function urlHasAuthParams(): boolean {
   const search = new URLSearchParams(window.location.search)
   const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''))
-  const authKeys = ['code', 'access_token', 'refresh_token', 'error', 'error_description', 'type']
+  const authKeys = ['code', 'token_hash', 'error', 'error_description', 'type']
   return authKeys.some((k) => search.has(k) || hash.has(k))
 }
 
@@ -301,7 +348,7 @@ interface AuthState {
   // Actions
   initialize: () => Promise<void>
   validateServerSession: () => Promise<{ valid: boolean; offline?: boolean; reason?: string }>
-  ensureLocalUser: (userId: string) => Promise<void>
+  ensureLocalUser: (userId: string, opts?: EnsureLocalUserOptions) => Promise<EnsureLocalUserResult>
   hydrateProfile: (userId: string) => Promise<void>
   signIn: (email: string, password: string) => Promise<AuthSignInResult>
   signInWithEmail: (email: string, password: string) => Promise<AuthSignInResult>
@@ -330,8 +377,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   error: null,
   authTerminationReason: null,
 
-  ensureLocalUser: async (userId: string) => {
-    await ensureSingleLocalUser(userId)
+  ensureLocalUser: async (userId: string, opts?: EnsureLocalUserOptions) => {
+    return ensureSingleLocalUser(userId, opts)
   },
 
   validateServerSession: async () => {
@@ -496,6 +543,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         }
 
         if (session?.user) {
+          const lastUserId =
+            typeof localStorage !== 'undefined' ? localStorage.getItem(LAST_USER_STORAGE_KEY) : null
+          if (lastUserId && lastUserId !== session.user.id) {
+            return
+          }
           set({ session })
           if (isInlineOrOversizedAvatar(session.user.user_metadata?.['avatar_url'])) {
             await scrubOversizedAvatarFromMetadata(supabase, session)
@@ -542,7 +594,18 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const { data: { session } } = await supabase.auth.getSession()
 
       if (session?.user) {
-        await ensureSingleLocalUser(session.user.id)
+        const switchResult = await ensureSingleLocalUser(session.user.id)
+        if (switchResult === 'blocked_unsynced') {
+          await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
+          set({
+            session: null,
+            profile: null,
+            isLoading: false,
+            hydrationStatus: 'ready',
+            error: 'Cannot switch accounts while unsynced local changes exist.',
+          })
+          return
+        }
         set({ session })
         await scrubOversizedAvatarFromMetadata(supabase, session)
         await get().hydrateProfile(session.user.id)
@@ -731,14 +794,27 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
 
       if (data.user && !data.user.email_confirmed_at) {
-        await supabase.auth.signOut().catch(() => {})
+        await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
         set({ session: null, profile: null, error: 'Email not confirmed', isSubmitting: false })
         return { error: 'email_not_confirmed' }
       }
 
-      // Wipe prior user's local IndexedDB data if switching accounts
+      // Prompt before switching accounts and never wipe while unsynced changes exist
       if (data.session?.user?.id) {
-        await ensureSingleLocalUser(data.session.user.id)
+        const switchResult = await ensureSingleLocalUser(data.session.user.id, {
+          promptBeforeSwitch: true,
+        })
+        if (switchResult === 'blocked_unsynced' || switchResult === 'cancelled') {
+          await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
+          set({
+            error:
+              switchResult === 'blocked_unsynced'
+                ? 'Cannot switch accounts while unsynced local changes exist. Please sync or sign out first.'
+                : null,
+            isSubmitting: false,
+          })
+          return { error: 'unknown' }
+        }
       }
 
       // Synchronously set session and clear offline session
@@ -772,6 +848,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
             return
           }
           if (session?.user) {
+            const lastUserId =
+              typeof localStorage !== 'undefined' ? localStorage.getItem(LAST_USER_STORAGE_KEY) : null
+            if (lastUserId && lastUserId !== session.user.id) {
+              return
+            }
             set({ session })
             if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
               if (event === 'SIGNED_IN') {
@@ -833,7 +914,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
       // Supabase returns empty identities array when email already exists (including banned accounts)
       if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
-        await supabase.auth.signOut().catch(() => {})
+        await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
         set({
           session: null,
           profile: null,
@@ -844,7 +925,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
       // Never auto-login after signup; require email verification + password login
       if (data?.session) {
-        await supabase.auth.signOut().catch(() => {})
+        await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
       }
       set({ session: null, profile: null, isSubmitting: false })
       return { error: null }
@@ -931,7 +1012,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       _listenerRegistered = false
 
       const supabase = await getSupabase()
-      await supabase.auth.signOut()
+      await supabase.auth.signOut({ scope: 'local' })
     } finally {
       await db.wipeAll()
       set({ session: null, profile: null, hydrationStatus: 'ready' })

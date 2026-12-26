@@ -144,7 +144,10 @@
       "rateLimited": "Too many attempts. Please wait a moment before trying again.",
       "unknown": "Something went wrong. Please try again.",
       "callbackFailed": "Sign-in failed",
-      "callbackTimeout": "Sign-in timed out. Please try again."
+      "callbackTimeout": "Sign-in timed out. Please try again.",
+      "unsupportedLinkFormat": "This sign-in link format is no longer supported. Please request a new link.",
+      "unsyncedAccountSwitch": "Cannot switch accounts while you have unsynced local changes. Please sync first.",
+      "switchCancelled": "Account switch cancelled."
     },
     "magicLinkTitle": "Passwordless Sign In",
     "magicLinkSubtitle": "Enter your email and we'll send you a link to sign in instantly.",

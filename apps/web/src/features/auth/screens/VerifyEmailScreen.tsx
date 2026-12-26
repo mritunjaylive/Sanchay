@@ -39,9 +39,7 @@ export default function VerifyEmailScreen() {
 
     const hasTokensInUrl =
       urlParams.has('code') ||
-      urlParams.has('token_hash') ||
-      hashParams.has('access_token') ||
-      hashParams.has('refresh_token')
+      urlParams.has('token_hash')
 
     if (pendingEmail && !hasTokensInUrl) {
       setStatus('pending')
@@ -75,7 +73,7 @@ export default function VerifyEmailScreen() {
         const verifiedEmail = session?.user?.email ?? ''
         if (session?.user) {
           await maybeSendWelcomeEmail(supabase, session, { fromVerificationCallback: true })
-          await supabase.auth.signOut().catch(() => {})
+          await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
           useAuthStore.setState({ session: null, profile: null })
         }
 

@@ -2,6 +2,12 @@
  * lib/nativeDeepLink.ts — Handles incoming Capacitor `appUrlOpen` deep links
  * (`sanchay://auth/callback`, App Links, and in-app custom scheme routes).
  *
+ * Security:
+ * - Implicit hash token callbacks (`#access_token=...`) are rejected; only PKCE
+ *   `?code=...` and explicit `?token_hash=...&type=...` links are processed.
+ * - Switching accounts always checks for unsynced outbox entries and prompts
+ *   before wiping local data.
+ *
  * Dynamically imports `@capacitor/app` and Supabase client so web bundle size
  * and offline cold-start remain unaffected.
  */
@@ -24,11 +30,27 @@ function extractAppPath(parsed: URL): string {
   return parsed.pathname || '/'
 }
 
+async function restoreOrClearSession(
+  supabase: (typeof import('./supabase'))['supabase'],
+  prevSession: Session | null,
+): Promise<void> {
+  if (prevSession?.access_token && prevSession?.refresh_token) {
+    await supabase.auth
+      .setSession({
+        access_token: prevSession.access_token,
+        refresh_token: prevSession.refresh_token,
+      })
+      .catch(() => {})
+    return
+  }
+  await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
+}
+
 /**
  * Processes an incoming deep-link or App Link URL:
  * - Auth callbacks (`sanchay://auth/callback` or `/auth/callback` with `code`,
- *   `access_token`, `token_hash`, or `error_description`) are exchanged with
- *   Supabase and routed to the appropriate screen.
+ *   `token_hash`, or `error_description`) are exchanged with Supabase and routed
+ *   to the appropriate screen. Implicit `#access_token=...` links are rejected.
  * - Other `sanchay://` routes navigate directly within the app router.
  */
 export async function handleNativeAppUrl(
@@ -46,11 +68,21 @@ export async function handleNativeAppUrl(
   const searchParams = parsed.searchParams
   const hashParams = new URLSearchParams(parsed.hash.replace(/^#/, ''))
 
+  // Never accept implicit hash-fragment tokens (access_token / refresh_token).
+  if (hashParams.has('access_token') || hashParams.has('refresh_token')) {
+    navigate(
+      `/auth/callback?error_description=${encodeURIComponent(
+        'This sign-in link format is no longer supported. Please request a new link.',
+      )}`,
+      { replace: true },
+    )
+    return
+  }
+
   const isAuthCallback =
     appPath === '/auth/callback' ||
     searchParams.has('code') ||
     searchParams.has('token_hash') ||
-    hashParams.has('access_token') ||
     searchParams.has('error_description') ||
     hashParams.has('error_description')
 
@@ -72,81 +104,102 @@ export async function handleNativeAppUrl(
   }
 
   const code = searchParams.get('code')
-  const accessToken = hashParams.get('access_token')
-  const refreshToken = hashParams.get('refresh_token')
   const tokenHash = searchParams.get('token_hash')
   const flowType = searchParams.get('type') ?? hashParams.get('type')
 
   const { supabase } = await import('./supabase')
-  let session: Session | null = null
-  let authErrorMessage: string | null = null
+  const { useAuthStore, setSuppressAutoLogin } = await import(
+    '../features/auth/stores/authStore'
+  )
+  const { maybeSendWelcomeEmail } = await import(
+    '../features/auth/lib/welcomeEmail'
+  )
 
-  if (code) {
-    const { data, error } = await supabase.auth.exchangeCodeForSession(code)
-    session = data.session
-    if (error) authErrorMessage = error.message
-  } else if (accessToken && refreshToken) {
-    const { data, error } = await supabase.auth.setSession({
-      access_token: accessToken,
-      refresh_token: refreshToken,
-    })
-    session = data.session
-    if (error) authErrorMessage = error.message
-  } else if (tokenHash && flowType) {
-    const { data, error } = await supabase.auth.verifyOtp({
-      token_hash: tokenHash,
-      type: flowType as EmailOtpType,
-    })
-    session = data.session
-    if (error) authErrorMessage = error.message
-  } else {
-    const { data } = await supabase.auth.getSession()
-    session = data.session
+  const { data: prevData } = await supabase.auth.getSession()
+  const prevSession = prevData.session
+
+  setSuppressAutoLogin(true)
+  try {
+    let session: Session | null = null
+    let authErrorMessage: string | null = null
+
+    if (code) {
+      const { data, error } = await supabase.auth.exchangeCodeForSession(code)
+      session = data.session
+      if (error) authErrorMessage = error.message
+    } else if (tokenHash && flowType) {
+      const { data, error } = await supabase.auth.verifyOtp({
+        token_hash: tokenHash,
+        type: flowType as EmailOtpType,
+      })
+      session = data.session
+      if (error) authErrorMessage = error.message
+    } else {
+      const { data } = await supabase.auth.getSession()
+      session = data.session
+    }
+
+    if (authErrorMessage) {
+      navigate(
+        `/auth/callback?error_description=${encodeURIComponent(authErrorMessage)}`,
+        { replace: true },
+      )
+      return
+    }
+
+    if (!session) {
+      navigate('/auth/sign-in', { replace: true })
+      return
+    }
+
+    if (flowType === 'recovery') {
+      navigate('/auth/update-password', { replace: true })
+      return
+    }
+
+    if (flowType === 'signup') {
+      const verifiedEmail = session.user?.email ?? ''
+      await maybeSendWelcomeEmail(supabase, session, {
+        fromVerificationCallback: true,
+      })
+      await restoreOrClearSession(supabase, prevSession)
+      if (!prevSession) {
+        useAuthStore.setState({ session: null, profile: null })
+      }
+      navigate('/auth/sign-in', {
+        replace: true,
+        state: {
+          verifiedMessage: true,
+          ...(verifiedEmail ? { email: verifiedEmail } : {}),
+        },
+      })
+      return
+    }
+
+    if (session.user?.id) {
+      const switchResult = await useAuthStore
+        .getState()
+        .ensureLocalUser(session.user.id, { promptBeforeSwitch: true })
+
+      if (switchResult === 'blocked_unsynced' || switchResult === 'cancelled') {
+        await restoreOrClearSession(supabase, prevSession)
+        if (switchResult === 'blocked_unsynced') {
+          const { toast } = await import('../ui/Toast')
+          toast.error(
+            'Cannot switch accounts while you have unsynced changes. Please sync first.',
+          )
+        }
+        navigate(prevSession ? '/' : '/auth/sign-in', { replace: true })
+        return
+      }
+    }
+
+    useAuthStore.setState({ session })
+    void maybeSendWelcomeEmail(supabase, session)
+    navigate('/', { replace: true })
+  } finally {
+    setSuppressAutoLogin(false)
   }
-
-  if (authErrorMessage) {
-    navigate(
-      `/auth/callback?error_description=${encodeURIComponent(authErrorMessage)}`,
-      { replace: true },
-    )
-    return
-  }
-
-  if (!session) {
-    navigate('/auth/sign-in', { replace: true })
-    return
-  }
-
-  const { useAuthStore } = await import('../features/auth/stores/authStore')
-  const { maybeSendWelcomeEmail } = await import('../features/auth/lib/welcomeEmail')
-
-  if (flowType === 'recovery') {
-    navigate('/auth/update-password', { replace: true })
-    return
-  }
-
-  if (flowType === 'signup') {
-    const verifiedEmail = session.user?.email ?? ''
-    await maybeSendWelcomeEmail(supabase, session, {
-      fromVerificationCallback: true,
-    })
-    await supabase.auth.signOut().catch(() => {})
-    useAuthStore.setState({ session: null, profile: null })
-    navigate('/auth/sign-in', {
-      replace: true,
-      state: {
-        verifiedMessage: true,
-        ...(verifiedEmail ? { email: verifiedEmail } : {}),
-      },
-    })
-    return
-  }
-
-  if (session.user?.id) {
-    await useAuthStore.getState().ensureLocalUser(session.user.id)
-  }
-  void maybeSendWelcomeEmail(supabase, session)
-  navigate('/', { replace: true })
 }
 
 /**

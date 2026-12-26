@@ -125,14 +125,35 @@ async function saveExportedFileNative(
 ): Promise<void> {
   const { Filesystem, Directory } = await import('@capacitor/filesystem')
   const { Share } = await import('@capacitor/share')
+  const safeName = filename.replace(/[/\\]+/g, '_').replace(/^\.+/, '') || 'sanchay-export'
   const rawBytes = typeof bytes === 'string' ? new TextEncoder().encode(bytes) : bytes
   const base64 = uint8ToBase64(rawBytes)
   const writeResult = await Filesystem.writeFile({
-    path: filename,
+    path: `exports/${safeName}`,
     data: base64,
     directory: Directory.Cache,
+    recursive: true,
   })
-  await Share.share({ title: filename, url: writeResult.uri })
+  await Share.share({ title: safeName, url: writeResult.uri })
+}
+
+interface ScreenPrivacyPluginBridge {
+  setEnabled: (options: { enabled: boolean }) => Promise<void>
+}
+
+/**
+ * Toggles Android `FLAG_SECURE` natively via `ScreenPrivacyPlugin` to prevent
+ * recent-apps thumbnails and screenshots when a PIN lock is configured.
+ */
+export async function setNativeScreenPrivacy(enabled: boolean): Promise<void> {
+  if (!isNativeAndroid()) return
+  try {
+    const { registerPlugin } = await import('@capacitor/core')
+    const ScreenPrivacy = registerPlugin<ScreenPrivacyPluginBridge>('ScreenPrivacy')
+    await ScreenPrivacy.setEnabled({ enabled })
+  } catch {
+    // Plugin unavailable in non-native or older shell builds
+  }
 }
 
 /**

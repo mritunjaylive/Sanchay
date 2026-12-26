@@ -32,7 +32,18 @@ export function AdminLoginScreen() {
                 return;
             }
 
-            await useAuthStore.getState().ensureLocalUser(data.user.id);
+            const switchResult = await useAuthStore
+                .getState()
+                .ensureLocalUser(data.user.id, { promptBeforeSwitch: true });
+            if (switchResult === 'blocked_unsynced' || switchResult === 'cancelled') {
+                await supabase.auth.signOut({ scope: 'local' }).catch(() => { });
+                setError(
+                    switchResult === 'blocked_unsynced'
+                        ? 'Cannot switch accounts while you have unsynced local changes. Please sync first.'
+                        : 'Account switch cancelled.',
+                );
+                return;
+            }
             useAuthStore.setState({
                 session: data.session,
                 isLoading: false,
@@ -40,7 +51,7 @@ export function AdminLoginScreen() {
                 error: null,
                 authTerminationReason: null,
             });
-            await useAuthStore.getState().hydrateProfile(data.user.id).catch(() => {});
+            await useAuthStore.getState().hydrateProfile(data.user.id).catch(() => { });
             void useAuthStore.getState().initialize();
 
             navigate('/admin', { replace: true });

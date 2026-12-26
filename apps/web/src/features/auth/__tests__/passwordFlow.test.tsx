@@ -56,6 +56,7 @@ vi.mock('../../../lib/supabase', () => ({
 import 'fake-indexeddb/auto'
 import { db } from '../../../db/db'
 import { useAuthStore } from '../stores/authStore'
+import { useConfirmStore } from '../../../ui/confirmStore'
 import { useSyncStore } from '../../sync/stores/syncStore'
 import UpdatePasswordScreen from '../screens/UpdatePasswordScreen'
 import AuthCallbackScreen from '../screens/AuthCallbackScreen'
@@ -410,7 +411,7 @@ describe('Password reset & in-app password change flows', () => {
         error: null,
       })
 
-      window.history.pushState(null, '', '/auth/verify-email#access_token=tok&type=signup')
+      window.history.pushState(null, '', '/auth/verify-email?code=pkce-tok&type=signup')
 
       render(
         <MemoryRouter initialEntries={['/auth/verify-email']}>
@@ -740,10 +741,57 @@ describe('Password reset & in-app password change flows', () => {
       })
 
       Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })
+      const confirmSpy = vi.spyOn(useConfirmStore.getState(), 'enqueue').mockResolvedValueOnce(true)
       const loginRes = await useAuthStore.getState().signIn('newuser@example.com', 'StrongPass123!')
+      expect(confirmSpy).toHaveBeenCalled()
       expect(loginRes).toEqual({ error: null })
       expect(await db.accounts.count()).toBe(0)
       expect(localStorage.getItem('sanchay_last_user_id')).toBe('new-user')
+      confirmSpy.mockRestore()
+    })
+
+    it('refuses to wipe previous user Dexie data when unsynced outbox rows exist', async () => {
+      localStorage.setItem('sanchay_last_user_id', 'old-user')
+      await db.accounts.put({
+        id: 'acc-unsynced-owner',
+        userId: 'old-user',
+        name: 'Owner Bank',
+        kind: 'bank',
+        currency: 'INR',
+        openingBalanceMinor: 5000,
+        openingDate: '2026-01-01',
+        icon: null,
+        color: null,
+        sortOrder: 0,
+        archivedAt: null,
+        excludeFromNetWorth: false,
+        creditLimitMinor: null,
+        statementDay: null,
+        dueDay: null,
+        note: null,
+        createdAt: '2026-01-01T00:00:00Z',
+        updatedAt: '2026-01-01T00:00:00Z',
+        deletedAt: null,
+        serverSeq: null,
+        version: 1,
+      })
+      await db.outbox.add({
+        table: 'accounts',
+        rowId: 'acc-unsynced-owner',
+        op: 'upsert',
+        snapshot: {},
+        updatedAt: '2026-01-01T00:00:00Z',
+        attempt: 0,
+        attempts: 0,
+        lastError: null,
+        lastAttemptAt: null,
+        status: 'pending',
+      })
+
+      const res = await useAuthStore.getState().ensureLocalUser('other-user', { promptBeforeSwitch: true })
+      expect(res).toBe('blocked_unsynced')
+      expect(await db.accounts.count()).toBe(1)
+      expect(localStorage.getItem('sanchay_last_user_id')).toBe('old-user')
     })
 
     it('Delete Account modal warns, supports Download My Data export, wipes local DB on delete, and redirects to Sign In', async () => {
