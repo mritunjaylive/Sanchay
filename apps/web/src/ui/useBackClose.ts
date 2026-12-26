@@ -97,7 +97,7 @@ function schedulePendingBackReset() {
     pendingProgrammaticBacks = 0
     pendingResetTimer = null
     syncGlobalPopStateListener()
-  }, 150)
+  }, 1000)
 }
 
 export function useBackClose(isOpen: boolean, onClose: () => void): { overlayId: number } {

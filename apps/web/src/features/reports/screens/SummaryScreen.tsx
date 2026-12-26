@@ -196,7 +196,7 @@ export default function SummaryScreen() {
               {t('reports.financialSummary', 'Financial Summary')}
             </h1>
             <p className="text-xs sm:text-sm text-text-muted md:mt-0.5 tabular-nums truncate">
-              {start} → {end}
+              {formatCompactDateRange(start, end, locale)}
             </p>
           </div>
           <ReportPrintButton />
@@ -209,7 +209,7 @@ export default function SummaryScreen() {
               key={preset.id}
               type="button"
               onClick={() => setPeriodPreset(preset.id)}
-              className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+              className={`shrink-0 min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                 periodPreset === preset.id
                   ? 'bg-primary text-primary-foreground border-primary'
                   : 'bg-surface border-border text-text-muted hover:text-text hover:bg-surface-overlay'
@@ -244,14 +244,14 @@ export default function SummaryScreen() {
       {/* Desktop Split: Left KPI Stack + Right Top Payees */}
       <CurrencyMigrationGate>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Overview Metric Cards */}
-        <div className="lg:col-span-4 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-3.5 stagger-in">
+        {/* Overview Metric Cards — Income & Expense side by side on phone */}
+        <div className="lg:col-span-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-2.5 sm:gap-3.5 stagger-in">
           {/* Income */}
-          <Card className="p-4 rounded-2xl relative overflow-hidden space-y-2">
-            <div className="flex items-center justify-between text-text-muted text-xs">
-              <span className="font-semibold">{t('reports.totalIncome','Income')}</span>
-              <div className="w-8 h-8 rounded-xl bg-success/10 text-success flex items-center justify-center">
-                <TrendingUp size={16} />
+          <Card className="p-3 sm:p-4 rounded-2xl relative overflow-hidden space-y-1.5 sm:space-y-2">
+            <div className="flex items-center justify-between text-text-muted text-xs gap-1">
+              <span className="font-semibold truncate">{t('reports.totalIncome','Income')}</span>
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-success/10 text-success flex items-center justify-center shrink-0">
+                <TrendingUp size={15} />
               </div>
             </div>
             <Amount
@@ -259,17 +259,16 @@ export default function SummaryScreen() {
               currency={baseCurrency}
               tone="income"
               showSign={false}
-              size="lg"
-              className="font-bold block"
+              className="text-[13px] min-[400px]:text-sm sm:text-xl font-bold block whitespace-nowrap"
             />
           </Card>
 
           {/* Expense */}
-          <Card className="p-4 rounded-2xl relative overflow-hidden space-y-2">
-            <div className="flex items-center justify-between text-text-muted text-xs">
-              <span className="font-semibold">{t('reports.totalExpense','Expense')}</span>
-              <div className="w-8 h-8 rounded-xl bg-danger/10 text-danger flex items-center justify-center">
-                <TrendingDown size={16} />
+          <Card className="p-3 sm:p-4 rounded-2xl relative overflow-hidden space-y-1.5 sm:space-y-2">
+            <div className="flex items-center justify-between text-text-muted text-xs gap-1">
+              <span className="font-semibold truncate">{t('reports.totalExpense','Expense')}</span>
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-danger/10 text-danger flex items-center justify-center shrink-0">
+                <TrendingDown size={15} />
               </div>
             </div>
             <Amount
@@ -277,13 +276,12 @@ export default function SummaryScreen() {
               currency={baseCurrency}
               tone="expense"
               showSign={summary.expenseMinor > 0}
-              size="lg"
-              className="font-bold block"
+              className="text-[13px] min-[400px]:text-sm sm:text-xl font-bold block whitespace-nowrap"
             />
           </Card>
 
           {/* Net Savings */}
-          <Card variant="hero" className="p-4 rounded-2xl space-y-2">
+          <Card variant="hero" className="col-span-2 sm:col-span-1 p-4 rounded-2xl space-y-2">
             <div className="flex items-center justify-between text-text-muted text-xs">
               <span className="font-semibold">{t('reports.netSavings','Net Savings')}</span>
               <div className="flex items-center gap-1.5">
@@ -360,13 +358,13 @@ export default function SummaryScreen() {
                       dataKey="label"
                       stroke={CHART_COLORS.textMuted}
                       tick={{ fill: CHART_COLORS.textMuted }}
-                      fontSize={10}
+                      fontSize={12}
                       tickLine={false}
                     />
                     <YAxis
                       stroke={CHART_COLORS.textMuted}
                       tick={{ fill: CHART_COLORS.textMuted }}
-                      fontSize={11}
+                      fontSize={12}
                       tickLine={false}
                       width={48}
                       tickFormatter={(val) => formatCompactAxisCurrency(val, baseCurrency)}
@@ -429,13 +427,13 @@ export default function SummaryScreen() {
                     dataKey="label"
                     stroke={CHART_COLORS.textMuted}
                     tick={{ fill: CHART_COLORS.textMuted }}
-                    fontSize={11}
+                    fontSize={12}
                     tickLine={false}
                   />
                   <YAxis
                     stroke={CHART_COLORS.textMuted}
                     tick={{ fill: CHART_COLORS.textMuted }}
-                    fontSize={11}
+                    fontSize={12}
                     tickLine={false}
                     width={48}
                     tickFormatter={(val) => formatCompactAxisCurrency(val, baseCurrency)}

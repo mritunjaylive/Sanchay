@@ -100,7 +100,7 @@ export function ReportHeader({ rightElement }: ReportHeaderProps) {
                 to={tab.path}
                 ref={isActive ? activeTabRef : undefined}
                 className={cn(
-                  'px-3 py-1.5 min-h-[34px] inline-flex items-center text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors',
+                  'px-3 py-1.5 min-h-[44px] md:min-h-[38px] inline-flex items-center text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors',
                   isActive
                     ? 'bg-primary text-primary-foreground shadow-xs'
                     : 'text-text-muted hover:text-text hover:bg-surface-elevated/70',

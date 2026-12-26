@@ -7,7 +7,13 @@ import { useAllTransactions } from '../../../db/transactionStore'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { calculateCategoryBreakdown } from '../../../domain/reports'
-import { periodForLabel, addOneMonth, subtractOneMonth, todayLocal } from '../../../domain/dates'
+import {
+  periodForLabel,
+  addOneMonth,
+  subtractOneMonth,
+  todayLocal,
+  formatCompactDateRange,
+} from '../../../domain/dates'
 import { formatMoney } from '../../../lib/money'
 import { useReducedMotion } from '../../../lib/reducedMotion'
 import {
@@ -164,7 +170,7 @@ export default function CategoriesScreen() {
             {t('reports.categoryBreakdown', 'Category Breakdown')}
           </h1>
           <p className="hidden md:block text-xs sm:text-sm text-text-muted mt-0.5">
-            {kind === 'expense' ? 'Spending distribution' : 'Income distribution'} ({start} → {end})
+            {kind === 'expense' ? 'Spending distribution' : 'Income distribution'} ({formatCompactDateRange(start, end, locale)})
           </p>
         </div>
 
@@ -177,7 +183,7 @@ export default function CategoriesScreen() {
                 type="button"
                 onClick={() => setPeriodMode(pm)}
                 className={cn(
-                  'rounded-lg px-2 py-1 font-semibold capitalize transition-colors shrink-0',
+                  'min-h-[40px] sm:min-h-[34px] rounded-lg px-2.5 py-1 font-semibold capitalize transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
                   periodMode === pm
                     ? 'bg-primary text-primary-foreground'
                     : 'text-text-muted hover:text-text',
@@ -193,7 +199,7 @@ export default function CategoriesScreen() {
             <button
               type="button"
               onClick={() => stepPeriod(-1)}
-              className="p-1 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay focus:outline-none focus:ring-1 focus:ring-primary min-w-[28px] min-h-[28px] flex items-center justify-center transition-colors"
+              className="relative p-1 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary min-w-[36px] min-h-[36px] flex items-center justify-center transition-colors before:content-[''] before:absolute before:-inset-1"
               aria-label="Previous period"
             >
               <ChevronLeft size={16} />
@@ -204,7 +210,7 @@ export default function CategoriesScreen() {
             <button
               type="button"
               onClick={() => stepPeriod(1)}
-              className="p-1 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay focus:outline-none focus:ring-1 focus:ring-primary min-w-[28px] min-h-[28px] flex items-center justify-center transition-colors"
+              className="relative p-1 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary min-w-[36px] min-h-[36px] flex items-center justify-center transition-colors before:content-[''] before:absolute before:-inset-1"
               aria-label="Next period"
             >
               <ChevronRight size={16} />

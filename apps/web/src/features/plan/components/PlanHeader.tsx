@@ -52,7 +52,7 @@ export function PlanHeader({ rightElement }: PlanHeaderProps) {
                 ref={isActive ? activeTabRef : undefined}
                 aria-current={isActive ? 'page' : undefined}
                 className={cn(
-                  'inline-flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-1.5 min-h-[36px] text-[13px] sm:text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors',
+                  'inline-flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-1.5 min-h-[44px] md:min-h-[38px] text-[13px] sm:text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors',
                   isActive
                     ? 'bg-primary text-primary-foreground'
                     : 'text-text-muted hover:text-text hover:bg-surface-elevated/70',

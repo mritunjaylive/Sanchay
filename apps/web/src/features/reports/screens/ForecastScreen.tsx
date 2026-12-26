@@ -245,14 +245,14 @@ export default function ForecastScreen() {
               <XAxis
                 dataKey="label"
                 stroke={CHART_COLORS.textMuted}
-                tick={{ fontSize: 11, fill: CHART_COLORS.textMuted }}
+                tick={{ fontSize: 12, fill: CHART_COLORS.textMuted }}
                 axisLine={false}
                 tickLine={false}
                 minTickGap={20}
               />
               <YAxis
                 stroke={CHART_COLORS.textMuted}
-                tick={{ fontSize: 11, fill: CHART_COLORS.textMuted }}
+                tick={{ fontSize: 12, fill: CHART_COLORS.textMuted }}
                 axisLine={false}
                 tickLine={false}
                 width={48}

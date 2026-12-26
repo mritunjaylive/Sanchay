@@ -167,7 +167,7 @@ export function DailyHeader({
     <div
       data-testid="daily-sticky-header"
       className={cn(
-        'sticky top-0 z-20 -mx-4 sm:-mx-5 lg:-mx-7 px-4 sm:px-5 lg:px-7 pt-0.5 md:pt-2 pb-1 md:pb-2.5 glass-bar space-y-1 md:space-y-2 transition-transform duration-200 motion-reduce:transition-none will-change-transform',
+        'sticky top-0 z-20 -mx-3 sm:-mx-5 lg:-mx-7 px-3 sm:px-5 lg:px-7 pt-0.5 md:pt-2 pb-1 md:pb-2.5 glass-bar space-y-1 md:space-y-2 transition-transform duration-200 motion-reduce:transition-none will-change-transform',
         isHidden ? '-translate-y-full pointer-events-none' : 'translate-y-0',
       )}
     >
@@ -179,11 +179,11 @@ export function DailyHeader({
           className="flex flex-nowrap items-center justify-between gap-1.5 w-full min-w-0 md:contents"
         >
         <div className="relative min-w-0 shrink order-1 md:shrink-0" ref={pickerRef}>
-          <div className="inline-flex max-w-full items-center min-h-[36px] bg-surface-elevated border border-border rounded-xl p-0.5">
+          <div className="inline-flex max-w-full items-center min-h-[44px] sm:min-h-[38px] bg-surface-elevated border border-border rounded-xl p-0.5">
             <button
               type="button"
               onClick={() => onStepMonth(-1)}
-              className="relative w-8 h-8 sm:w-9 sm:h-9 shrink-0 flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay active:scale-95 transition-transform before:content-[''] before:absolute before:-inset-1.5"
+              className="w-11 h-11 sm:w-9 sm:h-9 shrink-0 flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay active:scale-95 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               aria-label={t('common.previousMonth', 'Previous month')}
             >
               <ChevronLeft size={16} aria-hidden="true" />
@@ -192,7 +192,7 @@ export function DailyHeader({
               type="button"
               onClick={() => setIsMonthPickerOpen((v) => !v)}
               aria-expanded={isMonthPickerOpen}
-              className="relative min-w-0 px-1 sm:px-2 min-h-[36px] text-xs sm:text-sm font-bold text-text hover:text-primary flex items-center gap-1 whitespace-nowrap before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0"
+              className="min-w-0 px-1 sm:px-2 min-h-[44px] sm:min-h-[36px] text-xs sm:text-sm font-bold text-text hover:text-primary flex items-center gap-1 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               title={
                 isYearlyView
                   ? t('transactions.jumpYear', 'Select year')
@@ -208,7 +208,7 @@ export function DailyHeader({
             <button
               type="button"
               onClick={() => onStepMonth(1)}
-              className="relative w-8 h-8 sm:w-9 sm:h-9 shrink-0 flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay active:scale-95 transition-transform before:content-[''] before:absolute before:-inset-1.5"
+              className="w-11 h-11 sm:w-9 sm:h-9 shrink-0 flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay active:scale-95 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               aria-label={t('common.nextMonth', 'Next month')}
             >
               <ChevronRight size={16} aria-hidden="true" />
@@ -221,7 +221,7 @@ export function DailyHeader({
                 <button
                   type="button"
                   onClick={() => setPickerYear((y) => y - 1)}
-                  className="p-1.5 rounded-md text-text-muted hover:text-text hover:bg-surface-overlay"
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-md text-text-muted hover:text-text hover:bg-surface-overlay focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   aria-label="Previous year"
                 >
                   <ChevronLeft size={16} />
@@ -230,7 +230,7 @@ export function DailyHeader({
                 <button
                   type="button"
                   onClick={() => setPickerYear((y) => y + 1)}
-                  className="p-1.5 rounded-md text-text-muted hover:text-text hover:bg-surface-overlay"
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-md text-text-muted hover:text-text hover:bg-surface-overlay focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   aria-label="Next year"
                 >
                   <ChevronRight size={16} />
@@ -287,13 +287,13 @@ export function DailyHeader({
           )}
         </div>
 
-        <div className="order-2 md:order-3 flex flex-nowrap items-center gap-1 sm:gap-1.5 shrink-0">
+        <div className="order-2 md:order-3 flex flex-nowrap items-center gap-0.5 sm:gap-1.5 shrink-0">
           <Button
             variant={isSearchVisible || searchQuery ? 'secondary' : 'outline'}
             size="sm"
             onClick={onToggleSearch}
             aria-label={t('common.search', 'Search')}
-            className="relative w-8 h-8 sm:w-auto sm:h-9 p-0 sm:px-2.5 shrink-0 before:content-[''] before:absolute before:-inset-1.5"
+            className="w-11 h-11 sm:w-auto sm:h-9 p-0 sm:px-2.5 shrink-0"
           >
             <Search size={15} aria-hidden="true" />
           </Button>
@@ -309,7 +309,7 @@ export function DailyHeader({
                   })
                 : t('transactions.filter', 'Filters')
             }
-            className="relative w-8 h-8 sm:w-auto sm:h-9 p-0 sm:px-2.5 shrink-0 before:content-[''] before:absolute before:-inset-1.5"
+            className="w-11 h-11 sm:w-auto sm:h-9 p-0 sm:px-2.5 shrink-0"
           >
             <SlidersHorizontal size={15} aria-hidden="true" />
             {activeFilterCount > 0 && (
@@ -333,7 +333,7 @@ export function DailyHeader({
               setIsMoreOpen(true)
             }}
             aria-label={t('transactions.moreActions', 'More actions')}
-            className="relative w-8 h-8 sm:w-9 sm:h-9 p-0 shrink-0 lg:hidden before:content-[''] before:absolute before:-inset-1.5"
+            className="w-11 h-11 sm:w-9 sm:h-9 p-0 shrink-0 lg:hidden"
           >
             <MoreVertical size={15} aria-hidden="true" />
           </Button>
@@ -348,7 +348,7 @@ export function DailyHeader({
               }}
               title={t('transactions.bookmarks', 'Bookmarks')}
               aria-label={t('transactions.bookmarks', 'Bookmarks')}
-              className="relative w-8 h-8 sm:w-auto sm:h-9 p-0 sm:px-2.5 shrink-0 before:content-[''] before:absolute before:-inset-1.5"
+              className="w-11 h-11 sm:w-auto sm:h-9 p-0 sm:px-2.5 shrink-0"
             >
               <Bookmark
                 size={15}
