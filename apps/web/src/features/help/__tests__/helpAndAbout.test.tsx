@@ -114,24 +114,29 @@ describe('Version consistency and Sanchay project contact email', () => {
   it('omits internal framework/stack jargon from user-facing Settings About, Help, and Onboarding copy while preserving unencrypted storage disclosure', () => {
     const stackPattern = /\b(dexie(?:\.js)?|supabase|indexeddb|react|vite|tailwind|capacitor|typescript)\b/i
 
-    for (const file of ['en.json', 'hi.json']) {
-      const jsonPath = path.resolve(process.cwd(), 'src/i18n/locales', file)
-      const data = JSON.parse(readFileSync(jsonPath, 'utf8')) as {
-        settings: Record<string, unknown>
+    for (const lang of ['en', 'hi']) {
+      const corePath = path.resolve(process.cwd(), 'src/i18n/locales', lang, 'core.json')
+      const settingsPath = path.resolve(process.cwd(), 'src/i18n/locales', lang, 'settings.json')
+      const core = JSON.parse(readFileSync(corePath, 'utf8')) as {
+        settings?: Record<string, unknown>
         help: Record<string, unknown>
+      }
+      const settingsChunk = JSON.parse(readFileSync(settingsPath, 'utf8')) as {
+        settings: Record<string, unknown>
         onboarding: Record<string, unknown>
       }
+      const mergedSettings = { ...(core.settings ?? {}), ...settingsChunk.settings }
 
-      for (const section of [data.settings, data.help, data.onboarding]) {
+      for (const section of [mergedSettings, core.help, settingsChunk.onboarding]) {
         for (const [k, val] of Object.entries(section)) {
           if (typeof val === 'string') {
-            expect(val, `${file}:${k}`).not.toMatch(stackPattern)
+            expect(val, `${lang}:${k}`).not.toMatch(stackPattern)
           }
         }
       }
 
-      expect(String(data.settings.pinPrivacyScreenNote)).toMatch(/unencrypted|अनएन्क्रिप्टेड/i)
-      expect(String(data.settings.pinModalDesc)).toMatch(/unencrypted|अनएन्क्रिप्टेड/i)
+      expect(String(mergedSettings.pinPrivacyScreenNote)).toMatch(/unencrypted|अनएन्क्रिप्टेड/i)
+      expect(String(mergedSettings.pinModalDesc)).toMatch(/unencrypted|अनएन्क्रिप्टेड/i)
     }
 
     const { container } = render(

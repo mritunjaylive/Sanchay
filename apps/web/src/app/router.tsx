@@ -6,36 +6,126 @@ import { AuthShell } from './AuthShell'
 import { CardSkeleton, TransactionRowSkeleton } from '../ui/Skeleton'
 import { RouteErrorBoundary } from './RouteErrorBoundary'
 import { AdminRoute } from '../features/admin/components/AdminRoute'
+import { ensureLocaleChunks, type LocaleChunkName } from '../i18n/i18n'
+
+/** Lazy-loads a route module and its required locale chunk(s) in parallel before rendering. */
+function lazyWithLocale<T extends React.ComponentType<object>>(
+  loader: () => Promise<{ default: T }>,
+  chunks: ReadonlyArray<LocaleChunkName>,
+) {
+  return lazy(async () => {
+    const [mod] = await Promise.all([loader(), ensureLocaleChunks(chunks)])
+    return mod
+  })
+}
 
 // Lazy-loaded routes & app shell
 const AppShell = lazy(() => import('./AppShell').then((m) => ({ default: m.AppShell })))
 const HomePage = lazy(() => import('../features/home/screens/HomeScreen'))
-const TransactionsPage = lazy(() => import('../features/transactions/screens/TransactionListScreen'))
-const TrashPage = lazy(() => import('../features/transactions/screens/TrashScreen'))
-const TransactionEditorPage = lazy(() => import('../features/transactions/screens/TransactionEditorScreen'))
-const AccountsPage = lazy(() => import('../features/accounts/screens/AccountsScreen'))
-const AccountDetailPage = lazy(() => import('../features/accounts/screens/AccountDetailScreen'))
-const BudgetsPage = lazy(() => import('../features/budgets/screens/BudgetsScreen'))
-const BillsPage = lazy(() => import('../features/bills/screens/BillsScreen'))
-const LoansPage = lazy(() => import('../features/loans/screens/LoansScreen'))
-const GoalsPage = lazy(() => import('../features/goals/screens/GoalsScreen'))
-const PeoplePage = lazy(() => import('../features/people/screens/PeopleScreen'))
-const PersonDetailPage = lazy(() => import('../features/people/screens/PersonDetailScreen'))
-const ReportSummaryPage = lazy(() => import('../features/reports/screens/SummaryScreen'))
-const ReportCategoriesPage = lazy(() => import('../features/reports/screens/CategoriesScreen'))
-const ReportDescriptionPage = lazy(() => import('../features/reports/screens/DescriptionReportScreen'))
-const ReportTrendsPage = lazy(() => import('../features/reports/screens/TrendsScreen'))
-const ReportNetWorthPage = lazy(() => import('../features/reports/screens/NetWorthScreen'))
-const ReportBudgetPage = lazy(() => import('../features/reports/screens/BudgetReportScreen'))
-const ReportForecastPage = lazy(() => import('../features/reports/screens/ForecastScreen'))
-const ReportCashbackPage = lazy(() => import('../features/reports/screens/CashbackRoiScreen'))
-const CalendarPage = lazy(() => import('../features/reports/screens/CalendarScreen'))
-const ImportPage = lazy(() => import('../features/import/screens/ImportScreen'))
-const ExportPage = lazy(() => import('../features/export/screens/ExportScreen'))
-const ShareTargetPage = lazy(() => import('../features/import/screens/ShareTargetScreen'))
-const ManageCategoriesPage = lazy(() => import('../features/categories/screens/ManageCategoriesScreen'))
-const SettingsPage = lazy(() => import('../features/settings/screens/SettingsScreen'))
-const OnboardingPage = lazy(() => import('../features/onboarding/screens/OnboardingScreen'))
+const TransactionsPage = lazyWithLocale(
+  () => import('../features/transactions/screens/TransactionListScreen'),
+  ['transactions', 'accounts', 'reports'],
+)
+const TrashPage = lazyWithLocale(
+  () => import('../features/transactions/screens/TrashScreen'),
+  ['transactions', 'accounts'],
+)
+const TransactionEditorPage = lazyWithLocale(
+  () => import('../features/transactions/screens/TransactionEditorScreen'),
+  ['transactions', 'accounts'],
+)
+const AccountsPage = lazyWithLocale(
+  () => import('../features/accounts/screens/AccountsScreen'),
+  ['accounts', 'transactions'],
+)
+const AccountDetailPage = lazyWithLocale(
+  () => import('../features/accounts/screens/AccountDetailScreen'),
+  ['accounts', 'transactions'],
+)
+const BudgetsPage = lazyWithLocale(
+  () => import('../features/budgets/screens/BudgetsScreen'),
+  ['planning', 'transactions'],
+)
+const BillsPage = lazyWithLocale(
+  () => import('../features/bills/screens/BillsScreen'),
+  ['planning', 'transactions'],
+)
+const LoansPage = lazyWithLocale(
+  () => import('../features/loans/screens/LoansScreen'),
+  ['planning'],
+)
+const GoalsPage = lazyWithLocale(
+  () => import('../features/goals/screens/GoalsScreen'),
+  ['planning'],
+)
+const PeoplePage = lazyWithLocale(
+  () => import('../features/people/screens/PeopleScreen'),
+  ['accounts', 'transactions'],
+)
+const PersonDetailPage = lazyWithLocale(
+  () => import('../features/people/screens/PersonDetailScreen'),
+  ['accounts', 'transactions'],
+)
+const ReportSummaryPage = lazyWithLocale(
+  () => import('../features/reports/screens/SummaryScreen'),
+  ['reports', 'planning', 'accounts', 'transactions'],
+)
+const ReportCategoriesPage = lazyWithLocale(
+  () => import('../features/reports/screens/CategoriesScreen'),
+  ['reports', 'planning', 'accounts', 'transactions'],
+)
+const ReportDescriptionPage = lazyWithLocale(
+  () => import('../features/reports/screens/DescriptionReportScreen'),
+  ['reports', 'planning', 'accounts', 'transactions'],
+)
+const ReportTrendsPage = lazyWithLocale(
+  () => import('../features/reports/screens/TrendsScreen'),
+  ['reports', 'planning', 'accounts', 'transactions'],
+)
+const ReportNetWorthPage = lazyWithLocale(
+  () => import('../features/reports/screens/NetWorthScreen'),
+  ['reports', 'planning', 'accounts', 'transactions'],
+)
+const ReportBudgetPage = lazyWithLocale(
+  () => import('../features/reports/screens/BudgetReportScreen'),
+  ['reports', 'planning', 'accounts', 'transactions'],
+)
+const ReportForecastPage = lazyWithLocale(
+  () => import('../features/reports/screens/ForecastScreen'),
+  ['reports', 'planning', 'accounts', 'transactions'],
+)
+const ReportCashbackPage = lazyWithLocale(
+  () => import('../features/reports/screens/CashbackRoiScreen'),
+  ['reports', 'planning', 'accounts', 'transactions'],
+)
+const CalendarPage = lazyWithLocale(
+  () => import('../features/reports/screens/CalendarScreen'),
+  ['reports', 'transactions', 'accounts'],
+)
+const ImportPage = lazyWithLocale(
+  () => import('../features/import/screens/ImportScreen'),
+  ['settings', 'accounts'],
+)
+const ExportPage = lazyWithLocale(
+  () => import('../features/export/screens/ExportScreen'),
+  ['settings', 'accounts', 'reports', 'transactions'],
+)
+const ShareTargetPage = lazyWithLocale(
+  () => import('../features/import/screens/ShareTargetScreen'),
+  ['settings', 'transactions'],
+)
+const ManageCategoriesPage = lazyWithLocale(
+  () => import('../features/categories/screens/ManageCategoriesScreen'),
+  ['transactions'],
+)
+const SettingsPage = lazyWithLocale(
+  () => import('../features/settings/screens/SettingsScreen'),
+  ['settings', 'transactions'],
+)
+const OnboardingPage = lazyWithLocale(
+  () => import('../features/onboarding/screens/OnboardingScreen'),
+  ['settings'],
+)
 const SignInPage = lazy(() => import('../features/auth/screens/SignInScreen'))
 const SignUpPage = lazy(() => import('../features/auth/screens/SignUpScreen'))
 const ResetPasswordPage = lazy(() => import('../features/auth/screens/ResetPasswordScreen'))
