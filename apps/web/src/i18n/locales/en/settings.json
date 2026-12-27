@@ -82,6 +82,7 @@
     "monthStartDay": "Month Start Day (1 to 28)",
     "monthStartHelper": "Aligns monthly reports with your salary date (e.g. 1st or 25th)",
     "privacy": "Privacy & Security",
+    "privacyShort": "Privacy",
     "hideBalancesDesc": "Mask balances on screens with dots (••••••) for privacy in public",
     "pinLock": "PIN App Lock",
     "pinLockActive": "PIN protection active • Locks when app is minimized or hidden. Protects UI only; does not encrypt local data.",

@@ -617,7 +617,12 @@ export default function SettingsScreen() {
   const navItems = [
     { id: 'basic' as const, label: t('settings.basicTab', 'Basic'), icon: Palette },
     { id: 'advanced' as const, label: t('settings.advancedTab', 'Advanced'), icon: Sliders },
-    { id: 'security' as const, label: t('settings.privacy', 'Security'), icon: Shield },
+    {
+      id: 'security' as const,
+      label: t('settings.privacy', 'Security'),
+      shortLabel: t('settings.privacyShort', 'Privacy'),
+      icon: Shield,
+    },
     { id: 'data' as const, label: t('settings.syncAndData', 'Data & Sync'), icon: Database },
     { id: 'about' as const, label: t('settings.about', 'About'), icon: Info },
   ]
@@ -1307,7 +1312,12 @@ export default function SettingsScreen() {
 }
 
 interface SettingsTabsBarProps {
-  navItems: Array<{ id: SettingsTab; label: string; icon: React.ComponentType<{ size?: string | number }> }>
+  navItems: Array<{
+    id: SettingsTab
+    label: string
+    shortLabel?: string
+    icon: React.ComponentType<{ size?: string | number }>
+  }>
   activeTab: SettingsTab
   onSelectTab: (tab: SettingsTab) => void
 }
@@ -1417,7 +1427,14 @@ function SettingsTabsBar({ navItems, activeTab, onSelectTab }: SettingsTabsBarPr
                   }`}
                 >
                   <Icon size={14} />
-                  <span>{item.label}</span>
+                  {item.shortLabel ? (
+                    <>
+                      <span className="sm:hidden">{item.shortLabel}</span>
+                      <span className="hidden sm:inline">{item.label}</span>
+                    </>
+                  ) : (
+                    <span>{item.label}</span>
+                  )}
                 </button>
               )
             })}
