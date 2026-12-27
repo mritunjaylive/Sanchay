@@ -19,6 +19,12 @@ import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { PersonEntryModal } from '../components/PersonEntryModal'
 import { SettleUpModal } from '../components/SettleUpModal'
 import {
+  IouHistoryLegend,
+  getIouAmountAriaLabel,
+  getIouTxCashCaption,
+  getIouTxDefaultTitle,
+} from '../components/IouHistoryRow'
+import {
   Amount,
   Badge,
   Button,
@@ -138,20 +144,14 @@ export default function PersonDetailScreen() {
 
     const tx = row.ref
     const acc = accountMap.get(tx.accountId)
-    const fallbackLabel =
-      tx.payee?.trim() ||
-      (row.direction === 'lent'
-        ? t('people.dirLent', 'I Lent')
-        : row.direction === 'borrowed'
-          ? t('people.dirBorrowed', 'I Borrowed')
-          : t('people.dirSettled', 'Settlement'))
+    const accountName = acc ? acc.name : t('people.linkedAccount', 'Account')
+    const cashCaption = getIouTxCashCaption(row, accountName, t)
+    const title = row.note || tx.payee?.trim() || getIouTxDefaultTitle(row, t)
     return (
       <Link to={`/transactions/${tx.id}`} className="min-w-0 block hover:underline">
-        <span className="text-sm font-medium text-text break-words block">
-          {row.note || fallbackLabel}
-        </span>
+        <span className="text-sm font-medium text-text break-words block">{title}</span>
         <span className="text-xs text-text-muted block truncate">
-          {acc ? acc.name : t('people.linkedAccount', 'Account')}
+          {cashCaption}
           {row.occurredTime ? ` · ${row.occurredTime}` : ''}
         </span>
       </Link>
@@ -270,8 +270,8 @@ export default function PersonDetailScreen() {
         <div className="flex items-center justify-between gap-2 text-xs text-text-muted">
           <span>
             {visibleRows.length === 1
-              ? t('people.entryCountOne', '{{count}} entry', { count: visibleRows.length })
-              : t('people.entryCountMany', '{{count}} entries', { count: visibleRows.length })}
+              ? t('people.recordCountOne', '{{count}} record', { count: visibleRows.length })
+              : t('people.recordCountMany', '{{count}} records', { count: visibleRows.length })}
           </span>
           <Button
             type="button"
@@ -298,6 +298,7 @@ export default function PersonDetailScreen() {
         />
       ) : (
         <Card className="p-0 rounded-2xl overflow-hidden">
+          <IouHistoryLegend className="px-3 py-2 border-b border-border/50 bg-surface-elevated/40" />
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
@@ -332,26 +333,48 @@ export default function PersonDetailScreen() {
                       <td className="py-2.5 px-3 align-top">{renderDescription(row)}</td>
                       <td className="py-2.5 px-2.5 text-right align-top whitespace-nowrap">
                         {gaveMinor > 0 && !hideBalances ? (
-                          <Amount
-                            minor={gaveMinor}
-                            currency={baseCurrency}
-                            tone="income"
-                            showSign={false}
-                            className="text-xs sm:text-sm font-bold tabular-nums"
-                          />
+                          <span
+                            aria-label={getIouAmountAriaLabel(
+                              row.deltaMinor,
+                              baseCurrency,
+                              locale,
+                              hideBalances,
+                              t,
+                            )}
+                          >
+                            <Amount
+                              minor={gaveMinor}
+                              currency={baseCurrency}
+                              tone="income"
+                              showSign={true}
+                              hideable={false}
+                              className="text-xs sm:text-sm font-bold tabular-nums"
+                            />
+                          </span>
                         ) : (
                           <span className="text-xs text-text-muted">—</span>
                         )}
                       </td>
                       <td className="py-2.5 px-2.5 text-right align-top whitespace-nowrap">
                         {gotMinor > 0 && !hideBalances ? (
-                          <Amount
-                            minor={gotMinor}
-                            currency={baseCurrency}
-                            tone="expense"
-                            showSign={false}
-                            className="text-xs sm:text-sm font-bold tabular-nums"
-                          />
+                          <span
+                            aria-label={getIouAmountAriaLabel(
+                              row.deltaMinor,
+                              baseCurrency,
+                              locale,
+                              hideBalances,
+                              t,
+                            )}
+                          >
+                            <Amount
+                              minor={-gotMinor}
+                              currency={baseCurrency}
+                              tone="expense"
+                              showSign={true}
+                              hideable={false}
+                              className="text-xs sm:text-sm font-bold tabular-nums"
+                            />
+                          </span>
                         ) : (
                           <span className="text-xs text-text-muted">—</span>
                         )}

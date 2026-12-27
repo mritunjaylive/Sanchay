@@ -25,6 +25,15 @@ Add a dedicated synced table **`public.person_entries`** (Dexie store **`personE
 - **Trade-off:** Adding a synced table requires keeping every hard-coded table list synchronized (`TABLES`, `sync_table_columns()`, `sync_push`, `sync_pull`, `purge_tombstones`, `delete_user_data`, `export-data`, and `supabase/tests/04_sync_columns.sql`).
 - **Open question:** Whether IOU receivables/payables should optionally or by default be reflected in Net Worth remains undecided and is intentionally not implemented here.
 
+## Display convention
+
+Every row in a person's IOU history — whether an account-backed transaction or an account-less entry — shows the sign and colour of its effect on **that person's balance** (`LedgerRow.deltaMinor`), never the cash flow in the user's account:
+
+- Green `+` (`income` tone) = they owe you more (`deltaMinor > 0`: lent transaction, settlement paid, entry `gave`).
+- Red `−` (`expense` tone) = they owe you less (`deltaMinor < 0`: borrowed transaction, settlement received, entry `got`).
+- Account cash movement stays visible as a subtitle caption (`Paid from {account}` / `Received in {account}`).
+- Combined counts say `records` (not `entries`). Both `PeopleScreen` (expanded card) and `PersonDetailScreen` display an always-visible legend and accessible amount labels. Main Transactions, Daily, and Accounts screens are unchanged.
+
 ## Rejected Alternatives
 
 1. **Nullable `transactions.account_id`:** Rejected because account-less rows would leak into balance calculations, reports, budgets, search results, and transaction exports unless every query added defensive filters.
