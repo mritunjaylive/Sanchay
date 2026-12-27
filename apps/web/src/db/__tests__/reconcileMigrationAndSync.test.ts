@@ -55,31 +55,87 @@ describe('Last reconciled date: migration v9->v10, sync mapping, backup/restore,
     v10.version(9).stores({
       accounts: 'id, userId, kind, updatedAt, archivedAt, sortOrder',
     })
-    v10
-      .version(10)
-      .stores({
-        accounts: 'id, userId, kind, updatedAt, archivedAt, sortOrder',
-      })
-      .upgrade(async (tx) => {
-        await tx
-          .table('accounts')
-          .toCollection()
-          .modify((acc: Record<string, unknown>) => {
-            if (acc['lastReconciledAt'] === undefined) {
-              acc['lastReconciledAt'] = null
-            }
-          })
-      })
+    v10.version(10).stores({
+      accounts: 'id, userId, kind, updatedAt, archivedAt, sortOrder',
+    })
     await v10.open()
 
     const upgraded = (await v10.table('accounts').get(ACC_ID)) as Record<string, unknown>
     expect(upgraded['name']).toBe('Legacy HDFC')
     expect(upgraded['openingBalanceMinor']).toBe(50000)
     expect(upgraded['note']).toBe('Keep me')
-    expect(upgraded['lastReconciledAt']).toBeNull()
+    // Must stay undefined (not null) so an offline edit before sync_pull won't clear server last_reconciled_at
+    expect('lastReconciledAt' in upgraded).toBe(false)
+    expect(upgraded['lastReconciledAt']).toBeUndefined()
 
     v10.close()
     await Dexie.delete(legacyDbName)
+  })
+
+  it('preserves server last_reconciled_at when an older client or freshly-upgraded offline client edits an account', async () => {
+    const serverReconciledAt = '2026-12-27T08:15:30.000Z'
+
+    // Simulate sync_push partial-update semantics: only keys present in incoming row (`v_row ? col`) are updated
+    const applySyncPushUpdate = (
+      serverRow: Record<string, unknown>,
+      incomingRow: Record<string, unknown>,
+    ): Record<string, unknown> => {
+      const next = { ...serverRow }
+      for (const [key, value] of Object.entries(incomingRow)) {
+        if (['id', 'user_id', 'created_at', 'server_seq', 'version'].includes(key)) continue
+        next[key] = value
+      }
+      return next
+    }
+
+    const serverRow: Record<string, unknown> = {
+      id: ACC_ID,
+      user_id: USER_ID,
+      name: 'HDFC Savings',
+      last_reconciled_at: serverReconciledAt,
+      updated_at: '2026-12-27T08:15:30.000Z',
+      version: 2,
+    }
+
+    // 1. Older client (pre-feature build) sends an account edit without last_reconciled_at
+    const olderClientPayload = toServer({
+      id: ACC_ID,
+      userId: USER_ID,
+      name: 'HDFC Renamed by Old App',
+      updatedAt: '2026-12-27T09:00:00.000Z',
+      version: 3,
+    })
+    expect('last_reconciled_at' in olderClientPayload).toBe(false)
+    const afterOldClient = applySyncPushUpdate(serverRow, olderClientPayload)
+    expect(afterOldClient['name']).toBe('HDFC Renamed by Old App')
+    expect(afterOldClient['last_reconciled_at']).toBe(serverReconciledAt)
+
+    // 2. Freshly upgraded offline v10 client (lastReconciledAt undefined) edits account before pulling
+    const created = await accountRepo.create({
+      userId: USER_ID,
+      name: 'HDFC Savings',
+      kind: 'bank',
+      currency: 'INR',
+      openingBalanceMinor: 100000,
+      openingDate: '2026-01-01',
+      creditLimitMinor: null,
+      statementDay: null,
+      dueDay: null,
+      excludeFromNetWorth: false,
+      icon: null,
+      color: null,
+      sortOrder: 0,
+      archivedAt: null,
+      note: null,
+    })
+    await accountRepo.update(created.id, { name: 'HDFC Offline Rename' })
+    const outbox = await db.outbox.where('rowId').equals(created.id).toArray()
+    const latestSnapshot = outbox[outbox.length - 1]!.snapshot
+    expect('last_reconciled_at' in latestSnapshot).toBe(false)
+
+    const afterOfflineV10Client = applySyncPushUpdate(serverRow, latestSnapshot)
+    expect(afterOfflineV10Client['name']).toBe('HDFC Offline Rename')
+    expect(afterOfflineV10Client['last_reconciled_at']).toBe(serverReconciledAt)
   })
 
   it('queues last_reconciled_at in outbox and round-trips through mapper', async () => {

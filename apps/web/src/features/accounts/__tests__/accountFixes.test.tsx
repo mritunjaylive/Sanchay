@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 
 vi.mock('../../../pwa/register', () => ({
   registerPeriodicSync: async () => {},
@@ -29,8 +29,11 @@ function LocationProbe() {
 }
 
 describe('Accounts negative balance display, reconcile, and return navigation', () => {
+  let backSpy: ReturnType<typeof vi.spyOn> | undefined
+
   beforeEach(async () => {
     resetBackCloseForTests()
+    backSpy = vi.spyOn(window.history, 'back').mockImplementation(() => {})
     await db.accounts.clear()
     await db.transactions.clear()
     await db.categories.clear()
@@ -59,6 +62,11 @@ describe('Accounts negative balance display, reconcile, and return navigation', 
       locale: 'en-IN',
       hideBalances: false,
     })
+  })
+
+  afterEach(() => {
+    backSpy?.mockRestore()
+    resetBackCloseForTests()
   })
 
   it('shows minus sign and danger color for negative wallet balance in AccountsScreen', async () => {

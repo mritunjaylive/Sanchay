@@ -28,7 +28,9 @@ export function fromServer(obj: Record<string, unknown>): Record<string, unknown
 export function toServer(obj: Record<string, unknown>): Record<string, unknown> {
   const result: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(obj)) {
-    result[toSnake(key)] = value
+    if (value !== undefined) {
+      result[toSnake(key)] = value
+    }
   }
   return result
 }
