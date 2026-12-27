@@ -213,6 +213,8 @@
     "removePinConfirm": "Are you sure you want to remove the PIN lock?",
     "removePinTitle": "Remove PIN Lock",
     "searchPlaceholder": "Search settings (e.g. currency, PIN, sync, backup)...",
+    "scrollTabsLeft": "Scroll tabs left",
+    "scrollTabsRight": "Scroll tabs right",
     "showDescHelper": "Display transaction notes directly below payee lines",
     "signOutAllConfirm": "Sign out from all active devices and sessions?",
     "startScreenHelper": "Screen shown first when you open Sanchay",

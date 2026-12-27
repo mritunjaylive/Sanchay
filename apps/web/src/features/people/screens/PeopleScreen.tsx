@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
@@ -32,6 +32,7 @@ import {
   Pencil,
   Trash2,
   ChevronDown,
+  MoreVertical,
   Phone,
   NotebookPen,
 } from 'lucide-react'
@@ -53,7 +54,27 @@ export default function PeopleScreen() {
   const categories = useLiveQuery(() => db.categories.filter((c) => !c.deletedAt).toArray(), [])
 
   const [expandedId, setExpandedId] = useState<string | null>(null)
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null)
+  const openMenuRef = useRef<HTMLDivElement>(null)
   const [isPersonModalOpen, setIsPersonModalOpen] = useState(false)
+
+  useEffect(() => {
+    if (!openMenuId) return
+    const onPointerDown = (e: MouseEvent) => {
+      if (openMenuRef.current && !openMenuRef.current.contains(e.target as Node)) {
+        setOpenMenuId(null)
+      }
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenMenuId(null)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [openMenuId])
   const [editingPerson, setEditingPerson] = useState<Person | null>(null)
   const [nameInput, setNameInput] = useState('')
   const [phoneInput, setPhoneInput] = useState('')
@@ -248,67 +269,151 @@ export default function PeopleScreen() {
                   : t('people.settled', 'Settled')
             const totalRecords = item.txCount + item.entryCount
             const displayRows = [...item.timeline].reverse()
+            const isMenuOpen = openMenuId === item.person.id
 
             return (
-              <Card key={item.person.id} className="p-0 rounded-2xl overflow-hidden">
-                <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 flex-wrap gap-y-1.5">
-                  <div className="flex items-center gap-3 min-w-0 text-left flex-1">
+              <Card key={item.person.id} className="p-0 rounded-2xl overflow-visible">
+                <div className="p-3.5 sm:p-4 space-y-2.5">
+                  {/* Name row: avatar + name/status on left, net amount + ⋮ menu + chevron on right */}
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    aria-expanded={isExpanded}
+                    onClick={() => setExpandedId(isExpanded ? null : item.person.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        setExpandedId(isExpanded ? null : item.person.id)
+                      }
+                    }}
+                    className="flex items-start gap-2.5 sm:gap-3 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl"
+                  >
                     <Link
                       to={`/people/${item.person.id}`}
                       aria-label={item.person.name}
-                      className="w-10 h-10 rounded-full bg-primary/10 text-primary font-bold text-sm flex items-center justify-center shrink-0 hover:bg-primary/20 transition-colors"
+                      onClick={(e) => e.stopPropagation()}
+                      className="w-10 h-10 rounded-full bg-primary/10 text-primary font-bold text-sm flex items-center justify-center shrink-0 hover:bg-primary/20 transition-colors mt-0.5"
                     >
                       {item.person.name.charAt(0).toUpperCase()}
                     </Link>
+
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
+                      <div className="flex items-center justify-between gap-2 min-w-0">
                         <Link
                           to={`/people/${item.person.id}`}
-                          className="font-bold text-[15px] text-text truncate hover:underline"
+                          onClick={(e) => e.stopPropagation()}
+                          className="font-bold text-[15px] text-text truncate hover:underline min-w-0"
                         >
                           {item.person.name}
                         </Link>
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          {!hideBalances && (
+                            <Amount
+                              minor={Math.abs(item.netMinor)}
+                              currency={baseCurrency}
+                              tone={
+                                item.netMinor > 0
+                                  ? 'income'
+                                  : item.netMinor < 0
+                                    ? 'expense'
+                                    : 'neutral'
+                              }
+                              showSign={false}
+                              className="font-bold text-sm tabular-nums whitespace-nowrap mr-0.5"
+                            />
+                          )}
+                          <div
+                            className="relative"
+                            ref={isMenuOpen ? openMenuRef : undefined}
+                          >
+                            <button
+                              type="button"
+                              aria-label={t('people.moreActions', 'More actions')}
+                              aria-haspopup="menu"
+                              aria-expanded={isMenuOpen}
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                setOpenMenuId(isMenuOpen ? null : item.person.id)
+                              }}
+                              onKeyDown={(e) => e.stopPropagation()}
+                              className="min-h-[44px] min-w-[36px] -my-2 inline-flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay transition-colors"
+                            >
+                              <MoreVertical size={16} aria-hidden="true" />
+                            </button>
+                            {isMenuOpen && (
+                              <div
+                                role="menu"
+                                className="absolute right-0 mt-1 w-36 rounded-xl bg-surface-elevated border border-border shadow-xl z-30 p-1"
+                              >
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    setOpenMenuId(null)
+                                    openEditModal(item.person)
+                                  }}
+                                  onKeyDown={(e) => e.stopPropagation()}
+                                  className="w-full flex items-center gap-2 px-3 py-2 min-h-[40px] rounded-lg text-xs font-medium text-text hover:bg-surface-overlay transition-colors text-left"
+                                >
+                                  <Pencil size={14} className="text-text-muted shrink-0" />
+                                  <span>{t('common.edit', 'Edit')}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    setOpenMenuId(null)
+                                    void handleDeletePerson(item.person)
+                                  }}
+                                  onKeyDown={(e) => e.stopPropagation()}
+                                  className="w-full flex items-center gap-2 px-3 py-2 min-h-[40px] rounded-lg text-xs font-medium text-danger hover:bg-danger/10 transition-colors text-left"
+                                >
+                                  <Trash2 size={14} className="shrink-0" />
+                                  <span>{t('common.delete', 'Delete')}</span>
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                          <span
+                            aria-hidden="true"
+                            className="min-h-[44px] min-w-[24px] -my-2 inline-flex items-center justify-center text-text-muted"
+                          >
+                            <ChevronDown
+                              size={16}
+                              className={isExpanded ? 'rotate-180 transition-transform' : 'transition-transform'}
+                            />
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 mt-1 flex-wrap text-xs text-text-muted">
                         <Badge variant={statusVariant} size="sm">
                           {statusLabel}
                         </Badge>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setExpandedId(isExpanded ? null : item.person.id)}
-                        className="flex items-center gap-3 text-xs text-text-muted mt-0.5 flex-wrap hover:text-text"
-                      >
                         <span>
-                          {totalRecords} {t('people.entries', 'entries')}
+                          {totalRecords === 1
+                            ? t('people.entryCountOne', '{{count}} entry', { count: totalRecords })
+                            : t('people.entryCountMany', '{{count}} entries', { count: totalRecords })}
                         </span>
                         {item.person.phone && (
-                          <span className="inline-flex items-center gap-1">
-                            <Phone size={10} />
+                          <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                            <Phone size={10} aria-hidden="true" />
                             {item.person.phone}
                           </span>
                         )}
-                        {item.person.note && (
-                          <span className="truncate max-w-[200px]">{item.person.note}</span>
-                        )}
-                      </button>
+                      </div>
+                      {item.person.note && (
+                        <p className="text-xs text-text-muted mt-0.5 truncate">
+                          {item.person.note}
+                        </p>
+                      )}
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 gap-y-1.5 shrink-0">
-                    {!hideBalances && (
-                      <Amount
-                        minor={Math.abs(item.netMinor)}
-                        currency={baseCurrency}
-                        tone={
-                          item.netMinor > 0
-                            ? 'income'
-                            : item.netMinor < 0
-                              ? 'expense'
-                              : 'neutral'
-                        }
-                        showSign={false}
-                        className="font-bold text-sm tabular-nums"
-                      />
-                    )}
+                  {/* Single action row: Add entry + Settle Up (Add entry only when settled) */}
+                  <div className="flex items-center gap-2">
                     <Button
                       type="button"
                       variant="outline"
@@ -318,7 +423,7 @@ export default function PeopleScreen() {
                         setEditingEntry(null)
                         setEntryPerson(item.person)
                       }}
-                      className="h-8 text-xs"
+                      className="flex-1 min-h-[40px] text-xs whitespace-nowrap"
                     >
                       {t('people.addEntry', 'Add entry')}
                     </Button>
@@ -329,38 +434,11 @@ export default function PeopleScreen() {
                         size="sm"
                         leftIcon={<CheckCircle2 size={14} />}
                         onClick={() => setSettlingItem(item)}
-                        className="h-8 text-xs"
+                        className="flex-1 min-h-[40px] text-xs whitespace-nowrap"
                       >
                         {t('people.settleUp', 'Settle Up')}
                       </Button>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => openEditModal(item.person)}
-                      aria-label={t('common.edit', 'Edit')}
-                      className="p-1.5 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay transition-colors"
-                    >
-                      <Pencil size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleDeletePerson(item.person)}
-                      aria-label={t('common.delete', 'Delete')}
-                      className="p-1.5 rounded-lg text-text-muted hover:text-danger hover:bg-danger/10 transition-colors"
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setExpandedId(isExpanded ? null : item.person.id)}
-                      aria-label={t('common.expand', 'Toggle history')}
-                      className="p-1.5 rounded-lg text-text-muted hover:text-text transition-colors"
-                    >
-                      <ChevronDown
-                        size={15}
-                        className={isExpanded ? 'rotate-180 transition-transform' : 'transition-transform'}
-                      />
-                    </button>
                   </div>
                 </div>
 

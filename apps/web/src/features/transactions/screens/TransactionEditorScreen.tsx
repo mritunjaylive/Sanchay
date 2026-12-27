@@ -379,7 +379,7 @@ export default function TransactionEditorScreen() {
           {/* 3. Category: 6-8 ranked one-tap chips + All -> CategoryGridPicker */}
           {form.type !== 'adjustment' && (
             <div className="space-y-2.5">
-              <Card className="p-3.5 sm:p-4">
+              <Card className="px-1 py-2.5 sm:p-4">
                 <QuickCategoryChips
                   type={form.type}
                   rankedCategories={form.quickCategories}

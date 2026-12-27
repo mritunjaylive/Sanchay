@@ -66,6 +66,7 @@ import {
   CheckCircle2,
   ExternalLink,
   Pencil,
+  ChevronLeft,
   ChevronRight,
 } from 'lucide-react'
 
@@ -690,38 +691,11 @@ export default function SettingsScreen() {
 
       {/* Grouped Tabs (hidden while actively filtering across all settings) */}
       {!isSearching && (
-        <div className="relative">
-          <div className="border-b border-border overflow-x-auto no-scrollbar -mx-1 px-1 pr-7 sm:pr-1">
-            <div className="inline-flex items-center gap-1 min-w-full sm:min-w-0">
-              {navItems.map((item) => {
-                const Icon = item.icon
-                const isActive = activeTab === item.id
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setActiveTab(item.id)}
-                    className={`relative px-3.5 py-2.5 min-h-[44px] sm:min-h-0 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors border-b-2 -mb-px ${
-                      isActive
-                        ? 'border-primary text-primary'
-                        : 'border-transparent text-text-muted hover:text-text'
-                    }`}
-                  >
-                    <Icon size={14} />
-                    <span>{item.label}</span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-          <div
-            aria-hidden="true"
-            data-testid="settings-tabs-scroll-hint"
-            className="pointer-events-none absolute inset-y-0 right-0 flex items-center pl-4 pr-0.5 bg-gradient-to-l from-surface via-surface/90 to-transparent sm:hidden"
-          >
-            <ChevronRight size={14} className="text-text-muted" />
-          </div>
-        </div>
+        <SettingsTabsBar
+          navItems={navItems}
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+        />
       )}
 
       {/* Active Section Content (or Cross-Group Search Results) */}
@@ -1329,5 +1303,146 @@ export default function SettingsScreen() {
         isDecrypting={backupRestore.isDecrypting}
       />
     </Page>
+  )
+}
+
+interface SettingsTabsBarProps {
+  navItems: Array<{ id: SettingsTab; label: string; icon: React.ComponentType<{ size?: string | number }> }>
+  activeTab: SettingsTab
+  onSelectTab: (tab: SettingsTab) => void
+}
+
+function SettingsTabsBar({ navItems, activeTab, onSelectTab }: SettingsTabsBarProps) {
+  const { t } = useTranslation()
+  const scrollRef = React.useRef<HTMLDivElement>(null)
+  const activeTabRef = React.useRef<HTMLButtonElement>(null)
+  const [canScrollLeft, setCanScrollLeft] = useState(false)
+  const [canScrollRight, setCanScrollRight] = useState(false)
+  const [isFinePointer, setIsFinePointer] = useState(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
+    return window.matchMedia('(pointer: fine)').matches
+  })
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+    const mq = window.matchMedia('(pointer: fine)')
+    const onChange = (e: MediaQueryListEvent) => setIsFinePointer(e.matches)
+    setIsFinePointer(mq.matches)
+    mq.addEventListener?.('change', onChange)
+    return () => mq.removeEventListener?.('change', onChange)
+  }, [])
+
+  const updateScrollState = React.useCallback(() => {
+    const el = scrollRef.current
+    if (!el) return
+    setCanScrollLeft(el.scrollLeft > 4)
+    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4)
+  }, [])
+
+  // Keep the active tab scrolled into view on mount and whenever activeTab changes
+  useEffect(() => {
+    const tab = activeTabRef.current
+    if (tab && typeof tab.scrollIntoView === 'function') {
+      tab.scrollIntoView({ behavior: 'auto', inline: 'center', block: 'nearest' })
+    }
+    const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(updateScrollState) : 0
+    updateScrollState()
+    return () => {
+      if (raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf)
+    }
+  }, [activeTab, navItems, updateScrollState])
+
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    updateScrollState()
+    const ro = new ResizeObserver(updateScrollState)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [updateScrollState])
+
+  const scrollByAmount = (delta: number) => {
+    scrollRef.current?.scrollBy({ left: delta, behavior: 'smooth' })
+  }
+
+  // True transparent edge fade mask only where more tabs exist off-screen
+  const maskImage = (() => {
+    if (canScrollLeft && canScrollRight) {
+      return 'linear-gradient(to right, transparent 0px, black 24px, black calc(100% - 24px), transparent 100%)'
+    }
+    if (canScrollLeft) {
+      return 'linear-gradient(to right, transparent 0px, black 24px, black 100%)'
+    }
+    if (canScrollRight) {
+      return 'linear-gradient(to right, black 0px, black calc(100% - 24px), transparent 100%)'
+    }
+    return undefined
+  })()
+
+  return (
+    <div className="relative flex items-center border-b border-border">
+      {isFinePointer && canScrollLeft && (
+        <button
+          type="button"
+          onClick={() => scrollByAmount(-160)}
+          aria-label={t('settings.scrollTabsLeft', 'Scroll tabs left')}
+          data-testid="settings-tabs-arrow-left"
+          className="shrink-0 mr-1 h-8 w-8 inline-flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay transition-colors"
+        >
+          <ChevronLeft size={16} aria-hidden="true" />
+        </button>
+      )}
+
+      <div className="relative flex-1 min-w-0">
+        <div
+          ref={scrollRef}
+          onScroll={updateScrollState}
+          style={maskImage ? { maskImage, WebkitMaskImage: maskImage } : undefined}
+          className="overflow-x-auto no-scrollbar -mb-px"
+        >
+          <div className="inline-flex items-center gap-1 min-w-full sm:min-w-0">
+            {navItems.map((item) => {
+              const Icon = item.icon
+              const isActive = activeTab === item.id
+              return (
+                <button
+                  key={item.id}
+                  ref={isActive ? activeTabRef : undefined}
+                  type="button"
+                  onClick={() => onSelectTab(item.id)}
+                  className={`relative px-3.5 py-2.5 min-h-[44px] sm:min-h-0 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors border-b-2 ${
+                    isActive
+                      ? 'border-primary text-primary'
+                      : 'border-transparent text-text-muted hover:text-text'
+                  }`}
+                >
+                  <Icon size={14} />
+                  <span>{item.label}</span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+        {!isFinePointer && canScrollRight && (
+          <div
+            aria-hidden="true"
+            data-testid="settings-tabs-scroll-hint"
+            className="pointer-events-none absolute inset-y-0 right-0 w-6"
+          />
+        )}
+      </div>
+
+      {isFinePointer && canScrollRight && (
+        <button
+          type="button"
+          onClick={() => scrollByAmount(160)}
+          aria-label={t('settings.scrollTabsRight', 'Scroll tabs right')}
+          data-testid="settings-tabs-arrow-right"
+          className="shrink-0 ml-1 h-8 w-8 inline-flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay transition-colors"
+        >
+          <ChevronRight size={16} aria-hidden="true" />
+        </button>
+      )}
+    </div>
   )
 }

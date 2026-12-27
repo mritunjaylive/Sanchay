@@ -55,7 +55,7 @@ export function AppHeader({
           className="flex items-center gap-1.5 sm:gap-2 px-1.5 py-1 -ml-1 rounded-lg hover:bg-surface-overlay/70 active:scale-[0.98] transition-all shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           <Logo size={24} className="rounded-md shrink-0" />
-          <BrandName className="whitespace-nowrap shrink-0 text-[15px] sm:text-base font-bold text-text" />
+          <BrandName className="hidden min-[360px]:inline whitespace-nowrap shrink-0 text-[15px] sm:text-base font-bold text-text" />
         </button>
 
         {pageTitle && (
