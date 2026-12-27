@@ -672,7 +672,7 @@ export default function SettingsScreen() {
         <input
           type="search"
           aria-label={t('settings.searchPlaceholder', 'Search settings...')}
-          placeholder={t('settings.searchPlaceholder', 'Search settings (e.g. currency, salary date, PIN, backup)…')}
+          placeholder={t('settings.searchPlaceholder', 'Search settings...')}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           className="w-full h-10 pl-9 pr-8 rounded-xl border border-border bg-surface-elevated text-sm text-text placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary/40"
@@ -1365,16 +1365,16 @@ function SettingsTabsBar({ navItems, activeTab, onSelectTab }: SettingsTabsBarPr
     scrollRef.current?.scrollBy({ left: delta, behavior: 'smooth' })
   }
 
-  // True transparent edge fade mask only where more tabs exist off-screen
+  // True transparent edge fade mask only where more tabs exist off-screen (48px smooth fade so peeking tab is obvious)
   const maskImage = (() => {
     if (canScrollLeft && canScrollRight) {
-      return 'linear-gradient(to right, transparent 0px, black 24px, black calc(100% - 24px), transparent 100%)'
+      return 'linear-gradient(to right, transparent 0px, rgba(0,0,0,0.35) 20px, black 48px, black calc(100% - 48px), rgba(0,0,0,0.35) calc(100% - 20px), transparent 100%)'
     }
     if (canScrollLeft) {
-      return 'linear-gradient(to right, transparent 0px, black 24px, black 100%)'
+      return 'linear-gradient(to right, transparent 0px, rgba(0,0,0,0.35) 20px, black 48px, black 100%)'
     }
     if (canScrollRight) {
-      return 'linear-gradient(to right, black 0px, black calc(100% - 24px), transparent 100%)'
+      return 'linear-gradient(to right, black 0px, black calc(100% - 48px), rgba(0,0,0,0.35) calc(100% - 20px), transparent 100%)'
     }
     return undefined
   })()
@@ -1400,7 +1400,7 @@ function SettingsTabsBar({ navItems, activeTab, onSelectTab }: SettingsTabsBarPr
           style={maskImage ? { maskImage, WebkitMaskImage: maskImage } : undefined}
           className="overflow-x-auto no-scrollbar -mb-px"
         >
-          <div className="inline-flex items-center gap-1 min-w-full sm:min-w-0">
+          <div className="inline-flex items-center gap-0.5 sm:gap-1 min-w-full sm:min-w-0">
             {navItems.map((item) => {
               const Icon = item.icon
               const isActive = activeTab === item.id
@@ -1410,7 +1410,7 @@ function SettingsTabsBar({ navItems, activeTab, onSelectTab }: SettingsTabsBarPr
                   ref={isActive ? activeTabRef : undefined}
                   type="button"
                   onClick={() => onSelectTab(item.id)}
-                  className={`relative px-3.5 py-2.5 min-h-[44px] sm:min-h-0 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors border-b-2 ${
+                  className={`relative px-2.5 sm:px-3.5 py-2.5 min-h-[44px] sm:min-h-0 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors border-b-2 ${
                     isActive
                       ? 'border-primary text-primary'
                       : 'border-transparent text-text-muted hover:text-text'
@@ -1423,11 +1423,18 @@ function SettingsTabsBar({ navItems, activeTab, onSelectTab }: SettingsTabsBarPr
             })}
           </div>
         </div>
+        {!isFinePointer && canScrollLeft && (
+          <div
+            aria-hidden="true"
+            data-testid="settings-tabs-scroll-hint-left"
+            className="pointer-events-none absolute inset-y-0 left-0 w-10"
+          />
+        )}
         {!isFinePointer && canScrollRight && (
           <div
             aria-hidden="true"
             data-testid="settings-tabs-scroll-hint"
-            className="pointer-events-none absolute inset-y-0 right-0 w-6"
+            className="pointer-events-none absolute inset-y-0 right-0 w-10"
           />
         )}
       </div>

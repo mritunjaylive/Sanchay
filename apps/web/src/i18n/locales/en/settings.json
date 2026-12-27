@@ -212,7 +212,7 @@
     "removePinAction": "Remove Lock",
     "removePinConfirm": "Are you sure you want to remove the PIN lock?",
     "removePinTitle": "Remove PIN Lock",
-    "searchPlaceholder": "Search settings (e.g. currency, PIN, sync, backup)...",
+    "searchPlaceholder": "Search settings...",
     "scrollTabsLeft": "Scroll tabs left",
     "scrollTabsRight": "Scroll tabs right",
     "showDescHelper": "Display transaction notes directly below payee lines",
