@@ -210,3 +210,22 @@ Key architectural and operational docs live under [`docs/`](docs/):
 - [`docs/adr/0005-pay-later-account-kind.md`](docs/adr/0005-pay-later-account-kind.md) — `PayLater` account kind support
 - [`docs/adr/0006-transfer-categories.md`](docs/adr/0006-transfer-categories.md) — Transfer categorization support
 - [`docs/adr/0007-capacitor-android.md`](docs/adr/0007-capacitor-android.md) — Capacitor Android packaging architecture
+
+---
+
+## Releasing
+
+Versioning, changelogs, and GitHub Releases are automated with **Release Please** (`.github/workflows/release.yml`, `release-please-config.json`, `.release-please-manifest.json`). Both the web app (`__APP_VERSION__`) and Android (`versionCode` = `major * 10000 + minor * 100 + patch`, `versionName`) read from `package.json` as the single source of truth; Release Please keeps `package.json`, `apps/web/package.json`, and `packages/shared/package.json` in sync.
+
+Use Conventional Commits on `main`:
+- `feat:` — minor version bump (e.g. `1.1.0` -> `1.2.0`)
+- `fix:` / `perf:` — patch version bump (e.g. `1.1.0` -> `1.1.1`)
+- `feat!:` or `BREAKING CHANGE:` footer — major version bump (e.g. `1.1.0` -> `2.0.0`)
+- `chore:`, `docs:`, `test:`, `refactor:`, `ci:` — no release bump on their own
+
+When a Release Please PR is merged on `main`:
+1. Release Please creates the GitHub Release and tag (`vX.Y.Z`).
+2. `.github/workflows/release.yml` triggers `.github/workflows/android-build.yml` with `tag: vX.Y.Z`.
+3. `android-build.yml` validates the tag matches `v$(package.json version)`, requires signing keystore secrets (refusing unsigned APKs), builds the release APK, and uploads `sanchay-vX.Y.Z.apk` plus `sanchay-vX.Y.Z.apk.sha256` to the GitHub Release.
+
+> **Prerequisite:** Before merging the initial `ci/release-please` PR, create and push the `v1.1.0` tag matching `.release-please-manifest.json`. Always deploy database migrations and Edge Functions before merging a Release Please release PR.
