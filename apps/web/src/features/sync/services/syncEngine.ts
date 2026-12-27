@@ -1246,6 +1246,7 @@ export class SyncEngine {
       case 'budgets': return db.budgets
       case 'recurring_rules': return db.recurringRules
       case 'recurring_overrides': return db.recurringOverrides
+      case 'subscription_decisions': return db.subscriptionDecisions
       case 'goals': return db.goals
       case 'goal_contributions': return db.goalContributions
       case 'saved_filters': return db.savedFilters

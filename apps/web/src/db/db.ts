@@ -2,7 +2,7 @@ import Dexie, { type Table } from 'dexie'
 import type {
   Profile, Account, LoanTerms, Category, Tag, CategorizationRule, Person, PersonEntry, Transaction,
   TransactionTag, TransactionSplit, Attachment, Budget, RecurringRule, RecurringOverride,
-  Goal, GoalContribution, SavedFilter, Notification,
+  Goal, GoalContribution, SavedFilter, Notification, SubscriptionDecision,
 } from '@sanchay/shared'
 import type { OutboxEntry, SyncState } from '@sanchay/shared'
 import { toServer } from './mapper'
@@ -60,6 +60,7 @@ class SanchayDB extends Dexie {
   goalContributions!: Table<GoalContribution>
   savedFilters!: Table<SavedFilter>
   notifications!: Table<Notification>
+  subscriptionDecisions!: Table<SubscriptionDecision>
   fxRates!: Table<{ date: string; quote: string; ratePerUsd: number }>
 
   // Local-only tables
@@ -531,6 +532,51 @@ class SanchayDB extends Dexie {
       budgets: 'id, categoryId, effectiveFrom, userId, updatedAt',
       recurringRules: 'id, userId, mode, updatedAt',
       recurringOverrides: 'id, ruleId, occurrenceDate, updatedAt',
+      goals: 'id, userId, updatedAt, completedAt',
+      goalContributions: 'id, goalId, occurredOn, updatedAt',
+      savedFilters: 'id, userId, updatedAt',
+      notifications: 'id, userId, readAt, dedupeKey, updatedAt',
+      fxRates: '[date+quote], date, quote',
+      outbox: '++id, table, rowId, [table+rowId], updatedAt, attempt, status',
+      syncState: 'table',
+      pendingUploads: '++id, attachmentId, attempt',
+      kv: 'key',
+    })
+
+    /**
+     * Version 11: Add `subscriptionDecisions` store for synced Ignore /
+     * Not-a-subscription decisions from subscription detection.
+     */
+    this.version(11).stores({
+      profiles: 'id, userId, updatedAt',
+      accounts: 'id, userId, kind, updatedAt, archivedAt, sortOrder',
+      loanTerms: 'id, accountId, userId, updatedAt',
+      categories: 'id, userId, kind, parentId, updatedAt, archivedAt, sortOrder',
+      tags: 'id, userId, updatedAt',
+      categorizationRules: 'id, userId, priority, enabled, updatedAt',
+      people: 'id, userId, updatedAt, deletedAt',
+      personEntries: 'id, userId, personId, occurredOn, updatedAt, deletedAt, importKey, importBatchId',
+      transactions: [
+        'id',
+        'userId',
+        'occurredOn',
+        'updatedAt',
+        '[accountId+occurredOn]',
+        '[categoryId+occurredOn]',
+        '[type+occurredOn]',
+        'payee',
+        'recurringRuleId',
+        'personId',
+        'deletedAt',
+        '[deletedAt+id]',
+      ].join(', '),
+      transactionTags: 'id, transactionId, tagId, updatedAt',
+      transactionSplits: 'id, transactionId, categoryId, updatedAt, deletedAt',
+      attachments: 'id, transactionId, uploadState, updatedAt',
+      budgets: 'id, categoryId, effectiveFrom, userId, updatedAt',
+      recurringRules: 'id, userId, mode, updatedAt',
+      recurringOverrides: 'id, ruleId, occurrenceDate, updatedAt',
+      subscriptionDecisions: 'id, userId, fingerprint, decision, updatedAt, deletedAt',
       goals: 'id, userId, updatedAt, completedAt',
       goalContributions: 'id, goalId, occurredOn, updatedAt',
       savedFilters: 'id, userId, updatedAt',

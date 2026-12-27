@@ -1247,7 +1247,36 @@
   "bills": {
     "overdue": "बकाया",
     "deleteTitle": "आवर्ती नियम हटाएं",
-    "deleteConfirm": "क्या आप इस आवर्ती नियम को हटाना चाहते हैं?"
+    "deleteConfirm": "क्या आप इस आवर्ती नियम को हटाना चाहते हैं?",
+    "tabUpcoming": "आगामी",
+    "tabRules": "नियम",
+    "tabDetected": "पहचाने गए",
+    "everyInterval": "हर {{count}} {{freq}}",
+    "intervalLabel": "कितनी बार दोहराएं (अंतराल)",
+    "detected": {
+      "emptyTitle": "कोई नई सदस्यता नहीं मिली",
+      "emptyDesc": "हम बार-बार होने वाले खर्चों के लिए आपके पिछले लेन-देन को स्थानीय रूप से जाँचते हैं। पहले से जुड़े बिल या हटाए गए सुझाव छिपे रहते हैं।",
+      "summaryTitle": "{{count}} संभावित सदस्यता(एँ)",
+      "summaryHint": "बार-बार होने वाले खर्चों से स्थानीय रूप से पहचाना गया। कुछ भी अपने-आप नहीं जोड़ा जाता।",
+      "estMonthly": "अनुमानित मासिक",
+      "estYearly": "अनुमानित वार्षिक",
+      "cadenceWeekly": "साप्ताहिक",
+      "cadenceMonthly": "मासिक",
+      "cadence84Day": "हर 84 दिन",
+      "cadenceQuarterly": "तिमाही",
+      "cadenceYearly": "वार्षिक",
+      "priceUp": "+{{percent}}%",
+      "priceIncreaseDetail": "कीमत बदली",
+      "missedCycle": "1 चक्र छूटा",
+      "perYearSuffix": "वर्ष",
+      "reasonCharges": "{{count}} भुगतान ~{{days}} दिनों के अंतर पर",
+      "lastAndNext": "पिछला {{last}} • अगला {{next}}",
+      "addToBills": "बिल में जोड़ें",
+      "ignore": "अनदेखा करें",
+      "notSubscription": "सदस्यता नहीं",
+      "ignoredToast": "{{name}} को अनदेखा किया गया",
+      "notSubToast": "{{name}} को सदस्यता नहीं के रूप में चिह्नित किया गया"
+    }
   },
   "reminders": {
     "backupOverdueTitle": "नियमित बैकअप का समय हो गया",

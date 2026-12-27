@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react'
+import React, { Suspense, lazy, useState, useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import { db } from '../../../db/db'
@@ -12,7 +12,7 @@ import { addOneMonth, todayLocal } from '../../../domain/dates'
 import { fxService } from '../../fx/services/fxService'
 import { uuidv5 } from '../../../lib/ids'
 import { formatDayLabel } from '../../../lib/formatDayLabel'
-import { formatMoney, parseAmountToMinor } from '../../../lib/money'
+import { formatMoney, minorToDecimalString, parseAmountToMinor } from '../../../lib/money'
 import {
   Page,
   PageHeader,
@@ -44,15 +44,18 @@ import {
   Trash2,
 } from 'lucide-react'
 import type { RecurringRule, RecurringFreq, RecurringMode, TransactionType, Category, Account } from '@sanchay/shared'
+import type { DetectedSubscription } from '../../../domain/subscriptions'
 import { PlanHeader } from '../../plan/components/PlanHeader'
 import { cn } from '../../../lib/cn'
+
+const DetectedSubscriptionsTab = lazy(() => import('../components/DetectedSubscriptionsTab'))
 
 export default function BillsScreen() {
   const { t } = useTranslation()
   const user = useAuthStore((s) => s.session?.user)
   const { baseCurrency, locale } = useSettingsStore()
 
-  const [activeTab, setActiveTab] = useState<'upcoming' | 'rules'>('upcoming')
+  const [activeTab, setActiveTab] = useState<'upcoming' | 'rules' | 'detected'>('upcoming')
   const [isModalOpen, setIsModalOpen] = useState(false)
 
   const todayStr = useMemo(() => todayLocal(), [])
@@ -246,13 +249,32 @@ export default function BillsScreen() {
   const openCreateModal = () => {
     const firstId = accounts && accounts.length > 0 ? accounts[0]!.id : ''
     const resolvedAccountId = accountId || firstId
-    if (!accountId && firstId) {
-      setAccountId(firstId)
-    }
+    setTitle('')
+    setType('expense')
+    setAmountStr('')
+    setAccountId(resolvedAccountId)
+    setCategoryId('')
+    setFreq('monthly')
+    setInterval('1')
+    setMode('remind_only')
+    setStartDate(todayStr)
     if (!toAccountId && accounts && accounts.length > 1) {
       const other = accounts.find((a) => a.id !== resolvedAccountId)
       if (other) setToAccountId(other.id)
     }
+    setIsModalOpen(true)
+  }
+
+  const handleAddDetectedToBills = (candidate: DetectedSubscription) => {
+    setTitle(candidate.displayName)
+    setType('expense')
+    setAmountStr(minorToDecimalString(candidate.latestAmountMinor, candidate.currency))
+    setAccountId(candidate.accountId)
+    setCategoryId(candidate.categoryId ?? '')
+    setFreq(candidate.suggestedFreq)
+    setInterval(String(candidate.suggestedInterval))
+    setMode('remind_only')
+    setStartDate(candidate.nextExpectedOn)
     setIsModalOpen(true)
   }
 
@@ -290,6 +312,8 @@ export default function BillsScreen() {
     setIsModalOpen(false)
     setTitle('')
     setAmountStr('')
+    setInterval('1')
+    setFreq('monthly')
   }
 
   const handleDeleteRule = async (ruleId: string) => {
@@ -364,18 +388,41 @@ export default function BillsScreen() {
       )}
 
       {/* Tabs */}
-      <div className="max-w-xs">
+      <div className="max-w-md">
         <SegmentedControl
           options={[
-            { value: 'upcoming', label: `Upcoming (${upcomingOccurrences.length})` },
-            { value: 'rules', label: `Rules (${rules?.length ?? 0})` },
+            { value: 'upcoming', label: `${t('bills.tabUpcoming', 'Upcoming')} (${upcomingOccurrences.length})` },
+            { value: 'rules', label: `${t('bills.tabRules', 'Rules')} (${rules?.length ?? 0})` },
+            { value: 'detected', label: t('bills.tabDetected', 'Detected') },
           ]}
           value={activeTab}
-          onChange={(val) => setActiveTab(val as 'upcoming' | 'rules')}
+          onChange={(val) => setActiveTab(val as 'upcoming' | 'rules' | 'detected')}
         />
       </div>
 
-      {activeTab === 'upcoming' ? (
+      {activeTab === 'detected' ? (
+        <Suspense
+          fallback={
+            <div className="space-y-3" aria-busy="true">
+              <SkeletonRow />
+              <SkeletonRow />
+            </div>
+          }
+        >
+          <DetectedSubscriptionsTab
+            userId={user?.id}
+            transactions={transactions}
+            accounts={accounts}
+            categories={categories}
+            rules={rules}
+            accountMap={accountMap}
+            categoryMap={categoryMap}
+            todayStr={todayStr}
+            locale={locale}
+            onAddToBills={handleAddDetectedToBills}
+          />
+        </Suspense>
+      ) : activeTab === 'upcoming' ? (
         upcomingOccurrences.length === 0 ? (
           <EmptyState
             icon={<Receipt size={24} />}
@@ -549,7 +596,14 @@ export default function BillsScreen() {
                     <div className="min-w-0">
                       <h4 className="font-bold text-[15px] text-text truncate">{rule.title}</h4>
                       <p className="text-xs text-text-muted mt-0.5">
-                        {rule.freq.toUpperCase()} • {account?.name} • Mode: {rule.mode}
+                        {(rule.interval ?? 1) > 1
+                          ? `${t('bills.everyInterval', {
+                              count: rule.interval,
+                              freq: rule.freq.toUpperCase(),
+                              defaultValue: `EVERY ${rule.interval} ${rule.freq.toUpperCase()}`,
+                            })}`
+                          : rule.freq.toUpperCase()}{' '}
+                        • {account?.name} • Mode: {rule.mode}
                       </p>
                     </div>
                   </div>
@@ -695,6 +749,18 @@ export default function BillsScreen() {
               required
             />
           </div>
+
+          {(parseInt(interval, 10) || 1) > 1 && (
+            <Input
+              type="number"
+              min={1}
+              max={365}
+              label={t('bills.intervalLabel', 'Repeat every (intervals)')}
+              value={interval}
+              onChange={(e) => setInterval(e.target.value)}
+              required
+            />
+          )}
         </form>
       </BottomSheet>
     </Page>

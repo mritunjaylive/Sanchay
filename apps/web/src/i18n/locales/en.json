@@ -1247,7 +1247,36 @@
   "bills": {
     "overdue": "Overdue",
     "deleteTitle": "Delete Recurring Rule",
-    "deleteConfirm": "Delete this recurring rule?"
+    "deleteConfirm": "Delete this recurring rule?",
+    "tabUpcoming": "Upcoming",
+    "tabRules": "Rules",
+    "tabDetected": "Detected",
+    "everyInterval": "EVERY {{count}} {{freq}}",
+    "intervalLabel": "Repeat every (intervals)",
+    "detected": {
+      "emptyTitle": "No new subscriptions detected",
+      "emptyDesc": "We scan your past expenses locally for repeating charges. Anything already tracked as a bill or dismissed stays hidden.",
+      "summaryTitle": "{{count}} possible subscription(s)",
+      "summaryHint": "Detected locally from repeating charges. Nothing is added automatically.",
+      "estMonthly": "Est. monthly",
+      "estYearly": "Est. yearly",
+      "cadenceWeekly": "Weekly",
+      "cadenceMonthly": "Monthly",
+      "cadence84Day": "Every 84 days",
+      "cadenceQuarterly": "Quarterly",
+      "cadenceYearly": "Yearly",
+      "priceUp": "+{{percent}}%",
+      "priceIncreaseDetail": "Changed from",
+      "missedCycle": "1 missed cycle",
+      "perYearSuffix": "yr",
+      "reasonCharges": "{{count}} charges ~{{days}} days apart",
+      "lastAndNext": "Last {{last}} • Next {{next}}",
+      "addToBills": "Add to Bills",
+      "ignore": "Ignore",
+      "notSubscription": "Not a sub",
+      "ignoredToast": "Ignored {{name}}",
+      "notSubToast": "Marked {{name}} as not a subscription"
+    }
   },
   "reminders": {
     "backupOverdueTitle": "Scheduled backup due",
