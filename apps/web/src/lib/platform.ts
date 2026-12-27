@@ -142,8 +142,9 @@ interface ScreenPrivacyPluginBridge {
 }
 
 /**
- * Toggles Android `FLAG_SECURE` natively via `ScreenPrivacyPlugin` to prevent
- * recent-apps thumbnails and screenshots when a PIN lock is configured.
+ * Toggles Android recent-apps snapshot privacy natively via `ScreenPrivacyPlugin`.
+ * Always keeps `FLAG_SECURE` cleared so user screenshots remain allowed, while
+ * hiding the recents switcher thumbnail on Android 13+ (API 33+) when a PIN is set.
  */
 export async function setNativeScreenPrivacy(enabled: boolean): Promise<void> {
   if (!isNativeAndroid()) return

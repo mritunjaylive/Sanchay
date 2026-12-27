@@ -3,6 +3,7 @@ package in.mritunjaylive.sanchay;
 import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Build;
 import android.view.WindowManager;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -17,14 +18,16 @@ public class ScreenPrivacyPlugin extends Plugin {
     static void applyStoredFlag(Activity activity) {
         SharedPreferences prefs = activity.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         boolean enabled = prefs.getBoolean(KEY_FLAG_SECURE, false);
-        applyFlag(activity, enabled);
+        applyPrivacy(activity, enabled);
     }
 
-    private static void applyFlag(Activity activity, boolean enabled) {
-        if (enabled) {
-            activity.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-        } else {
-            activity.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+    private static void applyPrivacy(Activity activity, boolean enabled) {
+        // Always clear FLAG_SECURE so user screenshots work normally.
+        activity.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        // On Android 13+ (API 33+), hide the recent-apps switcher snapshot when a
+        // PIN lock is configured without blocking user screenshots.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            activity.setRecentsScreenshotEnabled(!enabled);
         }
     }
 
@@ -39,7 +42,7 @@ public class ScreenPrivacyPlugin extends Plugin {
         SharedPreferences prefs = activity.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         prefs.edit().putBoolean(KEY_FLAG_SECURE, enabled).apply();
         activity.runOnUiThread(() -> {
-            applyFlag(activity, enabled);
+            applyPrivacy(activity, enabled);
             call.resolve();
         });
     }
