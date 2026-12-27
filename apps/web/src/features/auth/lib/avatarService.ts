@@ -228,10 +228,32 @@ export async function blobToDataUrl(blob: Blob): Promise<string> {
   })
 }
 
+/**
+ * Decodes a `data:` URI into a same-realm Blob without going through `fetch()`
+ * (avoids strict CSP `connect-src` blocks and Node/jsdom cross-realm Blob bugs).
+ */
 export async function dataUrlToBlob(dataUrl: string): Promise<Blob> {
-  const res = await fetch(dataUrl)
-  if (!res.ok) throw new Error('Invalid local image data')
-  return res.blob()
+  if (!dataUrl.startsWith('data:')) {
+    const res = await fetch(dataUrl)
+    if (!res.ok) throw new Error('Invalid local image data')
+    return res.blob()
+  }
+  const commaIdx = dataUrl.indexOf(',')
+  if (commaIdx === -1) throw new Error('Invalid data URL')
+  const header = dataUrl.slice(5, commaIdx)
+  const payload = dataUrl.slice(commaIdx + 1)
+  const parts = header.split(';')
+  const mime = parts[0] || 'application/octet-stream'
+  const isBase64 = parts.includes('base64')
+  if (isBase64) {
+    const binary = atob(payload)
+    const bytes = new Uint8Array(binary.length)
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i)
+    }
+    return new Blob([bytes], { type: mime })
+  }
+  return new Blob([decodeURIComponent(payload)], { type: mime })
 }
 
 function loadImageElement(src: string): Promise<HTMLImageElement> {

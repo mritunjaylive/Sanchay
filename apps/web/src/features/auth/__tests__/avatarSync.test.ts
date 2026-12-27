@@ -185,6 +185,9 @@ describe('Avatar sync, migration gating, offline queue, and cache cleanup', () =
       cb(new Blob([new Uint8Array(64)], { type: actualType }))
     }) as unknown as typeof HTMLCanvasElement.prototype.toBlob
 
+    uploadSpy.mockReset()
+    downloadSpy.mockReset()
+    removeSpy.mockReset()
     uploadSpy.mockResolvedValue({ error: null })
     downloadSpy.mockResolvedValue({
       data: new Blob([new Uint8Array(64)], { type: 'image/webp' }),
@@ -287,6 +290,7 @@ describe('Avatar sync, migration gating, offline queue, and cache cleanup', () =
       profileSyncedFromServer: true,
     })
     expect(failedResult).toBe(DATA_URL_A)
+    expect(uploadSpy).toHaveBeenCalledTimes(1)
     expect(localStorage.getItem(getLocalAvatarKey(USER_ID))).toBe(DATA_URL_A)
 
     // Now upload succeeds — profile gets avatarPath and local copy is removed
@@ -464,6 +468,7 @@ describe('Avatar sync, migration gating, offline queue, and cache cleanup', () =
       profileSyncedFromServer: true,
     })
     expect(retryLater).toBe(DATA_URL_A)
+    expect(uploadSpy).toHaveBeenCalledTimes(1)
     expect(localStorage.getItem(getLocalAvatarKey(USER_ID))).toBe(DATA_URL_A)
     expect(hasPendingAvatarUpload(USER_ID)).toBe(true)
 
