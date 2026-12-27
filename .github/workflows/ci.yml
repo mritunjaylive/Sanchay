@@ -73,7 +73,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: '3.8.0'
       - name: Start throwaway local Supabase DB & apply all migrations
         run: supabase start
       - name: Run pgTAP test suite (supabase/tests/*.sql)
