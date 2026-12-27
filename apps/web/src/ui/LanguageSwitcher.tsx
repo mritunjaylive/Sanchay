@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Globe } from 'lucide-react'
+import { switchAppLanguage } from '../i18n/i18n'
 
 interface LanguageSwitcherProps {
   variant?: 'pill' | 'buttons'
@@ -11,12 +12,7 @@ export function LanguageSwitcher({ variant = 'pill', className = '' }: LanguageS
   const currentLang = (i18n.resolvedLanguage || i18n.language || 'en').startsWith('hi') ? 'hi' : 'en'
 
   const setLanguage = (lang: 'en' | 'hi') => {
-    void i18n.changeLanguage(lang)
-    try {
-      localStorage.setItem('i18nextLng', lang)
-    } catch {
-      // Ignore localStorage failures
-    }
+    void switchAppLanguage(lang)
   }
 
   if (variant === 'buttons') {

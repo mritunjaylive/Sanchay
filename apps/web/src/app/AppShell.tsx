@@ -3,8 +3,12 @@ import { Outlet, useLocation, useMatches, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ShieldAlert } from 'lucide-react'
 import { useSyncStore } from '../features/sync/stores/syncStore'
+import { ensureLocaleChunks } from '../i18n/i18n'
 const CurrencyMigrationBanner = React.lazy(() =>
-  import('../features/fx/components/CurrencyMigrationGate').then((m) => ({
+  Promise.all([
+    import('../features/fx/components/CurrencyMigrationGate'),
+    ensureLocaleChunks(['accounts', 'reports', 'settings']),
+  ]).then(([m]) => ({
     default: m.CurrencyMigrationBanner,
   })),
 )
@@ -18,7 +22,10 @@ const CommandPalette = React.lazy(() =>
   import('../ui/CommandPalette').then((m) => ({ default: m.CommandPalette })),
 )
 const QuickAddModal = React.lazy(() =>
-  import('../features/transactions/components/QuickAddModal').then((m) => ({
+  Promise.all([
+    import('../features/transactions/components/QuickAddModal'),
+    ensureLocaleChunks(['transactions', 'accounts']),
+  ]).then(([m]) => ({
     default: m.QuickAddModal,
   })),
 )

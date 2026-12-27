@@ -8,8 +8,8 @@ const __dirname = path.dirname(__filename)
 const webRoot = path.resolve(__dirname, '..')
 const srcDir = path.resolve(webRoot, 'src')
 
-const enPath = path.resolve(srcDir, 'i18n/locales/en.json')
-const hiPath = path.resolve(srcDir, 'i18n/locales/hi.json')
+const enDir = path.resolve(srcDir, 'i18n/locales/en')
+const hiDir = path.resolve(srcDir, 'i18n/locales/hi')
 
 function loadJson(filePath) {
   return JSON.parse(fs.readFileSync(filePath, 'utf-8'))
@@ -28,11 +28,58 @@ function flattenKeys(obj, prefix = '') {
   return keys
 }
 
-const enData = loadJson(enPath)
-const hiData = loadJson(hiPath)
+function loadSplitLocale(dir, label) {
+  if (!fs.existsSync(dir)) {
+    console.error(`❌ Missing locale directory: ${dir}`)
+    process.exit(1)
+  }
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort()
+  const keyToChunk = new Map()
+  const duplicates = []
+  for (const file of files) {
+    const data = loadJson(path.join(dir, file))
+    for (const key of flattenKeys(data)) {
+      if (keyToChunk.has(key)) {
+        duplicates.push(`${key} (in ${keyToChunk.get(key)} and ${file})`)
+      } else {
+        keyToChunk.set(key, file)
+      }
+    }
+  }
+  if (duplicates.length > 0) {
+    console.error(`❌ Duplicate keys across ${label} locale chunks (${duplicates.length}):`)
+    for (const d of duplicates) console.error(`  - ${d}`)
+    process.exit(1)
+  }
+  return { files, keyToChunk, keys: new Set(keyToChunk.keys()) }
+}
 
-const enKeys = new Set(flattenKeys(enData))
-const hiKeys = new Set(flattenKeys(hiData))
+const en = loadSplitLocale(enDir, 'en')
+const hi = loadSplitLocale(hiDir, 'hi')
+
+const enKeys = en.keys
+const hiKeys = hi.keys
+
+let hasError = false
+
+if (JSON.stringify(en.files) !== JSON.stringify(hi.files)) {
+  hasError = true
+  console.error(`❌ Locale chunk file mismatch: en=[${en.files.join(', ')}] vs hi=[${hi.files.join(', ')}]`)
+}
+
+// Ensure every key lives in the exact same chunk in en and hi
+const chunkMismatches = []
+for (const [key, enChunk] of en.keyToChunk.entries()) {
+  const hiChunk = hi.keyToChunk.get(key)
+  if (hiChunk && hiChunk !== enChunk) {
+    chunkMismatches.push(`${key}: en/${enChunk} vs hi/${hiChunk}`)
+  }
+}
+if (chunkMismatches.length > 0) {
+  hasError = true
+  console.error(`❌ Keys placed in different chunks between en and hi (${chunkMismatches.length}):`)
+  for (const m of chunkMismatches) console.error(`  - ${m}`)
+}
 
 // Extract keys from source files
 const usedKeys = new Set()
@@ -56,11 +103,9 @@ function scanFile(filePath) {
   const content = fs.readFileSync(filePath, 'utf-8')
   const lines = content.split('\n')
 
-  // Patterns for t('key'...), titleKey: 'key', labelKey: 'key'
   const tRegex = /\bt\(\s*['"]([a-zA-Z0-9_.-]+)['"]/g
   const titleKeyRegex = /\btitleKey:\s*['"]([a-zA-Z0-9_.-]+)['"]/g
   const labelKeyRegex = /\blabelKey:\s*['"]([a-zA-Z0-9_.-]+)['"]/g
-
   const matchPatterns = [tRegex, titleKeyRegex, labelKeyRegex]
 
   for (let lineNum = 0; lineNum < lines.length; lineNum++) {
@@ -70,7 +115,6 @@ function scanFile(filePath) {
       let match
       while ((match = pat.exec(line)) !== null) {
         const key = match[1]
-        // Filter out obvious non-i18n strings or dynamic parts
         if (key && !key.includes('${') && key.includes('.')) {
           usedKeys.add(key)
           if (!usedKeyLocations.has(key)) {
@@ -86,36 +130,33 @@ function scanFile(filePath) {
 
 scanDir(srcDir)
 
-console.log(`Auditing i18n keys across codebase...`)
-console.log(`Total keys in en.json: ${enKeys.size}`)
-console.log(`Total keys in hi.json: ${hiKeys.size}`)
+console.log(`Auditing split i18n keys across codebase...`)
+console.log(`Chunks (${en.files.length}): ${en.files.join(', ')}`)
+console.log(`Total keys in en/*: ${enKeys.size}`)
+console.log(`Total keys in hi/*: ${hiKeys.size}`)
 console.log(`Total keys used in code: ${usedKeys.size}`)
 
 const missingInEn = []
 const missingInHi = []
 
 for (const key of usedKeys) {
-  if (!enKeys.has(key)) {
-    missingInEn.push(key)
-  }
-  if (!hiKeys.has(key)) {
-    missingInHi.push(key)
-  }
+  if (!enKeys.has(key)) missingInEn.push(key)
+  if (!hiKeys.has(key)) missingInHi.push(key)
 }
 
-// Also check if hi.json is missing any key defined in en.json
 const enKeysNotInHi = []
 for (const key of enKeys) {
-  if (!hiKeys.has(key)) {
-    enKeysNotInHi.push(key)
-  }
+  if (!hiKeys.has(key)) enKeysNotInHi.push(key)
 }
 
-let hasError = false
+const hiKeysNotInEn = []
+for (const key of hiKeys) {
+  if (!enKeys.has(key)) hiKeysNotInEn.push(key)
+}
 
 if (missingInEn.length > 0) {
   hasError = true
-  console.error(`\n❌ Keys used in code but missing from en.json (${missingInEn.length}):`)
+  console.error(`\n❌ Keys used in code but missing from en/* (${missingInEn.length}):`)
   for (const k of missingInEn.sort()) {
     console.error(`  - ${k} (used at ${usedKeyLocations.get(k)?.[0]})`)
   }
@@ -123,7 +164,7 @@ if (missingInEn.length > 0) {
 
 if (missingInHi.length > 0) {
   hasError = true
-  console.error(`\n❌ Keys used in code but missing from hi.json (${missingInHi.length}):`)
+  console.error(`\n❌ Keys used in code but missing from hi/* (${missingInHi.length}):`)
   for (const k of missingInHi.sort()) {
     console.error(`  - ${k} (used at ${usedKeyLocations.get(k)?.[0]})`)
   }
@@ -131,33 +172,30 @@ if (missingInHi.length > 0) {
 
 if (enKeysNotInHi.length > 0) {
   hasError = true
-  console.error(`\n❌ Keys defined in en.json but missing from hi.json (${enKeysNotInHi.length}):`)
-  for (const k of enKeysNotInHi.sort()) {
-    console.error(`  - ${k}`)
-  }
+  console.error(`\n❌ Keys defined in en/* but missing from hi/* (${enKeysNotInHi.length}):`)
+  for (const k of enKeysNotInHi.sort()) console.error(`  - ${k}`)
+}
+
+if (hiKeysNotInEn.length > 0) {
+  hasError = true
+  console.error(`\n❌ Keys defined in hi/* but missing from en/* (${hiKeysNotInEn.length}):`)
+  for (const k of hiKeysNotInEn.sort()) console.error(`  - ${k}`)
 }
 
 const unusedEnKeys = []
 for (const key of enKeys) {
-  if (!usedKeys.has(key)) {
-    unusedEnKeys.push(key)
-  }
+  if (!usedKeys.has(key)) unusedEnKeys.push(key)
 }
 
 if (unusedEnKeys.length > 0) {
-  console.warn(`\n⚠️  Keys in en.json not statically detected in code (warning only, ${unusedEnKeys.length}):`)
-  // show first 10
-  for (const k of unusedEnKeys.slice(0, 10)) {
-    console.warn(`  - ${k}`)
-  }
-  if (unusedEnKeys.length > 10) {
-    console.warn(`  ... and ${unusedEnKeys.length - 10} more`)
-  }
+  console.warn(`\n⚠️  Keys in en/* not statically detected in code (warning only, ${unusedEnKeys.length}):`)
+  for (const k of unusedEnKeys.slice(0, 10)) console.warn(`  - ${k}`)
+  if (unusedEnKeys.length > 10) console.warn(`  ... and ${unusedEnKeys.length - 10} more`)
 }
 
 if (hasError) {
-  console.error(`\n❌ i18n check failed. Please sync all keys between code, en.json, and hi.json.`)
+  console.error(`\n❌ i18n check failed. Please sync all keys between code, en/*, and hi/*.`)
   process.exit(1)
 } else {
-  console.log(`\n✅ All used keys exist in both en.json and hi.json!`)
+  console.log(`\n✅ All split locale chunks match and every used key exists in both en and hi!`)
 }

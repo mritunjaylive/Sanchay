@@ -2,7 +2,7 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './app/App'
 import './index.css'
-import './i18n/i18n'
+import { readyForInitialLanguage } from './i18n/i18n'
 import { isNativePlatform } from './lib/platform'
 import { requestPersistentStorage } from './lib/storage'
 import { PERF_ENABLED, perfMark } from './lib/perfMarks'
@@ -32,8 +32,26 @@ if (import.meta.env.DEV || import.meta.env.VITE_ENABLE_PERF_SEED === '1') {
 const rootEl = document.getElementById('root')
 if (!rootEl) throw new Error('Root element not found')
 
-ReactDOM.createRoot(rootEl).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
-)
+const renderApp = () => {
+  ReactDOM.createRoot(rootEl).render(
+    <React.StrictMode>
+      <App />
+    </React.StrictMode>,
+  )
+}
+
+// If saved/detected language is Hindi, wait for the local `hi/core` chunk before
+// first paint so Hindi users never see an English flash (offline & Android included).
+const savedLang = (() => {
+  try {
+    return localStorage.getItem('i18nextLng') ?? ''
+  } catch {
+    return ''
+  }
+})()
+
+if (savedLang.startsWith('hi')) {
+  void readyForInitialLanguage().finally(renderApp)
+} else {
+  renderApp()
+}
