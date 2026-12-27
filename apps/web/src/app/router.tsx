@@ -100,7 +100,7 @@ const ReportCashbackPage = lazyWithLocale(
 )
 const CalendarPage = lazyWithLocale(
   () => import('../features/reports/screens/CalendarScreen'),
-  ['reports', 'transactions'],
+  ['reports', 'transactions', 'accounts'],
 )
 const ImportPage = lazyWithLocale(
   () => import('../features/import/screens/ImportScreen'),
