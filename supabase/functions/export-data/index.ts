@@ -62,6 +62,7 @@ Deno.serve(async (req) => {
       'budgets',
       'recurring_rules',
       'recurring_overrides',
+      'subscription_decisions',
       'goals',
       'goal_contributions',
       'saved_filters',
