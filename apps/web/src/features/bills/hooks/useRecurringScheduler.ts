@@ -1,5 +1,4 @@
 import { useEffect } from 'react'
-import { recurringRepo } from '../../../db/repositories/recurringRepo'
 import { useAuthStore } from '../../auth/stores/authStore'
 
 /**
@@ -8,12 +7,33 @@ import { useAuthStore } from '../../auth/stores/authStore'
  * - On visibilitychange -> visible
  * - At local midnight
  * Works completely offline without requiring a network sync.
+ *
+ * `recurringRepo` is imported dynamically so the recurrence engine and
+ * transaction repository stay out of the initial startup bundle.
  */
 export function useRecurringScheduler() {
   const userId = useAuthStore((s) => s.session?.user.id)
 
   useEffect(() => {
     if (!userId) return
+
+    let cancelled = false
+    let inFlight: Promise<void> | null = null
+
+    const runMaterialize = () => {
+      if (cancelled || inFlight) return
+      inFlight = import('../../../db/repositories/recurringRepo')
+        .then(({ recurringRepo }) => {
+          if (cancelled) return
+          return recurringRepo.materializeDueOccurrences(userId).then(() => undefined)
+        })
+        .catch((err) => {
+          console.warn('[Recurring] Failed to materialize due occurrences:', err)
+        })
+        .finally(() => {
+          inFlight = null
+        })
+    }
 
     // 1. Defer initial materialization slightly past first paint / store hydration
     const w = window as unknown as {
@@ -22,19 +42,16 @@ export function useRecurringScheduler() {
     }
     let idleId: number | undefined
     let startTimerId: ReturnType<typeof setTimeout> | undefined
-    const runInitial = () => {
-      void recurringRepo.materializeDueOccurrences(userId)
-    }
     if (typeof w.requestIdleCallback === 'function') {
-      idleId = w.requestIdleCallback(runInitial, { timeout: 1500 })
+      idleId = w.requestIdleCallback(runMaterialize, { timeout: 1500 })
     } else {
-      startTimerId = setTimeout(runInitial, 300)
+      startTimerId = setTimeout(runMaterialize, 300)
     }
 
     // 2. Window becomes visible
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
-        void recurringRepo.materializeDueOccurrences(userId)
+        runMaterialize()
       }
     }
     document.addEventListener('visibilitychange', handleVisibilityChange)
@@ -50,12 +67,12 @@ export function useRecurringScheduler() {
         now.getDate() + 1,
         0,
         0,
-        2
+        2,
       )
       const msUntilMidnight = tomorrow.getTime() - now.getTime()
 
       timerId = setTimeout(() => {
-        void recurringRepo.materializeDueOccurrences(userId)
+        runMaterialize()
         scheduleMidnight()
       }, msUntilMidnight)
     }
@@ -63,6 +80,7 @@ export function useRecurringScheduler() {
     scheduleMidnight()
 
     return () => {
+      cancelled = true
       if (idleId !== undefined) w.cancelIdleCallback?.(idleId)
       if (startTimerId !== undefined) clearTimeout(startTimerId)
       document.removeEventListener('visibilitychange', handleVisibilityChange)
