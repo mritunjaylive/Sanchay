@@ -7,7 +7,13 @@ import { useAllTransactions } from '../../../db/transactionStore'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { calculateDescriptionBreakdown } from '../../../domain/reports'
-import { addOneMonth, periodForLabel, subtractOneMonth, todayLocal } from '../../../domain/dates'
+import {
+  addOneMonth,
+  formatCompactDateRange,
+  periodForLabel,
+  subtractOneMonth,
+  todayLocal,
+} from '../../../domain/dates'
 import { Amount, Card, EmptyState, Page, ProgressBar, SkeletonCard } from '../../../ui'
 import { ReportHeader, ReportPrintButton } from '../components/ReportHeader'
 import { CurrencyMigrationGate } from '../../fx/components/CurrencyMigrationGate'
@@ -17,7 +23,7 @@ import type { Account, Category, Transaction } from '@sanchay/shared'
 
 export default function DescriptionReportScreen() {
   const { t } = useTranslation()
-  const { baseCurrency } = useSettingsStore()
+  const { baseCurrency, locale } = useSettingsStore()
   const user = useAuthStore((s) => s.session?.user)
   const monthStartDay = useAuthStore((s) => s.profile?.monthStartDay) ?? 1
 
@@ -121,7 +127,7 @@ export default function DescriptionReportScreen() {
             {t('reports.descriptionReportTitle', 'Description & Notes')}
           </h1>
           <p className="hidden md:block text-xs sm:text-sm text-text-muted mt-0.5">
-            {kind === 'expense' ? 'Spending' : 'Income'} grouped by note & payee ({start} → {end})
+            {kind === 'expense' ? 'Spending' : 'Income'} grouped by note & payee ({formatCompactDateRange(start, end, locale)})
           </p>
         </div>
 
@@ -133,7 +139,7 @@ export default function DescriptionReportScreen() {
                 type="button"
                 onClick={() => setPeriodMode(pm)}
                 className={cn(
-                  'rounded-lg px-2 py-1 font-semibold capitalize transition-colors shrink-0',
+                  'min-h-[40px] sm:min-h-[34px] rounded-lg px-2.5 py-1 font-semibold capitalize transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
                   periodMode === pm
                     ? 'bg-primary text-primary-foreground'
                     : 'text-text-muted hover:text-text',
@@ -148,7 +154,7 @@ export default function DescriptionReportScreen() {
             <button
               type="button"
               onClick={() => stepPeriod(-1)}
-              className="p-1 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay min-w-[28px] min-h-[28px] flex items-center justify-center"
+              className="relative p-1 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary min-w-[36px] min-h-[36px] flex items-center justify-center before:content-[''] before:absolute before:-inset-1"
               aria-label="Previous period"
             >
               <ChevronLeft size={16} />
@@ -159,7 +165,7 @@ export default function DescriptionReportScreen() {
             <button
               type="button"
               onClick={() => stepPeriod(1)}
-              className="p-1 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay min-w-[28px] min-h-[28px] flex items-center justify-center"
+              className="relative p-1 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary min-w-[36px] min-h-[36px] flex items-center justify-center before:content-[''] before:absolute before:-inset-1"
               aria-label="Next period"
             >
               <ChevronRight size={16} />

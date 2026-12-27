@@ -38,17 +38,22 @@ export function SyncStatusBadge() {
         ? t('sync.pending', { count: pendingCount })
         : t(config.labelKey)
 
+  const isAttentionState =
+    status === 'error' || status === 'auth_required' || status === 'suspended'
   const lastSyncFormatted = lastSyncAt ? new Date(lastSyncAt).toLocaleTimeString() : null
+  const tapHint = isAttentionState
+    ? t('sync.tapForDetails', 'Tap for details and how to fix.')
+    : ''
   const ariaLabel = lastSyncFormatted
     ? t('sync.statusWithLastSync', {
         status: label,
         time: lastSyncFormatted,
         defaultValue: 'Sync status: {{status}} · Last synced {{time}}',
-      })
+      }) + (tapHint ? ` — ${tapHint}` : '')
     : t('sync.statusAria', {
         status: label,
         defaultValue: 'Sync status: {{status}}',
-      })
+      }) + (tapHint ? ` — ${tapHint}` : '')
 
   return (
     <>
@@ -57,13 +62,15 @@ export function SyncStatusBadge() {
         onClick={() => setIsModalOpen(true)}
         aria-label={ariaLabel}
         title={ariaLabel}
+        data-testid="sync-status-badge"
         className={cn(
-          'min-h-[44px] min-w-[44px] sm:w-auto sm:min-w-[4.5rem] flex items-center justify-center sm:justify-end gap-1.5 text-xs font-medium sm:px-2 rounded-md hover:bg-surface-overlay transition-colors cursor-pointer shrink-0 tabular-nums whitespace-nowrap',
+          'min-h-[44px] min-w-[44px] sm:w-auto sm:min-w-[4.5rem] flex items-center justify-center sm:justify-end gap-1.5 text-xs font-medium px-2 rounded-md hover:bg-surface-overlay transition-colors cursor-pointer shrink-0 tabular-nums whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+          isAttentionState && 'bg-danger/10 border border-danger/30',
           config.colorClass,
         )}
       >
         <Icon
-          size={12}
+          size={14}
           aria-hidden="true"
           className={cn(status === 'syncing' && 'animate-spin')}
         />

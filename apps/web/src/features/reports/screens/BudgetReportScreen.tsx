@@ -214,7 +214,7 @@ export default function BudgetReportScreen() {
                       type="number"
                       stroke={CHART_COLORS.textMuted}
                       tick={{ fill: CHART_COLORS.textMuted }}
-                      fontSize={11}
+                      fontSize={12}
                       tickLine={false}
                       tickFormatter={(val) => formatCompactAxisCurrency(Number(val), baseCurrency)}
                     />
@@ -223,7 +223,7 @@ export default function BudgetReportScreen() {
                       dataKey="name"
                       stroke={CHART_COLORS.text}
                       tick={{ fill: CHART_COLORS.text }}
-                      fontSize={11}
+                      fontSize={12}
                       tickLine={false}
                       width={68}
                     />

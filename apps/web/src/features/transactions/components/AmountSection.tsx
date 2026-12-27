@@ -77,7 +77,7 @@ export function AmountSection({
                   key={delta}
                   type="button"
                   onClick={() => addQuickAmount(delta)}
-                  className="px-2 py-0.5 rounded-full border border-border bg-surface-overlay/70 hover:bg-primary/15 hover:border-primary/40 hover:text-primary text-xs font-semibold text-text tabular-nums transition-colors"
+                  className="relative min-h-[32px] px-2.5 py-1 rounded-full border border-border bg-surface-overlay/70 hover:bg-primary/15 hover:border-primary/40 hover:text-primary text-xs font-semibold text-text tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary before:content-[''] before:absolute before:-inset-y-1.5 before:-inset-x-1"
                 >
                   +{delta}
                 </button>

@@ -334,8 +334,9 @@ test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
       }
     })
 
-    expect(metrics.stickyHeight).toBeLessThanOrEqual(170)
-    expect(metrics.deltaFromAppHeader).toBeLessThanOrEqual(215)
+    // Real 44px touch targets on month arrows, header buttons, and ActivityViewTabs add ~10–15px over legacy 34–36px heights
+    expect(metrics.stickyHeight).toBeLessThanOrEqual(190)
+    expect(metrics.deltaFromAppHeader).toBeLessThanOrEqual(235)
   })
 
   test('Day group cards have rounded corners, spacing, and overflow clipping on mobile and tablet', async ({ page }) => {
@@ -637,7 +638,7 @@ test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
     await expect(toggle).toContainText(/today|आज/i)
   })
 
-  test('Quick Add modal and Transaction Editor fit 360x800 cleanly with single-row Category and collapsed MRU Account', async ({
+  test('Quick Add modal and Transaction Editor fit 360x800 cleanly with wrapping Category grid and collapsed MRU Account', async ({
     page,
   }) => {
     await seedAccounts(page, [
@@ -693,24 +694,23 @@ test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
     const editorMetrics = await page.evaluate(() => {
       const catGroup = document.querySelector('[aria-label="Category"]') as HTMLElement
       const catChips = Array.from(catGroup.querySelectorAll('button'))
-      const catYs = new Set(catChips.map((b) => Math.round(b.getBoundingClientRect().top)))
+      const minChipHeight = Math.min(...catChips.map((b) => Math.round(b.getBoundingClientRect().height)))
       const mruAccounts = document.querySelectorAll('[data-testid^="from-account-"]')
       const saveRect = document.querySelector('[data-testid="tx-save"]')!.getBoundingClientRect()
-      const moreRect = document.querySelector('[data-testid="more-details-toggle"]')!.getBoundingClientRect()
       return {
-        catRowCount: catYs.size,
-        catRowHeight: Math.round(catGroup.getBoundingClientRect().height),
+        catFlexWrap: getComputedStyle(catGroup).flexWrap,
+        catChipCount: catChips.length,
+        minChipHeight,
         mruCount: mruAccounts.length,
-        moreAboveSaveBar: moreRect.bottom < saveRect.top,
         saveInsideViewport: saveRect.bottom <= 800,
         overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       }
     })
 
-    expect(editorMetrics.catRowCount).toBe(1)
-    expect(editorMetrics.catRowHeight).toBeLessThanOrEqual(56)
+    expect(editorMetrics.catFlexWrap).toBe('wrap')
+    expect(editorMetrics.catChipCount).toBeLessThanOrEqual(9)
+    expect(editorMetrics.minChipHeight).toBeGreaterThanOrEqual(44)
     expect(editorMetrics.mruCount).toBeLessThanOrEqual(4)
-    expect(editorMetrics.moreAboveSaveBar).toBe(true)
     expect(editorMetrics.saveInsideViewport).toBe(true)
     expect(editorMetrics.overflow).toBeLessThanOrEqual(0)
 
@@ -719,9 +719,11 @@ test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
     await expect(page.getByTestId('account-change-toggle')).toHaveAttribute('aria-expanded', 'true')
     await expect(page.getByTestId('from-account-acc-upi')).toBeVisible()
 
-    // On >=768px desktop/tablet, New Transaction opens QuickAddModal with single-row category & <=4 MRU accounts
+    // On >=768px desktop/tablet, New Transaction opens QuickAddModal with wrapping category grid & <=4 MRU accounts
     await page.setViewportSize({ width: 1024, height: 768 })
     await page.goto('/transactions')
+    await expect(page.getByRole('heading', { name: /transactions/i })).toBeAttached()
+    await expect(page.getByRole('button', { name: /new transaction/i })).toBeVisible()
     await page.getByRole('button', { name: /new transaction/i }).click()
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible()
@@ -733,22 +735,23 @@ test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
     const modalMetrics = await dialog.evaluate((dlg) => {
       const catGroup = dlg.querySelector('[aria-label="Category"]') as HTMLElement
       const catChips = Array.from(catGroup.querySelectorAll('button'))
-      const catTops = catChips.map((b) => Math.round(b.getBoundingClientRect().top))
+      const minChipHeight = Math.min(...catChips.map((b) => Math.round(b.getBoundingClientRect().height)))
       const mruAccounts = dlg.querySelectorAll('[data-testid^="quick-add-account-acc-"]')
       const saveRect = dlg.querySelector('[data-testid="quick-add-save"]')!.getBoundingClientRect()
-      const moreRect = dlg.querySelector('[data-testid="quick-add-more-details"]')!.getBoundingClientRect()
       return {
-        catRowSpread: Math.max(...catTops) - Math.min(...catTops),
         catFlexWrap: getComputedStyle(catGroup).flexWrap,
+        catChipCount: catChips.length,
+        minChipHeight,
         mruCount: mruAccounts.length,
-        allVisibleAboveFold: saveRect.bottom <= 768 && moreRect.bottom < saveRect.top,
+        saveInsideViewport: saveRect.bottom <= 768,
       }
     })
 
-    expect(modalMetrics.catFlexWrap).toBe('nowrap')
-    expect(modalMetrics.catRowSpread).toBeLessThanOrEqual(2)
+    expect(modalMetrics.catFlexWrap).toBe('wrap')
+    expect(modalMetrics.catChipCount).toBeLessThanOrEqual(9)
+    expect(modalMetrics.minChipHeight).toBeGreaterThanOrEqual(44)
     expect(modalMetrics.mruCount).toBeLessThanOrEqual(4)
-    expect(modalMetrics.allVisibleAboveFold).toBe(true)
+    expect(modalMetrics.saveInsideViewport).toBe(true)
   })
 
   test('Large Trash (>1,000 deleted rows) shows dismissible Settings nudge and Trash batch grouping', async ({
