@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 
 vi.mock('../../../pwa/register', () => ({
   registerPeriodicSync: async () => {},
@@ -16,7 +16,11 @@ import AccountsScreen from '../screens/AccountsScreen'
 import AccountDetailScreen from '../screens/AccountDetailScreen'
 import { AccountFormModal } from '../components/AccountFormModal'
 import TransactionEditorScreen from '../../transactions/screens/TransactionEditorScreen'
-import { shouldIgnoreExitGuardPopstate, useBackClose } from '../../../ui/useBackClose'
+import {
+  resetBackCloseForTests,
+  shouldIgnoreExitGuardPopstate,
+  useBackClose,
+} from '../../../ui/useBackClose'
 import { useState } from 'react'
 
 function LocationProbe() {
@@ -25,7 +29,11 @@ function LocationProbe() {
 }
 
 describe('Accounts negative balance display, reconcile, and return navigation', () => {
+  let backSpy: ReturnType<typeof vi.spyOn> | undefined
+
   beforeEach(async () => {
+    resetBackCloseForTests()
+    backSpy = vi.spyOn(window.history, 'back').mockImplementation(() => {})
     await db.accounts.clear()
     await db.transactions.clear()
     await db.categories.clear()
@@ -54,6 +62,11 @@ describe('Accounts negative balance display, reconcile, and return navigation', 
       locale: 'en-IN',
       hideBalances: false,
     })
+  })
+
+  afterEach(() => {
+    backSpy?.mockRestore()
+    resetBackCloseForTests()
   })
 
   it('shows minus sign and danger color for negative wallet balance in AccountsScreen', async () => {
@@ -209,6 +222,59 @@ describe('Accounts negative balance display, reconcile, and return navigation', 
     })
   })
 
+  it('records lastReconciledAt even when balance already matches and creates no adjustment entry', async () => {
+    const bank = await accountRepo.create({
+      userId: 'user-1',
+      name: 'Matched HDFC',
+      kind: 'bank',
+      currency: 'INR',
+      openingBalanceMinor: 50000,
+      openingDate: '2026-01-01',
+      creditLimitMinor: null,
+      statementDay: null,
+      dueDay: null,
+      note: null,
+      excludeFromNetWorth: false,
+      icon: null,
+      color: null,
+      sortOrder: 0,
+      archivedAt: null,
+    })
+
+    render(
+      <MemoryRouter initialEntries={[`/accounts/${bank.id}`]}>
+        <Routes>
+          <Route path="/accounts/:id" element={<AccountDetailScreen />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    const status = await screen.findByTestId('account-last-reconciled')
+    expect(status.textContent).toMatch(/not yet reconciled/i)
+
+    fireEvent.click(screen.getByRole('button', { name: /reconcile/i }))
+    expect(await screen.findByTestId('reconcile-match-hint')).toBeInTheDocument()
+
+    const submitBtn = screen
+      .getAllByRole('button', { name: /^reconcile$/i })
+      .find((b) => b.getAttribute('type') === 'submit')!
+    fireEvent.click(submitBtn)
+
+    await waitFor(async () => {
+      const updated = await db.accounts.get(bank.id)
+      expect(updated?.lastReconciledAt).toBeTruthy()
+    })
+
+    const txCount = await db.transactions.count()
+    expect(txCount).toBe(0)
+
+    await waitFor(() => {
+      expect(screen.getByTestId('account-last-reconciled').textContent).toMatch(
+        /last reconciled:/i,
+      )
+    })
+  })
+
   it('suppresses exit-guard redirect when closing a Modal via hardware back (popstate)', () => {
     function Harness() {
       const [open, setOpen] = useState(false)
@@ -232,6 +298,7 @@ describe('Accounts negative balance display, reconcile, and return navigation', 
 
 describe('AccountFormModal editing invariants', () => {
   beforeEach(async () => {
+    resetBackCloseForTests()
     await db.accounts.clear()
     await db.outbox.clear()
   })

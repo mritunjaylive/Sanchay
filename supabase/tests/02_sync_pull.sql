@@ -11,9 +11,8 @@ insert into auth.users (id, email)
 values ('33333333-3333-3333-3333-333333333333', 'test_sync@sanchay.local')
 on conflict (id) do nothing;
 
-create or replace function auth.uid() returns uuid as $$
-  select '33333333-3333-3333-3333-333333333333'::uuid;
-$$ language sql stable;
+select set_config('request.jwt.claim.sub', '33333333-3333-3333-3333-333333333333', true);
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"33333333-3333-3333-3333-333333333333"}', true);
 
 -- ── 2. Setup account & category with real schema ────────────────────────────
 insert into public.accounts (

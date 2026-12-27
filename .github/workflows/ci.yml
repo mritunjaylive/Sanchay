@@ -65,6 +65,23 @@ jobs:
           name: coverage-report
           path: apps/web/coverage/
 
+  # ── Database Migrations & pgTAP Tests (throwaway local Supabase) ──────────
+  db-tests:
+    name: Database Migrations & pgTAP Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '3.8.0'
+      - name: Start throwaway local Supabase DB & apply all migrations
+        run: supabase start
+      - name: Run pgTAP test suite (supabase/tests/*.sql)
+        run: supabase test db
+      - name: Stop throwaway local Supabase DB
+        if: always()
+        run: supabase stop --no-backup
+
   # ── Build ──────────────────────────────────────────────────────────────────
   build:
     name: Build

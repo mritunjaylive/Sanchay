@@ -328,7 +328,20 @@ export const useTransactionStore = create<TransactionStoreState>((set, get) => (
 
     const hw = state.highWaterUpdatedAt
     if (!hw) {
-      await get().reload()
+      const count = await db.transactions.count()
+      if (count === 0) return
+      // Re-hydrate in place without resetting status to 'idle', avoiding skeleton flashes & modal unmounts
+      const rows = await db.transactions.toArray()
+      const latestState = get()
+      if (latestState.status !== 'ready') return
+      const nextMap = new Map<string, Transaction>()
+      const ops: PendingOp[] = rows.map((row) => ({ type: 'upsert', row }))
+      const { nextHighWater } = applyOpsToMap(nextMap, ops, null)
+      set({
+        map: nextMap,
+        transactions: deriveSorted(nextMap),
+        highWaterUpdatedAt: nextHighWater,
+      })
       return
     }
 

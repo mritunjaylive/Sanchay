@@ -20,6 +20,7 @@ export type StartScreen = 'home' | 'daily' | 'calendar'
 export type InputOrder = 'amount_first' | 'category_first'
 export type TimeInputMode = 'input_only_desc' | 'always_show' | 'off'
 export type BackupReminderDays = 0 | 7 | 30
+export type ReconcileReminderDays = 0 | 30 | 60 | 90
 export type GlassBackdrop = 'none' | 'subtle' | 'vivid'
 
 export const DEFAULT_CUSTOM_ACCENT = '#0F766E'
@@ -57,6 +58,7 @@ interface SettingsState {
 
   // Reminders
   backupReminderDays: BackupReminderDays
+  reconcileReminderDays: ReconcileReminderDays
   dailyReminderEnabled: boolean
   dailyReminderTime: string
   billAlertsEnabled: boolean
@@ -87,6 +89,7 @@ interface SettingsState {
   resetGlass: () => void
   setAccountGroupOrder: (order: AccountGroupKey[]) => void
   setBackupReminderDays: (days: BackupReminderDays) => void
+  setReconcileReminderDays: (days: ReconcileReminderDays) => void
   setDailyReminderEnabled: (enabled: boolean) => void
   setDailyReminderTime: (time: string) => void
   setBillAlertsEnabled: (enabled: boolean) => void
@@ -128,6 +131,7 @@ export const useSettingsStore = create<SettingsState>()(
       glassBackdrop: DEFAULT_GLASS_BACKDROP,
       accountGroupOrder: DEFAULT_GROUP_ORDER,
       backupReminderDays: 7,
+      reconcileReminderDays: 0,
       dailyReminderEnabled: false,
       dailyReminderTime: '21:00',
       billAlertsEnabled: false,
@@ -170,6 +174,7 @@ export const useSettingsStore = create<SettingsState>()(
         }),
       setAccountGroupOrder: (accountGroupOrder) => set({ accountGroupOrder }),
       setBackupReminderDays: (backupReminderDays) => set({ backupReminderDays }),
+      setReconcileReminderDays: (reconcileReminderDays) => set({ reconcileReminderDays }),
       setDailyReminderEnabled: (dailyReminderEnabled) => set({ dailyReminderEnabled }),
       setDailyReminderTime: (dailyReminderTime) => set({ dailyReminderTime }),
       setBillAlertsEnabled: (billAlertsEnabled) => set({ billAlertsEnabled }),
@@ -203,11 +208,12 @@ export const useSettingsStore = create<SettingsState>()(
         glassBackdrop: state.glassBackdrop,
         accountGroupOrder: state.accountGroupOrder,
         backupReminderDays: state.backupReminderDays,
+        reconcileReminderDays: state.reconcileReminderDays,
         dailyReminderEnabled: state.dailyReminderEnabled,
         dailyReminderTime: state.dailyReminderTime,
         billAlertsEnabled: state.billAlertsEnabled,
       }),
-      version: 3,
+      version: 4,
       migrate: (persistedState, version) => {
         if (!persistedState || typeof persistedState !== 'object') {
           return persistedState as SettingsState
@@ -234,6 +240,15 @@ export const useSettingsStore = create<SettingsState>()(
         }
         if (version < 3 && typeof record.quickAddShowDetails !== 'boolean') {
           record.quickAddShowDetails = false
+        }
+        if (
+          version < 4 &&
+          record.reconcileReminderDays !== 0 &&
+          record.reconcileReminderDays !== 30 &&
+          record.reconcileReminderDays !== 60 &&
+          record.reconcileReminderDays !== 90
+        ) {
+          record.reconcileReminderDays = 0
         }
         return record as unknown as SettingsState
       },

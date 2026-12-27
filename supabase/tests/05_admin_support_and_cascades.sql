@@ -190,6 +190,7 @@ values (
   now()
 ) on conflict (id) do nothing;
 
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 insert into public.support_tickets (id, user_id, email, type, subject, message, status)
 values (
   'e3333333-3333-3333-3333-333333333333',
@@ -200,6 +201,7 @@ values (
   'Opened before ban',
   'open'
 ) on conflict (id) do nothing;
+select set_config('request.jwt.claims', '', true);
 
 insert into storage.objects (id, bucket_id, name, owner, metadata)
 values (
@@ -258,11 +260,14 @@ select throws_ok(
 
 -- 19. Ban appeal exception via service_role still works for banned users
 reset role;
-select set_config('request.jwt.claims', '', true);
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 select set_config('request.jwt.claim.sub', '', true);
 
+create temp table _ban_appeal_res as
+select public.submit_ban_appeal_by_email('banned_sec@sanchay.local', 'Please unban my account', '127.0.0.2') as res;
+
 select is(
-  (public.submit_ban_appeal_by_email('banned_sec@sanchay.local', 'Please unban my account', '127.0.0.2')->>'accepted')::boolean
+  (select (res->>'accepted')::boolean from _ban_appeal_res)
   and exists(
     select 1 from public.support_tickets
     where user_id = 'cccc2222-2222-2222-2222-222222222222' and type = 'ban_appeal'

@@ -8,11 +8,20 @@ import {
   LAST_BACKUP_AT_KEY,
   isBackupOverdue,
 } from '../../settings/lib/backupReminder'
+import {
+  RECONCILE_REMINDER_DISMISSED_KEY,
+  getOverdueReconcileAccounts,
+} from '../../accounts/lib/reconcileStatus'
 import { todayLocal } from '../../../domain/dates'
 import { pushService } from '../services/pushService'
 
 export function useActiveReminders() {
-  const { backupReminderDays, dailyReminderEnabled, dailyReminderTime } = useSettingsStore()
+  const {
+    backupReminderDays,
+    reconcileReminderDays,
+    dailyReminderEnabled,
+    dailyReminderTime,
+  } = useSettingsStore()
   const todayStr = todayLocal()
 
   const kvEntries = useLiveQuery(
@@ -23,9 +32,18 @@ export function useActiveReminders() {
           LAST_BACKUP_AT_KEY,
           BACKUP_REMINDER_DISMISSED_KEY,
           DAILY_NUDGE_DISMISSED_DATE_KEY,
+          RECONCILE_REMINDER_DISMISSED_KEY,
         ])
         .toArray(),
     [],
+  )
+
+  const activeAccounts = useLiveQuery(
+    async () =>
+      reconcileReminderDays > 0
+        ? db.accounts.filter((a) => !a.deletedAt && !a.archivedAt).toArray()
+        : [],
+    [reconcileReminderDays],
   )
 
   const txCounts = useLiveQuery(async () => {
@@ -57,6 +75,7 @@ export function useActiveReminders() {
       ready: Boolean(kvEntries && txCounts),
       showBackupBanner: false,
       showEveningNudge: false,
+      overdueReconcileCount: 0,
       todayStr,
     }
   }
@@ -70,6 +89,10 @@ export function useActiveReminders() {
     typeof kvMap.get(BACKUP_REMINDER_DISMISSED_KEY) === 'string'
       ? (kvMap.get(BACKUP_REMINDER_DISMISSED_KEY) as string)
       : null
+  const dismissedReconcileAt =
+    typeof kvMap.get(RECONCILE_REMINDER_DISMISSED_KEY) === 'string'
+      ? (kvMap.get(RECONCILE_REMINDER_DISMISSED_KEY) as string)
+      : null
   const dismissedDailyDate =
     typeof kvMap.get(DAILY_NUDGE_DISMISSED_DATE_KEY) === 'string'
       ? (kvMap.get(DAILY_NUDGE_DISMISSED_DATE_KEY) as string)
@@ -80,10 +103,20 @@ export function useActiveReminders() {
     Number.isFinite(Date.parse(dismissedBackupAt)) &&
     Date.now() - Date.parse(dismissedBackupAt) < 86_400_000
 
+  const reconcileDismissedRecently =
+    dismissedReconcileAt &&
+    Number.isFinite(Date.parse(dismissedReconcileAt)) &&
+    Date.now() - Date.parse(dismissedReconcileAt) < 86_400_000
+
   const showBackupBanner =
     backupReminderDays > 0 &&
     isBackupOverdue(lastBackupAt, backupReminderDays) &&
     !backupDismissedRecently
+
+  const overdueReconcileCount =
+    reconcileReminderDays > 0 && !reconcileDismissedRecently && activeAccounts
+      ? getOverdueReconcileAccounts(activeAccounts, reconcileReminderDays).length
+      : 0
 
   const now = new Date()
   const nowHHMM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
@@ -98,6 +131,7 @@ export function useActiveReminders() {
     ready: true,
     showBackupBanner,
     showEveningNudge,
+    overdueReconcileCount,
     todayStr,
   }
 }
@@ -105,6 +139,13 @@ export function useActiveReminders() {
 export async function dismissBackupReminder() {
   await db.kv.put({
     key: BACKUP_REMINDER_DISMISSED_KEY,
+    value: new Date().toISOString(),
+  })
+}
+
+export async function dismissReconcileReminder() {
+  await db.kv.put({
+    key: RECONCILE_REMINDER_DISMISSED_KEY,
     value: new Date().toISOString(),
   })
 }

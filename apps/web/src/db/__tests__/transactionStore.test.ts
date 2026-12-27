@@ -117,6 +117,41 @@ describe('transactionStore', () => {
     expect(useTransactionStore.getState().transactions.map((t) => t.id)).toEqual(['tx-1'])
   })
 
+  it('empties the store cleanly when all loaded transactions are hard-deleted', async () => {
+    await db.transactions.bulkPut([
+      makeTx('tx-hd-1', { occurredOn: '2026-06-15' }),
+      makeTx('tx-hd-2', { occurredOn: '2026-06-16' }),
+    ])
+    await ensureTransactionStoreHydrated()
+    expect(useTransactionStore.getState().status).toBe('ready')
+    expect(useTransactionStore.getState().transactions).toHaveLength(2)
+
+    await db.transactions.delete('tx-hd-1')
+    expect(useTransactionStore.getState().transactions.map((t) => t.id)).toEqual(['tx-hd-2'])
+
+    await db.transactions.delete('tx-hd-2')
+    const afterAllDeleted = useTransactionStore.getState()
+    expect(afterAllDeleted.transactions).toHaveLength(0)
+    expect(afterAllDeleted.map.size).toBe(0)
+    expect(afterAllDeleted.status).toBe('ready')
+
+    // Subsequent reconcileFromDb with an empty DB must keep status 'ready' without flashing 'idle'
+    await useTransactionStore.getState().reconcileFromDb()
+    expect(useTransactionStore.getState().status).toBe('ready')
+    expect(useTransactionStore.getState().transactions).toHaveLength(0)
+
+    // Also verify bulkDelete empties a hydrated store in place
+    await db.transactions.bulkPut([
+      makeTx('tx-hd-3', { occurredOn: '2026-06-17' }),
+      makeTx('tx-hd-4', { occurredOn: '2026-06-18' }),
+    ])
+    expect(useTransactionStore.getState().transactions).toHaveLength(2)
+    await db.transactions.bulkDelete(['tx-hd-3', 'tx-hd-4'])
+    expect(useTransactionStore.getState().transactions).toHaveLength(0)
+    expect(useTransactionStore.getState().map.size).toBe(0)
+    expect(useTransactionStore.getState().status).toBe('ready')
+  })
+
   it('emits only ONE store update for a bulkPut batch', async () => {
     await ensureTransactionStoreHydrated()
     let emissions = 0

@@ -496,6 +496,52 @@ class SanchayDB extends Dexie {
       kv: 'key',
     })
 
+    /**
+     * Version 10: Optional `lastReconciledAt` field on accounts.
+     * Deliberately leaves existing rows untouched (undefined instead of null) so an
+     * offline client that upgrades from v9 and edits an account before pulling does
+     * not send `last_reconciled_at: null` and overwrite the server's value.
+     */
+    this.version(10).stores({
+      profiles: 'id, userId, updatedAt',
+      accounts: 'id, userId, kind, updatedAt, archivedAt, sortOrder',
+      loanTerms: 'id, accountId, userId, updatedAt',
+      categories: 'id, userId, kind, parentId, updatedAt, archivedAt, sortOrder',
+      tags: 'id, userId, updatedAt',
+      categorizationRules: 'id, userId, priority, enabled, updatedAt',
+      people: 'id, userId, updatedAt, deletedAt',
+      personEntries: 'id, userId, personId, occurredOn, updatedAt, deletedAt, importKey, importBatchId',
+      transactions: [
+        'id',
+        'userId',
+        'occurredOn',
+        'updatedAt',
+        '[accountId+occurredOn]',
+        '[categoryId+occurredOn]',
+        '[type+occurredOn]',
+        'payee',
+        'recurringRuleId',
+        'personId',
+        'deletedAt',
+        '[deletedAt+id]',
+      ].join(', '),
+      transactionTags: 'id, transactionId, tagId, updatedAt',
+      transactionSplits: 'id, transactionId, categoryId, updatedAt, deletedAt',
+      attachments: 'id, transactionId, uploadState, updatedAt',
+      budgets: 'id, categoryId, effectiveFrom, userId, updatedAt',
+      recurringRules: 'id, userId, mode, updatedAt',
+      recurringOverrides: 'id, ruleId, occurrenceDate, updatedAt',
+      goals: 'id, userId, updatedAt, completedAt',
+      goalContributions: 'id, goalId, occurredOn, updatedAt',
+      savedFilters: 'id, userId, updatedAt',
+      notifications: 'id, userId, readAt, dedupeKey, updatedAt',
+      fxRates: '[date+quote], date, quote',
+      outbox: '++id, table, rowId, [table+rowId], updatedAt, attempt, status',
+      syncState: 'table',
+      pendingUploads: '++id, attachmentId, attempt',
+      kv: 'key',
+    })
+
     // Watch for full-table transactions.clear() via DBCore deleteRange so the
     // in-memory transaction store resets cleanly even outside wipeAll().
     this.use({
@@ -512,8 +558,9 @@ class SanchayDB extends Dexie {
               mutate(req) {
                 const promise = downlevelTable.mutate(req)
                 if (req.type === 'deleteRange' && req.range.type === 3) {
-                  void promise.then(() => {
+                  return promise.then((res) => {
                     _onTransactionsClear?.()
+                    return res
                   })
                 }
                 return promise

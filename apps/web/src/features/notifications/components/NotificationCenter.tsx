@@ -15,7 +15,11 @@ import { notificationRepo } from '../../../db/repositories/notificationRepo'
 import { Button, Badge, confirmDialog } from '../../../ui'
 import type { Notification } from '@sanchay/shared'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
-import { dismissBackupReminder, useActiveReminders } from '../hooks/useActiveReminders'
+import {
+  dismissBackupReminder,
+  dismissReconcileReminder,
+  useActiveReminders,
+} from '../hooks/useActiveReminders'
 
 export function NotificationCenter() {
   const { t } = useTranslation()
@@ -24,7 +28,7 @@ export function NotificationCenter() {
   const navigate = useNavigate()
   const location = useLocation()
   const startScreen = useSettingsStore((s) => s.startScreen)
-  const { showBackupBanner } = useActiveReminders()
+  const { showBackupBanner, overdueReconcileCount } = useActiveReminders()
 
   const notifications = useLiveQuery(
     () => notificationRepo.getAll(),
@@ -36,6 +40,7 @@ export function NotificationCenter() {
   const isOnHome =
     location.pathname === '/home' || (location.pathname === '/' && startScreen === 'home')
   const hasBellBackupReminder = showBackupBanner && !isOnHome
+  const hasBellReconcileReminder = overdueReconcileCount > 0
 
   // Close on outside click
   useEffect(() => {
@@ -117,7 +122,7 @@ export function NotificationCenter() {
           >
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
-        ) : hasBellBackupReminder ? (
+        ) : hasBellBackupReminder || hasBellReconcileReminder ? (
           <span
             data-testid="notification-bell-dot"
             aria-hidden="true"
@@ -206,7 +211,56 @@ export function NotificationCenter() {
               </div>
             )}
 
-            {notifications.length === 0 && !hasBellBackupReminder ? (
+            {hasBellReconcileReminder && (
+              <div
+                data-testid="notification-reconcile-row"
+                className="p-3.5 flex items-center justify-between gap-2.5 bg-warning/10"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="p-2 rounded-xl bg-surface shrink-0 border border-warning/30">
+                    <Clock size={16} className="text-warning" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-text truncate">
+                      {t('reminders.reconcileOverdueTitle', {
+                        count: overdueReconcileCount,
+                        defaultValue: '{{count}} account(s) due for reconciliation',
+                      })}
+                    </p>
+                    <p className="text-xs text-text-muted truncate">
+                      {t(
+                        'reminders.reconcileOverdueDesc',
+                        'Review your account balances against bank statements.',
+                      )}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="primary"
+                    onClick={() => {
+                      setIsOpen(false)
+                      navigate('/accounts')
+                    }}
+                    className="min-h-[34px] px-2.5 text-xs whitespace-nowrap"
+                  >
+                    {t('common.open', 'Open')}
+                  </Button>
+                  <button
+                    type="button"
+                    onClick={() => void dismissReconcileReminder()}
+                    aria-label={t('common.dismiss', 'Dismiss reminder')}
+                    className="min-h-[44px] min-w-[44px] flex items-center justify-center text-text-muted hover:text-text rounded-lg"
+                  >
+                    <X size={14} aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {notifications.length === 0 && !hasBellBackupReminder && !hasBellReconcileReminder ? (
               <div className="py-12 px-4 text-center">
                 <div className="inline-flex p-3 rounded-full bg-surface-overlay text-text-muted mb-2">
                   <Bell size={24} />
