@@ -1,9 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { renderHook, act } from '@testing-library/react'
 import type { Profile } from '@sanchay/shared'
 import { db } from '../../../db/db'
 import { profileRepo } from '../../../db/repositories/profileRepo'
 import { collectFullBackupPayload, restoreBackupPayload } from '../../../lib/backup'
 import { useAuthStore } from '../stores/authStore'
+import { useSyncedAvatar } from '../hooks/useSyncedAvatar'
 import {
   AVATAR_CACHE_NAME,
   buildAvatarCacheKey,
@@ -11,9 +13,12 @@ import {
   flushPendingAvatarDeletes,
   getLocalAvatarKey,
   getPendingDeleteKey,
+  getPendingUploadKey,
   hasPendingAvatarDelete,
+  hasPendingAvatarUpload,
   processAvatarImage,
   removeAvatarLocallyAndQueue,
+  savePendingOfflineAvatar,
   syncAvatarFromServer,
 } from '../lib/avatarService'
 
@@ -196,7 +201,7 @@ describe('Avatar sync, migration gating, offline queue, and cache cleanup', () =
   })
 
   afterEach(async () => {
-    await clearAvatarCache()
+    await clearAvatarCache(undefined, { preservePending: false })
     Object.defineProperty(globalThis, 'caches', {
       value: originalCaches,
       configurable: true,
@@ -337,31 +342,49 @@ describe('Avatar sync, migration gating, offline queue, and cache cleanup', () =
     expect(resolved).toBeNull()
   })
 
-  it('clears cached avatar on sign-out and account switch', async () => {
+  it('clears synced Cache Storage on sign-out and account switch while preserving un-uploaded local pictures and pending changes', async () => {
     const profile = makeProfile({
       avatarPath: `${USER_ID}/avatar.webp`,
       avatarUpdatedAt: '2026-12-28T10:00:00.000Z',
     })
     await db.profiles.put(profile)
-    localStorage.setItem(getLocalAvatarKey(USER_ID), DATA_URL_A)
     localStorage.setItem('sanchay_last_user_id', USER_ID)
 
     await syncAvatarFromServer(USER_ID, profile, { profileSyncedFromServer: true })
     const cacheKey = buildAvatarCacheKey(USER_ID, profile.avatarUpdatedAt!)
     expect(mockCaches._store.get(AVATAR_CACHE_NAME)?.has(cacheKey)).toBe(true)
 
-    // 1. Account switch clears cache and resets profileSyncedUserId
+    // Store an un-uploaded local picture + pending upload marker keyed to USER_ID
+    localStorage.setItem(getLocalAvatarKey(USER_ID), DATA_URL_A)
+    localStorage.setItem(
+      getPendingUploadKey(USER_ID),
+      JSON.stringify({ contentType: 'image/webp', ext: 'webp', updatedAt: '2026-12-28T10:05:00.000Z' }),
+    )
+
+    // 1. Account switch clears synced cache and resets profileSyncedUserId,
+    //    but keeps USER_ID's pending upload keyed to USER_ID.
     useAuthStore.setState({ profileSyncedUserId: USER_ID })
     const switchResult = await useAuthStore.getState().ensureLocalUser(OTHER_USER_ID)
     expect(switchResult).toBe('switched')
     expect(useAuthStore.getState().profileSyncedUserId).toBeNull()
     expect(mockCaches._store.get(AVATAR_CACHE_NAME)?.size ?? 0).toBe(0)
-    expect(localStorage.getItem(getLocalAvatarKey(USER_ID))).toBeNull()
+    expect(localStorage.getItem(getLocalAvatarKey(USER_ID))).toBe(DATA_URL_A)
+    expect(hasPendingAvatarUpload(USER_ID)).toBe(true)
 
-    // 2. Sign-out clears cache and resets profileSyncedUserId
+    // 2. Sign-out clears synced cache and resets profileSyncedUserId,
+    //    but keeps USER_ID's pending upload keyed to USER_ID.
     await db.profiles.put(profile)
-    localStorage.setItem(getLocalAvatarKey(USER_ID), DATA_URL_A)
     await syncAvatarFromServer(USER_ID, profile, { profileSyncedFromServer: true })
+    // Re-seed pending upload (previous online syncAvatarFromServer skipped while offline)
+    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })
+    savePendingOfflineAvatar(USER_ID, {
+      blob: new Blob([new Uint8Array(64)], { type: 'image/webp' }),
+      contentType: 'image/webp',
+      ext: 'webp',
+      dataUrl: DATA_URL_A,
+      width: 256,
+      height: 256,
+    })
     useAuthStore.setState({
       session: { user: { id: USER_ID } } as never,
       profile,
@@ -371,7 +394,181 @@ describe('Avatar sync, migration gating, offline queue, and cache cleanup', () =
     expect(signOutRes.ok).toBe(true)
     expect(useAuthStore.getState().profileSyncedUserId).toBeNull()
     expect(mockCaches._store.get(AVATAR_CACHE_NAME)?.size ?? 0).toBe(0)
+    expect(localStorage.getItem(getLocalAvatarKey(USER_ID))).toBe(DATA_URL_A)
+    expect(hasPendingAvatarUpload(USER_ID)).toBe(true)
+  })
+
+  it('never shows User A pending picture to User B across account switch, and uploads it when User A signs in again', async () => {
+    // User A picks a new avatar while offline
+    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })
+    savePendingOfflineAvatar(USER_ID, {
+      blob: new Blob([new Uint8Array(64)], { type: 'image/webp' }),
+      contentType: 'image/webp',
+      ext: 'webp',
+      dataUrl: DATA_URL_A,
+      width: 256,
+      height: 256,
+    })
+    const profileA = makeProfile({ avatarPath: null, avatarUpdatedAt: null })
+    await db.profiles.put(profileA)
+    useAuthStore.setState({
+      session: { user: { id: USER_ID, user_metadata: {} } } as never,
+      profile: profileA,
+      profileSyncedUserId: null,
+    })
+
+    // User A sees their pending offline picture immediately
+    const { result, rerender, unmount } = renderHook(() => useSyncedAvatar())
+    expect(result.current).toBe(DATA_URL_A)
+
+    // Switch to User B (online): User A's pending picture must stay in localStorage
+    // and must NEVER be shown to User B
+    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true })
+    await act(async () => {
+      const switchResult = await useAuthStore.getState().ensureLocalUser(OTHER_USER_ID)
+      expect(switchResult).toBe('switched')
+    })
+
+    const profileB = makeProfile({
+      id: OTHER_USER_ID,
+      userId: OTHER_USER_ID,
+      displayName: 'Bob',
+      avatarPath: null,
+      avatarUpdatedAt: null,
+    })
+    await db.profiles.put(profileB)
+    await act(async () => {
+      useAuthStore.setState({
+        session: { user: { id: OTHER_USER_ID, user_metadata: {} } } as never,
+        profile: profileB,
+        profileSyncedUserId: OTHER_USER_ID,
+      })
+      rerender()
+    })
+
+    expect(result.current).toBeNull()
+    expect(uploadSpy).not.toHaveBeenCalled()
+    expect(localStorage.getItem(getLocalAvatarKey(USER_ID))).toBe(DATA_URL_A)
+    expect(hasPendingAvatarUpload(USER_ID)).toBe(true)
+
+    // Unmount User B's hook before completing User A's sign-in flow
+    unmount()
+
+    // User B signs out and User A signs back in online
+    await useAuthStore.getState().signOut({ discardUnsynced: true })
+    await db.profiles.put(profileA)
+
+    // Transient failure during upload must NOT delete User A's pending photo
+    uploadSpy.mockResolvedValueOnce({ error: new Error('temporary failure') })
+    const retryLater = await syncAvatarFromServer(USER_ID, profileA, {
+      profileSyncedFromServer: true,
+    })
+    expect(retryLater).toBe(DATA_URL_A)
+    expect(localStorage.getItem(getLocalAvatarKey(USER_ID))).toBe(DATA_URL_A)
+    expect(hasPendingAvatarUpload(USER_ID)).toBe(true)
+
+    // Next sync succeeds: uploads User A's photo, updates profile, clears pending keys
+    uploadSpy.mockResolvedValueOnce({ error: null })
+    const uploadedUrl = await syncAvatarFromServer(USER_ID, profileA, {
+      profileSyncedFromServer: true,
+    })
+    expect(uploadedUrl).toMatch(/^blob:mock-/)
+    expect(uploadSpy).toHaveBeenCalledTimes(2)
+    expect(uploadSpy.mock.calls[1]?.[0]).toBe(`${USER_ID}/avatar.webp`)
+    const updatedA = await profileRepo.getByUserId(USER_ID)
+    expect(updatedA?.avatarPath).toBe(`${USER_ID}/avatar.webp`)
     expect(localStorage.getItem(getLocalAvatarKey(USER_ID))).toBeNull()
+    expect(hasPendingAvatarUpload(USER_ID)).toBe(false)
+  })
+
+  it('pending offline delete survives sign-out and switch, deletes on next sign-in, and yields to a newer server photo', async () => {
+    const profile = makeProfile({
+      avatarPath: `${USER_ID}/avatar.webp`,
+      avatarUpdatedAt: '2026-12-20T09:00:00.000Z',
+    })
+    await db.profiles.put(profile)
+
+    // Go offline and remove avatar
+    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })
+    const removed = await removeAvatarLocallyAndQueue(USER_ID, profile.avatarPath)
+    expect(removed.queued).toBe(true)
+    expect(hasPendingAvatarDelete(USER_ID)).toBe(true)
+
+    // Sign out with discardUnsynced and switch to User B
+    useAuthStore.setState({
+      session: { user: { id: USER_ID } } as never,
+      profile,
+      profileSyncedUserId: USER_ID,
+    })
+    await useAuthStore.getState().signOut({ discardUnsynced: true })
+    expect(hasPendingAvatarDelete(USER_ID)).toBe(true)
+
+    await useAuthStore.getState().ensureLocalUser(OTHER_USER_ID)
+    expect(hasPendingAvatarDelete(USER_ID)).toBe(true)
+
+    // User A signs back in online while server still has the OLD avatarPath
+    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true })
+    await db.profiles.put(profile)
+    const afterDeleteSync = await syncAvatarFromServer(USER_ID, profile, {
+      profileSyncedFromServer: true,
+    })
+    expect(afterDeleteSync).toBeNull()
+    expect(removeSpy).toHaveBeenCalledTimes(1)
+    expect(hasPendingAvatarDelete(USER_ID)).toBe(false)
+    const cleared = await profileRepo.getByUserId(USER_ID)
+    expect(cleared?.avatarPath).toBeNull()
+
+    // If another device uploaded a NEWER photo after an offline delete, server wins
+    removeSpy.mockClear()
+    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })
+    await removeAvatarLocallyAndQueue(USER_ID, `${USER_ID}/avatar.webp`)
+    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true })
+
+    const newerServerProfile = makeProfile({
+      avatarPath: `${USER_ID}/avatar.webp`,
+      avatarUpdatedAt: '2099-01-01T00:00:00.000Z',
+    })
+    await db.profiles.put(newerServerProfile)
+    const keptUrl = await syncAvatarFromServer(USER_ID, newerServerProfile, {
+      profileSyncedFromServer: true,
+    })
+    expect(keptUrl).toMatch(/^blob:mock-/)
+    expect(removeSpy).not.toHaveBeenCalled()
+    expect(hasPendingAvatarDelete(USER_ID)).toBe(false)
+  })
+
+  it('account deletion still removes cached avatars, local pictures, and all pending changes', async () => {
+    const profile = makeProfile({
+      avatarPath: `${USER_ID}/avatar.webp`,
+      avatarUpdatedAt: '2026-12-28T10:00:00.000Z',
+    })
+    await db.profiles.put(profile)
+    await syncAvatarFromServer(USER_ID, profile, { profileSyncedFromServer: true })
+
+    localStorage.setItem(getLocalAvatarKey(USER_ID), DATA_URL_A)
+    localStorage.setItem(
+      getPendingUploadKey(USER_ID),
+      JSON.stringify({ contentType: 'image/webp', ext: 'webp', updatedAt: '2026-12-28T10:05:00.000Z' }),
+    )
+    localStorage.setItem(
+      getPendingDeleteKey(OTHER_USER_ID),
+      JSON.stringify({ paths: [`${OTHER_USER_ID}/avatar.webp`], updatedAt: '2026-12-28T10:05:00.000Z' }),
+    )
+
+    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({ success: true }), { status: 200 })) as typeof globalThis.fetch
+    useAuthStore.setState({
+      session: { access_token: 'tok', user: { id: USER_ID } } as never,
+      profile,
+      profileSyncedUserId: USER_ID,
+    })
+
+    const res = await useAuthStore.getState().deleteAccount({ confirmation: 'DELETE' })
+    expect(res.error).toBeNull()
+    expect(useAuthStore.getState().profileSyncedUserId).toBeNull()
+    expect(mockCaches._store.get(AVATAR_CACHE_NAME)?.size ?? 0).toBe(0)
+    expect(localStorage.getItem(getLocalAvatarKey(USER_ID))).toBeNull()
+    expect(localStorage.getItem(getPendingUploadKey(USER_ID))).toBeNull()
+    expect(localStorage.getItem(getPendingDeleteKey(OTHER_USER_ID))).toBeNull()
   })
 
   it('preserves avatarPath and avatarUpdatedAt in backups without embedding image bytes', async () => {

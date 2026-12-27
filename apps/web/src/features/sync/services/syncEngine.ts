@@ -683,20 +683,26 @@ export class SyncEngine {
         console.warn('Background receipt sync skipped:', e)
       }
 
-      // 5. Flush any queued offline profile avatar deletion or upload
+      // 5. Flush any queued offline profile avatar deletion, offline upload, or unmigrated local photo
       try {
         const hasPendingAvatar =
           typeof localStorage !== 'undefined' &&
           Boolean(
             localStorage.getItem(`sanchay_avatar_pending_delete_${session.user.id}`) ||
-              localStorage.getItem(`sanchay_avatar_pending_upload_${session.user.id}`),
+              localStorage.getItem(`sanchay_avatar_pending_upload_${session.user.id}`) ||
+              localStorage.getItem(`sanchay_user_avatar_${session.user.id}`),
           )
         if (hasPendingAvatar) {
+          const outboxBefore = await db.outbox.count()
           const { syncAvatarFromServer } = await import('../../auth/lib/avatarService')
           const localProfile = await db.profiles.where('userId').equals(session.user.id).first()
           await syncAvatarFromServer(session.user.id, localProfile, {
             profileSyncedFromServer: true,
           })
+          const outboxAfter = await db.outbox.count()
+          if (outboxAfter > outboxBefore && this.isOnline()) {
+            this.triggerSync(false)
+          }
         }
       } catch (e) {
         console.warn('Background avatar sync skipped:', e)

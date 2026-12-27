@@ -36,6 +36,11 @@ interface PendingUploadMeta {
   updatedAt: string
 }
 
+interface PendingDeleteMeta {
+  paths: string[]
+  updatedAt?: string
+}
+
 // In-memory cache of object URLs keyed by versioned cache URL so React renders
 // reuse stable URLs without leaking blobs across renders or users.
 const _objectUrlCache = new Map<string, { url: string; userId: string }>()
@@ -103,29 +108,46 @@ export function hasPendingAvatarUpload(userId: string): boolean {
   }
 }
 
-function getPendingDeletePaths(userId: string): string[] {
-  if (typeof localStorage === 'undefined') return []
+function getPendingDeleteMeta(userId: string): PendingDeleteMeta | null {
+  if (typeof localStorage === 'undefined') return null
   try {
     const raw = localStorage.getItem(getPendingDeleteKey(userId))
-    if (!raw) return []
+    if (!raw) return null
     const parsed = JSON.parse(raw) as unknown
     if (Array.isArray(parsed)) {
-      return parsed.filter((p): p is string => typeof p === 'string' && p.startsWith(`${userId}/`))
+      const paths = parsed.filter((p): p is string => typeof p === 'string' && p.startsWith(`${userId}/`))
+      return paths.length > 0 ? { paths } : null
     }
-    return []
+    if (parsed && typeof parsed === 'object') {
+      const obj = parsed as { paths?: unknown; updatedAt?: unknown }
+      if (Array.isArray(obj.paths)) {
+        const paths = obj.paths.filter((p): p is string => typeof p === 'string' && p.startsWith(`${userId}/`))
+        if (paths.length === 0) return null
+        return {
+          paths,
+          ...(typeof obj.updatedAt === 'string' ? { updatedAt: obj.updatedAt } : {}),
+        }
+      }
+    }
+    return null
   } catch {
-    return []
+    return null
   }
 }
 
-function setPendingDeletePaths(userId: string, paths: string[]): void {
+function setPendingDeleteMeta(userId: string, paths: string[], updatedAt?: string): void {
   if (typeof localStorage === 'undefined') return
-  const existing = getPendingDeletePaths(userId)
+  const existing = getPendingDeleteMeta(userId)
   const merged = Array.from(
-    new Set([...existing, ...paths.filter((p) => p.startsWith(`${userId}/`))]),
+    new Set([...(existing?.paths ?? []), ...paths.filter((p) => p.startsWith(`${userId}/`))]),
   )
+  const effectiveUpdatedAt = updatedAt ?? existing?.updatedAt
+  const payload: PendingDeleteMeta = {
+    paths: merged,
+    ...(effectiveUpdatedAt !== undefined ? { updatedAt: effectiveUpdatedAt } : {}),
+  }
   try {
-    localStorage.setItem(getPendingDeleteKey(userId), JSON.stringify(merged))
+    localStorage.setItem(getPendingDeleteKey(userId), JSON.stringify(payload))
   } catch {
     // ignore storage quota errors
   }
@@ -385,10 +407,19 @@ export async function putCachedAvatar(
 }
 
 /**
- * Clears cached avatar images from Cache Storage, memory, and localStorage.
- * When `userId` is omitted, wipes all users' avatar caches (used on account switch / wipe).
+ * Clears cached avatar images from Cache Storage and memory.
+ *
+ * By default (`preservePending: true`), user-scoped `localStorage` keys for
+ * un-uploaded pictures and pending offline changes are KEPT so sign-out and
+ * account switch never lose them. Pass `{ preservePending: false }` only for
+ * account deletion.
  */
-export async function clearAvatarCache(userId?: string): Promise<void> {
+export async function clearAvatarCache(
+  userId?: string,
+  opts?: { preservePending?: boolean },
+): Promise<void> {
+  const preservePending = opts?.preservePending !== false
+
   for (const [key, entry] of _objectUrlCache.entries()) {
     if (!userId || entry.userId === userId) {
       safeRevokeObjectUrl(entry.url)
@@ -413,7 +444,7 @@ export async function clearAvatarCache(userId?: string): Promise<void> {
     }
   }
 
-  if (typeof localStorage !== 'undefined') {
+  if (!preservePending && typeof localStorage !== 'undefined') {
     try {
       if (userId) {
         localStorage.removeItem(getLocalAvatarKey(userId))
@@ -537,11 +568,12 @@ export async function uploadAvatarBlob(
 export async function deleteRemoteAvatar(
   userId: string,
   avatarPath?: string | null,
+  updatedAt?: string,
 ): Promise<{ deleted: boolean; queued: boolean }> {
   const paths = candidateAvatarPaths(userId, avatarPath)
 
   if (!isOnline()) {
-    setPendingDeletePaths(userId, paths)
+    setPendingDeleteMeta(userId, paths, updatedAt)
     return { deleted: false, queued: true }
   }
 
@@ -549,25 +581,25 @@ export async function deleteRemoteAvatar(
     const supabase = await getSupabase()
     const { error } = await supabase.storage.from(AVATAR_BUCKET).remove(paths)
     if (error) {
-      setPendingDeletePaths(userId, paths)
+      setPendingDeleteMeta(userId, paths, updatedAt)
       return { deleted: false, queued: true }
     }
     clearPendingDeletePaths(userId)
     return { deleted: true, queued: false }
   } catch {
-    setPendingDeletePaths(userId, paths)
+    setPendingDeleteMeta(userId, paths, updatedAt)
     return { deleted: false, queued: true }
   }
 }
 
 export async function flushPendingAvatarDeletes(userId: string): Promise<boolean> {
-  const pending = getPendingDeletePaths(userId)
-  if (pending.length === 0) return true
+  const pending = getPendingDeleteMeta(userId)
+  if (!pending || pending.paths.length === 0) return true
   if (!isOnline()) return false
 
   try {
     const supabase = await getSupabase()
-    const { error } = await supabase.storage.from(AVATAR_BUCKET).remove(pending)
+    const { error } = await supabase.storage.from(AVATAR_BUCKET).remove(pending.paths)
     if (error) return false
     clearPendingDeletePaths(userId)
     return true
@@ -607,7 +639,7 @@ export async function removeAvatarLocallyAndQueue(
   const updatedAt = new Date().toISOString()
   clearPendingUploadMeta(userId)
   await clearAvatarImageOnly(userId)
-  const res = await deleteRemoteAvatar(userId, previousAvatarPath)
+  const res = await deleteRemoteAvatar(userId, previousAvatarPath, updatedAt)
   notifyAvatarChanged(userId)
   return { queued: res.queued, updatedAt }
 }
@@ -647,9 +679,38 @@ async function _syncAvatarFromServerImpl(
 ): Promise<string | null> {
   const profileSyncedFromServer = Boolean(options?.profileSyncedFromServer)
 
-  // 1. Flush any queued offline delete when online
-  if (hasPendingAvatarDelete(userId) && isOnline()) {
-    await flushPendingAvatarDeletes(userId)
+  // 1. Flush any queued offline delete when online (unless a newer server upload arrived)
+  const pendingDelete = getPendingDeleteMeta(userId)
+  if (pendingDelete && isOnline()) {
+    const serverTs = profile?.avatarUpdatedAt ? Date.parse(profile.avatarUpdatedAt) : 0
+    const deleteTs = pendingDelete.updatedAt ? Date.parse(pendingDelete.updatedAt) : Number.NaN
+    const serverIsNewer =
+      Boolean(profile?.avatarPath) &&
+      Number.isFinite(serverTs) &&
+      Number.isFinite(deleteTs) &&
+      serverTs > deleteTs
+
+    if (serverIsNewer) {
+      // Another device uploaded a newer avatar after this offline delete; server wins
+      clearPendingDeletePaths(userId)
+    } else {
+      const flushed = await flushPendingAvatarDeletes(userId)
+      if (!flushed) {
+        return null
+      }
+      if (profile?.avatarPath) {
+        // Offline profile update was discarded on sign-out/switch before reaching server;
+        // persist the null clearing now so the deleted photo isn't resurrected.
+        await profileRepo.update(userId, {
+          avatarPath: null,
+          avatarUpdatedAt: pendingDelete.updatedAt ?? new Date().toISOString(),
+        })
+        await clearAvatarImageOnly(userId)
+        return null
+      }
+    }
+  } else if (pendingDelete && !isOnline()) {
+    return null
   }
 
   // 2. Pending offline upload takes precedence over legacy/server pull if it is newer
@@ -677,11 +738,20 @@ async function _syncAvatarFromServerImpl(
             width: AVATAR_SIZE_PX,
             height: AVATAR_SIZE_PX,
           }
-          const uploaded = await uploadAvatarBlob(userId, processed, profile?.avatarPath)
+          const uploaded = await uploadAvatarBlob(userId, processed, profile?.avatarPath, {
+            keepLocalCopy: true,
+          })
           await profileRepo.update(userId, {
             avatarPath: uploaded.path,
             avatarUpdatedAt: uploaded.updatedAt,
           })
+          if (typeof localStorage !== 'undefined') {
+            try {
+              localStorage.removeItem(getLocalAvatarKey(userId))
+            } catch {
+              // ignore
+            }
+          }
           return uploaded.previewUrl
         } catch {
           return localDataUrl

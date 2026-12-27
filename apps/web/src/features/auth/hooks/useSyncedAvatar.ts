@@ -26,6 +26,15 @@ function readSafeMetadataAvatar(user: { user_metadata?: Record<string, unknown> 
   return null
 }
 
+function hasPendingDelete(userId: string | undefined): boolean {
+  if (!userId || typeof localStorage === 'undefined') return false
+  try {
+    return Boolean(localStorage.getItem(`${PENDING_DELETE_PREFIX}${userId}`))
+  } catch {
+    return false
+  }
+}
+
 export function useSyncedAvatar(): string | null {
   const user = useAuthStore((s) => s.session?.user)
   const profile = useAuthStore((s) => s.profile)
@@ -36,26 +45,38 @@ export function useSyncedAvatar(): string | null {
   const avatarUpdatedAt = profile?.avatarUpdatedAt
   const profileSyncedFromServer = Boolean(userId && profileSyncedUserId === userId)
 
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(() => {
-    return readImmediateLocalAvatar(userId) ?? readSafeMetadataAvatar(user)
-  })
+  // Track owner userId alongside URL so switching accounts or signing out never
+  // shows the previous account's avatar even for a single render frame.
+  const [resolved, setResolved] = useState<{ userId: string | undefined; url: string | null }>(() => ({
+    userId,
+    url: hasPendingDelete(userId)
+      ? null
+      : (readImmediateLocalAvatar(userId) ?? readSafeMetadataAvatar(user)),
+  }))
   const [refreshTick, setRefreshTick] = useState(0)
 
   // Listen to explicit avatar updates from EditProfileModal / clearAvatarCache
   useEffect(() => {
-    if (!userId) return
+    if (!userId) {
+      setResolved({ userId: undefined, url: null })
+      return
+    }
     let active = true
     let unsubscribe: (() => void) | undefined
+
+    const immediate = hasPendingDelete(userId)
+      ? null
+      : (readImmediateLocalAvatar(userId) ?? readSafeMetadataAvatar(user))
+    setResolved((prev) => (prev.userId === userId ? prev : { userId, url: immediate }))
 
     const shouldLoadService = Boolean(
       avatarPath !== undefined ||
         readImmediateLocalAvatar(userId) ||
-        (typeof localStorage !== 'undefined' &&
-          localStorage.getItem(`${PENDING_DELETE_PREFIX}${userId}`)),
+        hasPendingDelete(userId),
     )
 
     if (!shouldLoadService) {
-      setAvatarUrl(readSafeMetadataAvatar(user))
+      setResolved({ userId, url: readSafeMetadataAvatar(user) })
       return
     }
 
@@ -67,15 +88,20 @@ export function useSyncedAvatar(): string | null {
             setRefreshTick((t) => t + 1)
           }
         })
-        const resolved = await svc.syncAvatarFromServer(userId, profile, {
+        const nextUrl = await svc.syncAvatarFromServer(userId, profile, {
           profileSyncedFromServer,
         })
         if (!active) return
-        setAvatarUrl(resolved ?? readSafeMetadataAvatar(user))
+        setResolved({ userId, url: nextUrl ?? readSafeMetadataAvatar(user) })
       })
       .catch(() => {
         if (active) {
-          setAvatarUrl(readImmediateLocalAvatar(userId) ?? readSafeMetadataAvatar(user))
+          setResolved({
+            userId,
+            url: hasPendingDelete(userId)
+              ? null
+              : (readImmediateLocalAvatar(userId) ?? readSafeMetadataAvatar(user)),
+          })
         }
       })
 
@@ -85,5 +111,10 @@ export function useSyncedAvatar(): string | null {
     }
   }, [userId, avatarPath, avatarUpdatedAt, profileSyncedFromServer, refreshTick, profile, user])
 
-  return avatarUrl
+  if (!userId || resolved.userId !== userId) {
+    return hasPendingDelete(userId)
+      ? null
+      : (readImmediateLocalAvatar(userId) ?? readSafeMetadataAvatar(user))
+  }
+  return resolved.url
 }
