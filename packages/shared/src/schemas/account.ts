@@ -19,6 +19,7 @@ export const accountSchema = syncRowSchema.extend({
   dueDay: z.number().int().min(1).max(31).nullable(),
   currentValueMinor: z.number().int().nullable().optional(),
   valuedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  lastReconciledAt: z.string().datetime().nullable().optional(),
   note: z.string().max(2000).nullable(),
 })
 

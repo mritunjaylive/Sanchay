@@ -130,6 +130,8 @@ export default function SettingsScreen() {
     setSyncReceiptPhotos,
     backupReminderDays,
     setBackupReminderDays,
+    reconcileReminderDays,
+    setReconcileReminderDays,
     dailyReminderEnabled,
     setDailyReminderEnabled,
     dailyReminderTime,
@@ -569,6 +571,7 @@ export default function SettingsScreen() {
           useMarketValueInNetWorth,
           syncReceiptPhotos,
           backupReminderDays,
+          reconcileReminderDays,
           dailyReminderEnabled,
           dailyReminderTime,
         },
@@ -832,6 +835,8 @@ export default function SettingsScreen() {
             lastBackupAt={lastBackupAt}
             backupReminderDays={backupReminderDays}
             setBackupReminderDays={setBackupReminderDays}
+            reconcileReminderDays={reconcileReminderDays}
+            setReconcileReminderDays={setReconcileReminderDays}
             dailyReminderEnabled={dailyReminderEnabled}
             dailyReminderTime={dailyReminderTime}
             onToggleDailyReminder={(enabled) => void handleToggleDailyReminder(enabled)}

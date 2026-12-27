@@ -14,6 +14,10 @@ import { fxService } from '../../fx/services/fxService'
 import { formatDayLabel } from '../../../lib/formatDayLabel'
 import { formatMoney, minorToDecimalString, parseAmountToMinor } from '../../../lib/money'
 import {
+  formatLastReconciledDate,
+  isAccountReconcileOverdue,
+} from '../lib/reconcileStatus'
+import {
   Page,
   PageHeader,
   Card,
@@ -35,6 +39,7 @@ import { confirmDialog } from '../../../ui/ConfirmDialog'
 import { cn } from '../../../lib/cn'
 import {
   CheckCircle2,
+  Clock,
   SlidersHorizontal,
   Archive,
   Trash2,
@@ -51,7 +56,7 @@ export default function AccountDetailScreen() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const { t } = useTranslation()
-  const { hideBalances, baseCurrency, locale } = useSettingsStore()
+  const { hideBalances, baseCurrency, locale, reconcileReminderDays } = useSettingsStore()
 
   const [isReconcileOpen, setIsReconcileOpen] = useState(false)
   const [adjustMode, setAdjustMode] = useState<'set' | 'add' | 'deduct'>('set')
@@ -299,6 +304,15 @@ export default function AccountDetailScreen() {
       })
     }
 
+    if (adjustMode === 'set') {
+      await accountRepo.markReconciled(account.id)
+      toast.success(
+        amountMinor === 0
+          ? t('accounts.reconcileMatched', 'Balance matched — marked as reconciled')
+          : t('accounts.reconcileSuccess', 'Balance reconciled'),
+      )
+    }
+
     setIsReconcileOpen(false)
     setActualBalanceStr('')
     setReconcileNote('')
@@ -419,6 +433,52 @@ export default function AccountDetailScreen() {
                 {formatMoney(account.openingBalanceMinor, account.currency, locale)}
               </span>
             )}
+            {(() => {
+              const formattedReconciled = formatLastReconciledDate(
+                account.lastReconciledAt,
+                locale,
+              )
+              const reconcileOverdue = isAccountReconcileOverdue(
+                account,
+                reconcileReminderDays,
+              )
+              return (
+                <div
+                  data-testid="account-last-reconciled"
+                  className="flex flex-wrap items-center gap-2 mt-2 text-xs text-text-muted"
+                >
+                  {formattedReconciled ? (
+                    <span className="inline-flex items-center gap-1.5">
+                      <CheckCircle2
+                        size={14}
+                        className={reconcileOverdue ? 'text-warning shrink-0' : 'text-income shrink-0'}
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {t('accounts.lastReconciledOn', {
+                          date: formattedReconciled,
+                          defaultValue: 'Last reconciled: {{date}}',
+                        })}
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5">
+                      <Clock
+                        size={14}
+                        className={reconcileOverdue ? 'text-warning shrink-0' : 'text-text-muted shrink-0'}
+                        aria-hidden="true"
+                      />
+                      <span>{t('accounts.neverReconciled', 'Not yet reconciled')}</span>
+                    </span>
+                  )}
+                  {reconcileOverdue && (
+                    <Badge variant="warning" size="sm">
+                      {t('accounts.reconcileDue', 'Reconcile due')}
+                    </Badge>
+                  )}
+                </div>
+              )
+            })()}
           </div>
 
           {/* Sparkline */}
@@ -671,6 +731,23 @@ export default function AccountDetailScreen() {
                     'Enter your actual current statement balance. Sanchay will record an automatic adjustment transaction for the difference.',
                   )}
           </p>
+
+          {adjustMode === 'set' &&
+            actualBalanceStr.trim() !== '' &&
+            parseAmountToMinor(actualBalanceStr, account.currency) === currentBalance && (
+              <p
+                data-testid="reconcile-match-hint"
+                className="flex items-center gap-1.5 rounded-xl border border-income/30 bg-income/10 px-3 py-2 text-xs text-text"
+              >
+                <CheckCircle2 size={14} className="text-income shrink-0" aria-hidden="true" />
+                <span>
+                  {t(
+                    'accounts.reconcileMatchHint',
+                    'Balance already matches. Pressing Reconcile will update the last reconciled date with no adjustment entry.',
+                  )}
+                </span>
+              </p>
+            )}
 
           <Input
             type="text"

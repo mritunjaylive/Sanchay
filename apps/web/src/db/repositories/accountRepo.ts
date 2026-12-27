@@ -60,6 +60,12 @@ export const accountRepo = {
     })
   },
 
+  async markReconciled(id: string, reconciledAt = new Date().toISOString()): Promise<Account> {
+    return this.update(id, {
+      lastReconciledAt: reconciledAt,
+    })
+  },
+
   async delete(id: string): Promise<void> {
     await softDeleteWithOutbox(db.accounts, 'accounts', id)
   },

@@ -37,6 +37,7 @@ export interface ExportAccountSummary {
   currency: string
   balanceMinor: number
   balanceDecimal: string
+  lastReconciledAt: string | null
 }
 
 export interface ExportDataset {
@@ -133,6 +134,7 @@ export function buildExportDataset(
         currency: a.currency,
         balanceMinor: bal,
         balanceDecimal: minorToDecimalString(bal, a.currency),
+        lastReconciledAt: a.lastReconciledAt ?? null,
       }
     })
 

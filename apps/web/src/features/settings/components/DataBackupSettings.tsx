@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { AlertTriangle, Bell, Clock, CopyCheck, Database, Download, KeyRound, RefreshCw, RotateCcw, Trash2, Upload } from 'lucide-react'
 import { Badge, Button, Card, Select, TimeInput } from '../../../ui'
-import type { BackupReminderDays } from '../stores/settingsStore'
+import type { BackupReminderDays, ReconcileReminderDays } from '../stores/settingsStore'
 
 export interface DataBackupSettingsProps {
   syncStatus: string
@@ -17,6 +17,8 @@ export interface DataBackupSettingsProps {
   lastBackupAt: string | null
   backupReminderDays: BackupReminderDays
   setBackupReminderDays: (days: BackupReminderDays) => void
+  reconcileReminderDays?: ReconcileReminderDays
+  setReconcileReminderDays?: (days: ReconcileReminderDays) => void
   dailyReminderEnabled: boolean
   dailyReminderTime: string
   onToggleDailyReminder: (enabled: boolean) => void
@@ -51,6 +53,8 @@ export function DataBackupSettings({
   lastBackupAt,
   backupReminderDays,
   setBackupReminderDays,
+  reconcileReminderDays = 0,
+  setReconcileReminderDays,
   dailyReminderEnabled,
   dailyReminderTime,
   onToggleDailyReminder,
@@ -87,9 +91,13 @@ export function DataBackupSettings({
     'sync backup restore json encrypted sanchay.enc export import csv xlsx pdf mmbak duplicate scan cleanup trash recently deleted bin receipt photos cloud storage',
   )
   const showBackupReminder = matchesQuery(q, 'backup reminder schedule overdue days last backup')
+  const showReconcileReminder = matchesQuery(
+    q,
+    'reconcile reconciliation reminder schedule balance statement check account',
+  )
   const showDailyReminder = matchesQuery(q, 'daily reminder notification push evening expense nudge time')
 
-  if (!showSyncBackup && !showBackupReminder && !showDailyReminder) return null
+  if (!showSyncBackup && !showBackupReminder && !showReconcileReminder && !showDailyReminder) return null
 
   return (
     <Card className="p-4 sm:p-6 space-y-2 sm:space-y-5 rounded-2xl">
@@ -361,17 +369,50 @@ export function DataBackupSettings({
                 : ` • ${t('settings.noBackupYet', 'No local backup downloaded yet')}`}
             </span>
           </div>
-          <Select
-            aria-label={t('settings.backupReminderTitle', 'Scheduled Backup Reminder')}
-            value={String(backupReminderDays)}
-            onChange={(e) => setBackupReminderDays(Number(e.target.value) as BackupReminderDays)}
-            options={[
-              { value: '0', label: t('settings.reminderOff', 'Off') },
-              { value: '7', label: t('settings.every7Days', 'Every 7 days') },
-              { value: '30', label: t('settings.every30Days', 'Every 30 days') },
-            ]}
-            className="sm:w-44"
-          />
+          <div className="w-full sm:w-44 shrink-0">
+            <Select
+              aria-label={t('settings.backupReminderTitle', 'Scheduled Backup Reminder')}
+              value={String(backupReminderDays)}
+              onChange={(e) => setBackupReminderDays(Number(e.target.value) as BackupReminderDays)}
+              options={[
+                { value: '0', label: t('settings.reminderOff', 'Off') },
+                { value: '7', label: t('settings.every7Days', 'Every 7 days') },
+                { value: '30', label: t('settings.every30Days', 'Every 30 days') },
+              ]}
+            />
+          </div>
+        </div>
+      )}
+
+      {showReconcileReminder && setReconcileReminderDays && (
+        <div className="pt-4 border-t border-border/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <span className="text-xs font-semibold text-text flex items-center gap-1.5">
+              <Clock size={14} className="text-primary" />
+              {t('settings.reconcileReminderTitle', 'Reconciliation Reminder')}
+            </span>
+            <span className="text-xs text-text-muted block mt-0.5">
+              {t(
+                'settings.reconcileReminderDesc',
+                'Optionally remind you when an account has not been reconciled recently.',
+              )}
+            </span>
+          </div>
+          <div className="w-full sm:w-44 shrink-0">
+            <Select
+              aria-label={t('settings.reconcileReminderTitle', 'Reconciliation Reminder')}
+              value={String(reconcileReminderDays)}
+              onChange={(e) =>
+                setReconcileReminderDays(Number(e.target.value) as ReconcileReminderDays)
+              }
+              options={[
+                { value: '0', label: t('settings.reminderOff', 'Off') },
+                { value: '30', label: t('settings.every30Days', 'Every 30 days') },
+                { value: '60', label: t('settings.every60Days', 'Every 60 days') },
+                { value: '90', label: t('settings.every90Days', 'Every 90 days') },
+              ]}
+            />
+          </div>
         </div>
       )}
 
