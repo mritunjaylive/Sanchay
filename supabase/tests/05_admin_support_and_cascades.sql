@@ -260,7 +260,7 @@ select throws_ok(
 
 -- 19. Ban appeal exception via service_role still works for banned users
 reset role;
-select set_config('request.jwt.claims', '', true);
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 select set_config('request.jwt.claim.sub', '', true);
 
 select is(
