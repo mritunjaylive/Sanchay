@@ -263,8 +263,11 @@ reset role;
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 select set_config('request.jwt.claim.sub', '', true);
 
+create temp table _ban_appeal_res as
+select public.submit_ban_appeal_by_email('banned_sec@sanchay.local', 'Please unban my account', '127.0.0.2') as res;
+
 select is(
-  (public.submit_ban_appeal_by_email('banned_sec@sanchay.local', 'Please unban my account', '127.0.0.2')->>'accepted')::boolean
+  (select (res->>'accepted')::boolean from _ban_appeal_res)
   and exists(
     select 1 from public.support_tickets
     where user_id = 'cccc2222-2222-2222-2222-222222222222' and type = 'ban_appeal'
