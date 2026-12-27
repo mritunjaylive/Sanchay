@@ -127,6 +127,9 @@ test.describe('Step 4 — Desktop Persistent Collapsible Sidebar', () => {
     await page.goto('/settings', { waitUntil: 'load', timeout: 60000 })
     await expect(page.getByTestId('settings-profile-card')).toBeVisible({ timeout: 30000 })
     await expect(page.getByRole('button', { name: /edit profile/i })).toHaveCount(1)
-    await expect(page.getByTestId('settings-tabs-scroll-hint')).toBeVisible()
+    // Touch viewports show the transparent edge fade; fine-pointer desktop shows the scroll arrow
+    await expect(
+      page.getByTestId('settings-tabs-scroll-hint').or(page.getByTestId('settings-tabs-arrow-right')),
+    ).toBeVisible()
   })
 })
