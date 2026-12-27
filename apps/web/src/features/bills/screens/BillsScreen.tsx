@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react'
+import React, { Suspense, lazy, useState, useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import { db } from '../../../db/db'
@@ -12,7 +12,7 @@ import { addOneMonth, todayLocal } from '../../../domain/dates'
 import { fxService } from '../../fx/services/fxService'
 import { uuidv5 } from '../../../lib/ids'
 import { formatDayLabel } from '../../../lib/formatDayLabel'
-import { formatMoney, parseAmountToMinor } from '../../../lib/money'
+import { formatMoney, minorToDecimalString, parseAmountToMinor } from '../../../lib/money'
 import {
   Page,
   PageHeader,
@@ -44,15 +44,18 @@ import {
   Trash2,
 } from 'lucide-react'
 import type { RecurringRule, RecurringFreq, RecurringMode, TransactionType, Category, Account } from '@sanchay/shared'
+import type { DetectedSubscription } from '../../../domain/subscriptions'
 import { PlanHeader } from '../../plan/components/PlanHeader'
 import { cn } from '../../../lib/cn'
+
+const DetectedSubscriptionsTab = lazy(() => import('../components/DetectedSubscriptionsTab'))
 
 export default function BillsScreen() {
   const { t } = useTranslation()
   const user = useAuthStore((s) => s.session?.user)
   const { baseCurrency, locale } = useSettingsStore()
 
-  const [activeTab, setActiveTab] = useState<'upcoming' | 'rules'>('upcoming')
+  const [activeTab, setActiveTab] = useState<'upcoming' | 'rules' | 'detected'>('upcoming')
   const [isModalOpen, setIsModalOpen] = useState(false)
 
   const todayStr = useMemo(() => todayLocal(), [])
@@ -221,7 +224,7 @@ export default function BillsScreen() {
       occurredTime: null,
       categoryId: rule.categoryId,
       payee: rule.payee || rule.title,
-      note: rule.note || `Paid bill: ${rule.title}`,
+      note: rule.note || t('bills.paidBillNote', { title: rule.title, defaultValue: `Paid bill: ${rule.title}` }),
       paymentMethod: null,
       adjustmentSign: null,
       recurringRuleId: rule.id,
@@ -246,13 +249,32 @@ export default function BillsScreen() {
   const openCreateModal = () => {
     const firstId = accounts && accounts.length > 0 ? accounts[0]!.id : ''
     const resolvedAccountId = accountId || firstId
-    if (!accountId && firstId) {
-      setAccountId(firstId)
-    }
+    setTitle('')
+    setType('expense')
+    setAmountStr('')
+    setAccountId(resolvedAccountId)
+    setCategoryId('')
+    setFreq('monthly')
+    setInterval('1')
+    setMode('remind_only')
+    setStartDate(todayStr)
     if (!toAccountId && accounts && accounts.length > 1) {
       const other = accounts.find((a) => a.id !== resolvedAccountId)
       if (other) setToAccountId(other.id)
     }
+    setIsModalOpen(true)
+  }
+
+  const handleAddDetectedToBills = (candidate: DetectedSubscription) => {
+    setTitle(candidate.displayName)
+    setType('expense')
+    setAmountStr(minorToDecimalString(candidate.latestAmountMinor, candidate.currency))
+    setAccountId(candidate.accountId)
+    setCategoryId(candidate.categoryId ?? '')
+    setFreq(candidate.suggestedFreq)
+    setInterval(String(candidate.suggestedInterval))
+    setMode('remind_only')
+    setStartDate(candidate.nextExpectedOn)
     setIsModalOpen(true)
   }
 
@@ -290,6 +312,8 @@ export default function BillsScreen() {
     setIsModalOpen(false)
     setTitle('')
     setAmountStr('')
+    setInterval('1')
+    setFreq('monthly')
   }
 
   const handleDeleteRule = async (ruleId: string) => {
@@ -314,13 +338,31 @@ export default function BillsScreen() {
     )
   }
 
+  const freqLabel = (f: RecurringFreq): string => {
+    switch (f) {
+      case 'daily':
+        return t('bills.freqDaily', 'Daily')
+      case 'weekly':
+        return t('bills.freqWeekly', 'Weekly')
+      case 'monthly':
+        return t('bills.freqMonthly', 'Monthly')
+      case 'yearly':
+        return t('bills.freqYearly', 'Yearly')
+    }
+  }
+
+  const modeLabel = (m: RecurringMode): string =>
+    m === 'auto_post'
+      ? t('bills.modeAutoPost', 'Auto-post')
+      : t('bills.modeRemindOnly', 'Remind only')
+
   return (
     <Page width="default" className="space-y-3 sm:space-y-5 pb-20 sm:pb-16">
       <PlanHeader />
       {/* Header */}
       <PageHeader
         title={t('nav.bills', 'Bills & Recurring')}
-        subtitle="Manage upcoming recurring payments, subscriptions, and reminders"
+        subtitle={t('bills.subtitle', 'Manage upcoming recurring payments, subscriptions, and reminders')}
         hideSubtitleOnMobile
         actions={
           <Button
@@ -329,7 +371,7 @@ export default function BillsScreen() {
             leftIcon={<Plus size={16} />}
             onClick={openCreateModal}
           >
-            Add Rule
+            {t('bills.addRule', 'Add Rule')}
           </Button>
         }
       />
@@ -339,24 +381,30 @@ export default function BillsScreen() {
         <Card variant="hero" className="p-3.5 sm:p-5 flex items-center justify-between gap-3">
           <div>
             <span className="text-xs font-semibold text-text-muted block">
-              Upcoming Bills
+              {t('bills.upcomingBillsTitle', 'Upcoming Bills')}
             </span>
             <span className="text-xl sm:text-2xl font-extrabold text-text block mt-0.5">
-              {upcomingOccurrences.length} due
+              {t('bills.dueCount', {
+                count: upcomingOccurrences.length,
+                defaultValue: `${upcomingOccurrences.length} due`,
+              })}
             </span>
             {overdueBills.length > 0 && (
               <span className="text-xs font-semibold text-danger mt-0.5 block">
-                {overdueBills.length} overdue
+                {t('bills.overdueCount', {
+                  count: overdueBills.length,
+                  defaultValue: `${overdueBills.length} overdue`,
+                })}
               </span>
             )}
           </div>
           <div className="flex gap-4 sm:gap-6 text-xs text-text-muted shrink-0">
             <div>
-              <span className="block font-medium">Next 30d</span>
+              <span className="block font-medium">{t('bills.next30Days', 'Next 30d')}</span>
               <span className="font-bold text-text text-sm">{dueSoonBills.length}</span>
             </div>
             <div>
-              <span className="block font-medium">Active rules</span>
+              <span className="block font-medium">{t('bills.activeRules', 'Active rules')}</span>
               <span className="font-bold text-text text-sm">{rules?.length ?? 0}</span>
             </div>
           </div>
@@ -364,23 +412,49 @@ export default function BillsScreen() {
       )}
 
       {/* Tabs */}
-      <div className="max-w-xs">
+      <div className="max-w-md">
         <SegmentedControl
           options={[
-            { value: 'upcoming', label: `Upcoming (${upcomingOccurrences.length})` },
-            { value: 'rules', label: `Rules (${rules?.length ?? 0})` },
+            { value: 'upcoming', label: `${t('bills.tabUpcoming', 'Upcoming')} (${upcomingOccurrences.length})` },
+            { value: 'rules', label: `${t('bills.tabRules', 'Rules')} (${rules?.length ?? 0})` },
+            { value: 'detected', label: t('bills.tabDetected', 'Detected') },
           ]}
           value={activeTab}
-          onChange={(val) => setActiveTab(val as 'upcoming' | 'rules')}
+          onChange={(val) => setActiveTab(val as 'upcoming' | 'rules' | 'detected')}
         />
       </div>
 
-      {activeTab === 'upcoming' ? (
+      {activeTab === 'detected' ? (
+        <Suspense
+          fallback={
+            <div className="space-y-3" aria-busy="true">
+              <SkeletonRow />
+              <SkeletonRow />
+            </div>
+          }
+        >
+          <DetectedSubscriptionsTab
+            userId={user?.id}
+            transactions={transactions}
+            accounts={accounts}
+            categories={categories}
+            rules={rules}
+            accountMap={accountMap}
+            categoryMap={categoryMap}
+            todayStr={todayStr}
+            locale={locale}
+            onAddToBills={handleAddDetectedToBills}
+          />
+        </Suspense>
+      ) : activeTab === 'upcoming' ? (
         upcomingOccurrences.length === 0 ? (
           <EmptyState
             icon={<Receipt size={24} />}
-            title="No upcoming bills"
-            description="You don't have any bills or recurring payments due in the next 30 days."
+            title={t('bills.noUpcomingTitle', 'No upcoming bills')}
+            description={t(
+              'bills.noUpcomingDesc',
+              "You don't have any bills or recurring payments due in the next 30 days.",
+            )}
           />
         ) : (
           <div className="space-y-6 stagger-in">
@@ -389,7 +463,12 @@ export default function BillsScreen() {
               <div className="space-y-3">
                 <div className="flex items-center gap-2 text-xs font-bold text-danger px-1">
                   <AlertCircle size={16} />
-                  <span>Overdue ({overdueBills.length})</span>
+                  <span>
+                    {t('bills.overdueSection', {
+                      count: overdueBills.length,
+                      defaultValue: `Overdue (${overdueBills.length})`,
+                    })}
+                  </span>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -411,7 +490,10 @@ export default function BillsScreen() {
                           <div className="min-w-0">
                             <h4 className="font-bold text-[15px] text-text truncate">{rule.title}</h4>
                             <p className="text-xs text-danger font-semibold mt-0.5">
-                              Due {formatDayLabel(occurrenceDate, locale)} • Overdue
+                              {t('bills.dueOverdueLabel', {
+                                date: formatDayLabel(occurrenceDate, locale),
+                                defaultValue: `Due ${formatDayLabel(occurrenceDate, locale)} • Overdue`,
+                              })}
                             </p>
                             <span className="text-xs text-text-muted">
                               {account?.name}
@@ -433,7 +515,8 @@ export default function BillsScreen() {
                               variant="outline"
                               size="sm"
                               onClick={() => handleSkip(rule, occurrenceDate)}
-                              title="Skip this occurrence"
+                              title={t('bills.skipOccurrence', 'Skip this occurrence')}
+                              aria-label={t('bills.skipOccurrence', 'Skip this occurrence')}
                             >
                               <SkipForward size={14} />
                             </Button>
@@ -443,7 +526,7 @@ export default function BillsScreen() {
                               leftIcon={<Check size={15} />}
                               onClick={() => handleMarkPaid(rule, occurrenceDate, amountMinor)}
                             >
-                              Mark Paid
+                              {t('bills.markPaid', 'Mark Paid')}
                             </Button>
                           </div>
                         </div>
@@ -458,7 +541,10 @@ export default function BillsScreen() {
             {dueSoonBills.length > 0 && (
               <div className="space-y-3">
                 <div className="text-xs font-semibold text-text-muted px-1">
-                  Upcoming in next 30 days ({dueSoonBills.length})
+                  {t('bills.upcomingNext30Days', {
+                    count: dueSoonBills.length,
+                    defaultValue: `Upcoming in next 30 days (${dueSoonBills.length})`,
+                  })}
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -480,7 +566,11 @@ export default function BillsScreen() {
                           <div className="min-w-0">
                             <h4 className="font-bold text-[15px] text-text truncate">{rule.title}</h4>
                             <p className="text-xs text-text-muted mt-0.5">
-                              Due {formatDayLabel(occurrenceDate, locale)} • {account?.name}
+                              {t('bills.dueWithAccount', {
+                                date: formatDayLabel(occurrenceDate, locale),
+                                account: account?.name ?? '',
+                                defaultValue: `Due ${formatDayLabel(occurrenceDate, locale)} • ${account?.name ?? ''}`,
+                              })}
                             </p>
                           </div>
                         </div>
@@ -499,7 +589,8 @@ export default function BillsScreen() {
                               variant="outline"
                               size="sm"
                               onClick={() => handleSkip(rule, occurrenceDate)}
-                              title="Skip this occurrence"
+                              title={t('bills.skipOccurrence', 'Skip this occurrence')}
+                              aria-label={t('bills.skipOccurrence', 'Skip this occurrence')}
                             >
                               <SkipForward size={14} />
                             </Button>
@@ -509,7 +600,7 @@ export default function BillsScreen() {
                               leftIcon={<Check size={15} />}
                               onClick={() => handleMarkPaid(rule, occurrenceDate, amountMinor)}
                             >
-                              Mark Paid
+                              {t('bills.markPaid', 'Mark Paid')}
                             </Button>
                           </div>
                         </div>
@@ -526,8 +617,11 @@ export default function BillsScreen() {
         rules?.length === 0 ? (
           <EmptyState
             icon={<Repeat size={24} />}
-            title="No recurring rules"
-            description="Create recurring rules for rent, subscriptions, or salaries to automate tracking."
+            title={t('bills.noRulesTitle', 'No recurring rules')}
+            description={t(
+              'bills.noRulesDesc',
+              'Create recurring rules for rent, subscriptions, or salaries to automate tracking.',
+            )}
           />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -549,7 +643,18 @@ export default function BillsScreen() {
                     <div className="min-w-0">
                       <h4 className="font-bold text-[15px] text-text truncate">{rule.title}</h4>
                       <p className="text-xs text-text-muted mt-0.5">
-                        {rule.freq.toUpperCase()} • {account?.name} • Mode: {rule.mode}
+                        {(rule.interval ?? 1) > 1
+                          ? `${t('bills.everyInterval', {
+                              count: rule.interval,
+                              freq: freqLabel(rule.freq),
+                              defaultValue: `Every ${rule.interval} ${freqLabel(rule.freq)}`,
+                            })}`
+                          : freqLabel(rule.freq)}{' '}
+                        • {account?.name} •{' '}
+                        {t('bills.modeLabel', {
+                          mode: modeLabel(rule.mode),
+                          defaultValue: `Mode: ${modeLabel(rule.mode)}`,
+                        })}
                       </p>
                     </div>
                   </div>
@@ -567,7 +672,8 @@ export default function BillsScreen() {
                       variant="ghost"
                       size="sm"
                       onClick={() => handleDeleteRule(rule.id)}
-                      title="Delete rule"
+                      title={t('bills.deleteRuleAria', 'Delete rule')}
+                      aria-label={t('bills.deleteRuleAria', 'Delete rule')}
                     >
                       <Trash2 size={16} className="text-danger" />
                     </Button>
@@ -583,7 +689,7 @@ export default function BillsScreen() {
       <BottomSheet
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        title="New Recurring Rule"
+        title={t('bills.newRuleTitle', 'New Recurring Rule')}
         footer={
           <SheetFooterActions>
             <Button
@@ -602,8 +708,8 @@ export default function BillsScreen() {
       >
         <form id="bill-rule-form" onSubmit={handleSaveRule} className="space-y-4">
           <Input
-            label="Title / Description"
-            placeholder="e.g. Netflix, Rent, WiFi"
+            label={t('bills.ruleTitleLabel', 'Title / Description')}
+            placeholder={t('bills.ruleTitlePlaceholder', 'e.g. Netflix, Rent, WiFi')}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             required
@@ -667,7 +773,7 @@ export default function BillsScreen() {
                 value={categoryId}
                 onChange={(e) => setCategoryId(e.target.value)}
                 options={[
-                  { value: '', label: '-- None --' },
+                  { value: '', label: t('bills.noCategory', '-- None --') },
                   ...uniqueRelevantCategories.map((c) => ({ value: c.id, label: c.name })),
                 ]}
               />
@@ -676,25 +782,37 @@ export default function BillsScreen() {
 
           <div className="grid grid-cols-2 gap-3">
             <Select
-              label="Frequency"
+              label={t('bills.frequencyLabel', 'Frequency')}
               value={freq}
               onChange={(e) => setFreq(e.target.value as RecurringFreq)}
               options={[
-                { value: 'daily', label: 'Daily' },
-                { value: 'weekly', label: 'Weekly' },
-                { value: 'monthly', label: 'Monthly' },
-                { value: 'yearly', label: 'Yearly' },
+                { value: 'daily', label: t('bills.freqDaily', 'Daily') },
+                { value: 'weekly', label: t('bills.freqWeekly', 'Weekly') },
+                { value: 'monthly', label: t('bills.freqMonthly', 'Monthly') },
+                { value: 'yearly', label: t('bills.freqYearly', 'Yearly') },
               ]}
             />
 
             <Input
               type="date"
-              label="Start Date"
+              label={t('bills.startDateLabel', 'Start Date')}
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
               required
             />
           </div>
+
+          {(parseInt(interval, 10) || 1) > 1 && (
+            <Input
+              type="number"
+              min={1}
+              max={365}
+              label={t('bills.intervalLabel', 'Repeat every (intervals)')}
+              value={interval}
+              onChange={(e) => setInterval(e.target.value)}
+              required
+            />
+          )}
         </form>
       </BottomSheet>
     </Page>

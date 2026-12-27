@@ -7,7 +7,7 @@
 -- ============================================================================
 
 begin;
-select plan(63);
+select plan(66);
 
 -- 1-38: whitelist == real columns, both directions, for every synced table
 select is_empty(
@@ -21,7 +21,7 @@ select is_empty(
 )
 from unnest(array[
   'profiles','accounts','loan_terms','categories','tags','categorization_rules',
-  'people','person_entries','recurring_rules','recurring_overrides','goals','goal_contributions',
+  'people','person_entries','recurring_rules','recurring_overrides','subscription_decisions','goals','goal_contributions',
   'transactions','transaction_tags','transaction_splits','attachments','budgets',
   'saved_filters','notifications'
 ]) as t;
@@ -37,7 +37,7 @@ select is_empty(
 )
 from unnest(array[
   'profiles','accounts','loan_terms','categories','tags','categorization_rules',
-  'people','person_entries','recurring_rules','recurring_overrides','goals','goal_contributions',
+  'people','person_entries','recurring_rules','recurring_overrides','subscription_decisions','goals','goal_contributions',
   'transactions','transaction_tags','transaction_splits','attachments','budgets',
   'saved_filters','notifications'
 ]) as t;
@@ -53,7 +53,7 @@ select ok(
 )
 from unnest(array[
   'profiles','accounts','loan_terms','categories','tags','categorization_rules',
-  'people','person_entries','recurring_rules','recurring_overrides','goals','goal_contributions',
+  'people','person_entries','recurring_rules','recurring_overrides','subscription_decisions','goals','goal_contributions',
   'transactions','transaction_tags','transaction_splits','attachments','budgets',
   'saved_filters','notifications'
 ]) as t;

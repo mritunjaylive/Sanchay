@@ -13,6 +13,7 @@ export const TABLES = [
   'person_entries',
   'recurring_rules',
   'recurring_overrides',
+  'subscription_decisions',
   'goals',
   'transactions',
   'transaction_tags',

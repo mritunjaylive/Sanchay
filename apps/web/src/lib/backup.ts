@@ -30,6 +30,7 @@ import {
   recurringOverrideSchema,
   recurringRuleSchema,
   savedFilterSchema,
+  subscriptionDecisionSchema,
   tagSchema,
   transactionSchema,
   transactionSplitSchema,
@@ -58,6 +59,7 @@ export interface SanchayBackupPayload {
   budgets?: Array<Record<string, unknown>>
   recurringRules?: Array<Record<string, unknown>>
   recurringOverrides?: Array<Record<string, unknown>>
+  subscriptionDecisions?: Array<Record<string, unknown>>
   goals?: Array<Record<string, unknown>>
   goalContributions?: Array<Record<string, unknown>>
   savedFilters?: Array<Record<string, unknown>>
@@ -117,6 +119,7 @@ export async function collectFullBackupPayload(): Promise<SanchayBackupPayload> 
     budgets: (await db.budgets.toArray()) as unknown as Array<Record<string, unknown>>,
     recurringRules: (await db.recurringRules.toArray()) as unknown as Array<Record<string, unknown>>,
     recurringOverrides: (await db.recurringOverrides.toArray()) as unknown as Array<Record<string, unknown>>,
+    subscriptionDecisions: (await db.subscriptionDecisions.toArray()) as unknown as Array<Record<string, unknown>>,
     goals: (await db.goals.toArray()) as unknown as Array<Record<string, unknown>>,
     goalContributions: (await db.goalContributions.toArray()) as unknown as Array<Record<string, unknown>>,
     savedFilters: (await db.savedFilters.toArray()) as unknown as Array<Record<string, unknown>>,
@@ -143,6 +146,7 @@ export function summarizeBackupPayload(payload: SanchayBackupPayload): BackupRes
     payload.personEntries,
     payload.recurringRules,
     payload.recurringOverrides,
+    payload.subscriptionDecisions,
     payload.goals,
     payload.transactions,
     payload.transactionTags,
@@ -267,6 +271,7 @@ export async function restoreBackupPayload(
     { rows: payload.personEntries, table: db.personEntries as unknown as Table<SyncableEntity, string>, tableName: 'person_entries', schema: personEntrySchema },
     { rows: payload.recurringRules, table: db.recurringRules as unknown as Table<SyncableEntity, string>, tableName: 'recurring_rules', schema: recurringRuleSchema },
     { rows: payload.recurringOverrides, table: db.recurringOverrides as unknown as Table<SyncableEntity, string>, tableName: 'recurring_overrides', schema: recurringOverrideSchema },
+    { rows: payload.subscriptionDecisions, table: db.subscriptionDecisions as unknown as Table<SyncableEntity, string>, tableName: 'subscription_decisions', schema: subscriptionDecisionSchema },
     { rows: payload.goals, table: db.goals as unknown as Table<SyncableEntity, string>, tableName: 'goals', schema: goalSchema },
     { rows: payload.transactions, table: db.transactions as unknown as Table<SyncableEntity, string>, tableName: 'transactions', schema: transactionSchema },
     { rows: payload.transactionTags, table: db.transactionTags as unknown as Table<SyncableEntity, string>, tableName: 'transaction_tags', schema: transactionTagSchema },

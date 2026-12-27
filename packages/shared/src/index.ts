@@ -18,6 +18,7 @@ export * from './schemas/notification.js'
 export * from './schemas/rule.js'
 export * from './schemas/person.js'
 export * from './schemas/personEntry.js'
+export * from './schemas/subscriptionDecision.js'
 
 // Enums and constants
 export * from './enums.js'
