@@ -697,8 +697,10 @@ test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
       const minChipHeight = Math.min(...catChips.map((b) => Math.round(b.getBoundingClientRect().height)))
       const mruAccounts = document.querySelectorAll('[data-testid^="from-account-"]')
       const saveRect = document.querySelector('[data-testid="tx-save"]')!.getBoundingClientRect()
+      const catStyle = getComputedStyle(catGroup)
       return {
-        catFlexWrap: getComputedStyle(catGroup).flexWrap,
+        catDisplay: catStyle.display,
+        catColumnCount: catStyle.gridTemplateColumns.trim().split(/\s+/).length,
         catChipCount: catChips.length,
         minChipHeight,
         mruCount: mruAccounts.length,
@@ -707,8 +709,9 @@ test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
       }
     })
 
-    expect(editorMetrics.catFlexWrap).toBe('wrap')
-    expect(editorMetrics.catChipCount).toBeLessThanOrEqual(9)
+    expect(editorMetrics.catDisplay).toBe('grid')
+    expect(editorMetrics.catColumnCount).toBe(4)
+    expect(editorMetrics.catChipCount).toBeLessThanOrEqual(8)
     expect(editorMetrics.minChipHeight).toBeGreaterThanOrEqual(44)
     expect(editorMetrics.mruCount).toBeLessThanOrEqual(4)
     expect(editorMetrics.saveInsideViewport).toBe(true)
@@ -738,8 +741,10 @@ test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
       const minChipHeight = Math.min(...catChips.map((b) => Math.round(b.getBoundingClientRect().height)))
       const mruAccounts = dlg.querySelectorAll('[data-testid^="quick-add-account-acc-"]')
       const saveRect = dlg.querySelector('[data-testid="quick-add-save"]')!.getBoundingClientRect()
+      const catStyle = getComputedStyle(catGroup)
       return {
-        catFlexWrap: getComputedStyle(catGroup).flexWrap,
+        catDisplay: catStyle.display,
+        catColumnCount: catStyle.gridTemplateColumns.trim().split(/\s+/).length,
         catChipCount: catChips.length,
         minChipHeight,
         mruCount: mruAccounts.length,
@@ -747,8 +752,9 @@ test.describe('Transaction Lifecycle & Transfers (F-020, F-022, F-024)', () => {
       }
     })
 
-    expect(modalMetrics.catFlexWrap).toBe('wrap')
-    expect(modalMetrics.catChipCount).toBeLessThanOrEqual(9)
+    expect(modalMetrics.catDisplay).toBe('grid')
+    expect(modalMetrics.catColumnCount).toBe(4)
+    expect(modalMetrics.catChipCount).toBeLessThanOrEqual(8)
     expect(modalMetrics.minChipHeight).toBeGreaterThanOrEqual(44)
     expect(modalMetrics.mruCount).toBeLessThanOrEqual(4)
     expect(modalMetrics.saveInsideViewport).toBe(true)

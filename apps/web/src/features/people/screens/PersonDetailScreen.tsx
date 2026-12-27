@@ -269,7 +269,9 @@ export default function PersonDetailScreen() {
         </div>
         <div className="flex items-center justify-between gap-2 text-xs text-text-muted">
           <span>
-            {visibleRows.length} {t('people.entries', 'entries')}
+            {visibleRows.length === 1
+              ? t('people.entryCountOne', '{{count}} entry', { count: visibleRows.length })
+              : t('people.entryCountMany', '{{count}} entries', { count: visibleRows.length })}
           </span>
           <Button
             type="button"

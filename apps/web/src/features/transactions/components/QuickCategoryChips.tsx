@@ -1,6 +1,6 @@
 import React from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, ChevronUp, Grid2x2 } from 'lucide-react'
+import { Grid2x2 } from 'lucide-react'
 import type { Category, TransactionType } from '@sanchay/shared'
 import { CategoryIcon } from '../../../ui'
 import { cn } from '../../../lib/cn'
@@ -29,18 +29,18 @@ export function QuickCategoryChips({
 }: QuickCategoryChipsProps) {
   const { t } = useTranslation()
 
-  // Show the top ~8 most-used categories for the selected type.
-  // If the user selected a category outside the top slice, include it so selection stays visible.
+  // Show the 7 most-used categories + "All" as the 8th tile (4-column x 2-row grid).
+  // If the selected category is outside the top 7, it replaces the 7th tile.
   const displayChips = React.useMemo(() => {
     if (type === 'adjustment') return []
-    const chips = rankedCategories.slice(0, 8)
-    if (selectedCategoryId && !chips.some((c) => c.id === selectedCategoryId)) {
+    const top7 = rankedCategories.slice(0, 7)
+    if (selectedCategoryId && !top7.some((c) => c.id === selectedCategoryId)) {
       const selectedCat = allCategories.find((c) => c.id === selectedCategoryId)
       if (selectedCat) {
-        return chips.length >= 8 ? [...chips.slice(0, 7), selectedCat] : [...chips, selectedCat]
+        return top7.length >= 7 ? [...top7.slice(0, 6), selectedCat] : [...top7, selectedCat]
       }
     }
-    return chips
+    return top7
   }, [type, rankedCategories, allCategories, selectedCategoryId])
 
   if (type === 'adjustment') return null
@@ -55,7 +55,7 @@ export function QuickCategoryChips({
       <div
         role="group"
         aria-label={t('transactions.category', 'Category')}
-        className="flex flex-wrap items-center gap-1.5 py-0.5"
+        className="grid grid-cols-4 gap-0.5 sm:gap-2 py-0.5"
       >
         {displayChips.map((cat) => {
           const isSelected = selectedCategoryId === cat.id
@@ -72,7 +72,7 @@ export function QuickCategoryChips({
                 onSelectCategory(cat.id)
               }}
               className={cn(
-                'inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-xl border text-xs font-medium max-w-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                'flex flex-col items-center justify-center gap-0.5 sm:gap-1 min-h-[44px] h-full w-full min-w-0 py-1.5 sm:py-2 px-0 sm:px-1 rounded-xl border text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
                 isSelected
                   ? 'border-primary bg-primary/12 text-primary font-semibold'
                   : 'border-border bg-surface text-text hover:bg-surface-overlay',
@@ -83,9 +83,11 @@ export function QuickCategoryChips({
                 name={cat.name}
                 color={cat.color}
                 kind={cat.kind}
-                size="xs"
+                size="sm"
               />
-              <span className="truncate max-w-[7.5rem]">{cat.name}</span>
+              <span className="text-xs font-medium tracking-tight leading-tight line-clamp-2 overflow-hidden text-ellipsis w-full">
+                {cat.name}
+              </span>
             </button>
           )
         })}
@@ -99,19 +101,18 @@ export function QuickCategoryChips({
             onToggleAll()
           }}
           className={cn(
-            'inline-flex items-center gap-1 min-h-[44px] px-3 rounded-xl border text-xs font-semibold whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+            'flex flex-col items-center justify-center gap-0.5 sm:gap-1 min-h-[44px] h-full w-full min-w-0 py-1.5 sm:py-2 px-0 sm:px-1 rounded-xl border text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
             isAllOpen
-              ? 'border-primary bg-primary/10 text-primary'
+              ? 'border-primary bg-primary/10 text-primary font-semibold'
               : 'border-dashed border-border bg-surface-overlay/50 text-text-muted hover:text-text hover:border-primary/40',
           )}
         >
-          <Grid2x2 size={13} aria-hidden="true" />
-          <span>{t('transactions.all', 'All')}</span>
-          {isAllOpen ? (
-            <ChevronUp size={13} aria-hidden="true" />
-          ) : (
-            <ChevronDown size={13} aria-hidden="true" />
-          )}
+          <span className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0">
+            <Grid2x2 size={18} aria-hidden="true" />
+          </span>
+          <span className="text-xs font-semibold leading-tight line-clamp-2 break-words w-full">
+            {t('transactions.all', 'All')}
+          </span>
         </button>
       </div>
     </div>
