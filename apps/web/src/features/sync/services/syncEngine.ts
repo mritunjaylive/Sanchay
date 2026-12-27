@@ -683,6 +683,31 @@ export class SyncEngine {
         console.warn('Background receipt sync skipped:', e)
       }
 
+      // 5. Flush any queued offline profile avatar deletion, offline upload, or unmigrated local photo
+      try {
+        const hasPendingAvatar =
+          typeof localStorage !== 'undefined' &&
+          Boolean(
+            localStorage.getItem(`sanchay_avatar_pending_delete_${session.user.id}`) ||
+              localStorage.getItem(`sanchay_avatar_pending_upload_${session.user.id}`) ||
+              localStorage.getItem(`sanchay_user_avatar_${session.user.id}`),
+          )
+        if (hasPendingAvatar) {
+          const outboxBefore = await db.outbox.count()
+          const { syncAvatarFromServer } = await import('../../auth/lib/avatarService')
+          const localProfile = await db.profiles.where('userId').equals(session.user.id).first()
+          await syncAvatarFromServer(session.user.id, localProfile, {
+            profileSyncedFromServer: true,
+          })
+          const outboxAfter = await db.outbox.count()
+          if (outboxAfter > outboxBefore && this.isOnline()) {
+            this.triggerSync(false)
+          }
+        }
+      } catch (e) {
+        console.warn('Background avatar sync skipped:', e)
+      }
+
       // Success
       this.retryCount = 0
       this.authRetryCount = 0
@@ -1028,6 +1053,14 @@ export class SyncEngine {
     for (const table of TABLES) {
       try {
         await this.pullTable(table)
+        if (table === 'profiles' && sessionUserId) {
+          try {
+            const { useAuthStore } = await import('../../auth/stores/authStore')
+            useAuthStore.getState().markProfileSynced(sessionUserId)
+          } catch {
+            // authStore is optional in isolated unit tests
+          }
+        }
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : String(err)
         const errLower = message.toLowerCase()

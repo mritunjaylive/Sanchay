@@ -311,17 +311,21 @@
   "profile": {
     "editTitle": "Edit Profile",
     "editDesc": "Update your personal details and profile picture.",
-    "uploadPic": "Upload Profile Picture (max 100 KB)",
+    "uploadPic": "Upload Profile Picture",
     "changePhoto": "Change Photo",
     "uploadPhoto": "Upload Photo",
-    "sizeLimitNote": "JPG, PNG, or WebP. Maximum file size: 100 KB.",
+    "sizeLimitNote": "JPG, PNG, or WebP. Automatically cropped to 256×256 and synced across devices (max 256 KB).",
     "fullName": "Full Name / Display Name",
     "emailManaged": "Email is associated with your authentication account.",
-    "maxSizeExceeded": "Profile picture must be under 100 KB. Selected file is {{size}} KB.",
+    "maxSizeExceeded": "Profile picture could not be compressed under 256 KB. Please pick another image.",
+    "invalidImage": "Could not process this image. Please choose a JPG, PNG, or WebP file.",
+    "savedOffline": "Photo saved on this device. It will upload when you're back online.",
+    "removedOffline": "Photo removed on this device. Cloud removal will finish when you're back online.",
+    "processing": "Preparing photo…",
     "defaultName": "My Profile",
     "menuLabel": "User profile and account options",
     "editOption": "Edit Profile",
-    "editOptionSubtitle": "Update name & photo (max 100 KB)"
+    "editOptionSubtitle": "Update name & synced photo"
   },
   "sync": {
     "synced": "Synced",

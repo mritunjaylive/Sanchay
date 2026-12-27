@@ -80,8 +80,9 @@ function isSignupCallbackUrl(): boolean {
   return search.get('type') === 'signup' || hash.get('type') === 'signup'
 }
 
-function clearUserScopedLocalStorage(): void {
+function clearUserScopedLocalStorage(opts?: { clearPendingAvatars?: boolean }): void {
   if (typeof localStorage === 'undefined') return
+  const clearPendingAvatars = opts?.clearPendingAvatars === true
   localStorage.removeItem('sanchay_offline_session')
   localStorage.removeItem(LAST_USER_STORAGE_KEY)
   const keysToRemove: string[] = []
@@ -90,8 +91,11 @@ function clearUserScopedLocalStorage(): void {
     if (!k) continue
     if (
       k.startsWith('sanchay_onboarded_') ||
-      k.startsWith('sanchay_user_avatar_') ||
-      k.startsWith('sanchay_user_bookmarks_')
+      k.startsWith('sanchay_user_bookmarks_') ||
+      (clearPendingAvatars &&
+        (k.startsWith('sanchay_user_avatar_') ||
+          k.startsWith('sanchay_avatar_pending_delete_') ||
+          k.startsWith('sanchay_avatar_pending_upload_')))
     ) {
       keysToRemove.push(k)
     }
@@ -195,9 +199,13 @@ async function ensureSingleLocalUser(
       }
     }
 
-    clearUserScopedLocalStorage()
+    clearUserScopedLocalStorage({ clearPendingAvatars: false })
+    await import('../lib/avatarService')
+      .then(({ clearAvatarCache }) => clearAvatarCache(undefined, { preservePending: true }))
+      .catch(() => {})
     await db.wipeAll()
     await resetUserStores()
+    useAuthStore.setState({ profileSyncedUserId: null })
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(LAST_USER_STORAGE_KEY, newUserId)
     }
@@ -365,6 +373,8 @@ export interface AuthSignInResult {
 interface AuthState {
   session: Session | null
   profile: Profile | null
+  /** User ID whose `profiles` row has completed a server sync_pull in this session. */
+  profileSyncedUserId: string | null
   isLoading: boolean
   isSubmitting: boolean
   hydrationStatus: 'idle' | 'loading' | 'ready'
@@ -376,6 +386,7 @@ interface AuthState {
   validateServerSession: () => Promise<{ valid: boolean; offline?: boolean; reason?: string }>
   ensureLocalUser: (userId: string, opts?: EnsureLocalUserOptions) => Promise<EnsureLocalUserResult>
   hydrateProfile: (userId: string) => Promise<void>
+  markProfileSynced: (userId: string) => void
   signIn: (email: string, password: string) => Promise<AuthSignInResult>
   signInWithEmail: (email: string, password: string) => Promise<AuthSignInResult>
   signInOffline: () => Promise<void>
@@ -390,18 +401,27 @@ interface AuthState {
   resetPassword: (email: string) => Promise<{ error: string | null }>
   updatePassword: (newPassword: string) => Promise<{ error: string | null }>
   setProfile: (profile: Profile) => void
-  updateUserProfile: (displayName: string, avatarUrl?: string | null) => Promise<{ error: string | null }>
+  updateUserProfile: (
+    displayName: string,
+    avatarUrl?: string | null,
+    profilePatch?: { avatarPath?: string | null; avatarUpdatedAt?: string | null },
+  ) => Promise<{ error: string | null }>
   clearError: () => void
 }
 
 export const useAuthStore = create<AuthState>((set, get) => ({
   session: null,
   profile: null,
+  profileSyncedUserId: null,
   isLoading: true,
   isSubmitting: false,
   hydrationStatus: 'idle',
   error: null,
   authTerminationReason: null,
+
+  markProfileSynced: (userId: string) => {
+    set({ profileSyncedUserId: userId })
+  },
 
   ensureLocalUser: async (userId: string, opts?: EnsureLocalUserOptions) => {
     return ensureSingleLocalUser(userId, opts)
@@ -457,12 +477,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           _listenerRegistered = false
 
           await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
-          clearUserScopedLocalStorage()
+          clearUserScopedLocalStorage({ clearPendingAvatars: false })
+          await import('../lib/avatarService')
+            .then(({ clearAvatarCache }) => clearAvatarCache(undefined, { preservePending: true }))
+            .catch(() => {})
           await db.wipeAll()
           await resetUserStores()
           set({
             session: null,
             profile: null,
+            profileSyncedUserId: null,
             isLoading: false,
             isSubmitting: false,
             hydrationStatus: 'ready',
@@ -485,12 +509,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           } catch {
             // ignore
           }
-          clearUserScopedLocalStorage()
+          clearUserScopedLocalStorage({ clearPendingAvatars: false })
+          await import('../lib/avatarService')
+            .then(({ clearAvatarCache }) => clearAvatarCache(undefined, { preservePending: true }))
+            .catch(() => {})
           await db.wipeAll()
           await resetUserStores()
           set({
             session: null,
             profile: null,
+            profileSyncedUserId: null,
             isLoading: false,
             isSubmitting: false,
             hydrationStatus: 'ready',
@@ -1046,8 +1074,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const supabase = await getSupabase()
       await supabase.auth.signOut({ scope: 'local' })
     } finally {
+      await import('../lib/avatarService')
+        .then(({ clearAvatarCache }) => clearAvatarCache(userId, { preservePending: true }))
+        .catch(() => {})
       await db.wipeAll()
-      set({ session: null, profile: null, hydrationStatus: 'ready' })
+      set({ session: null, profile: null, profileSyncedUserId: null, hydrationStatus: 'ready' })
     }
     return { ok: true, pending: 0 }
   },
@@ -1078,8 +1109,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const supabase = await getSupabase()
       await supabase.auth.signOut({ scope: 'global' })
     } finally {
+      await import('../lib/avatarService')
+        .then(({ clearAvatarCache }) => clearAvatarCache(userId, { preservePending: true }))
+        .catch(() => {})
       await db.wipeAll()
-      set({ session: null, profile: null, hydrationStatus: 'ready' })
+      set({ session: null, profile: null, profileSyncedUserId: null, hydrationStatus: 'ready' })
     }
     return { ok: true, pending: 0 }
   },
@@ -1109,8 +1143,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         return { error: errObj.message || errObj.error || 'Failed to delete account' }
       }
 
+      await import('../lib/avatarService')
+        .then(({ clearAvatarCache }) => clearAvatarCache(undefined, { preservePending: false }))
+        .catch(() => {})
       await db.wipeAll()
-      clearUserScopedLocalStorage()
+      clearUserScopedLocalStorage({ clearPendingAvatars: true })
       await resetUserStores()
       const supabase = await getSupabase()
       await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
@@ -1126,6 +1163,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       set({
         session: null,
         profile: null,
+        profileSyncedUserId: null,
         hydrationStatus: 'ready',
         authTerminationReason: null,
         error: null,
@@ -1174,16 +1212,23 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ profile })
   },
 
-  updateUserProfile: async (displayName, avatarUrl) => {
+  updateUserProfile: async (displayName, avatarUrl, profilePatch) => {
     try {
       const { session } = get()
       const userId = session?.user?.id
       if (!userId) return { error: 'Not authenticated' }
 
-      // 1. Update local IndexedDB profile
-      const updatedProfile = await profileRepo.update(userId, { displayName })
+      // 1. Update local IndexedDB profile (only include avatar fields when explicitly provided)
+      const patch: Parameters<typeof profileRepo.update>[1] = { displayName }
+      if (profilePatch && 'avatarPath' in profilePatch) {
+        patch.avatarPath = profilePatch.avatarPath
+      }
+      if (profilePatch && 'avatarUpdatedAt' in profilePatch) {
+        patch.avatarUpdatedAt = profilePatch.avatarUpdatedAt
+      }
+      const updatedProfile = await profileRepo.update(userId, patch)
 
-      // 2. Cache avatar locally
+      // 2. Cache avatar locally only when a legacy caller explicitly passes avatarUrl
       if (avatarUrl !== undefined) {
         if (avatarUrl) {
           localStorage.setItem(`sanchay_user_avatar_${userId}`, avatarUrl)
