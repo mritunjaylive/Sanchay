@@ -8,9 +8,15 @@ vi.mock('../../../pwa/register', () => ({
 
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
 import type { Account, Transaction } from '@sanchay/shared'
 import DetectedSubscriptionsTab from '../components/DetectedSubscriptionsTab'
+import BillsScreen from '../screens/BillsScreen'
 import { db } from '../../../db/db'
+import { recurringRepo } from '../../../db/repositories/recurringRepo'
+import { useAuthStore } from '../../auth/stores/authStore'
+import { useSettingsStore } from '../../settings/stores/settingsStore'
+import { addDays, todayLocal } from '../../../domain/dates'
 import { useToastStore } from '../../../ui'
 
 const USER_ID = '11111111-1111-4111-8111-111111111111'
@@ -120,5 +126,88 @@ describe('DetectedSubscriptionsTab', () => {
 
     toasts[0]!.action!.onClick()
     expect(await screen.findByText('Cloud Box')).toBeInTheDocument()
+  })
+
+  it('Add to Bills sets a future start date and creates no past or duplicate transactions on save or materialize', async () => {
+    const user = userEvent.setup()
+    const todayStr = todayLocal()
+
+    await db.accounts.put(account)
+    // Monthly charges where last charge was 38 days ago, so lastChargedOn + 1 month is in the past
+    const seededTxs: Transaction[] = [
+      { id: 'atb-1', occurredOn: addDays(todayStr, -98), amountMinor: 49900 },
+      { id: 'atb-2', occurredOn: addDays(todayStr, -68), amountMinor: 49900 },
+      { id: 'atb-3', occurredOn: addDays(todayStr, -38), amountMinor: 49900 },
+    ].map((t) => ({
+      ...t,
+      userId: USER_ID,
+      type: 'expense' as const,
+      accountId: ACC_ID,
+      toAccountId: null,
+      toAmountMinor: null,
+      baseAmountMinor: t.amountMinor,
+      fxRate: '1',
+      occurredTime: null,
+      categoryId: null,
+      payee: 'Music Plus',
+      note: null,
+      paymentMethod: null,
+      adjustmentSign: null,
+      recurringRuleId: null,
+      recurringOccurrenceDate: null,
+      source: 'manual' as const,
+      personId: null,
+      iouDirection: null,
+      createdAt: NOW,
+      updatedAt: NOW,
+      deletedAt: null,
+      serverSeq: null,
+      version: 1,
+    }))
+    await db.transactions.bulkPut(seededTxs)
+
+    useAuthStore.setState({
+      session: { user: { id: USER_ID, email: 'test@example.com' } } as never,
+    })
+    useSettingsStore.setState({
+      baseCurrency: 'INR',
+      locale: 'en-IN',
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/bills']}>
+        <BillsScreen />
+      </MemoryRouter>,
+    )
+
+    await user.click(await screen.findByRole('tab', { name: /detected/i }))
+    expect(await screen.findByText('Music Plus')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /add to bills/i }))
+    const dateInput = (await screen.findByLabelText(/start date/i)) as HTMLInputElement
+    expect(dateInput.value > todayStr).toBe(true)
+
+    await user.click(screen.getByRole('button', { name: /^save$/i }))
+
+    await waitFor(async () => {
+      const rules = await db.recurringRules.toArray()
+      expect(rules).toHaveLength(1)
+    })
+
+    const rules = await db.recurringRules.toArray()
+    expect(rules[0]!.startDate > todayStr).toBe(true)
+    expect(rules[0]!.mode).toBe('remind_only')
+    expect(await db.transactions.count()).toBe(3)
+
+    // Materializing due occurrences as remind_only creates nothing
+    const createdRemindOnly = await recurringRepo.materializeDueOccurrences(USER_ID, todayStr)
+    expect(createdRemindOnly).toBe(0)
+    expect(await db.transactions.count()).toBe(3)
+
+    // Even if later switched to auto_post, future startDate creates no past or duplicate tx
+    await db.recurringRules.update(rules[0]!.id, { mode: 'auto_post' })
+    const createdAutoPost = await recurringRepo.materializeDueOccurrences(USER_ID, todayStr)
+    expect(createdAutoPost).toBe(0)
+    expect(await db.transactions.count()).toBe(3)
   })
 })

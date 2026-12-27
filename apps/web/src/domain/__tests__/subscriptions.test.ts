@@ -531,4 +531,47 @@ describe('detectSubscriptions', () => {
     const elapsedMs = performance.now() - start
     expect(elapsedMs).toBeLessThan(250)
   })
+
+  it('always sets nextExpectedOn strictly in the future relative to todayStr', () => {
+    const txs: Transaction[] = [
+      // Monthly last charged 40 days before 2026-12-27 -> lastChargedOn = 2026-11-17
+      // +1 month (2026-12-17) is in the past, so it must advance to 2027-01-17.
+      makeTx({ id: 'fu-m1', payee: 'LateMonthly', occurredOn: '2026-09-17', amountMinor: 19900 }),
+      makeTx({ id: 'fu-m2', payee: 'LateMonthly', occurredOn: '2026-10-17', amountMinor: 19900 }),
+      makeTx({ id: 'fu-m3', payee: 'LateMonthly', occurredOn: '2026-11-17', amountMinor: 19900 }),
+      // Weekly last charged 16 days before 2026-12-27 -> 2026-12-11
+      // +7d (12-18) and +14d (12-25) are past, so it must advance to 2027-01-01.
+      makeTx({ id: 'fu-w1', payee: 'LateWeekly', occurredOn: '2026-11-27', amountMinor: 9900 }),
+      makeTx({ id: 'fu-w2', payee: 'LateWeekly', occurredOn: '2026-12-04', amountMinor: 9900 }),
+      makeTx({ id: 'fu-w3', payee: 'LateWeekly', occurredOn: '2026-12-11', amountMinor: 9900 }),
+      // Month-end anchor test: Jan 31 -> Feb 28 -> Mar 31 (todayStr = 2026-04-15 -> next must be 2026-04-30, NOT 2026-04-28)
+      makeTx({ id: 'fu-me1', payee: 'EndOfMonth', occurredOn: '2025-11-30', amountMinor: 29900 }),
+      makeTx({ id: 'fu-me2', payee: 'EndOfMonth', occurredOn: '2025-12-31', amountMinor: 29900 }),
+      makeTx({ id: 'fu-me3', payee: 'EndOfMonth', occurredOn: '2026-01-31', amountMinor: 29900 }),
+    ]
+
+    const resDec = detectSubscriptions({
+      transactions: txs,
+      accounts,
+      recurringRules: [],
+      todayStr: '2026-12-27',
+    })
+    const lateMonthly = resDec.find((r) => r.displayName === 'LateMonthly')!
+    expect(lateMonthly.nextExpectedOn).toBe('2027-01-17')
+    expect(lateMonthly.nextExpectedOn > '2026-12-27').toBe(true)
+
+    const lateWeekly = resDec.find((r) => r.displayName === 'LateWeekly')!
+    expect(lateWeekly.nextExpectedOn).toBe('2027-01-01')
+    expect(lateWeekly.nextExpectedOn > '2026-12-27').toBe(true)
+
+    const resApr = detectSubscriptions({
+      transactions: txs,
+      accounts,
+      recurringRules: [],
+      todayStr: '2026-04-15',
+    })
+    const endOfMonth = resApr.find((r) => r.displayName === 'EndOfMonth')!
+    expect(endOfMonth.nextExpectedOn).toBe('2026-04-30')
+    expect(endOfMonth.nextExpectedOn > '2026-04-15').toBe(true)
+  })
 })

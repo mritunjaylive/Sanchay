@@ -421,19 +421,33 @@ function matchCadenceSuffix(dailyCharges: ReadonlyArray<Transaction>): CadenceMa
   return null
 }
 
-function computeNextExpectedDate(lastChargedOn: string, cadence: DetectedCadence): string {
-  switch (cadence) {
-    case 'weekly':
-      return addDays(lastChargedOn, 7)
-    case 'monthly':
-      return addMonths(lastChargedOn, 1)
-    case '84_day':
-      return addDays(lastChargedOn, 84)
-    case 'quarterly':
-      return addMonths(lastChargedOn, 3)
-    case 'yearly':
-      return addYears(lastChargedOn, 1)
+function computeNextExpectedDate(
+  lastChargedOn: string,
+  cadence: DetectedCadence,
+  todayStr: string,
+): string {
+  const dateAtStep = (step: number): string => {
+    switch (cadence) {
+      case 'weekly':
+        return addDays(lastChargedOn, 7 * step)
+      case 'monthly':
+        return addMonths(lastChargedOn, step)
+      case '84_day':
+        return addDays(lastChargedOn, 84 * step)
+      case 'quarterly':
+        return addMonths(lastChargedOn, 3 * step)
+      case 'yearly':
+        return addYears(lastChargedOn, step)
+    }
   }
+
+  let step = 1
+  let next = dateAtStep(step)
+  while (next <= todayStr && step < 100) {
+    step++
+    next = dateAtStep(step)
+  }
+  return next
 }
 
 function computeAnnualizedCosts(
@@ -687,7 +701,7 @@ export function detectSubscriptions(
       occurrenceCount: sequence.length,
       refundedExcludedCount: group.refundedCount,
       lastChargedOn: latestTx.occurredOn,
-      nextExpectedOn: computeNextExpectedDate(latestTx.occurredOn, spec.cadence),
+      nextExpectedOn: computeNextExpectedDate(latestTx.occurredOn, spec.cadence, todayStr),
       latestAmountMinor: latestTx.amountMinor,
       baselineAmountMinor: assessment.baselineAmountMinor,
       monthlyCostMinor,
