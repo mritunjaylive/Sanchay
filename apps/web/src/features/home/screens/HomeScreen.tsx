@@ -44,6 +44,7 @@ import {
   ShieldCheck,
   ChevronRight,
   ChevronDown,
+  Sparkles,
 } from 'lucide-react'
 import { LIABILITY_KINDS, type RecurringRule, type Account, type Category } from '@sanchay/shared'
 
@@ -631,6 +632,17 @@ export default function HomeScreen() {
                 </Link>
               </div>
             )}
+            <div className="pt-1 border-t border-border/50 flex justify-end">
+              <Link
+                to="/reports/recap"
+                data-testid="home-monthly-recap-link"
+                className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 min-h-[36px]"
+              >
+                <Sparkles size={13} aria-hidden="true" />
+                <span>{t('home.monthlyRecapCta', 'See recap')}</span>
+                <ChevronRight size={13} aria-hidden="true" />
+              </Link>
+            </div>
           </Card>
 
           {/* 3. Upcoming Bills Queue (shows up to 3 bills) */}

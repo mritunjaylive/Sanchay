@@ -65,6 +65,7 @@ export function ReportHeader({ rightElement }: ReportHeaderProps) {
 
   const tabs = [
     { path: '/reports/summary', label: t('reports.summaryTab', 'Summary') },
+    { path: '/reports/recap', label: t('reports.recapTab', 'Recap') },
     { path: '/reports/categories', label: t('reports.categoriesTab', 'Categories') },
     { path: '/reports/description', label: t('reports.descriptionTab', 'Description') },
     { path: '/reports/trends', label: t('reports.trendsTab', 'Trends') },

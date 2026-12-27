@@ -98,6 +98,10 @@ const ReportCashbackPage = lazyWithLocale(
   () => import('../features/reports/screens/CashbackRoiScreen'),
   ['reports', 'planning', 'accounts', 'transactions'],
 )
+const ReportRecapPage = lazyWithLocale(
+  () => import('../features/reports/screens/MonthlyRecapScreen'),
+  ['reports', 'planning', 'accounts', 'transactions'],
+)
 const CalendarPage = lazyWithLocale(
   () => import('../features/reports/screens/CalendarScreen'),
   ['reports', 'transactions', 'accounts'],
@@ -400,6 +404,7 @@ export const router = createBrowserRouter([
       { path: 'reports/budget', element: <ReportBudgetPage />, handle: { titleKey: 'nav.reportsBudget' } },
       { path: 'reports/forecast', element: <ReportForecastPage />, handle: { titleKey: 'nav.reportsForecast' } },
       { path: 'reports/cashback', element: <ReportCashbackPage />, handle: { titleKey: 'nav.reportsCashback' } },
+      { path: 'reports/recap', element: <ReportRecapPage />, handle: { titleKey: 'nav.reportsRecap' } },
       { path: 'calendar', element: <CalendarPage />, handle: { titleKey: 'nav.calendar' } },
       { path: 'import', element: <ImportPage />, handle: { titleKey: 'nav.importData' } },
       { path: 'export', element: <ExportPage />, handle: { titleKey: 'nav.export' } },
