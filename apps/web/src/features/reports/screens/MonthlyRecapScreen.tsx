@@ -185,19 +185,21 @@ export default function MonthlyRecapScreen() {
         </Card>
       ) : (
         <>
-          {/* Hero KPI Strip */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
-            <Card className="p-4 space-y-1.5">
-              <div className="flex items-center justify-between text-xs text-text-muted font-semibold">
-                <span>{t('reports.totalIncome', 'Income')}</span>
-                <TrendingUp size={15} className="text-income" aria-hidden="true" />
+          {/* Hero KPI Strip — Income & Expense side by side, matching Summary */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3.5">
+            <Card className="px-2.5 py-3 sm:p-4 rounded-2xl space-y-1.5 min-w-0 overflow-hidden">
+              <div className="flex items-center justify-between gap-1 text-xs text-text-muted font-semibold">
+                <span className="truncate">{t('reports.totalIncome', 'Income')}</span>
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-success/10 text-success flex items-center justify-center shrink-0">
+                  <TrendingUp size={14} aria-hidden="true" />
+                </div>
               </div>
               <Amount
                 minor={recap.summary.incomeMinor}
                 currency={baseCurrency}
                 tone="income"
                 showSign={false}
-                className="text-2xl font-bold block tabular-nums whitespace-nowrap"
+                className="text-[12px] min-[400px]:text-sm sm:text-xl font-bold block tabular-nums whitespace-nowrap"
               />
               <DeltaLine
                 deltaMinor={recap.incomeDeltaMinor}
@@ -209,17 +211,19 @@ export default function MonthlyRecapScreen() {
               />
             </Card>
 
-            <Card className="p-4 space-y-1.5">
-              <div className="flex items-center justify-between text-xs text-text-muted font-semibold">
-                <span>{t('reports.totalExpense', 'Expense')}</span>
-                <TrendingDown size={15} className="text-expense" aria-hidden="true" />
+            <Card className="px-2.5 py-3 sm:p-4 rounded-2xl space-y-1.5 min-w-0 overflow-hidden">
+              <div className="flex items-center justify-between gap-1 text-xs text-text-muted font-semibold">
+                <span className="truncate">{t('reports.totalExpense', 'Expense')}</span>
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-danger/10 text-danger flex items-center justify-center shrink-0">
+                  <TrendingDown size={14} aria-hidden="true" />
+                </div>
               </div>
               <Amount
                 minor={recap.summary.expenseMinor}
                 currency={baseCurrency}
                 tone="expense"
                 showSign={recap.summary.expenseMinor > 0}
-                className="text-2xl font-bold block tabular-nums whitespace-nowrap"
+                className="text-[12px] min-[400px]:text-sm sm:text-xl font-bold block tabular-nums whitespace-nowrap"
               />
               <DeltaLine
                 deltaMinor={recap.expenseDeltaMinor}
@@ -231,7 +235,7 @@ export default function MonthlyRecapScreen() {
               />
             </Card>
 
-            <Card className="p-4 space-y-1.5">
+            <Card variant="hero" className="col-span-2 sm:col-span-1 p-4 rounded-2xl space-y-1.5 min-w-0">
               <div className="flex items-center justify-between text-xs text-text-muted font-semibold">
                 <span>{t('recap.netSavings', 'Net Savings')}</span>
                 <Badge
@@ -247,7 +251,7 @@ export default function MonthlyRecapScreen() {
                 currency={baseCurrency}
                 tone={recap.summary.netSavingsMinor < 0 ? 'expense' : 'income'}
                 showSign
-                className="text-2xl font-bold block tabular-nums whitespace-nowrap"
+                className="text-2xl sm:text-xl xl:text-2xl font-bold block tabular-nums whitespace-nowrap"
               />
               <p className="text-xs text-text-muted tabular-nums">
                 {recap.summary.transactionCount}{' '}
@@ -256,45 +260,68 @@ export default function MonthlyRecapScreen() {
                   : t('recap.transactionsCount', 'transactions')}
               </p>
             </Card>
+          </div>
 
-            <Card className="p-4 space-y-1.5">
-              <div className="flex items-center justify-between text-xs text-text-muted font-semibold">
-                <span>{t('recap.biggestDay', 'Biggest Spend Day')}</span>
-                <Flame size={15} className="text-warning" aria-hidden="true" />
-              </div>
-              {recap.biggestDay ? (
-                <>
+          {/* Single merged Highlights card */}
+          <Card className="p-4 rounded-2xl space-y-3" data-testid="recap-highlights-card">
+            <h2 className="text-sm font-bold text-text flex items-center gap-1.5">
+              <Sparkles size={15} className="text-primary" aria-hidden="true" />
+              <span>{t('recap.highlights', 'Highlights')}</span>
+            </h2>
+            <div className="divide-y divide-border/50">
+              {/* Biggest Spend Day */}
+              <div className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-xl bg-warning/10 text-warning flex items-center justify-center shrink-0">
+                    <Flame size={15} aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-text-muted">
+                      {t('recap.biggestDay', 'Biggest Spend Day')}
+                    </p>
+                    {recap.biggestDay ? (
+                      <p className="text-sm font-semibold text-text truncate">
+                        {formatDayLabel(recap.biggestDay.date, locale)} · {recap.biggestDay.count}{' '}
+                        {recap.biggestDay.count === 1
+                          ? t('recap.entriesOne', 'entry')
+                          : t('recap.entries', 'entries')}
+                      </p>
+                    ) : (
+                      <p className="text-xs text-text-muted">{t('recap.noExpenses', 'No expenses yet')}</p>
+                    )}
+                  </div>
+                </div>
+                {recap.biggestDay && (
                   <Amount
                     minor={recap.biggestDay.expenseMinor}
                     currency={baseCurrency}
                     tone="expense"
                     showSign={false}
-                    className="text-2xl font-bold block tabular-nums whitespace-nowrap"
+                    className="text-sm font-bold shrink-0 tabular-nums whitespace-nowrap"
                   />
-                  <p className="text-xs text-text-muted">
-                    {formatDayLabel(recap.biggestDay.date, locale)} · {recap.biggestDay.count}{' '}
-                    {recap.biggestDay.count === 1
-                      ? t('recap.entriesOne', 'entry')
-                      : t('recap.entries', 'entries')}
-                  </p>
-                </>
-              ) : (
-                <p className="text-sm text-text-muted pt-1">{t('recap.noExpenses', 'No expenses yet')}</p>
-              )}
-            </Card>
-          </div>
+                )}
+              </div>
 
-          {/* Highlights Row */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-            <Card className="p-4 space-y-1.5">
-              <span className="text-xs font-semibold text-text-muted block">
-                {t('recap.biggestIncrease', 'Biggest Category Increase')}
-              </span>
-              {recap.biggestIncreaseCategory ? (
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="text-sm font-semibold text-text truncate">
-                    {recap.biggestIncreaseCategory.name}
-                  </span>
+              {/* Biggest Category Increase */}
+              <div className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-xl bg-danger/10 text-danger flex items-center justify-center shrink-0">
+                    <TrendingUp size={15} aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-text-muted">
+                      {t('recap.biggestIncrease', 'Biggest Category Increase')}
+                    </p>
+                    {recap.biggestIncreaseCategory ? (
+                      <p className="text-sm font-semibold text-text truncate">
+                        {recap.biggestIncreaseCategory.name}
+                      </p>
+                    ) : (
+                      <p className="text-xs text-text-muted">{t('recap.noIncrease', 'No spending increase')}</p>
+                    )}
+                  </div>
+                </div>
+                {recap.biggestIncreaseCategory && (
                   <SignedDeltaAmount
                     deltaMinor={recap.biggestIncreaseCategory.deltaMinor}
                     currency={baseCurrency}
@@ -302,21 +329,29 @@ export default function MonthlyRecapScreen() {
                     hideBalances={hideBalances}
                     tone="expense"
                   />
-                </div>
-              ) : (
-                <p className="text-xs text-text-muted">{t('recap.noIncrease', 'No spending increase')}</p>
-              )}
-            </Card>
+                )}
+              </div>
 
-            <Card className="p-4 space-y-1.5">
-              <span className="text-xs font-semibold text-text-muted block">
-                {t('recap.biggestDecrease', 'Biggest Category Drop')}
-              </span>
-              {recap.biggestDecreaseCategory ? (
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="text-sm font-semibold text-text truncate">
-                    {recap.biggestDecreaseCategory.name}
-                  </span>
+              {/* Biggest Category Drop */}
+              <div className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-xl bg-success/10 text-success flex items-center justify-center shrink-0">
+                    <TrendingDown size={15} aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-text-muted">
+                      {t('recap.biggestDecrease', 'Biggest Category Drop')}
+                    </p>
+                    {recap.biggestDecreaseCategory ? (
+                      <p className="text-sm font-semibold text-text truncate">
+                        {recap.biggestDecreaseCategory.name}
+                      </p>
+                    ) : (
+                      <p className="text-xs text-text-muted">{t('recap.noDecrease', 'No spending drop')}</p>
+                    )}
+                  </div>
+                </div>
+                {recap.biggestDecreaseCategory && (
                   <SignedDeltaAmount
                     deltaMinor={recap.biggestDecreaseCategory.deltaMinor}
                     currency={baseCurrency}
@@ -324,23 +359,31 @@ export default function MonthlyRecapScreen() {
                     hideBalances={hideBalances}
                     tone="income"
                   />
-                </div>
-              ) : (
-                <p className="text-xs text-text-muted">{t('recap.noDecrease', 'No spending drop')}</p>
-              )}
-            </Card>
+                )}
+              </div>
 
-            <Card className="p-4 space-y-1.5">
-              <span className="text-xs font-semibold text-text-muted block">
-                {t('recap.biggestExpense', 'Largest Single Expense')}
-              </span>
-              {recap.biggestExpense ? (
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="text-sm font-semibold text-text truncate">
-                    {recap.biggestExpense.payee ||
-                      recap.biggestExpense.categoryName ||
-                      t('recap.expenseFallback', 'Expense')}
-                  </span>
+              {/* Largest Single Expense */}
+              <div className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                    <Receipt size={15} aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-text-muted">
+                      {t('recap.biggestExpense', 'Largest Single Expense')}
+                    </p>
+                    {recap.biggestExpense ? (
+                      <p className="text-sm font-semibold text-text truncate">
+                        {recap.biggestExpense.payee ||
+                          recap.biggestExpense.categoryName ||
+                          t('recap.expenseFallback', 'Expense')}
+                      </p>
+                    ) : (
+                      <p className="text-xs text-text-muted">{t('recap.noExpenses', 'No expenses yet')}</p>
+                    )}
+                  </div>
+                </div>
+                {recap.biggestExpense && (
                   <Amount
                     minor={recap.biggestExpense.amountMinor}
                     currency={baseCurrency}
@@ -348,12 +391,10 @@ export default function MonthlyRecapScreen() {
                     showSign={false}
                     className="text-sm font-bold shrink-0 tabular-nums whitespace-nowrap"
                   />
-                </div>
-              ) : (
-                <p className="text-xs text-text-muted">{t('recap.noExpenses', 'No expenses yet')}</p>
-              )}
-            </Card>
-          </div>
+                )}
+              </div>
+            </div>
+          </Card>
 
           {/* Breakdown & Activity Grid */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -524,29 +565,72 @@ export default function MonthlyRecapScreen() {
                   {t('recap.openBills', 'Bills')}
                 </Link>
               </div>
-              {recap.billsSummary.totalDue === 0 ? (
+              {recap.billsSummary.totalDue === 0 && recap.upcomingDues.length === 0 ? (
                 <p className="text-xs text-text-muted">
                   {t('recap.noBills', 'No recurring bills scheduled in this period.')}
                 </p>
               ) : (
-                <div className="grid grid-cols-3 gap-2 text-center">
-                  <div className="rounded-xl bg-surface-overlay p-3">
-                    <span className="text-lg font-bold text-text block tabular-nums">
-                      {recap.billsSummary.totalDue}
-                    </span>
-                    <span className="text-xs text-text-muted">{t('recap.billsDue', 'Due')}</span>
-                  </div>
-                  <div className="rounded-xl bg-surface-overlay p-3">
-                    <span className="text-lg font-bold text-income block tabular-nums">
-                      {recap.billsSummary.paidCount}
-                    </span>
-                    <span className="text-xs text-text-muted">{t('recap.billsPaid', 'Paid')}</span>
-                  </div>
-                  <div className="rounded-xl bg-surface-overlay p-3">
-                    <span className="text-lg font-bold text-expense block tabular-nums">
-                      {recap.billsSummary.missedCount}
-                    </span>
-                    <span className="text-xs text-text-muted">{t('recap.billsMissed', 'Unpaid')}</span>
+                <div className="space-y-3">
+                  {recap.billsSummary.totalDue > 0 && (
+                    <div className="grid grid-cols-3 gap-2 text-center">
+                      <div className="rounded-xl bg-surface-overlay p-3">
+                        <span className="text-lg font-bold text-text block tabular-nums">
+                          {recap.billsSummary.totalDue}
+                        </span>
+                        <span className="text-xs text-text-muted">{t('recap.billsDue', 'Due')}</span>
+                      </div>
+                      <div className="rounded-xl bg-surface-overlay p-3">
+                        <span className="text-lg font-bold text-income block tabular-nums">
+                          {recap.billsSummary.paidCount}
+                        </span>
+                        <span className="text-xs text-text-muted">{t('recap.billsPaid', 'Paid')}</span>
+                      </div>
+                      <div className="rounded-xl bg-surface-overlay p-3">
+                        <span className="text-lg font-bold text-expense block tabular-nums">
+                          {recap.billsSummary.missedCount}
+                        </span>
+                        <span className="text-xs text-text-muted">{t('recap.billsMissed', 'Unpaid')}</span>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="border-t border-border/50 pt-3 space-y-2" data-testid="recap-upcoming-dues">
+                    <h3 className="text-xs font-semibold text-text-muted">
+                      {t('recap.upcomingDues', 'Upcoming (next 30 days)')}
+                    </h3>
+                    {recap.upcomingDues.length === 0 ? (
+                      <p className="text-xs text-text-muted">
+                        {t('recap.noUpcomingDues', 'No upcoming bills in the next 30 days.')}
+                      </p>
+                    ) : (
+                      <div className="divide-y divide-border/50">
+                        {recap.upcomingDues.slice(0, 5).map((due) => (
+                          <div
+                            key={`${due.ruleId}-${due.dueDate}`}
+                            className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-2 text-xs"
+                          >
+                            <div className="min-w-0">
+                              <p className="font-medium text-text truncate">{due.title}</p>
+                              <p className="text-text-muted">{formatDayLabel(due.dueDate, locale)}</p>
+                            </div>
+                            <Amount
+                              minor={due.amountMinor}
+                              currency={baseCurrency}
+                              tone={due.type === 'income' ? 'income' : 'neutral'}
+                              showSign={false}
+                              className="font-semibold shrink-0 tabular-nums whitespace-nowrap"
+                            />
+                          </div>
+                        ))}
+                        {recap.upcomingDues.length > 5 && (
+                          <p className="pt-2 text-xs text-text-muted">
+                            {t('recap.moreUpcomingDues', '+{{count}} more scheduled', {
+                              count: recap.upcomingDues.length - 5,
+                            })}
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
@@ -627,10 +711,17 @@ function DeltaLine({
   const formatted = formatMoney(Math.abs(deltaMinor), currency, locale)
   const sign = isPositive ? '+' : '-'
   return (
-    <p className={`text-xs font-medium tabular-nums whitespace-nowrap ${colorClass}`}>
-      {sign}
-      {formatted}
-      {percent !== null ? ` (${sign}${Math.abs(percent)}%)` : ''}
+    <p className={`text-xs font-medium tabular-nums flex flex-wrap items-baseline gap-x-1 ${colorClass}`}>
+      <span className="whitespace-nowrap">
+        {sign}
+        {formatted}
+      </span>
+      {percent !== null && (
+        <span className="whitespace-nowrap">
+          ({sign}
+          {Math.abs(percent)}%)
+        </span>
+      )}
     </p>
   )
 }

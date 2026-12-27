@@ -91,6 +91,14 @@ export interface RecapBillsSummary {
   missedCount: number
 }
 
+export interface UpcomingDueItem {
+  ruleId: string
+  title: string
+  dueDate: string
+  amountMinor: number
+  type: RecurringRule['type']
+}
+
 export interface MonthlyRecap {
   monthLabel: string
   period: Period
@@ -119,6 +127,7 @@ export interface MonthlyRecap {
   biggestExpense: BiggestExpenseItem | null
   budgetSummary: RecapBudgetSummary
   billsSummary: RecapBillsSummary
+  upcomingDues: UpcomingDueItem[]
   hasAnyActivity: boolean
 }
 
@@ -375,6 +384,28 @@ export function buildMonthlyRecap(input: MonthlyRecapInput): MonthlyRecap {
     }
   }
 
+  // Upcoming unpaid recurring dues for the next 30 days from today
+  const upcomingWindowEnd = addDays(todayStr, 30)
+  const upcomingDues: UpcomingDueItem[] = []
+  for (const rule of recurringRules) {
+    if (rule.deletedAt || rule.pausedAt) continue
+    const ruleOverrides = recurringOverrides.filter(
+      (o) => !o.deletedAt && o.ruleId === rule.id,
+    )
+    const futureDates = occurrences(rule, todayStr, upcomingWindowEnd, ruleOverrides)
+    for (const occDate of futureDates) {
+      if (paidOccurrences.has(`${rule.id}|${occDate}`)) continue
+      upcomingDues.push({
+        ruleId: rule.id,
+        title: rule.title,
+        dueDate: occDate,
+        amountMinor: rule.amountMinor,
+        type: rule.type,
+      })
+    }
+  }
+  upcomingDues.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.title.localeCompare(b.title))
+
   return {
     monthLabel,
     period,
@@ -413,6 +444,7 @@ export function buildMonthlyRecap(input: MonthlyRecapInput): MonthlyRecap {
       paidCount,
       missedCount,
     },
+    upcomingDues,
     hasAnyActivity: summary.transactionCount > 0,
   }
 }

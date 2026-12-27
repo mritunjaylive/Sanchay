@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
 vi.mock('../../../pwa/register', () => ({
@@ -151,13 +151,59 @@ describe('MonthlyRecapScreen', () => {
     expect(screen.queryByRole('button', { name: /share/i })).not.toBeInTheDocument()
     expect(screen.getAllByText('Food').length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText('Swiggy').length).toBeGreaterThanOrEqual(1)
+    // Single merged Highlights card
+    const highlights = screen.getByTestId('recap-highlights-card')
+    expect(highlights).toBeInTheDocument()
     // Spending increase (₹250 vs ₹100) must show a + sign, not -
-    expect(screen.getByText('+₹150.00')).toBeInTheDocument()
+    expect(within(highlights).getByText('+₹150.00')).toBeInTheDocument()
     expect(screen.queryByText('-₹150.00')).not.toBeInTheDocument()
     // Singular grammar for count === 1
     expect(screen.getByText('1 transaction')).toBeInTheDocument()
     expect(screen.getAllByText(/1 entry/).length).toBeGreaterThanOrEqual(1)
     expect(screen.queryByText(/1 entries/)).not.toBeInTheDocument()
+  })
+
+  it('shows upcoming unpaid dues for the next 30 days inside Bills & Recurring', async () => {
+    const now = '2026-12-15T10:00:00.000Z'
+    await db.recurringRules.put({
+      id: '55555555-0000-4000-8000-000000000099',
+      userId: USER,
+      title: 'Fiber Internet',
+      type: 'expense',
+      accountId: ACC,
+      toAccountId: null,
+      amountMinor: 119900,
+      categoryId: CAT,
+      payee: 'Airtel',
+      note: null,
+      freq: 'monthly',
+      interval: 1,
+      byWeekday: null,
+      byMonthDay: 20,
+      startDate: '2026-11-20',
+      endDate: null,
+      maxCount: null,
+      mode: 'remind_only',
+      remindDaysBefore: 2,
+      pausedAt: null,
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+      serverSeq: 1,
+      version: 1,
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/reports/recap']}>
+        <MonthlyRecapScreen />
+      </MemoryRouter>,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByTestId('recap-upcoming-dues')).toBeInTheDocument()
+    })
+    expect(screen.getByText('Fiber Internet')).toBeInTheDocument()
+    expect(screen.getByText('₹1,199.00')).toBeInTheDocument()
   })
 
   it('masks KPI amounts and period/category deltas when hideBalances is enabled', async () => {

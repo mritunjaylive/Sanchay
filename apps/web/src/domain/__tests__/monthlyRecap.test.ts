@@ -259,4 +259,71 @@ describe('monthlyRecap domain', () => {
     expect(recap.budgetSummary.overCount).toBe(1)
     expect(recap.billsSummary).toEqual({ totalDue: 1, paidCount: 1, missedCount: 0 })
   })
+
+  it('lists unpaid upcoming dues for the next 30 days sorted by date, excluding paid, paused, and out-of-window rules', () => {
+    const baseRule: Omit<RecurringRule, 'id' | 'title' | 'byMonthDay' | 'startDate' | 'amountMinor' | 'pausedAt' | 'deletedAt'> = {
+      userId: USER,
+      type: 'expense',
+      accountId: ACC,
+      toAccountId: null,
+      categoryId: CAT_RENT,
+      payee: 'Provider',
+      note: null,
+      freq: 'monthly',
+      interval: 1,
+      byWeekday: null,
+      endDate: null,
+      maxCount: null,
+      mode: 'remind_only',
+      remindDaysBefore: 2,
+      createdAt: NOW,
+      updatedAt: NOW,
+      serverSeq: 1,
+      version: 1,
+    }
+    const rules: RecurringRule[] = [
+      { ...baseRule, id: '55555555-0000-4000-8000-000000000001', title: 'Internet', byMonthDay: 29, startDate: '2026-10-29', amountMinor: 99900, pausedAt: null, deletedAt: null },
+      { ...baseRule, id: '55555555-0000-4000-8000-000000000002', title: 'Rent', byMonthDay: 5, startDate: '2026-10-05', amountMinor: 2500000, pausedAt: null, deletedAt: null },
+      { ...baseRule, id: '55555555-0000-4000-8000-000000000003', title: 'Already Paid', byMonthDay: 28, startDate: '2026-10-28', amountMinor: 50000, pausedAt: null, deletedAt: null },
+      { ...baseRule, id: '55555555-0000-4000-8000-000000000004', title: 'Paused Gym', byMonthDay: 30, startDate: '2026-10-30', amountMinor: 150000, pausedAt: NOW, deletedAt: null },
+      { ...baseRule, id: '55555555-0000-4000-8000-000000000005', title: 'Yearly Later', freq: 'yearly', byMonthDay: 15, startDate: '2026-06-15', amountMinor: 500000, pausedAt: null, deletedAt: null },
+    ]
+    const transactions: Transaction[] = [
+      makeTx('paid-occ', {
+        occurredOn: '2026-12-28',
+        recurringRuleId: '55555555-0000-4000-8000-000000000003',
+        recurringOccurrenceDate: '2026-12-28',
+        amountMinor: 50000,
+        baseAmountMinor: 50000,
+      }),
+    ]
+
+    const recap = buildMonthlyRecap({
+      transactions,
+      categories: [],
+      budgets: [],
+      recurringRules: rules,
+      recurringOverrides: [],
+      monthLabel: '2026-12',
+      monthStartDay: 1,
+      todayStr: '2026-12-27',
+    })
+
+    expect(recap.upcomingDues).toEqual([
+      {
+        ruleId: '55555555-0000-4000-8000-000000000001',
+        title: 'Internet',
+        dueDate: '2026-12-29',
+        amountMinor: 99900,
+        type: 'expense',
+      },
+      {
+        ruleId: '55555555-0000-4000-8000-000000000002',
+        title: 'Rent',
+        dueDate: '2027-01-05',
+        amountMinor: 2500000,
+        type: 'expense',
+      },
+    ])
+  })
 })

@@ -99,6 +99,10 @@
     "billsDue": "Due",
     "billsPaid": "Paid",
     "billsMissed": "Unpaid",
+    "highlights": "Highlights",
+    "upcomingDues": "Upcoming (next 30 days)",
+    "noUpcomingDues": "No upcoming bills in the next 30 days.",
+    "moreUpcomingDues": "+{{count}} more scheduled",
     "noChange": "No change vs prior period"
   }
 }

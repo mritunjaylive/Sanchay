@@ -99,6 +99,10 @@
     "billsDue": "देय",
     "billsPaid": "भुगतान",
     "billsMissed": "अदत्त",
+    "highlights": "मुख्य झलकियाँ",
+    "upcomingDues": "आगामी (अगले 30 दिन)",
+    "noUpcomingDues": "अगले 30 दिनों में कोई आगामी बिल नहीं है।",
+    "moreUpcomingDues": "+{{count}} और निर्धारित",
     "noChange": "पिछली अवधि से कोई बदलाव नहीं"
   }
 }
