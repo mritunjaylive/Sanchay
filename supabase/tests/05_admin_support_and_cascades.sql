@@ -190,6 +190,7 @@ values (
   now()
 ) on conflict (id) do nothing;
 
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 insert into public.support_tickets (id, user_id, email, type, subject, message, status)
 values (
   'e3333333-3333-3333-3333-333333333333',
@@ -200,6 +201,7 @@ values (
   'Opened before ban',
   'open'
 ) on conflict (id) do nothing;
+select set_config('request.jwt.claims', '', true);
 
 insert into storage.objects (id, bucket_id, name, owner, metadata)
 values (

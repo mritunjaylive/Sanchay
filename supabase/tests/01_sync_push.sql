@@ -16,10 +16,9 @@ insert into auth.users (id, email)
 values ('22222222-2222-2222-2222-222222222222', 'other_sync@sanchay.local')
 on conflict (id) do nothing;
 
--- Mock auth.uid() as test user
-create or replace function auth.uid() returns uuid as $$
-  select '11111111-1111-1111-1111-111111111111'::uuid;
-$$ language sql stable;
+-- Set JWT claims as test user (avoid modifying auth schema functions)
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', true);
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"11111111-1111-1111-1111-111111111111"}', true);
 
 -- Setup account and categories
 insert into public.accounts (
