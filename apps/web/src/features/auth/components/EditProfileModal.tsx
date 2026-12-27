@@ -1,36 +1,36 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Camera, Trash2, Mail, User, AlertCircle, Check } from 'lucide-react'
+import { Camera, Trash2, Mail, User, AlertCircle, Check, WifiOff } from 'lucide-react'
 import { Modal, Button, Input, Avatar } from '../../../ui'
 import { useAuthStore } from '../stores/authStore'
 import { extractUserFullName } from '../lib/userDisplayName'
+import { useSyncedAvatar } from '../hooks/useSyncedAvatar'
+import type { ProcessedAvatar } from '../lib/avatarService'
 
 export interface EditProfileModalProps {
   isOpen: boolean
   onClose: () => void
 }
 
-const MAX_AVATAR_SIZE_BYTES = 100 * 1024 // 100 KB
-
 export function EditProfileModal({ isOpen, onClose }: EditProfileModalProps) {
   const { t } = useTranslation()
   const user = useAuthStore((s) => s.session?.user)
   const profile = useAuthStore((s) => s.profile)
   const updateUserProfile = useAuthStore((s) => s.updateUserProfile)
+  const syncedAvatarUrl = useSyncedAvatar()
 
   const initialName =
     profile?.displayName?.trim() ||
     extractUserFullName(user) ||
     ''
 
-  const initialAvatar =
-    (user?.user_metadata?.avatar_url as string | undefined) ||
-    (user?.id ? localStorage.getItem(`sanchay_user_avatar_${user.id}`) : null) ||
-    null
-
   const [name, setName] = useState(initialName)
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(initialAvatar)
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(syncedAvatarUrl)
+  const [pendingProcessed, setPendingProcessed] = useState<ProcessedAvatar | null>(null)
+  const [didRemoveAvatar, setDidRemoveAvatar] = useState(false)
+  const [isProcessingImage, setIsProcessingImage] = useState(false)
   const [fileError, setFileError] = useState<string | null>(null)
+  const [offlineNotice, setOfflineNotice] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
   const [isSuccess, setIsSuccess] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -38,42 +38,58 @@ export function EditProfileModal({ isOpen, onClose }: EditProfileModalProps) {
   useEffect(() => {
     if (isOpen) {
       setName(initialName)
-      setAvatarUrl(initialAvatar)
+      setAvatarPreview(syncedAvatarUrl)
+      setPendingProcessed(null)
+      setDidRemoveAvatar(false)
+      setIsProcessingImage(false)
       setFileError(null)
+      setOfflineNotice(null)
       setIsSuccess(false)
     }
-  }, [isOpen, initialName, initialAvatar])
+  }, [isOpen, initialName, syncedAvatarUrl])
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     setFileError(null)
+    setOfflineNotice(null)
     const file = e.target.files?.[0]
     if (!file) return
 
-    // Strict 100 KB validation
-    if (file.size > MAX_AVATAR_SIZE_BYTES) {
-      const sizeKb = (file.size / 1024).toFixed(1)
-      setFileError(
-        t(
-          'profile.maxSizeExceeded',
-          `Profile picture must be under 100 KB. Selected file is ${sizeKb} KB.`,
-        ),
-      )
-      if (fileInputRef.current) fileInputRef.current.value = ''
-      return
-    }
-
-    const reader = new FileReader()
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setAvatarUrl(reader.result)
+    setIsProcessingImage(true)
+    try {
+      const { processAvatarImage } = await import('../lib/avatarService')
+      const processed = await processAvatarImage(file)
+      setPendingProcessed(processed)
+      setDidRemoveAvatar(false)
+      setAvatarPreview(processed.dataUrl)
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : ''
+      if (message.includes('256 KB')) {
+        setFileError(
+          t(
+            'profile.maxSizeExceeded',
+            'Profile picture could not be compressed under 256 KB. Please pick another image.',
+          ),
+        )
+      } else {
+        setFileError(
+          t(
+            'profile.invalidImage',
+            'Could not process this image. Please choose a JPG, PNG, or WebP file.',
+          ),
+        )
       }
+      if (fileInputRef.current) fileInputRef.current.value = ''
+    } finally {
+      setIsProcessingImage(false)
     }
-    reader.readAsDataURL(file)
   }
 
   const handleRemoveAvatar = () => {
-    setAvatarUrl(null)
+    setAvatarPreview(null)
+    setPendingProcessed(null)
+    setDidRemoveAvatar(true)
     setFileError(null)
+    setOfflineNotice(null)
     if (fileInputRef.current) fileInputRef.current.value = ''
   }
 
@@ -83,16 +99,78 @@ export function EditProfileModal({ isOpen, onClose }: EditProfileModalProps) {
 
     setIsSaving(true)
     setFileError(null)
+    setOfflineNotice(null)
 
     try {
-      const res = await updateUserProfile(name.trim(), avatarUrl)
+      const trimmedName = name.trim()
+      let profilePatch: { avatarPath?: string | null; avatarUpdatedAt?: string | null } | undefined
+      let metadataAvatarArg: string | null | undefined = undefined
+      let notice: string | null = null
+
+      if (pendingProcessed) {
+        const avatarService = await import('../lib/avatarService')
+        const online = typeof navigator === 'undefined' ? true : navigator.onLine !== false
+        if (online) {
+          try {
+            const uploaded = await avatarService.uploadAvatarBlob(
+              user.id,
+              pendingProcessed,
+              profile?.avatarPath,
+            )
+            profilePatch = {
+              avatarPath: uploaded.path,
+              avatarUpdatedAt: uploaded.updatedAt,
+            }
+            // Clear any legacy avatar_url from JWT user_metadata
+            metadataAvatarArg = null
+          } catch {
+            avatarService.savePendingOfflineAvatar(user.id, pendingProcessed)
+            notice = t(
+              'profile.savedOffline',
+              "Photo saved on this device. It will upload when you're back online.",
+            )
+          }
+        } else {
+          avatarService.savePendingOfflineAvatar(user.id, pendingProcessed)
+          notice = t(
+            'profile.savedOffline',
+            "Photo saved on this device. It will upload when you're back online.",
+          )
+        }
+      } else if (didRemoveAvatar) {
+        const avatarService = await import('../lib/avatarService')
+        const removed = await avatarService.removeAvatarLocallyAndQueue(
+          user.id,
+          profile?.avatarPath,
+        )
+        profilePatch = {
+          avatarPath: null,
+          avatarUpdatedAt: removed.updatedAt,
+        }
+        metadataAvatarArg = null
+        if (removed.queued) {
+          notice = t(
+            'profile.removedOffline',
+            "Photo removed on this device. Cloud removal will finish when you're back online.",
+          )
+        }
+      }
+
+      const res = await updateUserProfile(trimmedName, metadataAvatarArg, profilePatch)
       if (res.error) {
         setFileError(res.error)
       } else {
         setIsSuccess(true)
-        setTimeout(() => {
-          onClose()
-        }, 600)
+        if (notice) {
+          setOfflineNotice(notice)
+          setTimeout(() => {
+            onClose()
+          }, 1600)
+        } else {
+          setTimeout(() => {
+            onClose()
+          }, 600)
+        }
       }
     } catch {
       setFileError(t('common.error', 'Failed to update profile. Please try again.'))
@@ -117,11 +195,21 @@ export function EditProfileModal({ isOpen, onClose }: EditProfileModalProps) {
           </div>
         )}
 
+        {offlineNotice && (
+          <div
+            role="status"
+            className="p-3 bg-warning/10 border border-warning/30 rounded-xl flex items-center gap-2.5 text-text text-xs"
+          >
+            <WifiOff size={16} className="shrink-0 text-warning" />
+            <span>{offlineNotice}</span>
+          </div>
+        )}
+
         {/* Profile Picture Upload Section */}
         <div className="flex flex-col items-center justify-center py-2 text-center">
           <div className="relative group">
             <Avatar
-              src={avatarUrl}
+              src={avatarPreview}
               name={name || user?.email || 'User'}
               size={80}
               className="ring-4 ring-primary/20 shadow-md"
@@ -129,9 +217,10 @@ export function EditProfileModal({ isOpen, onClose }: EditProfileModalProps) {
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="absolute bottom-0 right-0 p-2 rounded-full bg-primary text-primary-foreground shadow-lg hover:scale-105 transition-transform"
-              title={t('profile.uploadPic', 'Upload Profile Picture (max 100 KB)')}
-              aria-label="Upload photo"
+              disabled={isProcessingImage || isSaving}
+              className="absolute bottom-0 right-0 p-2 rounded-full bg-primary text-primary-foreground shadow-lg hover:scale-105 transition-transform disabled:opacity-50"
+              title={t('profile.uploadPic', 'Upload Profile Picture')}
+              aria-label={t('profile.uploadPic', 'Upload Profile Picture')}
             >
               <Camera size={14} />
             </button>
@@ -140,7 +229,9 @@ export function EditProfileModal({ isOpen, onClose }: EditProfileModalProps) {
           <input
             type="file"
             ref={fileInputRef}
-            onChange={handleFileChange}
+            onChange={(e) => {
+              void handleFileChange(e)
+            }}
             accept="image/png,image/jpeg,image/webp,image/gif"
             className="hidden"
           />
@@ -151,11 +242,16 @@ export function EditProfileModal({ isOpen, onClose }: EditProfileModalProps) {
               variant="outline"
               size="sm"
               leftIcon={<Camera size={13} />}
+              isLoading={isProcessingImage}
               onClick={() => fileInputRef.current?.click()}
             >
-              {avatarUrl ? t('profile.changePhoto', 'Change Photo') : t('profile.uploadPhoto', 'Upload Photo')}
+              {isProcessingImage
+                ? t('profile.processing', 'Preparing photo…')
+                : avatarPreview
+                  ? t('profile.changePhoto', 'Change Photo')
+                  : t('profile.uploadPhoto', 'Upload Photo')}
             </Button>
-            {avatarUrl && (
+            {avatarPreview && (
               <Button
                 type="button"
                 variant="outline"
@@ -169,7 +265,10 @@ export function EditProfileModal({ isOpen, onClose }: EditProfileModalProps) {
             )}
           </div>
           <span className="text-xs text-text-muted mt-1.5">
-            {t('profile.sizeLimitNote', 'JPG, PNG, or WebP. Maximum file size: 100 KB.')}
+            {t(
+              'profile.sizeLimitNote',
+              'JPG, PNG, or WebP. Automatically cropped to 256×256 and synced across devices (max 256 KB).',
+            )}
           </span>
         </div>
 
@@ -206,6 +305,7 @@ export function EditProfileModal({ isOpen, onClose }: EditProfileModalProps) {
             type="submit"
             variant="primary"
             isLoading={isSaving}
+            disabled={isProcessingImage}
             leftIcon={isSuccess ? <Check size={16} /> : undefined}
           >
             {isSuccess ? t('common.saved', 'Saved!') : t('common.saveChanges', 'Save Changes')}

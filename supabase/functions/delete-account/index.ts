@@ -115,19 +115,21 @@ Deno.serve(async (req) => {
       throw new Error(`Atomic account wipe failed: ${rpcError.message}`)
     }
 
-    // 2. Delete user files from 'receipts' storage bucket
+    // 2. Delete user files from 'receipts' and 'avatars' storage buckets
     const PAGE = 100
-    for (let guard = 0; guard < 1000; guard++) {
-      const { data: files, error: listError } = await adminClient.storage
-        .from('receipts')
-        .list(userId, { limit: PAGE })
-      if (listError) throw new Error(`Receipt cleanup failed: ${listError.message}`)
-      if (!files || files.length === 0) break
+    for (const bucket of ['receipts', 'avatars'] as const) {
+      for (let guard = 0; guard < 1000; guard++) {
+        const { data: files, error: listError } = await adminClient.storage
+          .from(bucket)
+          .list(userId, { limit: PAGE })
+        if (listError) throw new Error(`${bucket} cleanup failed: ${listError.message}`)
+        if (!files || files.length === 0) break
 
-      const filePaths = files.map((f) => `${userId}/${f.name}`)
-      const { error: removeError } = await adminClient.storage.from('receipts').remove(filePaths)
-      if (removeError) throw new Error(`Receipt cleanup failed: ${removeError.message}`)
-      if (files.length < PAGE) break
+        const filePaths = files.map((f) => `${userId}/${f.name}`)
+        const { error: removeError } = await adminClient.storage.from(bucket).remove(filePaths)
+        if (removeError) throw new Error(`${bucket} cleanup failed: ${removeError.message}`)
+        if (files.length < PAGE) break
+      }
     }
 
     // 3. Delete the auth user

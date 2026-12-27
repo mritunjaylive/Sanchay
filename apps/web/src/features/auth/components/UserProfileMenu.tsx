@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { useAuthStore } from '../stores/authStore'
 import { extractUserFullName } from '../lib/userDisplayName'
+import { useSyncedAvatar } from '../hooks/useSyncedAvatar'
 import { EditProfileModal } from './EditProfileModal'
 import { Avatar, Badge, confirmDialog } from '../../../ui'
 import { cn } from '../../../lib/cn'
@@ -57,10 +58,7 @@ export function UserProfileMenu() {
     user?.email?.split('@')[0] ||
     t('profile.defaultName', 'My Profile')
 
-  const avatarUrl =
-    (user?.user_metadata?.avatar_url as string | undefined) ||
-    (user?.id ? localStorage.getItem(`sanchay_user_avatar_${user.id}`) : null) ||
-    null
+  const avatarUrl = useSyncedAvatar()
 
   const handleNavigate = (path: string) => {
     setIsOpen(false)

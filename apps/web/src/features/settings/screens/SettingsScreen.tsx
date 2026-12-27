@@ -25,6 +25,7 @@ import {
   toast,
 } from '../../../ui'
 import { EditProfileModal } from '../../auth/components/EditProfileModal'
+import { useSyncedAvatar } from '../../auth/hooks/useSyncedAvatar'
 import { ChangePasswordModal } from '../../auth/components/ChangePasswordModal'
 import { SyncDiagnosticsModal } from '../../sync/components/SyncDiagnosticsModal'
 import { DuplicateScannerModal } from '../../transactions/components/DuplicateScannerModal'
@@ -175,10 +176,7 @@ export default function SettingsScreen() {
     user?.email?.split('@')[0] ||
     'User'
 
-  const avatarUrl =
-    (user?.user_metadata?.avatar_url as string | undefined) ||
-    (user?.id ? localStorage.getItem(`sanchay_user_avatar_${user.id}`) : null) ||
-    null
+  const avatarUrl = useSyncedAvatar()
 
   const {
     hasPin,
