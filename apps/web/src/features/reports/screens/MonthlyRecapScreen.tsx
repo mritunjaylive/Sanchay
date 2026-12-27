@@ -42,7 +42,7 @@ import { ReportHeader } from '../components/ReportHeader'
 export default function MonthlyRecapScreen() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { baseCurrency, locale } = useSettingsStore()
+  const { baseCurrency, locale, hideBalances } = useSettingsStore()
   const monthStartDay = useAuthStore((s) => s.profile?.monthStartDay) ?? 1
 
   const todayStr = useMemo(() => todayLocal(), [])
@@ -204,6 +204,7 @@ export default function MonthlyRecapScreen() {
                 percent={recap.incomeDeltaPercent}
                 currency={baseCurrency}
                 locale={locale}
+                hideBalances={hideBalances}
                 goodWhenPositive
               />
             </Card>
@@ -225,6 +226,7 @@ export default function MonthlyRecapScreen() {
                 percent={recap.expenseDeltaPercent}
                 currency={baseCurrency}
                 locale={locale}
+                hideBalances={hideBalances}
                 goodWhenPositive={false}
               />
             </Card>
@@ -248,7 +250,10 @@ export default function MonthlyRecapScreen() {
                 className="text-2xl font-bold block tabular-nums whitespace-nowrap"
               />
               <p className="text-xs text-text-muted tabular-nums">
-                {recap.summary.transactionCount} {t('recap.transactionsCount', 'transactions')}
+                {recap.summary.transactionCount}{' '}
+                {recap.summary.transactionCount === 1
+                  ? t('recap.transactionsCountOne', 'transaction')
+                  : t('recap.transactionsCount', 'transactions')}
               </p>
             </Card>
 
@@ -268,7 +273,9 @@ export default function MonthlyRecapScreen() {
                   />
                   <p className="text-xs text-text-muted">
                     {formatDayLabel(recap.biggestDay.date, locale)} · {recap.biggestDay.count}{' '}
-                    {t('recap.entries', 'entries')}
+                    {recap.biggestDay.count === 1
+                      ? t('recap.entriesOne', 'entry')
+                      : t('recap.entries', 'entries')}
                   </p>
                 </>
               ) : (
@@ -288,12 +295,12 @@ export default function MonthlyRecapScreen() {
                   <span className="text-sm font-semibold text-text truncate">
                     {recap.biggestIncreaseCategory.name}
                   </span>
-                  <Amount
-                    minor={recap.biggestIncreaseCategory.deltaMinor}
+                  <SignedDeltaAmount
+                    deltaMinor={recap.biggestIncreaseCategory.deltaMinor}
                     currency={baseCurrency}
+                    locale={locale}
+                    hideBalances={hideBalances}
                     tone="expense"
-                    showSign
-                    className="text-sm font-bold shrink-0 tabular-nums whitespace-nowrap"
                   />
                 </div>
               ) : (
@@ -310,12 +317,12 @@ export default function MonthlyRecapScreen() {
                   <span className="text-sm font-semibold text-text truncate">
                     {recap.biggestDecreaseCategory.name}
                   </span>
-                  <Amount
-                    minor={recap.biggestDecreaseCategory.deltaMinor}
+                  <SignedDeltaAmount
+                    deltaMinor={recap.biggestDecreaseCategory.deltaMinor}
                     currency={baseCurrency}
+                    locale={locale}
+                    hideBalances={hideBalances}
                     tone="income"
-                    showSign
-                    className="text-sm font-bold shrink-0 tabular-nums whitespace-nowrap"
                   />
                 </div>
               ) : (
@@ -421,7 +428,10 @@ export default function MonthlyRecapScreen() {
                       <div className="min-w-0">
                         <p className="font-medium text-text truncate">{payee.payee}</p>
                         <p className="text-text-muted">
-                          {payee.count} {t('recap.entries', 'entries')}
+                          {payee.count}{' '}
+                          {payee.count === 1
+                            ? t('recap.entriesOne', 'entry')
+                            : t('recap.entries', 'entries')}
                         </p>
                       </div>
                       <Amount
@@ -548,17 +558,53 @@ export default function MonthlyRecapScreen() {
   )
 }
 
+function SignedDeltaAmount({
+  deltaMinor,
+  currency,
+  locale,
+  hideBalances,
+  tone,
+}: {
+  deltaMinor: number
+  currency: string
+  locale: string
+  hideBalances: boolean
+  tone: 'income' | 'expense'
+}) {
+  const colorClass = tone === 'income' ? 'text-income' : 'text-expense'
+  if (hideBalances) {
+    return (
+      <span
+        className={`text-sm font-bold shrink-0 font-mono tracking-widest select-none ${colorClass}`}
+        aria-label="Hidden Balance"
+      >
+        ••••••
+      </span>
+    )
+  }
+  const formatted = formatMoney(Math.abs(deltaMinor), currency, locale)
+  const sign = deltaMinor > 0 ? '+' : deltaMinor < 0 ? '-' : ''
+  return (
+    <span className={`text-sm font-bold shrink-0 tabular-nums whitespace-nowrap ${colorClass}`}>
+      {sign}
+      {formatted}
+    </span>
+  )
+}
+
 function DeltaLine({
   deltaMinor,
   percent,
   currency,
   locale,
+  hideBalances,
   goodWhenPositive,
 }: {
   deltaMinor: number
   percent: number | null
   currency: string
   locale: string
+  hideBalances: boolean
   goodWhenPositive: boolean
 }) {
   const { t } = useTranslation()
@@ -567,14 +613,21 @@ function DeltaLine({
   }
   const isPositive = deltaMinor > 0
   const isGood = goodWhenPositive ? isPositive : !isPositive
+  const colorClass = isGood ? 'text-income' : 'text-expense'
+  if (hideBalances) {
+    return (
+      <p
+        className={`text-xs font-medium font-mono tracking-widest select-none ${colorClass}`}
+        aria-label="Hidden Balance"
+      >
+        ••••••
+      </p>
+    )
+  }
   const formatted = formatMoney(Math.abs(deltaMinor), currency, locale)
   const sign = isPositive ? '+' : '-'
   return (
-    <p
-      className={`text-xs font-medium tabular-nums whitespace-nowrap ${
-        isGood ? 'text-income' : 'text-expense'
-      }`}
-    >
+    <p className={`text-xs font-medium tabular-nums whitespace-nowrap ${colorClass}`}>
       {sign}
       {formatted}
       {percent !== null ? ` (${sign}${Math.abs(percent)}%)` : ''}

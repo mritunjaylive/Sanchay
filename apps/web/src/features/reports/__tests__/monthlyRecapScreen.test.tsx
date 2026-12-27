@@ -107,7 +107,7 @@ describe('MonthlyRecapScreen', () => {
     await db.categories.put(cat)
     await db.transactions.bulkPut(txs)
     useTransactionStore.setState({ transactions: txs, status: 'ready' })
-    useSettingsStore.setState({ baseCurrency: 'INR', locale: 'en-IN' })
+    useSettingsStore.setState({ baseCurrency: 'INR', locale: 'en-IN', hideBalances: false })
     useAuthStore.setState({
       profile: {
         id: USER,
@@ -151,5 +151,28 @@ describe('MonthlyRecapScreen', () => {
     expect(screen.queryByRole('button', { name: /share/i })).not.toBeInTheDocument()
     expect(screen.getAllByText('Food').length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText('Swiggy').length).toBeGreaterThanOrEqual(1)
+    // Spending increase (₹250 vs ₹100) must show a + sign, not -
+    expect(screen.getByText('+₹150.00')).toBeInTheDocument()
+    expect(screen.queryByText('-₹150.00')).not.toBeInTheDocument()
+    // Singular grammar for count === 1
+    expect(screen.getByText('1 transaction')).toBeInTheDocument()
+    expect(screen.getAllByText(/1 entry/).length).toBeGreaterThanOrEqual(1)
+    expect(screen.queryByText(/1 entries/)).not.toBeInTheDocument()
+  })
+
+  it('masks KPI amounts and period/category deltas when hideBalances is enabled', async () => {
+    useSettingsStore.setState({ hideBalances: true })
+    render(
+      <MemoryRouter initialEntries={['/reports/recap']}>
+        <MonthlyRecapScreen />
+      </MemoryRouter>,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByTestId('recap-so-far-badge')).toBeInTheDocument()
+    })
+    expect(screen.queryByText('+₹150.00')).not.toBeInTheDocument()
+    expect(screen.queryByText(/₹250\.00/)).not.toBeInTheDocument()
+    expect(screen.getAllByLabelText('Hidden Balance').length).toBeGreaterThanOrEqual(4)
   })
 })
