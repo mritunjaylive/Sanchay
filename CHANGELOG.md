@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.2.0](https://github.com/mritunjaylive/Sanchay/compare/v1.1.1...v1.2.0) (2026-12-28)
+
+
+### Features
+
+* add automatic encrypted backup ([8bf267b](https://github.com/mritunjaylive/Sanchay/commit/8bf267b4f6549f1c2f53b4e81c7f072082cf68e7))
+* **backup:** add local-folder auto backup with non-extractable CryptoKey ([b58a98a](https://github.com/mritunjaylive/Sanchay/commit/b58a98aabb049930c2ec297defb2af7fa91e462d))
+* **backup:** run due backups on unlock, show cleared-key notice, polish card ([197fdb4](https://github.com/mritunjaylive/Sanchay/commit/197fdb414a80bc630e26597bfceeb6ede4d0c7b6))
+
 ## [1.1.1](https://github.com/mritunjaylive/Sanchay/compare/v1.1.0...v1.1.1) (2026-12-28)
 
 
