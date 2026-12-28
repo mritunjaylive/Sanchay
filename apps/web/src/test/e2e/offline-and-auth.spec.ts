@@ -46,8 +46,8 @@ test.describe('Offline and Core UI Flows', () => {
     await page.goto('/settings')
     await expect(page.getByRole('heading', { name: /settings/i })).toBeVisible()
 
-    // Switch to Security tab
-    await page.getByRole('button', { name: /security/i }).first().click()
+    // Switch to Privacy & Security tab (shortened to "Privacy" on phones)
+    await page.getByRole('button', { name: /privacy/i }).first().click()
 
     // Toggle hide balances
     const hideBalancesText = page.locator('text=Hide Account Balances')

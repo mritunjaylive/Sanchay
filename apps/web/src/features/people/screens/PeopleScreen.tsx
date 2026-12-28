@@ -10,6 +10,7 @@ import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { calculatePeopleLedger, type PersonLedgerItem } from '../../../domain/people'
 import { PersonEntryModal } from '../components/PersonEntryModal'
 import { SettleUpModal } from '../components/SettleUpModal'
+import { IouHistoryLegend, IouHistoryRow } from '../components/IouHistoryRow'
 import {
   Page,
   PageHeader,
@@ -24,19 +25,18 @@ import {
   confirmDialog,
   toast,
 } from '../../../ui'
-import { TransactionRow, useReceiptTransactionIds } from '../../transactions'
 import {
   Users,
   Plus,
   CheckCircle2,
-  Pencil,
   Trash2,
   ChevronDown,
   MoreVertical,
   Phone,
   NotebookPen,
+  Pencil,
 } from 'lucide-react'
-import type { Account, Category, Person, PersonEntry } from '@sanchay/shared'
+import type { Account, Person, PersonEntry } from '@sanchay/shared'
 
 export default function PeopleScreen() {
   const { t } = useTranslation()
@@ -46,12 +46,10 @@ export default function PeopleScreen() {
   const people = useLiveQuery(() => db.people.filter((p) => !p.deletedAt).sortBy('name'), [])
   const entries = useLiveQuery(() => db.personEntries.filter((e) => !e.deletedAt).toArray(), [])
   const transactions = useAllTransactions()
-  const receiptTxIds = useReceiptTransactionIds()
   const accounts = useLiveQuery(
     () => db.accounts.filter((a) => !a.deletedAt && !a.archivedAt).sortBy('sortOrder'),
     [],
   )
-  const categories = useLiveQuery(() => db.categories.filter((c) => !c.deletedAt).toArray(), [])
 
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [openMenuId, setOpenMenuId] = useState<string | null>(null)
@@ -89,12 +87,6 @@ export default function PeopleScreen() {
     accounts?.forEach((a) => map.set(a.id, a))
     return map
   }, [accounts])
-
-  const categoryMap = useMemo(() => {
-    const map = new Map<string, Category>()
-    categories?.forEach((c) => map.set(c.id, c))
-    return map
-  }, [categories])
 
   const summary = useMemo(() => {
     if (!people || !transactions || !entries) return null
@@ -394,8 +386,8 @@ export default function PeopleScreen() {
                         </Badge>
                         <span>
                           {totalRecords === 1
-                            ? t('people.entryCountOne', '{{count}} entry', { count: totalRecords })
-                            : t('people.entryCountMany', '{{count}} entries', { count: totalRecords })}
+                            ? t('people.recordCountOne', '{{count}} record', { count: totalRecords })
+                            : t('people.recordCountMany', '{{count}} records', { count: totalRecords })}
                         </span>
                         {item.person.phone && (
                           <span className="inline-flex items-center gap-1 whitespace-nowrap">
@@ -444,6 +436,9 @@ export default function PeopleScreen() {
 
                 {isExpanded && (
                   <div className="border-t border-border/60 bg-surface-overlay/20 divide-y divide-border/40">
+                    {displayRows.length > 0 && (
+                      <IouHistoryLegend className="px-4 py-2 bg-surface-elevated/40" />
+                    )}
                     {displayRows.length === 0 ? (
                       <p className="px-4 py-3 text-xs text-text-muted">
                         {t(
@@ -452,64 +447,28 @@ export default function PeopleScreen() {
                         )}
                       </p>
                     ) : (
-                      displayRows.map((row) =>
-                        row.kind === 'transaction' ? (
-                          <TransactionRow
-                            key={`tx-${row.id}`}
-                            transaction={row.ref}
-                            category={row.ref.categoryId ? categoryMap.get(row.ref.categoryId) : undefined}
-                            account={accountMap.get(row.ref.accountId)}
-                            toAccount={row.ref.toAccountId ? accountMap.get(row.ref.toAccountId) : undefined}
-                            hasReceipt={receiptTxIds.has(row.id)}
-                            showDate={true}
-                          />
-                        ) : (
-                          <div
-                            key={`entry-${row.id}`}
-                            className="px-4 py-3 flex items-center justify-between gap-3"
-                          >
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <span className="text-sm font-medium text-text truncate">
-                                  {row.note ||
-                                    (row.direction === 'gave'
-                                      ? t('people.youGave', 'You gave')
-                                      : t('people.youGot', 'You got'))}
-                                </span>
-                                <Badge variant="neutral" size="sm">
-                                  {t('people.noAccountBadge', 'No account')}
-                                </Badge>
-                              </div>
-                              <span className="text-xs text-text-muted tabular-nums block mt-0.5">
-                                {row.occurredOn}
-                                {row.occurredTime ? ` · ${row.occurredTime}` : ''}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-2 shrink-0">
-                              {!hideBalances && (
-                                <Amount
-                                  minor={row.deltaMinor}
-                                  currency={baseCurrency}
-                                  tone={row.direction === 'gave' ? 'income' : 'expense'}
-                                  showSign={true}
-                                  className="text-sm font-bold tabular-nums"
-                                />
-                              )}
-                              <button
-                                type="button"
-                                aria-label={t('common.edit', 'Edit')}
-                                onClick={() => {
-                                  setEditingEntry(row.ref)
+                      displayRows.map((row) => (
+                        <IouHistoryRow
+                          key={`${row.kind}-${row.id}`}
+                          row={row}
+                          account={
+                            row.kind === 'transaction'
+                              ? accountMap.get(row.ref.accountId)
+                              : undefined
+                          }
+                          baseCurrency={baseCurrency}
+                          locale={locale}
+                          hideBalances={hideBalances}
+                          onEditEntry={
+                            row.kind === 'entry'
+                              ? (entry) => {
+                                  setEditingEntry(entry)
                                   setEntryPerson(item.person)
-                                }}
-                                className="p-1.5 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay"
-                              >
-                                <Pencil size={13} />
-                              </button>
-                            </div>
-                          </div>
-                        ),
-                      )
+                                }
+                              : undefined
+                          }
+                        />
+                      ))
                     )}
                   </div>
                 )}
