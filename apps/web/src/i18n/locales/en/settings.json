@@ -370,6 +370,16 @@
     "folderFirst": "Choose a local folder before enabling automatic backups.",
     "lastSuccess": "Last success",
     "lastError": "Last error",
-    "never": "Never"
+    "never": "Never",
+    "errors": {
+      "key_missing": "Backup password is not configured. Set a backup password to enable automatic backups.",
+      "key_setup_failed": "Could not configure backup key.",
+      "folder_missing": "No backup folder selected. Choose a folder to save automatic backups.",
+      "folder_select_failed": "Could not select folder. Please try again.",
+      "permission_lost": "Folder permission was lost. Re-grant folder access to resume automatic backups.",
+      "write_failed": "Could not write backup file to the selected folder.",
+      "verification_failed": "New backup verification failed. Older backups were kept.",
+      "unknown": "Automatic backup failed. Please try again."
+    }
   }
 }

@@ -5,6 +5,29 @@ export type AutoBackupSchedule = 'off' | 'daily' | 'weekly' | 'monthly'
 export type AutoBackupKeepCount = 3 | 5 | 10
 export type AutoBackupPermissionState = 'unknown' | 'granted' | 'prompt' | 'denied'
 export type AutoBackupClearedReason = 'sign_out' | 'account_switch' | null
+export type AutoBackupFailureCode =
+  | 'key_missing'
+  | 'key_setup_failed'
+  | 'folder_missing'
+  | 'folder_select_failed'
+  | 'permission_lost'
+  | 'write_failed'
+  | 'verification_failed'
+  | 'unknown'
+
+export const KNOWN_AUTO_BACKUP_FAILURE_CODES = new Set<string>([
+  'key_missing',
+  'key_setup_failed',
+  'folder_missing',
+  'folder_select_failed',
+  'permission_lost',
+  'write_failed',
+  'verification_failed',
+])
+
+export function isKnownAutoBackupFailureCode(value: unknown): value is AutoBackupFailureCode {
+  return typeof value === 'string' && KNOWN_AUTO_BACKUP_FAILURE_CODES.has(value)
+}
 
 interface AutoBackupState {
   enabled: boolean
@@ -19,6 +42,8 @@ interface AutoBackupState {
   lastSuccessFile: string | null
   lastSuccessBytes: number | null
   lastFailureAt: string | null
+  lastFailureCode: AutoBackupFailureCode | null
+  /** @deprecated Legacy plain-text failure message kept read-only for fallback detection. */
   lastFailureReason: string | null
 
   setEnabled: (enabled: boolean) => void
@@ -28,7 +53,7 @@ interface AutoBackupState {
   setKeyConfigured: (keyConfigured: boolean, ownerUserId: string | null) => void
   setPermissionState: (state: AutoBackupPermissionState) => void
   recordSuccess: (meta: { fileName: string; createdAt: string; sizeBytes: number }) => void
-  recordFailure: (reason: string) => void
+  recordFailure: (code: AutoBackupFailureCode) => void
   clearKeyMetadata: (reason?: 'sign_out' | 'account_switch' | 'deleted' | 'manual') => void
 }
 
@@ -47,6 +72,7 @@ export const useAutoBackupStore = create<AutoBackupState>()(
       lastSuccessFile: null,
       lastSuccessBytes: null,
       lastFailureAt: null,
+      lastFailureCode: null,
       lastFailureReason: null,
 
       setEnabled: (enabled) => set({ enabled }),
@@ -61,14 +87,16 @@ export const useAutoBackupStore = create<AutoBackupState>()(
           lastSuccessAt: meta.createdAt,
           lastSuccessFile: meta.fileName,
           lastSuccessBytes: meta.sizeBytes,
+          lastFailureCode: null,
           lastFailureReason: null,
           lastFailureAt: null,
           permissionState: 'granted',
         }),
-      recordFailure: (reason) =>
+      recordFailure: (code) =>
         set({
           lastFailureAt: new Date().toISOString(),
-          lastFailureReason: reason,
+          lastFailureCode: isKnownAutoBackupFailureCode(code) ? code : 'unknown',
+          lastFailureReason: null,
         }),
       clearKeyMetadata: (reason) => {
         const hadSetup = get().keyConfigured || get().enabled

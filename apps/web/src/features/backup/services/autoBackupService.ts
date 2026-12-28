@@ -25,10 +25,31 @@ import {
 } from '../../../lib/crypto'
 import { createEncryptedBackupWithKey } from '../../../lib/backup'
 import {
+  isKnownAutoBackupFailureCode,
   useAutoBackupStore,
+  type AutoBackupFailureCode,
   type AutoBackupPermissionState,
   type AutoBackupSchedule,
 } from '../stores/autoBackupStore'
+import type { TFunction } from 'i18next'
+
+export function translateAutoBackupFailure(
+  t: TFunction,
+  code: AutoBackupFailureCode | string | null | undefined,
+): string {
+  const fallbacks: Record<AutoBackupFailureCode, string> = {
+    key_missing: 'Backup password is not configured. Set a backup password to enable automatic backups.',
+    key_setup_failed: 'Could not configure backup key.',
+    folder_missing: 'No backup folder selected. Choose a folder to save automatic backups.',
+    folder_select_failed: 'Could not select folder. Please try again.',
+    permission_lost: 'Folder permission was lost. Re-grant folder access to resume automatic backups.',
+    write_failed: 'Could not write backup file to the selected folder.',
+    verification_failed: 'New backup verification failed. Older backups were kept.',
+    unknown: 'Automatic backup failed. Please try again.',
+  }
+  const safeCode: AutoBackupFailureCode = isKnownAutoBackupFailureCode(code) ? code : 'unknown'
+  return t(`autoBackup.errors.${safeCode}`, fallbacks[safeCode])
+}
 
 const IDB_NAME = 'sanchay-auto-backup-v2'
 const IDB_VERSION = 1
@@ -71,7 +92,7 @@ export type AutoBackupRunResult =
     }
   | {
       status: 'failed'
-      reason: string
+      reasonCode: AutoBackupFailureCode
       permissionState?: AutoBackupPermissionState
     }
 
@@ -455,26 +476,23 @@ async function executeAutoBackup(options: RunAutoBackupOptions): Promise<AutoBac
 
   const keyRecord = await loadAutoBackupKey(userId)
   if (!keyRecord) {
-    const reason = 'Backup password is not configured. Set a backup password to enable automatic backups.'
-    store.recordFailure(reason)
-    return { status: 'failed', reason }
+    store.recordFailure('key_missing')
+    return { status: 'failed', reasonCode: 'key_missing' }
   }
 
   const adapter = options.adapter !== undefined ? options.adapter : await resolveDefaultAdapter()
   if (!adapter) {
-    const reason = 'No backup folder selected. Choose a folder to save automatic backups.'
     store.setPermissionState('denied')
-    store.recordFailure(reason)
-    return { status: 'failed', reason, permissionState: 'denied' }
+    store.recordFailure('folder_missing')
+    return { status: 'failed', reasonCode: 'folder_missing', permissionState: 'denied' }
   }
 
   // Always check permission; ask again when lost and record failure if not granted.
   const permState = await adapter.checkPermission(true)
   store.setPermissionState(permState)
   if (permState !== 'granted') {
-    const reason = 'Folder permission was lost. Re-grant folder access to resume automatic backups.'
-    store.recordFailure(reason)
-    return { status: 'failed', reason, permissionState: permState }
+    store.recordFailure('permission_lost')
+    return { status: 'failed', reasonCode: 'permission_lost', permissionState: permState }
   }
 
   const fileName = buildAutoBackupFileName(now)
@@ -487,24 +505,25 @@ async function executeAutoBackup(options: RunAutoBackupOptions): Promise<AutoBac
     )
     await adapter.writeFile(fileName, encryptedText)
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'Failed to write backup file.'
+    const msg = err instanceof Error ? err.message : ''
     if (/permission|notallowed|denied/i.test(msg)) {
       store.setPermissionState('denied')
+      store.recordFailure('permission_lost')
+      return { status: 'failed', reasonCode: 'permission_lost', permissionState: 'denied' }
     }
-    store.recordFailure(msg)
-    return { status: 'failed', reason: msg }
+    store.recordFailure('write_failed')
+    return { status: 'failed', reasonCode: 'write_failed' }
   }
 
   // Verify the newly written file BEFORE deleting any older backups.
   try {
     const readBack = await adapter.readFile(fileName)
     await verifyWrittenBackup(encryptedText, readBack, keyRecord.key)
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : 'New backup verification failed.'
-    store.recordFailure(msg)
+  } catch {
+    store.recordFailure('verification_failed')
     // Remove only the corrupt newly written file if possible; NEVER prune older backups.
     await adapter.deleteFile(fileName).catch(() => {})
-    return { status: 'failed', reason: msg }
+    return { status: 'failed', reasonCode: 'verification_failed' }
   }
 
   // Verification succeeded — safe to prune old managed copies beyond keepCount.
