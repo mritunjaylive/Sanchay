@@ -40,7 +40,7 @@ immutable
 set search_path = public, pg_temp
 as $$
   select translate(
-    replace(lower(trim(ltrim(coalesce(p_raw, ''), '@'))), '_', ''),
+    replace(lower(ltrim(trim(coalesce(p_raw, '')), '@')), '_', ''),
     '013457',
     'oleast'
   );
@@ -53,7 +53,7 @@ immutable
 set search_path = public, pg_temp
 as $$
   select translate(
-    replace(lower(trim(ltrim(coalesce(p_raw, ''), '@'))), '_', ''),
+    replace(lower(ltrim(trim(coalesce(p_raw, '')), '@')), '_', ''),
     '013457',
     'oieast'
   );
@@ -706,7 +706,7 @@ set search_path = public, auth, pg_temp
 as $$
 declare
   v_uid uuid := auth.uid();
-  v_clean text := lower(trim(ltrim(coalesce(p_username, ''), '@')));
+  v_clean text := lower(ltrim(trim(coalesce(p_username, '')), '@'));
   v_norm_l text := public.normalize_username(v_clean);
   v_norm_i text := public.normalize_username_alt_i(v_clean);
   v_recent_attempts int;
@@ -853,14 +853,19 @@ begin
         username_changed_at = v_now,
         updated_at = v_now
     where user_id = v_uid;
+    perform set_config('sanchay.username_rpc', 'false', true);
   exception
     when unique_violation then
+      perform set_config('sanchay.username_rpc', 'false', true);
       -- Concurrent race caught by idx_profiles_username_norm_l/i_unique;
       -- claim log row remains committed!
       return jsonb_build_object(
         'ok', false,
         'error', 'not_available'
       );
+    when others then
+      perform set_config('sanchay.username_rpc', 'false', true);
+      raise;
   end;
 
   return jsonb_build_object(
@@ -887,7 +892,7 @@ set search_path = public, auth, pg_temp
 as $$
 declare
   v_caller uuid := auth.uid();
-  v_clean text := lower(trim(ltrim(coalesce(p_username, ''), '@')));
+  v_clean text := lower(ltrim(trim(coalesce(p_username, '')), '@'));
   v_recent_count int;
   v_now timestamptz := now();
   v_row record;
@@ -962,7 +967,7 @@ declare
   v_is_service boolean :=
     current_setting('role', true) = 'service_role'
     or coalesce((auth.jwt() ->> 'role'), '') = 'service_role';
-  v_clean text := lower(trim(ltrim(coalesce(p_username, ''), '@')));
+  v_clean text := lower(ltrim(trim(coalesce(p_username, '')), '@'));
   v_norm_l text := public.normalize_username(v_clean);
   v_norm_i text := public.normalize_username_alt_i(v_clean);
   v_old_username text;
@@ -1016,11 +1021,17 @@ begin
   end if;
 
   perform set_config('sanchay.username_rpc', 'true', true);
-  update public.profiles
-  set username = v_clean,
-      username_changed_at = v_now,
-      updated_at = v_now
-  where user_id = p_user_id;
+  begin
+    update public.profiles
+    set username = v_clean,
+        username_changed_at = v_now,
+        updated_at = v_now
+    where user_id = p_user_id;
+  exception when others then
+    perform set_config('sanchay.username_rpc', 'false', true);
+    raise;
+  end;
+  perform set_config('sanchay.username_rpc', 'false', true);
 
   insert into public.username_admin_audit (
     actor_user_id,

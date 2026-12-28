@@ -5,7 +5,7 @@
 -- ============================================================================
 
 begin;
-select plan(35);
+select plan(39);
 
 -- Seed test users
 insert into auth.users (id, email) values
