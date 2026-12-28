@@ -12,6 +12,7 @@ import {
   BACKUP_MIN_PASSPHRASE_LENGTH,
   BACKUP_PBKDF2_ITERATIONS,
   decryptWithPassphrase,
+  encryptWithCryptoKey,
   encryptWithPassphrase,
 } from './crypto'
 import type { Table } from 'dexie'
@@ -132,6 +133,19 @@ export async function createEncryptedBackup(passphrase: string): Promise<string>
   }
   const payload = await collectFullBackupPayload()
   return encryptWithPassphrase(JSON.stringify(payload), passphrase, BACKUP_PBKDF2_ITERATIONS)
+}
+
+/**
+ * Creates a `.sanchay.enc` backup using a pre-derived non-extractable CryptoKey.
+ * The output uses the standard v1 envelope so it remains restorable with the password alone.
+ */
+export async function createEncryptedBackupWithKey(
+  key: CryptoKey,
+  salt: Uint8Array,
+  iterations: number,
+): Promise<string> {
+  const payload = await collectFullBackupPayload()
+  return encryptWithCryptoKey(JSON.stringify(payload), key, salt, iterations)
 }
 
 export function summarizeBackupPayload(payload: SanchayBackupPayload): BackupRestoreSummary {

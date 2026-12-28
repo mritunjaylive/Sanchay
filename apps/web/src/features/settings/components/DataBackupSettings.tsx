@@ -1,9 +1,11 @@
-import React, { useRef, useState } from 'react'
+import React, { Suspense, lazy, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { AlertTriangle, Bell, Clock, CopyCheck, Database, Download, KeyRound, RefreshCw, RotateCcw, Trash2, Upload } from 'lucide-react'
 import { Badge, Button, Card, Select, TimeInput } from '../../../ui'
 import type { BackupReminderDays, ReconcileReminderDays } from '../stores/settingsStore'
+
+const AutoBackupCard = lazy(() => import('../../backup/components/AutoBackupCard'))
 
 export interface DataBackupSettingsProps {
   syncStatus: string
@@ -381,6 +383,14 @@ export function DataBackupSettings({
               ]}
             />
           </div>
+        </div>
+      )}
+
+      {showBackupReminder && (
+        <div className="pt-4 border-t border-border/60">
+          <Suspense fallback={null}>
+            <AutoBackupCard />
+          </Suspense>
         </div>
       )}
 
