@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.1](https://github.com/mritunjaylive/Sanchay/compare/v1.2.0...v1.2.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* **backup:** store failure reasons as i18n codes with fallback ([1b2efa7](https://github.com/mritunjaylive/Sanchay/commit/1b2efa7f574d462f8f852fe4958ea956d079bffe))
+* translate automatic backup errors ([72d6fee](https://github.com/mritunjaylive/Sanchay/commit/72d6fee6270c32bfeed0f3c75fef9c1aa8cb8033))
+
 ## [1.2.0](https://github.com/mritunjaylive/Sanchay/compare/v1.1.1...v1.2.0) (2026-12-28)
 
 
