@@ -139,6 +139,37 @@ describe('feat/auto-backup-v2', () => {
     expect(loadedB).toBeNull()
     expect(await loadAutoBackupKey(USER_A)).toBeNull()
     expect(useAutoBackupStore.getState().keyConfigured).toBe(false)
+    expect(useAutoBackupStore.getState().clearedReason).toBe('account_switch')
+  })
+
+  it('shows needs-setup banner after sign-out or account switch removed the key', async () => {
+    const win = window as unknown as { showDirectoryPicker?: unknown }
+    const prev = win.showDirectoryPicker
+    win.showDirectoryPicker = vi.fn()
+    try {
+      await setupAutoBackupKey(TEST_PASSWORD, USER_A, TEST_ITERS)
+      useAutoBackupStore.setState({ enabled: true, folderName: 'Backups' })
+      await clearAutoBackupKey('sign_out')
+
+      expect(useAutoBackupStore.getState().enabled).toBe(false)
+      expect(useAutoBackupStore.getState().keyConfigured).toBe(false)
+      expect(useAutoBackupStore.getState().clearedReason).toBe('sign_out')
+
+      const view = render(<AutoBackupCard />)
+      expect(view.getByTestId('auto-backup-needs-setup-banner').textContent).toMatch(/signed out/i)
+      view.unmount()
+
+      await setupAutoBackupKey(TEST_PASSWORD, USER_A, TEST_ITERS)
+      useAutoBackupStore.setState({ enabled: true, folderName: 'Backups' })
+      await clearAutoBackupKey('account_switch')
+
+      const view2 = render(<AutoBackupCard />)
+      expect(view2.getByTestId('auto-backup-needs-setup-banner').textContent).toMatch(/switched accounts/i)
+      view2.unmount()
+    } finally {
+      if (prev === undefined) delete win.showDirectoryPicker
+      else win.showDirectoryPicker = prev
+    }
   })
 
   it('evaluates scheduling rules accurately and skips when disabled, not due, or locked', async () => {

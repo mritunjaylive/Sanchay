@@ -41,6 +41,7 @@ export default function AutoBackupCard() {
     folderName,
     keyConfigured,
     permissionState,
+    clearedReason,
     lastSuccessAt,
     lastSuccessFile,
     lastFailureAt,
@@ -138,7 +139,7 @@ export default function AutoBackupCard() {
   }
 
   const handleReset = async () => {
-    await clearAutoBackupKey()
+    await clearAutoBackupKey('manual')
     setPassphrase('')
     toast.success(t('autoBackup.cleared', 'Automatic backup key and folder cleared.'))
   }
@@ -156,19 +157,21 @@ export default function AutoBackupCard() {
   }
 
   return (
-    <Card className="p-4 sm:p-5 rounded-2xl space-y-4" data-testid="auto-backup-card">
+    <Card className="p-3.5 sm:p-5 rounded-2xl space-y-4" data-testid="auto-backup-card">
       <div className="flex items-start justify-between gap-2">
-        <div className="space-y-0.5 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <HardDrive size={16} className="text-primary shrink-0" aria-hidden="true" />
-            <h3 className="text-sm font-bold text-text">
-              {t('autoBackup.title', 'Automatic Encrypted Folder Backup')}
-            </h3>
-            {isDue && (
-              <Badge variant="warning" size="sm">
-                {t('autoBackup.dueBadge', 'Due')}
-              </Badge>
-            )}
+        <div className="space-y-1 min-w-0">
+          <div className="flex items-start gap-2">
+            <HardDrive size={16} className="text-primary shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="min-w-0 flex items-center gap-2 flex-wrap">
+              <h3 className="text-sm font-bold text-text leading-snug">
+                {t('autoBackup.title', 'Automatic Encrypted Folder Backup')}
+              </h3>
+              {isDue && (
+                <Badge variant="warning" size="sm">
+                  {t('autoBackup.dueBadge', 'Due')}
+                </Badge>
+              )}
+            </div>
           </div>
           <p className="text-xs text-text-muted">
             {t(
@@ -197,6 +200,27 @@ export default function AutoBackupCard() {
           )}
         </span>
       </div>
+
+      {!keyConfigured && clearedReason && (
+        <div
+          data-testid="auto-backup-needs-setup-banner"
+          role="status"
+          className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning/10 p-3 text-xs text-text"
+        >
+          <AlertTriangle size={15} className="text-warning shrink-0 mt-0.5" aria-hidden="true" />
+          <span>
+            {clearedReason === 'account_switch'
+              ? t(
+                  'autoBackup.clearedAccountSwitch',
+                  'Automatic backup is off because you switched accounts and the previous encryption key was removed. Set your backup password and folder again to resume.',
+                )
+              : t(
+                  'autoBackup.clearedSignOut',
+                  'Automatic backup is off because you signed out and your encryption key was removed. Set your backup password and folder again to resume.',
+                )}
+          </span>
+        </div>
+      )}
 
       {needsPermission && (
         <div className="flex items-center justify-between gap-2 flex-wrap rounded-xl border border-danger/30 bg-danger/10 p-3 text-xs text-text">

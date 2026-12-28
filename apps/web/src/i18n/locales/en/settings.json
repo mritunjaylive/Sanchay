@@ -364,6 +364,8 @@
     "runSuccess": "Encrypted backup verified & saved: {{file}}",
     "removeKey": "Remove key",
     "cleared": "Automatic backup key and folder cleared.",
+    "clearedSignOut": "Automatic backup is off because you signed out and your encryption key was removed. Set your backup password and folder again to resume.",
+    "clearedAccountSwitch": "Automatic backup is off because you switched accounts and the previous encryption key was removed. Set your backup password and folder again to resume.",
     "setupFirst": "Set a backup password before enabling automatic backups.",
     "folderFirst": "Choose a local folder before enabling automatic backups.",
     "lastSuccess": "Last success",

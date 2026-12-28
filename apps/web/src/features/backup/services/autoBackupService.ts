@@ -213,7 +213,7 @@ export async function loadAutoBackupKey(
   const record = await idbGet<StoredAutoBackupKey>(KEY_STORE, KEY_SLOT)
   if (!record) return null
   if (expectedUserId && record.userId && record.userId !== expectedUserId) {
-    await clearAutoBackupKey()
+    await clearAutoBackupKey('account_switch')
     return null
   }
   return record
@@ -223,12 +223,14 @@ export async function loadAutoBackupKey(
  * Deletes the stored non-extractable CryptoKey, salt, folder handle, and store metadata.
  * Called on sign-out, account switch, account deletion, and explicit user disable/reset.
  */
-export async function clearAutoBackupKey(): Promise<void> {
+export async function clearAutoBackupKey(
+  reason?: 'sign_out' | 'account_switch' | 'deleted' | 'manual',
+): Promise<void> {
   await Promise.all([
     idbClear(KEY_STORE).catch(() => {}),
     idbClear(HANDLE_STORE).catch(() => {}),
   ])
-  useAutoBackupStore.getState().clearKeyMetadata()
+  useAutoBackupStore.getState().clearKeyMetadata(reason)
 }
 
 export async function saveFolderHandle(handle: FileSystemDirectoryHandle): Promise<void> {

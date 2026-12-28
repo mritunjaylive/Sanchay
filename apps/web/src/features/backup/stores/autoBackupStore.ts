@@ -4,6 +4,7 @@ import { persist } from 'zustand/middleware'
 export type AutoBackupSchedule = 'off' | 'daily' | 'weekly' | 'monthly'
 export type AutoBackupKeepCount = 3 | 5 | 10
 export type AutoBackupPermissionState = 'unknown' | 'granted' | 'prompt' | 'denied'
+export type AutoBackupClearedReason = 'sign_out' | 'account_switch' | null
 
 interface AutoBackupState {
   enabled: boolean
@@ -13,6 +14,7 @@ interface AutoBackupState {
   keyConfigured: boolean
   permissionState: AutoBackupPermissionState
   ownerUserId: string | null
+  clearedReason: AutoBackupClearedReason
   lastSuccessAt: string | null
   lastSuccessFile: string | null
   lastSuccessBytes: number | null
@@ -27,12 +29,12 @@ interface AutoBackupState {
   setPermissionState: (state: AutoBackupPermissionState) => void
   recordSuccess: (meta: { fileName: string; createdAt: string; sizeBytes: number }) => void
   recordFailure: (reason: string) => void
-  clearKeyMetadata: () => void
+  clearKeyMetadata: (reason?: 'sign_out' | 'account_switch' | 'deleted' | 'manual') => void
 }
 
 export const useAutoBackupStore = create<AutoBackupState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       enabled: false,
       schedule: 'weekly',
       keepCount: 5,
@@ -40,6 +42,7 @@ export const useAutoBackupStore = create<AutoBackupState>()(
       keyConfigured: false,
       permissionState: 'unknown',
       ownerUserId: null,
+      clearedReason: null,
       lastSuccessAt: null,
       lastSuccessFile: null,
       lastSuccessBytes: null,
@@ -50,7 +53,8 @@ export const useAutoBackupStore = create<AutoBackupState>()(
       setSchedule: (schedule) => set({ schedule }),
       setKeepCount: (keepCount) => set({ keepCount }),
       setFolderName: (folderName) => set({ folderName }),
-      setKeyConfigured: (keyConfigured, ownerUserId) => set({ keyConfigured, ownerUserId }),
+      setKeyConfigured: (keyConfigured, ownerUserId) =>
+        set({ keyConfigured, ownerUserId, ...(keyConfigured ? { clearedReason: null } : {}) }),
       setPermissionState: (permissionState) => set({ permissionState }),
       recordSuccess: (meta) =>
         set({
@@ -66,14 +70,21 @@ export const useAutoBackupStore = create<AutoBackupState>()(
           lastFailureAt: new Date().toISOString(),
           lastFailureReason: reason,
         }),
-      clearKeyMetadata: () =>
+      clearKeyMetadata: (reason) => {
+        const hadSetup = get().keyConfigured || get().enabled
+        const nextReason: AutoBackupClearedReason =
+          hadSetup && (reason === 'sign_out' || reason === 'account_switch')
+            ? reason
+            : null
         set({
           enabled: false,
           keyConfigured: false,
           ownerUserId: null,
           folderName: null,
           permissionState: 'unknown',
-        }),
+          clearedReason: nextReason,
+        })
+      },
     }),
     {
       // Non-secret config & status only — passwords, salts, and CryptoKeys are NEVER stored here.

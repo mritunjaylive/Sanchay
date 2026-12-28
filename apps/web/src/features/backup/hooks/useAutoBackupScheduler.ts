@@ -1,24 +1,39 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { isNativePlatform } from '../../../lib/platform'
 import { useAuthStore } from '../../auth/stores/authStore'
-import { useAppLock } from '../../auth/hooks/useAppLock'
+import { useAppLockStore } from '../../auth/stores/appLockStore'
 import { useAutoBackupStore } from '../stores/autoBackupStore'
 
 /**
  * Runs due automatic encrypted backups:
  * - On app start (once app lock is ready and unlocked)
+ * - Immediately after a successful unlock (cold start locked or resume with auto-lock)
  * - On resume (`visibilitychange` -> visible, and Capacitor `appStateChange`)
  *
- * Strictly skips when locked, when disabled, when not due, or when already running.
+ * Strictly skips when locked, when lock state is not ready, when disabled,
+ * when not due, or when another run is already in flight.
  * Dynamically imports `autoBackupService` to keep the startup bundle lean.
  */
 export function useAutoBackupScheduler() {
   const userId = useAuthStore((s) => s.session?.user?.id ?? null)
-  const { isReady: isAppLockReady, isLocked } = useAppLock()
+  const isAppLockReady = useAppLockStore((s) => s.isReady)
+  const isLocked = useAppLockStore((s) => s.isLocked)
   const enabled = useAutoBackupStore((s) => s.enabled)
+  const wasLockedRef = useRef(false)
 
   useEffect(() => {
-    if (!enabled || !isAppLockReady || isLocked) return
+    if (!isAppLockReady) return
+    if (isLocked) {
+      wasLockedRef.current = true
+      return
+    }
+    if (!enabled) {
+      wasLockedRef.current = false
+      return
+    }
+
+    const justUnlocked = wasLockedRef.current
+    wasLockedRef.current = false
 
     let cancelled = false
     let removeNativeListener: (() => void) | undefined
@@ -38,8 +53,9 @@ export function useAutoBackupScheduler() {
         .catch(() => {})
     }
 
-    // Defer start check slightly past initial paint and hydration
-    const startTimer = setTimeout(() => trigger('start'), 1200)
+    // After a successful unlock, check immediately; on cold unlocked start, defer slightly past first paint.
+    const delayMs = justUnlocked ? 0 : 1200
+    const startTimer = setTimeout(() => trigger(justUnlocked ? 'resume' : 'start'), delayMs)
 
     const onVisibility = () => {
       if (document.visibilityState === 'visible') {
