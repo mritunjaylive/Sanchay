@@ -7,6 +7,8 @@ import { extractUserFullName } from '../lib/userDisplayName'
 import { useSyncedAvatar } from '../hooks/useSyncedAvatar'
 import type { ProcessedAvatar } from '../lib/avatarService'
 import { UsernameField } from './UsernameField'
+import { ChangeEmailModal } from './ChangeEmailModal'
+import { isChangeEmailEnabled } from '../lib/changeEmail'
 
 export interface EditProfileModalProps {
   isOpen: boolean
@@ -34,7 +36,9 @@ export function EditProfileModal({ isOpen, onClose }: EditProfileModalProps) {
   const [offlineNotice, setOfflineNotice] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
   const [isSuccess, setIsSuccess] = useState(false)
+  const [isChangeEmailOpen, setIsChangeEmailOpen] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const changeEmailEnabled = isChangeEmailEnabled()
 
   useEffect(() => {
     if (isOpen) {
@@ -295,9 +299,23 @@ export function EditProfileModal({ isOpen, onClose }: EditProfileModalProps) {
             disabled
             className="opacity-75 cursor-not-allowed bg-surface/50"
           />
-          <p className="text-xs text-text-muted mt-1">
-            {t('profile.emailManaged', 'Email is associated with your authentication account.')}
-          </p>
+          <div className="flex items-center justify-between gap-2 mt-1">
+            <p className="text-xs text-text-muted">
+              {t('profile.emailManaged', 'Email is associated with your authentication account.')}
+            </p>
+            {changeEmailEnabled && user?.email && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                data-testid="open-change-email-btn"
+                onClick={() => setIsChangeEmailOpen(true)}
+                className="text-xs min-h-[44px] sm:min-h-[32px] px-2 shrink-0 whitespace-nowrap"
+              >
+                {t('profile.changeEmailBtn', 'Change email')}
+              </Button>
+            )}
+          </div>
         </div>
 
         {/* Modal Actions */}
@@ -316,6 +334,12 @@ export function EditProfileModal({ isOpen, onClose }: EditProfileModalProps) {
           </Button>
         </div>
       </form>
+      {changeEmailEnabled && (
+        <ChangeEmailModal
+          isOpen={isChangeEmailOpen}
+          onClose={() => setIsChangeEmailOpen(false)}
+        />
+      )}
     </Modal>
   )
 }

@@ -1,18 +1,18 @@
 /**
  * features/auth/screens/AuthCallbackScreen.tsx
  *
- * P0-A: Handles OAuth/magic-link/email-confirm/password-reset redirects.
- * Supabase's detectSessionInUrl processes the code/tokens in the URL.
- * We simply wait for getSession() to confirm, then navigate to the app.
+ * P0-A: Handles OAuth/magic-link/email-confirm/email-change/password-reset redirects.
+ * `supabase.ts` uses PKCE with `detectSessionInUrl: false`, so `prevSession` is
+ * captured before any code/OTP exchange and account-switch protection always runs.
  */
 
 import React, { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { EmailOtpType, Session } from '@supabase/supabase-js'
 import { LoadingSpinner } from '../../../ui/LoadingSpinner'
 import { Button } from '../../../ui'
-import { AlertCircle } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Clock, MailCheck } from 'lucide-react'
 import { maybeSendWelcomeEmail } from '../lib/welcomeEmail'
 import { useAuthStore, setSuppressAutoLogin, hasLocalOwner } from '../stores/authStore'
 import { confirmDialog } from '../../../ui/confirmStore'
@@ -22,11 +22,25 @@ const TIMEOUT_MS = 10_000
 export default function AuthCallbackScreen() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const [status, setStatus] = useState<'loading' | 'error'>('loading')
+  const location = useLocation()
+  const [status, setStatus] = useState<
+    'loading' | 'error' | 'email_change_pending' | 'email_change_completed' | 'email_change_expired'
+  >('loading')
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [updatedEmail, setUpdatedEmail] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
+
+    const navState = (location.state ?? null) as {
+      emailChangeCompleted?: boolean
+      email?: string | null
+    } | null
+    if (navState?.emailChangeCompleted) {
+      setUpdatedEmail(navState.email ?? null)
+      setStatus('email_change_completed')
+      return
+    }
 
     const urlParams = new URLSearchParams(window.location.search)
     const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''))
@@ -46,9 +60,35 @@ export default function AuthCallbackScreen() {
 
     // Check for error in URL first
     const urlError = urlParams.get('error_description') ?? hashParams.get('error_description')
+    const urlErrorCode = urlParams.get('error_code') ?? hashParams.get('error_code') ?? ''
+    const urlType = urlParams.get('type') ?? hashParams.get('type') ?? ''
     if (urlError) {
+      const decodedError = decodeURIComponent(urlError)
+      const isExpired =
+        /expired|otp_expired|invalid.*link|token.*expired/i.test(`${urlErrorCode} ${decodedError}`)
+      if (isExpired && urlType === 'email_change') {
+        setStatus('email_change_expired')
+        setErrorMsg(
+          t(
+            'profile.emailChangeExpiredBody',
+            'This email confirmation link has expired or was already used. Request a new change from Edit Profile.',
+          ),
+        )
+        return
+      }
       setStatus('error')
-      setErrorMsg(decodeURIComponent(urlError))
+      setErrorMsg(decodedError)
+      return
+    }
+
+    // Handle Supabase Secure Email Change partial confirmation (1 of 2 confirmed).
+    const urlMessage = urlParams.get('message') ?? hashParams.get('message') ?? ''
+    if (
+      urlMessage &&
+      /confirmation link accepted|other email/i.test(decodeURIComponent(urlMessage))
+    ) {
+      history.replaceState(null, '', window.location.pathname)
+      setStatus('email_change_pending')
       return
     }
 
@@ -100,6 +140,17 @@ export default function AuthCallbackScreen() {
         history.replaceState(null, '', window.location.pathname)
 
         if (authErrorMessage) {
+          const isExpired = /expired|otp_expired|invalid.*link|token.*expired/i.test(authErrorMessage)
+          if (type === 'email_change' && isExpired) {
+            setStatus('email_change_expired')
+            setErrorMsg(
+              t(
+                'profile.emailChangeExpiredBody',
+                'This email confirmation link has expired or was already used. Request a new change from Edit Profile.',
+              ),
+            )
+            return
+          }
           setStatus('error')
           setErrorMsg(authErrorMessage)
           return
@@ -111,7 +162,7 @@ export default function AuthCallbackScreen() {
           return
         }
 
-        // Empty device + token_hash bearer link (sign-in, signup, or recovery):
+        // Empty device + token_hash bearer link (sign-in, signup, recovery, email_change):
         // confirm the target email before any sync, welcome email, or navigation.
         if (isTokenHashLink && !prevSession && !(await hasLocalOwner?.())) {
           const targetEmail = session.user?.email || 'this account'
@@ -194,6 +245,21 @@ export default function AuthCallbackScreen() {
           }
         }
 
+        if (type === 'email_change') {
+          const nextEmail = session.user?.email ?? null
+          // Same user_id keeps all local Dexie data intact; a DIFFERENT signed-in
+          // account still ran ensureLocalUser({ promptBeforeSwitch: true }) above.
+          useAuthStore.setState({ session })
+          if (prevSession && prevSession.user?.id === session.user?.id) {
+            await supabase.auth.refreshSession().catch(() => {})
+          }
+          if (!cancelled) {
+            setUpdatedEmail(nextEmail)
+            setStatus('email_change_completed')
+          }
+          return
+        }
+
         if (type === 'recovery') {
           useAuthStore.setState({ session })
           navigate('/auth/update-password', { replace: true })
@@ -213,14 +279,83 @@ export default function AuthCallbackScreen() {
     }
 
     void doCallback()
-    return () => { cancelled = true }
-  }, [navigate, t])
+    return () => {
+      cancelled = true
+    }
+  }, [navigate, t, location.state])
 
   if (status === 'loading') {
     return (
       <div className="min-h-dvh flex flex-col items-center justify-center gap-4 bg-surface">
         <LoadingSpinner size="lg" />
         <p className="text-text-muted text-sm">{t('auth.signingIn', 'Signing you in…')}</p>
+      </div>
+    )
+  }
+
+  if (status === 'email_change_pending') {
+    return (
+      <div className="min-h-dvh flex flex-col items-center justify-center gap-4 bg-surface p-6 text-center">
+        <div className="flex items-center gap-2 text-primary">
+          <MailCheck size={24} />
+          <span className="font-semibold">
+            {t('profile.emailChangePartialTitle', 'First email confirmed')}
+          </span>
+        </div>
+        <p className="text-sm text-text-muted max-w-sm">
+          {t(
+            'profile.emailChangePartialBody',
+            'Please open the confirmation link sent to your other email address to finish updating your account.',
+          )}
+        </p>
+        <Button variant="primary" onClick={() => navigate('/', { replace: true })}>
+          {t('common.done', 'Done')}
+        </Button>
+      </div>
+    )
+  }
+
+  if (status === 'email_change_completed') {
+    return (
+      <div className="min-h-dvh flex flex-col items-center justify-center gap-4 bg-surface p-6 text-center">
+        <div className="flex items-center gap-2 text-income">
+          <CheckCircle2 size={24} />
+          <span className="font-semibold">
+            {t('profile.emailChangeCompletedTitle', 'Email address updated')}
+          </span>
+        </div>
+        <p className="text-sm text-text-muted max-w-sm">
+          {updatedEmail
+            ? t(
+                'profile.emailChangeCompletedBody',
+                'Your Sanchay account now uses {{email}}. Your local data is unchanged.',
+                { email: updatedEmail },
+              )
+            : t(
+                'profile.emailChangeCompletedGeneric',
+                'Your email address has been updated. Your local data is unchanged.',
+              )}
+        </p>
+        <Button variant="primary" onClick={() => navigate('/', { replace: true })}>
+          {t('common.continue', 'Continue')}
+        </Button>
+      </div>
+    )
+  }
+
+  if (status === 'email_change_expired') {
+    return (
+      <div className="min-h-dvh flex flex-col items-center justify-center gap-4 bg-surface p-6 text-center">
+        <div className="flex items-center gap-2 text-warning">
+          <Clock size={24} />
+          <span className="font-semibold">
+            {t('profile.emailChangeExpiredTitle', 'Link expired')}
+          </span>
+        </div>
+        {errorMsg && <p className="text-sm text-text-muted max-w-sm">{errorMsg}</p>}
+        <Button variant="primary" onClick={() => navigate('/', { replace: true })}>
+          {t('common.done', 'Done')}
+        </Button>
       </div>
     )
   }

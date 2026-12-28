@@ -165,6 +165,87 @@ export function buildWelcomeEmailHtml(params: {
   })
 }
 
+export function buildEmailChangeConfirmHtml(params: {
+  confirmationUrl: string
+  siteUrl: string
+  target: 'current' | 'new'
+  token?: string | null
+  displayName?: string | null
+}): string {
+  const safeName = params.displayName?.trim()
+  const greeting = safeName ? `Hi ${escapeHtml(safeName)},` : 'Hello,'
+  const safeUrl = escapeHtml(params.confirmationUrl)
+  const isCurrent = params.target === 'current'
+  const heading = isCurrent
+    ? 'Confirm your email change request'
+    : 'Confirm your new email address'
+  const bodyCopy = isCurrent
+    ? 'We received a request to change the email address on your Sanchay account. Both your current and new addresses must confirm before the change takes effect. Click below to confirm from your current address.'
+    : 'Please confirm this new email address for your Sanchay account. Your email will update only after both your current and new addresses are confirmed.'
+  const buttonText = isCurrent ? 'Confirm Email Change' : 'Confirm New Email'
+  const codeBlock = params.token
+    ? `<p style="margin:0 0 18px 0;font-size:13px;line-height:1.5;color:#475569;">One-time code: <strong style="font-family:monospace;color:#0f172a;">${escapeHtml(params.token)}</strong></p>`
+    : ''
+
+  return renderEmailLayout({
+    title: heading,
+    preheader: bodyCopy,
+    siteUrl: params.siteUrl,
+    footerNote:
+      'If you did not request an email change, ignore this email and change your Sanchay password immediately.',
+    bodyHtml: `
+      <h1 style="margin:0 0 12px 0;font-size:22px;font-weight:700;color:#0f172a;line-height:1.3;">${heading}</h1>
+      <p style="margin:0 0 16px 0;font-size:15px;line-height:1.6;color:#334155;">${greeting}</p>
+      <p style="margin:0 0 20px 0;font-size:15px;line-height:1.6;color:#334155;">${bodyCopy}</p>
+      ${codeBlock}
+      <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 24px 0;">
+        <tr>
+          <td align="center" style="border-radius:10px;background-color:#0f766e;">
+            <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:13px 26px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:10px;">${buttonText}</a>
+          </td>
+        </tr>
+      </table>
+      <p style="margin:0;padding:12px;background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;line-height:1.5;color:#0f766e;word-break:break-all;">
+        <a href="${safeUrl}" style="color:#0f766e;text-decoration:underline;">${safeUrl}</a>
+      </p>
+    `,
+  })
+}
+
+export function buildEmailChangedNoticeHtml(params: {
+  siteUrl: string
+  oldEmail: string
+  newEmail?: string | null
+  displayName?: string | null
+}): string {
+  const safeName = params.displayName?.trim()
+  const greeting = safeName ? `Hi ${escapeHtml(safeName)},` : 'Hello,'
+  const newLabel = params.newEmail?.trim()
+    ? `<strong>${escapeHtml(params.newEmail.trim())}</strong>`
+    : 'a new email address'
+
+  return renderEmailLayout({
+    title: 'Your Sanchay email address was changed',
+    preheader: 'Security alert: the email address on your Sanchay account has been updated.',
+    siteUrl: params.siteUrl,
+    footerNote:
+      'If you did not make this change, contact us immediately at sanchay@mritunjaylive.in.',
+    bodyHtml: `
+      <h1 style="margin:0 0 12px 0;font-size:22px;font-weight:700;color:#0f172a;line-height:1.3;">Your email address was changed</h1>
+      <p style="margin:0 0 16px 0;font-size:15px;line-height:1.6;color:#334155;">${greeting}</p>
+      <p style="margin:0 0 16px 0;font-size:15px;line-height:1.6;color:#334155;">
+        The email address on your <strong>Sanchay</strong> account was changed from <strong>${escapeHtml(params.oldEmail)}</strong> to ${newLabel}.
+      </p>
+      <p style="margin:0 0 16px 0;font-size:14px;line-height:1.6;color:#334155;">
+        You can only change your email once every 365 days. If you made this change, no further action is needed.
+      </p>
+      <p style="margin:0;padding:12px;background-color:#fef2f2;border:1px solid #fecaca;border-radius:8px;font-size:13px;line-height:1.5;color:#991b1b;">
+        Did not authorize this change? Email <strong>sanchay@mritunjaylive.in</strong> right away to secure your account.
+      </p>
+    `,
+  })
+}
+
 export function buildAuthActionEmailHtml(params: {
   actionType: string
   actionUrl: string

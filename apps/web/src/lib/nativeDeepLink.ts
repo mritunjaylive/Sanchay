@@ -95,11 +95,22 @@ export async function handleNativeAppUrl(
 
   const urlError =
     searchParams.get('error_description') ?? hashParams.get('error_description')
+  const urlErrorCode =
+    searchParams.get('error_code') ?? hashParams.get('error_code') ?? ''
+  const urlType = searchParams.get('type') ?? hashParams.get('type') ?? ''
   if (urlError) {
-    navigate(
-      `/auth/callback?error_description=${encodeURIComponent(urlError)}`,
-      { replace: true },
-    )
+    const parts = [`error_description=${encodeURIComponent(urlError)}`]
+    if (urlErrorCode) parts.push(`error_code=${encodeURIComponent(urlErrorCode)}`)
+    if (urlType) parts.push(`type=${encodeURIComponent(urlType)}`)
+    navigate(`/auth/callback?${parts.join('&')}`, { replace: true })
+    return
+  }
+
+  const urlMessage = searchParams.get('message') ?? hashParams.get('message')
+  if (urlMessage && /confirmation link accepted|other email/i.test(urlMessage)) {
+    navigate(`/auth/callback?message=${encodeURIComponent(urlMessage)}`, {
+      replace: true,
+    })
     return
   }
 
@@ -207,6 +218,21 @@ export async function handleNativeAppUrl(
         navigate(prevSession ? '/' : '/auth/sign-in', { replace: true })
         return
       }
+    }
+
+    if (flowType === 'email_change') {
+      useAuthStore.setState({ session })
+      if (prevSession && prevSession.user?.id === session.user?.id) {
+        await supabase.auth.refreshSession().catch(() => {})
+      }
+      navigate('/auth/callback', {
+        replace: true,
+        state: {
+          emailChangeCompleted: true,
+          email: session.user?.email ?? null,
+        },
+      })
+      return
     }
 
     if (flowType === 'recovery') {

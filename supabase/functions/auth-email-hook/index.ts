@@ -1,23 +1,11 @@
 import {
   buildAuthActionEmailHtml,
+  buildEmailChangedNoticeHtml,
+  buildEmailChangeConfirmHtml,
   buildVerificationEmailHtml,
 } from '../_shared/emailTemplates.ts'
 import { sendBrevoEmail } from '../_shared/brevo.ts'
-
-interface SendEmailHookPayload {
-  user?: {
-    id?: string
-    email?: string
-    user_metadata?: Record<string, unknown>
-  }
-  email_data?: {
-    token?: string
-    token_hash?: string
-    redirect_to?: string
-    email_action_type?: string
-    site_url?: string
-  }
-}
+import { buildHookEmailPlan, type SendEmailHookPayload } from './emailChange.ts'
 
 function constantTimeEqualBytes(a: Uint8Array, b: Uint8Array): boolean {
   const maxLen = Math.max(a.length, b.length)
@@ -45,7 +33,7 @@ function decodeBase64(b64: string): Uint8Array {
   return out
 }
 
-async function verifyStandardWebhook(
+export async function verifyStandardWebhook(
   rawBody: string,
   headers: Headers,
   rawSecret: string,
@@ -100,6 +88,17 @@ async function verifyStandardWebhook(
   return false
 }
 
+export function buildVerifyUrl(
+  supabaseUrl: string,
+  tokenHash: string,
+  actionType: string,
+  redirectTo: string,
+): string {
+  return `${supabaseUrl}/auth/v1/verify?token=${encodeURIComponent(
+    tokenHash,
+  )}&type=${encodeURIComponent(actionType)}&redirect_to=${encodeURIComponent(redirectTo)}`
+}
+
 Deno.serve(async (req) => {
   if (req.method !== 'POST') {
     return new Response(JSON.stringify({ error: 'Method not allowed' }), {
@@ -131,26 +130,19 @@ Deno.serve(async (req) => {
   }
 
   const payload = JSON.parse(rawBody) as SendEmailHookPayload
-  const email = payload.user?.email
-  const emailData = payload.email_data
-  if (!email || !emailData?.token_hash || !emailData?.email_action_type) {
-    return new Response(JSON.stringify({ error: 'Malformed hook payload' }), {
+  const plan = buildHookEmailPlan(payload)
+  if (!plan.ok) {
+    return new Response(JSON.stringify({ error: plan.error }), {
       status: 400,
       headers: { 'Content-Type': 'application/json' },
     })
   }
 
-  const redirectTo = emailData.redirect_to ?? ''
-  const confirmationUrl = `${supabaseUrl}/auth/v1/verify?token=${encodeURIComponent(
-    emailData.token_hash,
-  )}&type=${encodeURIComponent(emailData.email_action_type)}&redirect_to=${encodeURIComponent(
-    redirectTo,
-  )}`
-
+  const redirectTo = payload.email_data?.redirect_to ?? ''
   const siteUrl =
     Deno.env.get('APP_URL') ||
     Deno.env.get('SITE_URL') ||
-    emailData.site_url ||
+    payload.email_data?.site_url ||
     ''
   const meta = payload.user?.user_metadata ?? {}
   const displayName =
@@ -162,42 +154,67 @@ Deno.serve(async (req) => {
           ? meta.display_name
           : null
 
-  const actionType = emailData.email_action_type
-  const isSignup = actionType === 'signup' || actionType === 'signup_confirmation'
-  const subject = isSignup
-    ? 'Verify your Sanchay account'
-    : actionType === 'recovery'
-      ? 'Reset your Sanchay password'
-      : 'Your Sanchay sign-in link'
+  for (const item of plan.emails) {
+    let subject: string
+    let html: string
 
-  const html = isSignup
-    ? buildVerificationEmailHtml({
-      confirmationUrl,
-      siteUrl,
-      displayName,
-    })
-    : buildAuthActionEmailHtml({
-      actionType,
-      actionUrl: confirmationUrl,
-      siteUrl,
-      displayName,
+    if (item.kind === 'email_changed_notification') {
+      subject = item.subject
+      html = buildEmailChangedNoticeHtml({
+        siteUrl,
+        oldEmail: item.toEmail,
+        newEmail: item.newEmail,
+        displayName,
+      })
+    } else if (item.kind === 'email_change_current' || item.kind === 'email_change_new') {
+      const confirmationUrl = buildVerifyUrl(supabaseUrl, item.tokenHash, 'email_change', redirectTo)
+      subject = item.subject
+      html = buildEmailChangeConfirmHtml({
+        confirmationUrl,
+        siteUrl,
+        target: item.kind === 'email_change_current' ? 'current' : 'new',
+        token: item.token,
+        displayName,
+      })
+    } else {
+      const confirmationUrl = buildVerifyUrl(supabaseUrl, item.tokenHash, item.actionType, redirectTo)
+      const isSignup = item.actionType === 'signup' || item.actionType === 'signup_confirmation'
+      subject = isSignup
+        ? 'Verify your Sanchay account'
+        : item.actionType === 'recovery'
+          ? 'Reset your Sanchay password'
+          : 'Your Sanchay sign-in link'
+
+      html = isSignup
+        ? buildVerificationEmailHtml({
+            confirmationUrl,
+            siteUrl,
+            displayName,
+          })
+        : buildAuthActionEmailHtml({
+            actionType: item.actionType,
+            actionUrl: confirmationUrl,
+            siteUrl,
+            displayName,
+          })
+    }
+
+    const sendResult = await sendBrevoEmail({
+      apiKey: brevoApiKey,
+      fromEmail,
+      fromName,
+      toEmail: item.toEmail,
+      toName: displayName,
+      subject,
+      html,
     })
 
-  const sendResult = await sendBrevoEmail({
-    apiKey: brevoApiKey,
-    fromEmail,
-    fromName,
-    toEmail: email,
-    toName: displayName,
-    subject,
-    html,
-  })
-
-  if (!sendResult.ok) {
-    return new Response(JSON.stringify({ error: sendResult.error }), {
-      status: 502,
-      headers: { 'Content-Type': 'application/json' },
-    })
+    if (!sendResult.ok) {
+      return new Response(JSON.stringify({ error: sendResult.error }), {
+        status: 502,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    }
   }
 
   return new Response(JSON.stringify({}), {
