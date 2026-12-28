@@ -180,7 +180,7 @@ select is((public.lookup_username('alice_01')->>'error'), 'rate_limited', 'looku
 -- 12. Account deletion preserves active username permanently in username_history
 select public.delete_user_data('10000000-0000-4000-8000-000000000001');
 select ok(
-  exists (select 1 from public.username_history where norm_name = 'alice01'),
+  exists (select 1 from public.username_history where norm_name = 'aliceol' and norm_alt_i = 'aliceoi'),
   'deleted account active username is permanently reserved in username_history'
 );
 delete from public.username_claim_log where caller_user_id = '10000000-0000-4000-8000-000000000002';
