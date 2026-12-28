@@ -264,6 +264,95 @@ async function deriveAesGcmKeyInline(
 }
 
 /**
+ * Derives a non-extractable AES-256-GCM CryptoKey from a passphrase using PBKDF2-SHA256.
+ * Storing this CryptoKey (plus its public salt and iteration count) in IndexedDB lets
+ * automatic backups encrypt and verify without ever persisting the passphrase.
+ * Backups produced with this key remain 100% restorable using the password alone.
+ */
+export async function deriveBackupCryptoKey(
+  passphrase: string,
+  salt?: Uint8Array,
+  iterations = BACKUP_PBKDF2_ITERATIONS,
+): Promise<{ key: CryptoKey; salt: Uint8Array; iterations: number }> {
+  const safeIterations = Math.min(MAX_DECRYPT_ITERATIONS, Math.max(MIN_DECRYPT_ITERATIONS, iterations))
+  const resolvedSalt = salt ? new Uint8Array(salt) : crypto.getRandomValues(new Uint8Array(16))
+  const encoder = new TextEncoder()
+  const keyMaterial = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(passphrase),
+    { name: 'PBKDF2' },
+    false,
+    ['deriveKey'],
+  )
+  const key = await crypto.subtle.deriveKey(
+    {
+      name: 'PBKDF2',
+      salt: resolvedSalt as unknown as BufferSource,
+      iterations: safeIterations,
+      hash: 'SHA-256',
+    },
+    keyMaterial,
+    { name: 'AES-GCM', length: 256 },
+    false, // non-extractable!
+    ['encrypt', 'decrypt'],
+  )
+  return { key, salt: resolvedSalt, iterations: safeIterations }
+}
+
+/**
+ * Encrypts UTF-8 plaintext using a pre-derived non-extractable AES-256-GCM CryptoKey
+ * and a fresh random 96-bit IV, producing the exact `.sanchay.enc` v1 envelope format.
+ */
+export async function encryptWithCryptoKey(
+  plaintext: string,
+  key: CryptoKey,
+  salt: Uint8Array,
+  iterations: number,
+): Promise<string> {
+  const iv = crypto.getRandomValues(new Uint8Array(12))
+  const encoded = new TextEncoder().encode(plaintext)
+  const ciphertext = await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv: iv as unknown as BufferSource },
+    key,
+    encoded,
+  )
+  return JSON.stringify({
+    v: 1,
+    alg: 'AES-256-GCM',
+    kdf: 'PBKDF2-SHA256',
+    iterations,
+    salt: bytesToBase64(salt),
+    iv: bytesToBase64(iv),
+    ct: bytesToBase64(new Uint8Array(ciphertext)),
+  })
+}
+
+/**
+ * Decrypts a `.sanchay.enc` v1 envelope using a pre-derived non-extractable CryptoKey
+ * (used to verify newly written automatic backups before pruning older copies).
+ */
+export async function decryptWithCryptoKey(packedJson: string, key: CryptoKey): Promise<string> {
+  const parsed = JSON.parse(packedJson) as {
+    v?: number
+    iterations?: number
+    salt?: string
+    iv?: string
+    ct?: string
+  }
+  if (!parsed || parsed.v !== 1 || !parsed.salt || !parsed.iv || !parsed.ct) {
+    throw new Error('Invalid encrypted backup format')
+  }
+  const iv = base64ToBytes(parsed.iv)
+  const ct = base64ToBytes(parsed.ct)
+  const plainBuf = await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv: iv as unknown as BufferSource },
+    key,
+    ct as unknown as BufferSource,
+  )
+  return new TextDecoder().decode(plainBuf)
+}
+
+/**
  * Encrypts UTF-8 plaintext with PBKDF2 (>=100,000 iterations) + AES-256-GCM.
  * Returns a JSON envelope string suitable for `.sanchay.enc` backup files.
  */

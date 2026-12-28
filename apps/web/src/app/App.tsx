@@ -6,6 +6,7 @@ import { ensureTransactionStoreHydrated } from '../db/transactionStore'
 import { useAuthStore } from '../features/auth/stores/authStore'
 import { useAppLock } from '../features/auth/hooks/useAppLock'
 import { useRecurringScheduler } from '../features/bills/hooks/useRecurringScheduler'
+import { useAutoBackupScheduler } from '../features/backup/hooks/useAutoBackupScheduler'
 import { PWAUpdateToast } from '../ui/PWAUpdateToast'
 import { ToastContainer } from '../ui/Toast'
 import { useConfirmStore } from '../ui/confirmStore'
@@ -36,6 +37,7 @@ export default function App() {
     verifyBiometricAndUnlock,
   } = useAppLock()
   useRecurringScheduler()
+  useAutoBackupScheduler()
 
   const hasPendingConfirm = useConfirmStore((s) => s.queue.length > 0)
 
