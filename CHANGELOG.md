@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.3.0](https://github.com/mritunjaylive/Sanchay/compare/v1.2.1...v1.3.0) (2026-12-28)
+
+
+### Features
+
+* add server-enforced usernames and lazy EditProfileModal ([46dcdbd](https://github.com/mritunjaylive/Sanchay/commit/46dcdbd5688db331083e9565f1207816254465f5))
+* **profile:** add server-enforced usernames and lazy EditProfileModal ([4ae3bc0](https://github.com/mritunjaylive/Sanchay/commit/4ae3bc0a3d8e2193ae2b75940c810498039e3a99))
+
+
+### Bug Fixes
+
+* **username:** trim before stripping @, reset RPC guard flag, and fix pgTAP plan count ([669d7be](https://github.com/mritunjaylive/Sanchay/commit/669d7be332f4eb57db086cc775c3db8035cb1530))
+
 ## [1.2.1](https://github.com/mritunjaylive/Sanchay/compare/v1.2.0...v1.2.1) (2026-12-28)
 
 
