@@ -28,6 +28,7 @@ import {
   reRequestFolderPermission,
   runAutoBackupOnce,
   setupAutoBackupKey,
+  translateAutoBackupFailure,
 } from '../services/autoBackupService'
 
 export default function AutoBackupCard() {
@@ -45,6 +46,7 @@ export default function AutoBackupCard() {
     lastSuccessAt,
     lastSuccessFile,
     lastFailureAt,
+    lastFailureCode,
     lastFailureReason,
     setEnabled,
     setSchedule,
@@ -82,10 +84,9 @@ export default function AutoBackupCard() {
       toast.success(
         t('autoBackup.keySaved', 'Backup key derived and saved securely (password not stored).'),
       )
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : t('autoBackup.keyFailed', 'Could not configure backup key.')
-      recordFailure(msg)
-      toast.error(msg)
+    } catch {
+      recordFailure('key_setup_failed')
+      toast.error(translateAutoBackupFailure(t, 'key_setup_failed'))
     } finally {
       setIsSettingKey(false)
     }
@@ -99,9 +100,8 @@ export default function AutoBackupCard() {
       }
     } catch (err) {
       if ((err as DOMException)?.name === 'AbortError') return
-      const msg = t('autoBackup.folderError', 'Could not select folder. Please try again.')
-      recordFailure(msg)
-      toast.error(msg)
+      recordFailure('folder_select_failed')
+      toast.error(translateAutoBackupFailure(t, 'folder_select_failed'))
     }
   }
 
@@ -110,12 +110,8 @@ export default function AutoBackupCard() {
     if (state === 'granted') {
       toast.success(t('autoBackup.permissionGranted', 'Folder access restored.'))
     } else {
-      const msg = t(
-        'autoBackup.permissionLost',
-        'Folder permission was lost. Re-grant folder access to resume automatic backups.',
-      )
-      recordFailure(msg)
-      toast.error(msg)
+      recordFailure('permission_lost')
+      toast.error(translateAutoBackupFailure(t, 'permission_lost'))
     }
   }
 
@@ -131,7 +127,7 @@ export default function AutoBackupCard() {
       if (result.status === 'success') {
         toast.success(t('autoBackup.runSuccess', 'Encrypted backup verified & saved: {{file}}', { file: result.fileName }))
       } else if (result.status === 'failed') {
-        toast.error(result.reason)
+        toast.error(translateAutoBackupFailure(t, result.reasonCode))
       }
     } finally {
       setIsRunning(false)
@@ -365,12 +361,12 @@ export default function AutoBackupCard() {
               : t('autoBackup.never', 'Never')}
           </span>
         </div>
-        {lastFailureAt && lastFailureReason && (
-          <div className="flex items-start gap-1.5 text-danger" role="alert">
+        {lastFailureAt && (lastFailureCode || lastFailureReason) && (
+          <div className="flex items-start gap-1.5 text-danger" role="alert" data-testid="auto-backup-last-error">
             <AlertTriangle size={13} className="shrink-0 mt-0.5" aria-hidden="true" />
             <span>
               {t('autoBackup.lastError', 'Last error')}: {new Date(lastFailureAt).toLocaleString()} —{' '}
-              {lastFailureReason}
+              {translateAutoBackupFailure(t, lastFailureCode)}
             </span>
           </div>
         )}

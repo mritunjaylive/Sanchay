@@ -12,9 +12,9 @@ vi.mock('../../../pwa/register', () => ({
 
 import { db } from '../../../db/db'
 import { parseEncryptedBackup, restoreBackupPayload } from '../../../lib/backup'
-import '../../../i18n/i18n'
+import i18n, { ensureLocaleChunks } from '../../../i18n/i18n'
 import AutoBackupCard from '../components/AutoBackupCard'
-import { useAutoBackupStore } from '../stores/autoBackupStore'
+import { useAutoBackupStore, type AutoBackupFailureCode } from '../stores/autoBackupStore'
 import {
   buildAutoBackupFileName,
   clearAutoBackupKey,
@@ -23,6 +23,7 @@ import {
   loadAutoBackupKey,
   runAutoBackupOnce,
   setupAutoBackupKey,
+  translateAutoBackupFailure,
   type AutoBackupFolderAdapter,
 } from '../services/autoBackupService'
 
@@ -109,6 +110,7 @@ describe('feat/auto-backup-v2', () => {
       lastSuccessFile: null,
       lastSuccessBytes: null,
       lastFailureAt: null,
+      lastFailureCode: null,
       lastFailureReason: null,
     })
   })
@@ -301,10 +303,11 @@ describe('feat/auto-backup-v2', () => {
       forceSupported: true,
     })
 
-    expect(res.status).toBe('failed')
+    expect(res).toMatchObject({ status: 'failed', reasonCode: 'permission_lost' })
     expect(mem.checkPermissionSpy).toHaveBeenCalledWith(true)
     expect(useAutoBackupStore.getState().permissionState).toBe('denied')
-    expect(useAutoBackupStore.getState().lastFailureReason).toMatch(/permission/i)
+    expect(useAutoBackupStore.getState().lastFailureCode).toBe('permission_lost')
+    expect(useAutoBackupStore.getState().lastFailureReason).toBeNull()
     expect(mem.files.has(oldFile)).toBe(true)
     expect(mem.deleteSpy).not.toHaveBeenCalled()
   })
@@ -329,8 +332,9 @@ describe('feat/auto-backup-v2', () => {
       adapter: corruptMem.adapter,
       forceSupported: true,
     })
-    expect(res.status).toBe('failed')
-    expect(useAutoBackupStore.getState().lastFailureReason).toMatch(/verification/i)
+    expect(res).toMatchObject({ status: 'failed', reasonCode: 'verification_failed' })
+    expect(useAutoBackupStore.getState().lastFailureCode).toBe('verification_failed')
+    expect(useAutoBackupStore.getState().lastFailureReason).toBeNull()
     // All 3 original backups MUST remain intact; only the corrupt new file is removed
     expect(corruptMem.files.has('sanchay-backup-2026-12-01-000000.sanchay.enc')).toBe(true)
     expect(corruptMem.files.has('sanchay-backup-2026-12-02-000000.sanchay.enc')).toBe(true)
@@ -396,6 +400,99 @@ describe('feat/auto-backup-v2', () => {
       expect(container.firstChild).toBeNull()
     } finally {
       if (prev !== undefined) win.showDirectoryPicker = prev
+    }
+  })
+
+  it('translates failure codes in English and Hindi and falls back for unknown and legacy messages', async () => {
+    const allCodes: AutoBackupFailureCode[] = [
+      'key_missing',
+      'key_setup_failed',
+      'folder_missing',
+      'folder_select_failed',
+      'permission_lost',
+      'write_failed',
+      'verification_failed',
+      'unknown',
+    ]
+
+    const win = window as unknown as { showDirectoryPicker?: unknown }
+    const prevPicker = win.showDirectoryPicker
+    const prevLang = i18n.language
+    win.showDirectoryPicker = vi.fn()
+
+    try {
+      // Load settings locale chunks for both languages
+      await ensureLocaleChunks(['settings'], { language: 'en' })
+      await ensureLocaleChunks(['settings'], { language: 'hi' })
+
+      // English translations for every code
+      await i18n.changeLanguage('en')
+      const enByCode = Object.fromEntries(
+        allCodes.map((code) => {
+          const msg = translateAutoBackupFailure(i18n.t, code)
+          expect(msg).not.toBe(`autoBackup.errors.${code}`)
+          expect(msg.trim().length).toBeGreaterThan(0)
+          return [code, msg]
+        }),
+      ) as Record<AutoBackupFailureCode, string>
+
+      // Hindi translations for every code (distinct from English)
+      await i18n.changeLanguage('hi')
+      const hiByCode = Object.fromEntries(
+        allCodes.map((code) => {
+          const msg = translateAutoBackupFailure(i18n.t, code)
+          expect(msg).not.toBe(`autoBackup.errors.${code}`)
+          expect(msg).not.toBe(enByCode[code])
+          expect(msg.trim().length).toBeGreaterThan(0)
+          return [code, msg]
+        }),
+      ) as Record<AutoBackupFailureCode, string>
+
+      // Unrecognized code is coerced to 'unknown' in the store and translated to fallback
+      useAutoBackupStore.getState().recordFailure('future_unrecognized_code' as AutoBackupFailureCode)
+      expect(useAutoBackupStore.getState().lastFailureCode).toBe('unknown')
+      expect(useAutoBackupStore.getState().lastFailureReason).toBeNull()
+      expect(translateAutoBackupFailure(i18n.t, 'future_unrecognized_code')).toBe(hiByCode.unknown)
+
+      await i18n.changeLanguage('en')
+      expect(translateAutoBackupFailure(i18n.t, 'future_unrecognized_code')).toBe(enByCode.unknown)
+
+      // Legacy stored plain-text error (no code, only lastFailureReason) shows translated fallback
+      useAutoBackupStore.setState({
+        lastFailureAt: '2026-12-28T10:00:00.000Z',
+        lastFailureCode: null,
+        lastFailureReason: 'Old raw English failure message',
+      })
+
+      await i18n.changeLanguage('en')
+      const enView = render(<AutoBackupCard />)
+      const enErrText = enView.getByTestId('auto-backup-last-error').textContent ?? ''
+      expect(enErrText).toContain(enByCode.unknown)
+      expect(enErrText).not.toContain('Old raw English failure message')
+      enView.unmount()
+
+      await i18n.changeLanguage('hi')
+      const hiView = render(<AutoBackupCard />)
+      const hiErrText = hiView.getByTestId('auto-backup-last-error').textContent ?? ''
+      expect(hiErrText).toContain(hiByCode.unknown)
+      expect(hiErrText).not.toContain('Old raw English failure message')
+      hiView.unmount()
+
+      // Legacy persisted state where lastFailureCode is undefined
+      useAutoBackupStore.setState({
+        lastFailureAt: '2026-12-28T10:00:00.000Z',
+        lastFailureCode: undefined as unknown as null,
+        lastFailureReason: 'Legacy disk error',
+      })
+      const legacyView = render(<AutoBackupCard />)
+      const legacyErrText = legacyView.getByTestId('auto-backup-last-error').textContent ?? ''
+      expect(legacyErrText).toContain(hiByCode.unknown)
+      expect(legacyErrText).not.toContain('Legacy disk error')
+      legacyView.unmount()
+    } finally {
+      await i18n.changeLanguage(prevLang || 'en')
+      if (prevPicker === undefined) delete win.showDirectoryPicker
+      else win.showDirectoryPicker = prevPicker
     }
   })
 })
