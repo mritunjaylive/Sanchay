@@ -65,4 +65,25 @@ export const profileRepo = {
       onboardedAt: new Date().toISOString(),
     })
   },
+
+  /**
+   * Persist server-confirmed username fields locally WITHOUT queueing an outbox
+   * push (username writes happen exclusively through server RPCs).
+   */
+  async updateUsernameLocal(
+    userId: string,
+    username: string | null,
+    usernameChangedAt: string | null,
+  ): Promise<Profile | undefined> {
+    const existing = await this.getByUserId(userId)
+    if (!existing) return undefined
+    const updated: Profile = {
+      ...existing,
+      username,
+      usernameChangedAt,
+      updatedAt: existing.updatedAt,
+    }
+    await db.profiles.put(updated)
+    return updated
+  },
 }

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useState, lazy, Suspense } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -24,8 +24,11 @@ import {
   confirmDialog,
   toast,
 } from '../../../ui'
-import { EditProfileModal } from '../../auth/components/EditProfileModal'
 import { useSyncedAvatar } from '../../auth/hooks/useSyncedAvatar'
+
+const EditProfileModal = lazy(() =>
+  import('../../auth/components/EditProfileModal').then((m) => ({ default: m.EditProfileModal })),
+)
 import { ChangePasswordModal } from '../../auth/components/ChangePasswordModal'
 import { SyncDiagnosticsModal } from '../../sync/components/SyncDiagnosticsModal'
 import { DuplicateScannerModal } from '../../transactions/components/DuplicateScannerModal'
@@ -900,7 +903,26 @@ export default function SettingsScreen() {
       </div>
 
       {/* Modals */}
-      <EditProfileModal isOpen={isEditProfileOpen} onClose={() => setIsEditProfileOpen(false)} />
+      {isEditProfileOpen && (
+        <Suspense
+          fallback={
+            <div
+              role="status"
+              aria-live="polite"
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+            >
+              <div className="rounded-xl bg-surface-elevated border border-border px-4 py-3 text-xs font-medium text-text shadow-xl">
+                {t('common.loading', 'Loading…')}
+              </div>
+            </div>
+          }
+        >
+          <EditProfileModal
+            isOpen={isEditProfileOpen}
+            onClose={() => setIsEditProfileOpen(false)}
+          />
+        </Suspense>
+      )}
       <ChangePasswordModal
         isOpen={isPasswordModalOpen}
         onClose={() => setIsPasswordModalOpen(false)}

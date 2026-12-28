@@ -6,6 +6,7 @@ import { useAuthStore } from '../stores/authStore'
 import { extractUserFullName } from '../lib/userDisplayName'
 import { useSyncedAvatar } from '../hooks/useSyncedAvatar'
 import type { ProcessedAvatar } from '../lib/avatarService'
+import { UsernameField } from './UsernameField'
 
 export interface EditProfileModalProps {
   isOpen: boolean
@@ -281,6 +282,9 @@ export function EditProfileModal({ isOpen, onClose }: EditProfileModalProps) {
           leftIcon={<User size={16} />}
           required
         />
+
+        {/* Username claim / change & exact lookup */}
+        <UsernameField />
 
         {/* Email input (Display / Info) */}
         <div>

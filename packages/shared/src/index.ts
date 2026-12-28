@@ -23,6 +23,7 @@ export * from './schemas/subscriptionDecision.js'
 // Enums and constants
 export * from './enums.js'
 export * from './currency.js'
+export * from './username.js'
 
 // Database type (generated from Supabase — initially manual)
 export type { Database } from './database.js'

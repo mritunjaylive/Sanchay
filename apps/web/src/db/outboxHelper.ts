@@ -38,6 +38,20 @@ export function notifyOutboxWrite(): void {
   _onOutboxWrite?.()
 }
 
+function buildOutboxSnapshot(
+  serverTableName: TableName,
+  item: SyncableEntity,
+): Record<string, unknown> {
+  const snapshot = toServer(item as unknown as Record<string, unknown>)
+  // Username columns are strictly server-managed via claim_or_change_username /
+  // admin_assign_username; never include them in client push snapshots.
+  if (serverTableName === 'profiles') {
+    delete snapshot['username']
+    delete snapshot['username_changed_at']
+  }
+  return snapshot
+}
+
 /**
  * Atomically writes (upserts) a record into a Dexie table and records/coalesces
  * an outbox entry in the same transaction.
@@ -47,7 +61,7 @@ export async function upsertWithOutbox<T extends SyncableEntity>(
   serverTableName: TableName,
   item: T,
 ): Promise<void> {
-  const snapshot = toServer(item as unknown as Record<string, unknown>)
+  const snapshot = buildOutboxSnapshot(serverTableName, item)
   const updatedAt = item.updatedAt || new Date().toISOString()
 
   await db.transaction('rw', [table, db.outbox], async () => {
