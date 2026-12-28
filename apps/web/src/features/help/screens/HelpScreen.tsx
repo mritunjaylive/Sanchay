@@ -168,7 +168,7 @@ export default function HelpScreen() {
           </p>
           <h4 className="font-bold text-text text-sm pt-2">3. Full Data Portability and Deletion</h4>
           <p>
-            You can download all your data at any time via Settings. If you choose to delete your account, all your records and files are irreversibly deleted from our database.
+            You can download all your data at any time via Settings. If you choose to delete your account, all your records and files are irreversibly deleted from our database. Only a normalized record of any previously claimed username is retained to prevent someone else from reusing it and impersonating you; your email, name, and account link are removed.
           </p>
         </Card>
       )}

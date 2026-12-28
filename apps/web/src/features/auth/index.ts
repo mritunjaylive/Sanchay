@@ -4,5 +4,4 @@
 
 export * from './stores/authStore'
 export * from './components/UserProfileMenu'
-export * from './components/EditProfileModal'
 

@@ -3,6 +3,8 @@ import { syncRowSchema } from './sync.js'
 
 export const profileSchema = syncRowSchema.extend({
   displayName: z.string().max(80).nullable(),
+  username: z.string().min(3).max(20).nullable().optional(),
+  usernameChangedAt: z.string().datetime().nullable().optional(),
   avatarPath: z.string().max(255).nullable().optional(),
   avatarUpdatedAt: z.string().datetime().nullable().optional(),
   baseCurrency: z.string().length(3),

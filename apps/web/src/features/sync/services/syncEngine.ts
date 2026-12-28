@@ -1056,6 +1056,10 @@ export class SyncEngine {
         if (table === 'profiles' && sessionUserId) {
           try {
             const { useAuthStore } = await import('../../auth/stores/authStore')
+            const refreshedProfile = await db.profiles.where('userId').equals(sessionUserId).first()
+            if (refreshedProfile) {
+              useAuthStore.getState().setProfile(refreshedProfile)
+            }
             useAuthStore.getState().markProfileSynced(sessionUserId)
           } catch {
             // authStore is optional in isolated unit tests

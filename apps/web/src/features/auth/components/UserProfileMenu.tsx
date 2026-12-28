@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, lazy, Suspense } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
@@ -12,8 +12,11 @@ import {
 import { useAuthStore } from '../stores/authStore'
 import { extractUserFullName } from '../lib/userDisplayName'
 import { useSyncedAvatar } from '../hooks/useSyncedAvatar'
-import { EditProfileModal } from './EditProfileModal'
 import { Avatar, Badge, confirmDialog } from '../../../ui'
+
+const EditProfileModal = lazy(() =>
+  import('./EditProfileModal').then((m) => ({ default: m.EditProfileModal })),
+)
 import { cn } from '../../../lib/cn'
 
 export function UserProfileMenu() {
@@ -133,6 +136,9 @@ export function UserProfileMenu() {
               <Avatar src={avatarUrl} name={displayName} size="md" className="ring-1 ring-border" />
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-semibold text-text truncate">{displayName}</p>
+                {profile?.username && (
+                  <p className="text-xs font-medium text-primary truncate">@{profile.username}</p>
+                )}
                 <p className="text-xs text-text-muted truncate">
                   {user?.email || t('auth.offlineMode', 'Offline Account')}
                 </p>
@@ -216,10 +222,26 @@ export function UserProfileMenu() {
         </div>
       )}
 
-      <EditProfileModal
-        isOpen={isEditProfileOpen}
-        onClose={() => setIsEditProfileOpen(false)}
-      />
+      {isEditProfileOpen && (
+        <Suspense
+          fallback={
+            <div
+              role="status"
+              aria-live="polite"
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+            >
+              <div className="rounded-xl bg-surface-elevated border border-border px-4 py-3 text-xs font-medium text-text shadow-xl">
+                {t('common.loading', 'Loading…')}
+              </div>
+            </div>
+          }
+        >
+          <EditProfileModal
+            isOpen={isEditProfileOpen}
+            onClose={() => setIsEditProfileOpen(false)}
+          />
+        </Suspense>
+      )}
     </div>
   )
 }
