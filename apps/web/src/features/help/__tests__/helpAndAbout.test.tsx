@@ -48,9 +48,9 @@ describe('Version consistency and Sanchay project contact email', () => {
       readFileSync(path.join(repoRoot, 'packages/shared/package.json'), 'utf8'),
     ) as { version: string }
 
-    expect(rootPkg.version).toBe('1.1.0')
-    expect(webPkg.version).toBe('1.1.0')
-    expect(sharedPkg.version).toBe('1.1.0')
+    expect(rootPkg.version).toMatch(/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/)
+    expect(webPkg.version).toBe(rootPkg.version)
+    expect(sharedPkg.version).toBe(rootPkg.version)
     expect(__APP_VERSION__).toBe(webPkg.version)
   })
 
@@ -68,7 +68,8 @@ describe('Version consistency and Sanchay project contact email', () => {
     // Switch to About Sanchay tab
     fireEvent.click(screen.getByRole('button', { name: /About Sanchay/i }))
 
-    expect(screen.getByText(/Version 1\.1\.0/i)).toBeInTheDocument()
+    const escapedVersion = __APP_VERSION__.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    expect(screen.getByText(new RegExp(`Version ${escapedVersion}`, 'i'))).toBeInTheDocument()
     const projectLink = screen.getByRole('link', { name: 'sanchay@mritunjaylive.in' })
     expect(projectLink).toHaveAttribute('href', 'mailto:sanchay@mritunjaylive.in')
 
