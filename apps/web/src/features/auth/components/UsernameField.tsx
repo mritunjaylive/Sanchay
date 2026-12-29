@@ -11,15 +11,16 @@
 
 import React, { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AtSign, Check, AlertCircle, Search, WifiOff, Clock } from 'lucide-react'
+import { AtSign, Check, AlertCircle, AlertTriangle, ArrowDown, ArrowRight, Search, WifiOff, Clock } from 'lucide-react'
 import {
+  USERNAME_CHANGE_COOLDOWN_DAYS,
   getNextUsernameEligibleAt,
   isUsernameChangeEligible,
   normalizeUsernameInput,
   validateUsernameFormat,
   type UsernameFormatError,
 } from '@sanchay/shared'
-import { Button, Input } from '../../../ui'
+import { Button, Input, Modal } from '../../../ui'
 import { useAuthStore } from '../stores/authStore'
 import { claimOrChangeUsername } from '../lib/usernameService'
 import { UsernameLookupDialog } from './UsernameLookupDialog'
@@ -56,6 +57,7 @@ export function UsernameField() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [successMsg, setSuccessMsg] = useState<string | null>(null)
   const [isLookupOpen, setIsLookupOpen] = useState(false)
+  const [pendingUsername, setPendingUsername] = useState<string | null>(null)
 
   useEffect(() => {
     setInput(currentUsername ?? '')
@@ -83,19 +85,31 @@ export function UsernameField() {
     formatCheck !== null &&
     formatCheck.ok
 
-  const handleClaim = async () => {
+  const handleRequestConfirm = () => {
     setErrorMsg(null)
     setSuccessMsg(null)
+
+    if (!online || !eligible || isSaving) return
 
     const check = validateUsernameFormat(input)
     if (!check.ok) {
       setErrorMsg(formatErrorMessage(t, check.reason))
       return
     }
+    if (currentUsername && check.value === currentUsername) return
 
+    setPendingUsername(check.value)
+  }
+
+  const handleConfirmClaim = async () => {
+    if (!pendingUsername || isSaving) return
+    const targetUsername = pendingUsername
+    setErrorMsg(null)
+    setSuccessMsg(null)
     setIsSaving(true)
     try {
-      const res = await claimOrChangeUsername(check.value)
+      const res = await claimOrChangeUsername(targetUsername)
+      setPendingUsername(null)
       if (!res.ok) {
         switch (res.error) {
           case 'not_available':
@@ -214,7 +228,7 @@ export function UsernameField() {
           type="button"
           variant="outline"
           size="sm"
-          onClick={() => void handleClaim()}
+          onClick={handleRequestConfirm}
           isLoading={isSaving}
           disabled={!canSubmit}
           data-testid="claim-username-btn"
@@ -283,6 +297,110 @@ export function UsernameField() {
           'Optional public name for invitations. Sign-in stays email-only. First claim is free, then once every 90 days.',
         )}
       </p>
+
+      <Modal
+        isOpen={pendingUsername !== null}
+        onClose={() => {
+          if (!isSaving) setPendingUsername(null)
+        }}
+        title={t('profile.usernameConfirmTitle', 'Confirm username change')}
+        size="sm"
+      >
+        <div className="space-y-4" data-testid="username-confirm-dialog">
+          <div className="rounded-xl border border-border bg-surface p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="min-w-0 flex-1">
+              <p className="text-xs text-text-muted">
+                {t('profile.usernameConfirmCurrent', 'Current username')}
+              </p>
+              <p
+                data-testid="username-confirm-old"
+                className="text-lg sm:text-xl font-bold text-text break-all"
+              >
+                {currentUsername
+                  ? `@${currentUsername}`
+                  : t('profile.usernameConfirmNone', 'None')}
+              </p>
+            </div>
+            <ArrowDown
+              size={18}
+              className="text-text-muted shrink-0 sm:hidden mx-auto"
+              aria-hidden="true"
+            />
+            <ArrowRight
+              size={18}
+              className="text-text-muted shrink-0 hidden sm:block"
+              aria-hidden="true"
+            />
+            <div className="min-w-0 flex-1 sm:text-right">
+              <p className="text-xs text-text-muted">
+                {t('profile.usernameConfirmNew', 'New username')}
+              </p>
+              <p
+                data-testid="username-confirm-new"
+                className="text-lg sm:text-xl font-bold text-primary break-all"
+              >
+                @{pendingUsername ?? ''}
+              </p>
+            </div>
+          </div>
+
+          <div
+            role="note"
+            className="rounded-xl border border-warning/30 bg-warning/10 p-3 flex items-start gap-2.5 text-xs text-text leading-relaxed"
+          >
+            <AlertTriangle size={16} className="text-warning shrink-0 mt-0.5" aria-hidden="true" />
+            <span>
+              {(() => {
+                const lockUntil = getNextUsernameEligibleAt(new Date().toISOString())
+                const lockDateLabel = lockUntil
+                  ? lockUntil.toLocaleDateString(i18n.language || 'en-IN', {
+                      year: 'numeric',
+                      month: 'short',
+                      day: 'numeric',
+                    })
+                  : ''
+                return currentUsername
+                  ? t('profile.usernameConfirmLockExisting', {
+                      days: USERNAME_CHANGE_COOLDOWN_DAYS,
+                      date: lockDateLabel,
+                      old: currentUsername,
+                      defaultValue:
+                        'Your username will be locked for {{days}} days (until {{date}}). Your old username @{{old}} will never be given to anyone else.',
+                    })
+                  : t('profile.usernameConfirmLockFirst', {
+                      days: USERNAME_CHANGE_COOLDOWN_DAYS,
+                      date: lockDateLabel,
+                      defaultValue:
+                        'Your username will be locked for {{days}} days (until {{date}}). Your old username will never be given to anyone else.',
+                    })
+              })()}
+            </span>
+          </div>
+
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2 border-t border-border">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isSaving}
+              onClick={() => setPendingUsername(null)}
+              data-testid="username-confirm-cancel"
+              className="min-h-[44px] w-full sm:w-auto"
+            >
+              {t('profile.usernameConfirmBack', 'Go back')}
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              isLoading={isSaving}
+              onClick={() => void handleConfirmClaim()}
+              data-testid="username-confirm-submit"
+              className="min-h-[44px] w-full sm:w-auto"
+            >
+              {t('profile.usernameConfirmSubmit', 'Change username')}
+            </Button>
+          </div>
+        </div>
+      </Modal>
 
       <UsernameLookupDialog
         isOpen={isLookupOpen}

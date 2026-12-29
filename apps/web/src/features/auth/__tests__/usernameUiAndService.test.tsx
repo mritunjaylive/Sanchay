@@ -21,7 +21,7 @@ vi.mock('../../../lib/supabase', () => ({
   },
 }))
 
-import '../../../i18n/i18n'
+import i18n from '../../../i18n/i18n'
 import { db } from '../../../db/db'
 import { useAuthStore } from '../stores/authStore'
 import { UsernameField } from '../components/UsernameField'
@@ -90,7 +90,7 @@ describe('UsernameField, UsernameLookupDialog, and UserProfileMenu', () => {
     vi.restoreAllMocks()
   })
 
-  it('claims a username via RPC, persists it to Dexie + authStore without outbox push', async () => {
+  it('claims a username via confirmation dialog and RPC, persisting to Dexie + authStore without outbox push', async () => {
     const profile = seedAuthProfile()
     await db.profiles.put(profile)
 
@@ -108,14 +108,71 @@ describe('UsernameField, UsernameLookupDialog, and UserProfileMenu', () => {
     fireEvent.change(view.getByLabelText('Username'), { target: { value: '@Alice_01' } })
     fireEvent.click(view.getByTestId('claim-username-btn'))
 
+    // Dialog opens BEFORE any server call
+    const dialog = view.getByTestId('username-confirm-dialog')
+    expect(dialog).toBeTruthy()
+    expect(view.getByTestId('username-confirm-old').textContent).toBe('None')
+    expect(view.getByTestId('username-confirm-new').textContent).toBe('@alice_01')
+    expect(dialog.textContent).toMatch(/90 days/i)
+    expect(dialog.textContent).toMatch(/never given to anyone else/i)
+    expect(rpcMock).not.toHaveBeenCalled()
+
+    // Confirm submits the RPC once
+    fireEvent.click(view.getByTestId('username-confirm-submit'))
+
     await waitFor(() => {
       expect(view.getByTestId('username-success').textContent).toContain('@alice_01')
     })
 
+    expect(rpcMock).toHaveBeenCalledTimes(1)
     expect(rpcMock).toHaveBeenCalledWith('claim_or_change_username', { p_username: 'alice_01' })
     expect(useAuthStore.getState().profile?.username).toBe('alice_01')
     expect((await db.profiles.get(USER_ID))?.username).toBe('alice_01')
     expect(await db.outbox.count()).toBe(0)
+  })
+
+  it('cancelling the confirm dialog makes zero server calls and does not open for unchanged or invalid names', async () => {
+    const oldChangedAt = '2026-01-01T00:00:00.000Z'
+    const profile = seedAuthProfile({ username: 'alice_01', usernameChangedAt: oldChangedAt })
+    await db.profiles.put(profile)
+
+    const view = render(<UsernameField />)
+
+    // Unchanged name keeps button disabled and opens no dialog
+    expect(view.getByTestId('claim-username-btn').hasAttribute('disabled')).toBe(true)
+    fireEvent.click(view.getByTestId('claim-username-btn'))
+    expect(view.queryByTestId('username-confirm-dialog')).toBeNull()
+
+    // Invalid format keeps button disabled and opens no dialog
+    fireEvent.change(view.getByLabelText('Username'), { target: { value: '12' } })
+    expect(view.getByTestId('claim-username-btn').hasAttribute('disabled')).toBe(true)
+    fireEvent.click(view.getByTestId('claim-username-btn'))
+    expect(view.queryByTestId('username-confirm-dialog')).toBeNull()
+
+    // Valid new name opens dialog showing both old and new usernames
+    fireEvent.change(view.getByLabelText('Username'), { target: { value: 'alice_02' } })
+    fireEvent.click(view.getByTestId('claim-username-btn'))
+
+    const dialog = view.getByTestId('username-confirm-dialog')
+    expect(view.getByTestId('username-confirm-old').textContent).toBe('@alice_01')
+    expect(view.getByTestId('username-confirm-new').textContent).toBe('@alice_02')
+    const expectedDate = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toLocaleDateString(
+      i18n.language || 'en-IN',
+      {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+      },
+    )
+    expect(dialog.textContent).toContain(expectedDate)
+    expect(dialog.textContent).toMatch(/old username @alice_01 will never be given to anyone else/i)
+    expect(rpcMock).not.toHaveBeenCalled()
+
+    // Clicking "Go back" closes dialog with zero RPC calls and preserves input
+    fireEvent.click(view.getByTestId('username-confirm-cancel'))
+    expect(view.queryByTestId('username-confirm-dialog')).toBeNull()
+    expect(rpcMock).not.toHaveBeenCalled()
+    expect((view.getByLabelText('Username') as HTMLInputElement).value).toBe('alice_02')
   })
 
   it('shows neutral error for unavailable name and rate-limit error', async () => {
@@ -129,6 +186,7 @@ describe('UsernameField, UsernameLookupDialog, and UserProfileMenu', () => {
     const view = render(<UsernameField />)
     fireEvent.change(view.getByLabelText('Username'), { target: { value: 'adm1n' } })
     fireEvent.click(view.getByTestId('claim-username-btn'))
+    fireEvent.click(view.getByTestId('username-confirm-submit'))
 
     await waitFor(() => {
       expect(view.getByTestId('username-error').textContent).toMatch(/not available/i)
@@ -136,6 +194,7 @@ describe('UsernameField, UsernameLookupDialog, and UserProfileMenu', () => {
 
     fireEvent.change(view.getByLabelText('Username'), { target: { value: 'validname' } })
     fireEvent.click(view.getByTestId('claim-username-btn'))
+    fireEvent.click(view.getByTestId('username-confirm-submit'))
 
     await waitFor(() => {
       expect(view.getByTestId('username-error').textContent).toMatch(/too many/i)
