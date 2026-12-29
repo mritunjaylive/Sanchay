@@ -134,24 +134,41 @@ export async function handleNativeAppUrl(
   try {
     let session: Session | null = null
     let authErrorMessage: string | null = null
+    let authErrorCode = ''
 
     if (code) {
       const { data, error } = await supabase.auth.exchangeCodeForSession(code)
       session = data.session
-      if (error) authErrorMessage = error.message
+      if (error) {
+        authErrorMessage = error.message
+        authErrorCode = String((error as { code?: unknown }).code ?? '')
+      }
     } else if (tokenHash && flowType) {
       const { data, error } = await supabase.auth.verifyOtp({
         token_hash: tokenHash,
         type: flowType as EmailOtpType,
       })
       session = data.session
-      if (error) authErrorMessage = error.message
+      if (error) {
+        authErrorMessage = error.message
+        authErrorCode = String((error as { code?: unknown }).code ?? '')
+      }
     } else {
       const { data } = await supabase.auth.getSession()
       session = data.session
     }
 
     if (authErrorMessage) {
+      if (
+        flowType === 'email_change' &&
+        /code verifier|code_verifier|pkce/i.test(`${authErrorCode} ${authErrorMessage}`)
+      ) {
+        navigate('/auth/callback', {
+          replace: true,
+          state: { emailChangeOtherDevice: true },
+        })
+        return
+      }
       navigate(
         `/auth/callback?error_description=${encodeURIComponent(authErrorMessage)}`,
         { replace: true },

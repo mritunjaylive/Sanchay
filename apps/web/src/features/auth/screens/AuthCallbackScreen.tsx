@@ -24,7 +24,12 @@ export default function AuthCallbackScreen() {
   const navigate = useNavigate()
   const location = useLocation()
   const [status, setStatus] = useState<
-    'loading' | 'error' | 'email_change_pending' | 'email_change_completed' | 'email_change_expired'
+    | 'loading'
+    | 'error'
+    | 'email_change_pending'
+    | 'email_change_completed'
+    | 'email_change_other_device'
+    | 'email_change_expired'
   >('loading')
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [updatedEmail, setUpdatedEmail] = useState<string | null>(null)
@@ -34,8 +39,13 @@ export default function AuthCallbackScreen() {
 
     const navState = (location.state ?? null) as {
       emailChangeCompleted?: boolean
+      emailChangeOtherDevice?: boolean
       email?: string | null
     } | null
+    if (navState?.emailChangeOtherDevice) {
+      setStatus('email_change_other_device')
+      return
+    }
     if (navState?.emailChangeCompleted) {
       setUpdatedEmail(navState.email ?? null)
       setStatus('email_change_completed')
@@ -108,18 +118,25 @@ export default function AuthCallbackScreen() {
 
         let session: Session | null = null
         let authErrorMessage: string | null = null
+        let authErrorCode = ''
 
         if (code) {
           const { data, error } = await supabase.auth.exchangeCodeForSession(code)
           session = data.session
-          if (error) authErrorMessage = error.message
+          if (error) {
+            authErrorMessage = error.message
+            authErrorCode = String((error as { code?: unknown }).code ?? '')
+          }
         } else if (tokenHash && type) {
           const { data, error } = await supabase.auth.verifyOtp({
             token_hash: tokenHash,
             type: type as EmailOtpType,
           })
           session = data.session
-          if (error) authErrorMessage = error.message
+          if (error) {
+            authErrorMessage = error.message
+            authErrorCode = String((error as { code?: unknown }).code ?? '')
+          }
         } else {
           // Wait briefly if session is being restored externally
           const deadline = Date.now() + TIMEOUT_MS
@@ -140,6 +157,17 @@ export default function AuthCallbackScreen() {
         history.replaceState(null, '', window.location.pathname)
 
         if (authErrorMessage) {
+          const isPkceVerifierMissing =
+            /code verifier|code_verifier|pkce/i.test(`${authErrorCode} ${authErrorMessage}`)
+          if (type === 'email_change' && isPkceVerifierMissing) {
+            // Link was opened on a device/browser that didn't request the change.
+            // Supabase has already processed the confirmation server-side before
+            // redirecting here — never switch sessions or show a false error.
+            if (!cancelled) {
+              setStatus('email_change_other_device')
+            }
+            return
+          }
           const isExpired = /expired|otp_expired|invalid.*link|token.*expired/i.test(authErrorMessage)
           if (type === 'email_change' && isExpired) {
             setStatus('email_change_expired')
@@ -308,9 +336,52 @@ export default function AuthCallbackScreen() {
             'Please open the confirmation link sent to your other email address to finish updating your account.',
           )}
         </p>
-        <Button variant="primary" onClick={() => navigate('/', { replace: true })}>
-          {t('common.done', 'Done')}
-        </Button>
+        <div className="flex flex-wrap items-center justify-center gap-2.5">
+          <a
+            href="sanchay://"
+            data-testid="open-sanchay-app-link"
+            className="inline-flex items-center justify-center min-h-[44px] px-4 rounded-xl border border-border bg-surface-elevated text-text text-sm font-medium hover:bg-surface-overlay transition-colors"
+          >
+            {t('profile.openSanchayApp', 'Open Sanchay App')}
+          </a>
+          <Button variant="primary" onClick={() => navigate('/', { replace: true })} className="min-h-[44px]">
+            {t('common.done', 'Done')}
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
+  if (status === 'email_change_other_device') {
+    return (
+      <div
+        data-testid="email-change-other-device"
+        className="min-h-dvh flex flex-col items-center justify-center gap-4 bg-surface p-6 text-center"
+      >
+        <div className="flex items-center gap-2 text-primary">
+          <MailCheck size={24} />
+          <span className="font-semibold">
+            {t('profile.emailChangeOtherDeviceTitle', 'Confirmation link opened')}
+          </span>
+        </div>
+        <p className="text-sm text-text-muted max-w-sm">
+          {t(
+            'profile.emailChangeOtherDeviceBody',
+            'This link was opened on a different device than the one that requested the email change, so we could not verify your session here. If both confirmation links have been confirmed, your email change is complete — return to your original device to see the updated email.',
+          )}
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-2.5">
+          <a
+            href="sanchay://"
+            data-testid="open-sanchay-app-link"
+            className="inline-flex items-center justify-center min-h-[44px] px-4 rounded-xl border border-border bg-surface-elevated text-text text-sm font-medium hover:bg-surface-overlay transition-colors"
+          >
+            {t('profile.openSanchayApp', 'Open Sanchay App')}
+          </a>
+          <Button variant="primary" onClick={() => navigate('/', { replace: true })} className="min-h-[44px]">
+            {t('common.done', 'Done')}
+          </Button>
+        </div>
       </div>
     )
   }
@@ -336,9 +407,18 @@ export default function AuthCallbackScreen() {
                 'Your email address has been updated. Your local data is unchanged.',
               )}
         </p>
-        <Button variant="primary" onClick={() => navigate('/', { replace: true })}>
-          {t('common.continue', 'Continue')}
-        </Button>
+        <div className="flex flex-wrap items-center justify-center gap-2.5">
+          <a
+            href="sanchay://"
+            data-testid="open-sanchay-app-link"
+            className="inline-flex items-center justify-center min-h-[44px] px-4 rounded-xl border border-border bg-surface-elevated text-text text-sm font-medium hover:bg-surface-overlay transition-colors"
+          >
+            {t('profile.openSanchayApp', 'Open Sanchay App')}
+          </a>
+          <Button variant="primary" onClick={() => navigate('/', { replace: true })} className="min-h-[44px]">
+            {t('common.continue', 'Continue')}
+          </Button>
+        </div>
       </div>
     )
   }
@@ -353,9 +433,18 @@ export default function AuthCallbackScreen() {
           </span>
         </div>
         {errorMsg && <p className="text-sm text-text-muted max-w-sm">{errorMsg}</p>}
-        <Button variant="primary" onClick={() => navigate('/', { replace: true })}>
-          {t('common.done', 'Done')}
-        </Button>
+        <div className="flex flex-wrap items-center justify-center gap-2.5">
+          <a
+            href="sanchay://"
+            data-testid="open-sanchay-app-link"
+            className="inline-flex items-center justify-center min-h-[44px] px-4 rounded-xl border border-border bg-surface-elevated text-text text-sm font-medium hover:bg-surface-overlay transition-colors"
+          >
+            {t('profile.openSanchayApp', 'Open Sanchay App')}
+          </a>
+          <Button variant="primary" onClick={() => navigate('/', { replace: true })} className="min-h-[44px]">
+            {t('common.done', 'Done')}
+          </Button>
+        </div>
       </div>
     )
   }

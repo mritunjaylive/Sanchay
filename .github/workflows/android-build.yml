@@ -69,6 +69,7 @@ jobs:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           VITE_ENABLE_CHANGE_EMAIL: ${{ vars.VITE_ENABLE_CHANGE_EMAIL || 'false' }}
+          VITE_APP_URL: ${{ vars.VITE_APP_URL || '' }}
 
       - name: Sync Capacitor Android project
         run: pnpm sync:android

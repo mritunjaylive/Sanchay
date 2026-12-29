@@ -9,18 +9,27 @@
 import type { User } from '@supabase/supabase-js'
 import { isNativePlatform } from '../../../lib/platform'
 
+export const DEFAULT_WEB_APP_URL = 'https://sanchay.mritunjaylive.in'
+
 export function isChangeEmailEnabled(): boolean {
   return import.meta.env['VITE_ENABLE_CHANGE_EMAIL'] === 'true'
 }
 
+/**
+ * Always returns a web callback URL (never `sanchay://`) so email-change links
+ * work whether opened on Android, desktop, or another device.
+ */
 export function getEmailChangeRedirectUrl(): string {
   if (isNativePlatform()) {
-    return 'sanchay://auth/callback?type=email_change'
+    const base = String(import.meta.env['VITE_APP_URL'] || DEFAULT_WEB_APP_URL)
+      .trim()
+      .replace(/\/+$/, '')
+    return `${base}/auth/callback?type=email_change`
   }
   if (typeof window !== 'undefined' && window.location?.origin) {
     return `${window.location.origin}/auth/callback?type=email_change`
   }
-  return '/auth/callback?type=email_change'
+  return `${DEFAULT_WEB_APP_URL}/auth/callback?type=email_change`
 }
 
 export function userHasEmailPassword(user: User | null | undefined): boolean {
@@ -122,6 +131,18 @@ export async function requestEmailChange(params: {
       return { ok: false, error: 'wrong_password' }
     }
 
+    // Pre-check server eligibility BEFORE updateUser so the user always sees
+    // the exact next eligible date even though GoTrue masks trigger errors as
+    // a generic "Database error updating user" (HTTP 500).
+    const preCheck = await fetchEmailChangeEligibility()
+    if (preCheck && !preCheck.eligible) {
+      return {
+        ok: false,
+        error: 'cooldown',
+        nextEligibleAt: preCheck.nextEligibleAt,
+      }
+    }
+
     const { error: updateError } = await supabase.auth.updateUser(
       { email: trimmedNew },
       { emailRedirectTo: getEmailChangeRedirectUrl() },
@@ -134,6 +155,21 @@ export async function requestEmailChange(params: {
           error: 'cooldown',
           nextEligibleAt: extractEligibleDate(msg),
           message: msg,
+        }
+      }
+      // Supabase Auth commonly replaces Postgres trigger exceptions on auth.users
+      // with generic messages (e.g. "Database error updating user"). Re-check
+      // eligibility RPC so the real cooldown date still reaches the app.
+      const status = (updateError as { status?: number }).status
+      if (status === 500 || /database error|error updating user/i.test(msg)) {
+        const postCheck = await fetchEmailChangeEligibility()
+        if (postCheck && !postCheck.eligible) {
+          return {
+            ok: false,
+            error: 'cooldown',
+            nextEligibleAt: postCheck.nextEligibleAt,
+            message: msg,
+          }
         }
       }
       return { ok: false, error: 'unknown', message: msg }

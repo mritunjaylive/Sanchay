@@ -12,6 +12,15 @@ const mockVerifyOtp = vi.fn()
 const mockSetSession = vi.fn()
 const mockRefreshSession = vi.fn()
 const mockSignOut = vi.fn()
+const mockIsNativePlatform = vi.fn(() => false)
+
+vi.mock('../../../lib/platform', async () => {
+  const actual = await vi.importActual<typeof import('../../../lib/platform')>('../../../lib/platform')
+  return {
+    ...actual,
+    isNativePlatform: () => mockIsNativePlatform(),
+  }
+})
 
 vi.mock('../../../pwa/register', () => ({
   registerSW: () => {},
@@ -58,6 +67,11 @@ describe('feat/change-email: hook routing, service guards, and callback protecti
     mockSetSession.mockResolvedValue({ data: {}, error: null })
     mockRefreshSession.mockResolvedValue({ data: {}, error: null })
     mockSignOut.mockResolvedValue({ error: null })
+    mockRpc.mockResolvedValue({
+      data: { eligible: true, lastChangedAt: null, nextEligibleAt: null, hasOverride: false },
+      error: null,
+    })
+    mockIsNativePlatform.mockReturnValue(false)
   })
 
   afterEach(() => {
@@ -163,6 +177,111 @@ describe('feat/change-email: hook routing, service guards, and callback protecti
       { email: 'new@example.com' },
       { emailRedirectTo: getEmailChangeRedirectUrl() },
     )
+  })
+
+  it('uses a web callback URL (never sanchay://) when requested from Android', () => {
+    mockIsNativePlatform.mockReturnValue(true)
+    expect(getEmailChangeRedirectUrl()).toBe(
+      'https://sanchay.mritunjaylive.in/auth/callback?type=email_change',
+    )
+    vi.stubEnv('VITE_APP_URL', 'https://staging.sanchay.example/')
+    expect(getEmailChangeRedirectUrl()).toBe(
+      'https://staging.sanchay.example/auth/callback?type=email_change',
+    )
+  })
+
+  it('surfaces the real cooldown date even when Supabase Auth masks the trigger error', async () => {
+    vi.stubEnv('VITE_ENABLE_CHANGE_EMAIL', 'true')
+    const emailUser = {
+      id: 'u-1',
+      email: 'alice@example.com',
+      app_metadata: { providers: ['email'] },
+      identities: [{ provider: 'email' }],
+    } as never
+
+    // 1. Pre-check returns exact date before calling updateUser
+    mockSignInWithPassword.mockResolvedValueOnce({ data: {}, error: null })
+    mockRpc.mockResolvedValueOnce({
+      data: {
+        eligible: false,
+        lastChangedAt: '2026-12-29T00:00:00.000Z',
+        nextEligibleAt: '2027-12-29T00:00:00.000Z',
+        hasOverride: false,
+      },
+      error: null,
+    })
+    const preBlocked = await requestEmailChange({
+      user: emailUser,
+      newEmail: 'new@example.com',
+      currentPassword: 'correct-password',
+    })
+    expect(preBlocked).toEqual({
+      ok: false,
+      error: 'cooldown',
+      nextEligibleAt: '2027-12-29T00:00:00.000Z',
+    })
+    expect(mockUpdateUser).not.toHaveBeenCalled()
+
+    // 2. Race where pre-check looked eligible, then GoTrue returned masked HTTP 500
+    mockSignInWithPassword.mockResolvedValueOnce({ data: {}, error: null })
+    mockRpc
+      .mockResolvedValueOnce({
+        data: { eligible: true, lastChangedAt: null, nextEligibleAt: null, hasOverride: false },
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: {
+          eligible: false,
+          lastChangedAt: '2026-12-29T00:00:00.000Z',
+          nextEligibleAt: '2027-12-29T00:00:00.000Z',
+          hasOverride: false,
+        },
+        error: null,
+      })
+    mockUpdateUser.mockResolvedValueOnce({
+      data: {},
+      error: { status: 500, message: 'Database error updating user' },
+    })
+    const masked = await requestEmailChange({
+      user: emailUser,
+      newEmail: 'new2@example.com',
+      currentPassword: 'correct-password',
+    })
+    expect(masked).toMatchObject({
+      ok: false,
+      error: 'cooldown',
+      nextEligibleAt: '2027-12-29T00:00:00.000Z',
+    })
+  })
+
+  it('shows neutral cross-device message without false error or session change when PKCE verifier is missing', async () => {
+    const prevSession = {
+      access_token: 'other-tok',
+      refresh_token: 'other-ref',
+      user: { id: 'other-user', email: 'other@example.com' },
+    }
+    useAuthStore.setState({ session: prevSession as never })
+    mockGetSession.mockResolvedValueOnce({ data: { session: prevSession } })
+    mockExchangeCodeForSession.mockResolvedValueOnce({
+      data: { session: null },
+      error: { code: 'pkce_code_verifier_not_found', message: 'PKCE code verifier not found in storage.' },
+    })
+
+    history.replaceState(null, '', '/auth/callback?type=email_change&code=other-device-code')
+    const view = render(
+      <MemoryRouter>
+        <AuthCallbackScreen />
+      </MemoryRouter>,
+    )
+
+    await waitFor(() => {
+      expect(view.getByTestId('email-change-other-device')).toBeTruthy()
+    })
+    expect(view.container.textContent).not.toMatch(/Sign-in failed/i)
+    expect(view.getByTestId('open-sanchay-app-link').getAttribute('href')).toBe('sanchay://')
+    expect(mockSetSession).not.toHaveBeenCalled()
+    expect(mockSignOut).not.toHaveBeenCalled()
+    expect(useAuthStore.getState().session?.user?.id).toBe('other-user')
   })
 
   it('shows pending and expired states on AuthCallbackScreen for email_change', async () => {
