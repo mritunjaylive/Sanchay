@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.6.1](https://github.com/mritunjaylive/Sanchay/compare/v1.6.0...v1.6.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **profile:** require confirmation before claiming or changing username ([aeb729d](https://github.com/mritunjaylive/Sanchay/commit/aeb729d61b13ed0de5ce31193673421a7bd7b485))
+* **profile:** require confirmation before claiming or changing username ([4262caf](https://github.com/mritunjaylive/Sanchay/commit/4262caf6471b0fecf7109a2131f5cef79f6ca4b6))
+
 ## [1.6.0](https://github.com/mritunjaylive/Sanchay/compare/v1.5.0...v1.6.0) (2026-12-29)
 
 
