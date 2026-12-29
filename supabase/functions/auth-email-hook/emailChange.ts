@@ -180,3 +180,102 @@ export function buildHookEmailPlan(payload: SendEmailHookPayload): HookPlanResul
     ],
   }
 }
+
+export const EMAIL_CHANGE_COOLDOWN_MS = 365 * 24 * 60 * 60 * 1000
+
+export type EmailChangeAllowanceResult =
+  | { allowed: true; overrideActive?: boolean }
+  | { allowed: false; reason: 'cooldown'; nextEligibleAt: string }
+  | { allowed: false; reason: 'check_failed'; detail: string }
+
+/**
+ * Defense-in-depth guard invoked ONLY for `email_change` inside
+ * `auth-email-hook`. Refuses to send confirmation emails if the user completed
+ * an email change within the last 365 days and has no active, unconsumed
+ * override. Fails closed if the check cannot be completed.
+ */
+export async function checkEmailChangeAllowed(params: {
+  supabaseUrl: string
+  serviceRoleKey: string
+  userId: string
+  nowMs?: number
+  fetchImpl?: typeof fetch
+}): Promise<EmailChangeAllowanceResult> {
+  const baseUrl = params.supabaseUrl.trim().replace(/\/+$/, '')
+  const serviceKey = params.serviceRoleKey.trim()
+  const userId = params.userId.trim()
+  const nowMs = params.nowMs ?? Date.now()
+  const fetchFn = params.fetchImpl ?? fetch
+
+  if (!baseUrl || !serviceKey || !userId) {
+    return { allowed: false, reason: 'check_failed', detail: 'Missing user id or server configuration' }
+  }
+
+  const headers = {
+    apikey: serviceKey,
+    Authorization: `Bearer ${serviceKey}`,
+    Accept: 'application/json',
+  }
+
+  try {
+    const eventsUrl =
+      `${baseUrl}/rest/v1/email_change_events` +
+      `?user_id=eq.${encodeURIComponent(userId)}` +
+      `&select=changed_at&order=changed_at.desc,id.desc&limit=1`
+
+    const eventsRes = await fetchFn(eventsUrl, { headers })
+    if (!eventsRes.ok) {
+      return { allowed: false, reason: 'check_failed', detail: `events query failed (${eventsRes.status})` }
+    }
+    const events = (await eventsRes.json()) as Array<{ changed_at?: unknown }>
+    if (!Array.isArray(events)) {
+      return { allowed: false, reason: 'check_failed', detail: 'invalid events payload' }
+    }
+    if (events.length === 0) {
+      return { allowed: true }
+    }
+
+    const lastChangedRaw = events[0]?.changed_at
+    const lastChangedMs = typeof lastChangedRaw === 'string' ? Date.parse(lastChangedRaw) : NaN
+    if (!Number.isFinite(lastChangedMs)) {
+      return { allowed: false, reason: 'check_failed', detail: 'invalid changed_at timestamp' }
+    }
+
+    const nextEligibleMs = lastChangedMs + EMAIL_CHANGE_COOLDOWN_MS
+    if (nowMs >= nextEligibleMs) {
+      return { allowed: true }
+    }
+
+    const nowIso = new Date(nowMs).toISOString()
+    const overridesUrl =
+      `${baseUrl}/rest/v1/email_change_overrides` +
+      `?user_id=eq.${encodeURIComponent(userId)}` +
+      `&consumed_at=is.null` +
+      `&expires_at=gt.${encodeURIComponent(nowIso)}` +
+      `&select=id&limit=1`
+
+    const overridesRes = await fetchFn(overridesUrl, { headers })
+    if (!overridesRes.ok) {
+      return { allowed: false, reason: 'check_failed', detail: `overrides query failed (${overridesRes.status})` }
+    }
+    const overrides = (await overridesRes.json()) as Array<{ id?: unknown }>
+    if (!Array.isArray(overrides)) {
+      return { allowed: false, reason: 'check_failed', detail: 'invalid overrides payload' }
+    }
+    if (overrides.length > 0) {
+      return { allowed: true, overrideActive: true }
+    }
+
+    return {
+      allowed: false,
+      reason: 'cooldown',
+      nextEligibleAt: new Date(nextEligibleMs).toISOString(),
+    }
+  } catch (err: unknown) {
+    return {
+      allowed: false,
+      reason: 'check_failed',
+      detail: err instanceof Error ? err.message : 'network error',
+    }
+  }
+}

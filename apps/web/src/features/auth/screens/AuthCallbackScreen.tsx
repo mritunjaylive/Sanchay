@@ -367,7 +367,7 @@ export default function AuthCallbackScreen() {
         <p className="text-sm text-text-muted max-w-sm">
           {t(
             'profile.emailChangeOtherDeviceBody',
-            'This link was opened on a different device than the one that requested the email change, so we could not verify your session here. If both confirmation links have been confirmed, your email change is complete — return to your original device to see the updated email.',
+            'This link was opened in a browser without your active request (for example, on another device or in the browser after requesting from the Sanchay Android app), so we could not update your session here. If both confirmation links have been confirmed, your email change is complete — open Sanchay or return to where you requested it to see the updated email.',
           )}
         </p>
         <div className="flex flex-wrap items-center justify-center gap-2.5">
