@@ -5,7 +5,11 @@ import {
   buildVerificationEmailHtml,
 } from '../_shared/emailTemplates.ts'
 import { sendBrevoEmail } from '../_shared/brevo.ts'
-import { buildHookEmailPlan, type SendEmailHookPayload } from './emailChange.ts'
+import {
+  buildHookEmailPlan,
+  checkEmailChangeAllowed,
+  type SendEmailHookPayload,
+} from './emailChange.ts'
 
 function constantTimeEqualBytes(a: Uint8Array, b: Uint8Array): boolean {
   const maxLen = Math.max(a.length, b.length)
@@ -136,6 +140,36 @@ Deno.serve(async (req) => {
       status: 400,
       headers: { 'Content-Type': 'application/json' },
     })
+  }
+
+  // Defense-in-depth: for `email_change` ONLY, refuse to send confirmation
+  // emails if the user already changed email within 365 days without an active
+  // override. Fails closed if the check cannot run.
+  if (payload.email_data?.email_action_type?.trim() === 'email_change') {
+    const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+    const check = await checkEmailChangeAllowed({
+      supabaseUrl,
+      serviceRoleKey,
+      userId: payload.user?.id?.trim() ?? '',
+    })
+    if (!check.allowed) {
+      if (check.reason === 'cooldown') {
+        return new Response(
+          JSON.stringify({
+            error: 'email_change_limit',
+            nextEligibleAt: check.nextEligibleAt,
+          }),
+          {
+            status: 403,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        )
+      }
+      return new Response(JSON.stringify({ error: 'email_change_check_failed' }), {
+        status: 503,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    }
   }
 
   const redirectTo = payload.email_data?.redirect_to ?? ''

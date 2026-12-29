@@ -1,5 +1,5 @@
 import { assertEquals } from 'jsr:@std/assert@1'
-import { buildHookEmailPlan } from './emailChange.ts'
+import { buildHookEmailPlan, checkEmailChangeAllowed } from './emailChange.ts'
 
 Deno.test('email_changed_notification runs before token_hash check and targets old_email', () => {
   const plan = buildHookEmailPlan({
@@ -112,4 +112,90 @@ Deno.test('standard auth email requires user.email and token_hash', () => {
     email_data: { email_action_type: 'recovery', token_hash: 'rec_hash' },
   })
   assertEquals(ok.ok, true)
+})
+
+Deno.test('checkEmailChangeAllowed allows when user has no prior email change', async () => {
+  const res = await checkEmailChangeAllowed({
+    supabaseUrl: 'https://example.supabase.co',
+    serviceRoleKey: 'svc-key',
+    userId: 'user-1',
+    nowMs: Date.parse('2026-12-29T00:00:00.000Z'),
+    fetchImpl: () => Promise.resolve(new Response(JSON.stringify([]), { status: 200 })),
+  })
+  assertEquals(res, { allowed: true })
+})
+
+Deno.test('checkEmailChangeAllowed refuses within 365 days when no override exists', async () => {
+  let call = 0
+  const res = await checkEmailChangeAllowed({
+    supabaseUrl: 'https://example.supabase.co',
+    serviceRoleKey: 'svc-key',
+    userId: 'user-1',
+    nowMs: Date.parse('2026-12-29T00:00:00.000Z'),
+    fetchImpl: () => {
+      call += 1
+      if (call === 1) {
+        return Promise.resolve(
+          new Response(JSON.stringify([{ changed_at: '2026-06-01T00:00:00.000Z' }]), { status: 200 }),
+        )
+      }
+      return Promise.resolve(new Response(JSON.stringify([]), { status: 200 }))
+    },
+  })
+  assertEquals(res, {
+    allowed: false,
+    reason: 'cooldown',
+    nextEligibleAt: '2027-06-01T00:00:00.000Z',
+  })
+})
+
+Deno.test('checkEmailChangeAllowed allows within 365 days when an active override exists', async () => {
+  let call = 0
+  const res = await checkEmailChangeAllowed({
+    supabaseUrl: 'https://example.supabase.co',
+    serviceRoleKey: 'svc-key',
+    userId: 'user-1',
+    nowMs: Date.parse('2026-12-29T00:00:00.000Z'),
+    fetchImpl: () => {
+      call += 1
+      if (call === 1) {
+        return Promise.resolve(
+          new Response(JSON.stringify([{ changed_at: '2026-06-01T00:00:00.000Z' }]), { status: 200 }),
+        )
+      }
+      return Promise.resolve(new Response(JSON.stringify([{ id: 42 }]), { status: 200 }))
+    },
+  })
+  assertEquals(res, { allowed: true, overrideActive: true })
+})
+
+Deno.test('checkEmailChangeAllowed allows after 365 days without override', async () => {
+  const res = await checkEmailChangeAllowed({
+    supabaseUrl: 'https://example.supabase.co',
+    serviceRoleKey: 'svc-key',
+    userId: 'user-1',
+    nowMs: Date.parse('2027-06-02T00:00:00.000Z'),
+    fetchImpl: () =>
+      Promise.resolve(
+        new Response(JSON.stringify([{ changed_at: '2026-06-01T00:00:00.000Z' }]), { status: 200 }),
+      ),
+  })
+  assertEquals(res, { allowed: true })
+})
+
+Deno.test('checkEmailChangeAllowed fails closed on missing config or server errors', async () => {
+  const missing = await checkEmailChangeAllowed({
+    supabaseUrl: 'https://example.supabase.co',
+    serviceRoleKey: '',
+    userId: 'user-1',
+  })
+  assertEquals(missing.allowed, false)
+
+  const errRes = await checkEmailChangeAllowed({
+    supabaseUrl: 'https://example.supabase.co',
+    serviceRoleKey: 'svc-key',
+    userId: 'user-1',
+    fetchImpl: () => Promise.resolve(new Response('error', { status: 500 })),
+  })
+  assertEquals(errRes.allowed, false)
 })

@@ -55,7 +55,10 @@ import {
 } from '../lib/changeEmail'
 import { useAuthStore } from '../stores/authStore'
 import AuthCallbackScreen from '../screens/AuthCallbackScreen'
-import { buildHookEmailPlan } from '../../../../../../supabase/functions/auth-email-hook/emailChange'
+import {
+  buildHookEmailPlan,
+  checkEmailChangeAllowed,
+} from '../../../../../../supabase/functions/auth-email-hook/emailChange'
 
 describe('feat/change-email: hook routing, service guards, and callback protection', () => {
   const prevUrl = window.location.href
@@ -353,5 +356,52 @@ describe('feat/change-email: hook routing, service guards, and callback protecti
       refresh_token: 'prev-ref',
     })
     expect(useAuthStore.getState().session?.user?.id).toBe('user-a')
+  })
+
+  it('refuses email_change sends in auth-email-hook within 365 days without active override and fails closed', async () => {
+    const blockedFetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify([{ changed_at: '2026-06-01T00:00:00.000Z' }]), { status: 200 }),
+      )
+      .mockResolvedValueOnce(new Response(JSON.stringify([]), { status: 200 }))
+
+    const blocked = await checkEmailChangeAllowed({
+      supabaseUrl: 'https://example.supabase.co',
+      serviceRoleKey: 'svc-key',
+      userId: 'user-1',
+      nowMs: Date.parse('2026-12-29T00:00:00.000Z'),
+      fetchImpl: blockedFetch as typeof fetch,
+    })
+    expect(blocked).toEqual({
+      allowed: false,
+      reason: 'cooldown',
+      nextEligibleAt: '2027-06-01T00:00:00.000Z',
+    })
+
+    const overrideFetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify([{ changed_at: '2026-06-01T00:00:00.000Z' }]), { status: 200 }),
+      )
+      .mockResolvedValueOnce(new Response(JSON.stringify([{ id: 7 }]), { status: 200 }))
+
+    const overridden = await checkEmailChangeAllowed({
+      supabaseUrl: 'https://example.supabase.co',
+      serviceRoleKey: 'svc-key',
+      userId: 'user-1',
+      nowMs: Date.parse('2026-12-29T00:00:00.000Z'),
+      fetchImpl: overrideFetch as typeof fetch,
+    })
+    expect(overridden).toEqual({ allowed: true, overrideActive: true })
+
+    const errFetch = vi.fn().mockResolvedValueOnce(new Response('boom', { status: 500 }))
+    const failClosed = await checkEmailChangeAllowed({
+      supabaseUrl: 'https://example.supabase.co',
+      serviceRoleKey: 'svc-key',
+      userId: 'user-1',
+      fetchImpl: errFetch as typeof fetch,
+    })
+    expect(failClosed.allowed).toBe(false)
   })
 })
