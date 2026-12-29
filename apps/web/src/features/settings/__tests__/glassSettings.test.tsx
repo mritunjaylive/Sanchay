@@ -12,7 +12,7 @@ vi.mock('../../../pwa/register', () => ({
 
 import '../../../i18n/i18n'
 import { useSettingsStore } from '../stores/settingsStore'
-import { BasicSettings } from '../components/BasicSettings'
+import { PreferencesSection } from '../sections/PreferencesSection'
 import { ThemeProvider, computeGlassTokens } from '../../../app/ThemeProvider'
 
 function srgbChannelLum(c255: number): number {
@@ -126,30 +126,48 @@ describe('Configurable glassmorphism tokens, settings, and accessibility', () =>
   })
 
   it('syncs CSS vars via ThemeProvider, shows high-transparency & disabled notes, and passes axe-core audit', async () => {
-    const { container } = render(
-      <ThemeProvider>
-        <BasicSettings
-          displayName="Mritunjay"
-          avatarUrl={null}
-          onOpenEditProfile={vi.fn()}
-          theme="light"
-          setTheme={vi.fn()}
-          accent="teal"
-          setAccent={vi.fn()}
-          customAccentColor="#0F766E"
-          setCustomAccentColor={vi.fn()}
-          fontScale="normal"
-          setFontScale={vi.fn()}
-          currentLang="en"
-          onLanguageChange={vi.fn()}
-          baseCurrency="INR"
-          onRequestCurrencyChange={vi.fn()}
-          startScreen="daily"
-          setStartScreen={vi.fn()}
-          query="glass"
-        />
-      </ThemeProvider>,
-    )
+    const s = useSettingsStore.getState()
+    const GlassHarness = () => {
+      const store = useSettingsStore()
+      return (
+        <ThemeProvider>
+          <PreferencesSection
+            visibleRowIds={new Set(['pref-glass'])}
+            theme="light"
+            setTheme={vi.fn()}
+            accent="teal"
+            setAccent={vi.fn()}
+            customAccentColor="#0F766E"
+            setCustomAccentColor={vi.fn()}
+            fontScale="normal"
+            setFontScale={vi.fn()}
+            currentLang="en"
+            onLanguageChange={vi.fn()}
+            baseCurrency="INR"
+            onRequestCurrencyChange={vi.fn()}
+            startScreen="daily"
+            setStartScreen={vi.fn()}
+            monthStartDay="1"
+            onMonthStartChange={vi.fn()}
+            useMarketValueInNetWorth={false}
+            setUseMarketValueInNetWorth={vi.fn()}
+            animationsEnabled={true}
+            setAnimationsEnabled={vi.fn()}
+            glassEnabled={store.glassEnabled}
+            setGlassEnabled={store.setGlassEnabled}
+            glassTransparency={store.glassTransparency}
+            setGlassTransparency={store.setGlassTransparency}
+            glassBlur={store.glassBlur}
+            setGlassBlur={store.setGlassBlur}
+            glassBackdrop={store.glassBackdrop}
+            setGlassBackdrop={store.setGlassBackdrop}
+            resetGlass={store.resetGlass}
+          />
+        </ThemeProvider>
+      )
+    }
+    void s
+    const { container } = render(<GlassHarness />)
 
     expect(document.documentElement.getAttribute('data-glass')).toBe('on')
     expect(document.documentElement.getAttribute('data-glass-backdrop')).toBe('subtle')

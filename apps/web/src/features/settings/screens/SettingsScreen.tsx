@@ -1,9 +1,17 @@
-import React, { useEffect, useState, lazy, Suspense } from 'react'
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useLiveQuery } from 'dexie-react-hooks'
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Search,
+  X,
+} from 'lucide-react'
 import { useAuthStore } from '../../auth/stores/authStore'
-import { extractUserFullName } from '../../auth/lib/userDisplayName'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useSyncStore } from '../../sync/stores/syncStore'
 import { syncEngine } from '../../sync/services/syncEngine'
@@ -11,25 +19,59 @@ import { profileRepo } from '../../../db/repositories/profileRepo'
 import { transactionRepo } from '../../../db/repositories/transactionRepo'
 import { db } from '../../../db/db'
 import {
+  Button,
+  Card,
+  Input,
+  Modal,
   Page,
   PageHeader,
-  Card,
-  Button,
-  Input,
-  Badge,
-  Avatar,
-  Modal,
-  Logo,
-  BrandName,
   confirmDialog,
   toast,
 } from '../../../ui'
-import { useSyncedAvatar } from '../../auth/hooks/useSyncedAvatar'
+import { useMediaQuery } from '../../../ui/useMediaQuery'
 import { ensureLocaleChunks } from '../../../i18n/i18n'
+import { ChangePasswordModal } from '../../auth/components/ChangePasswordModal'
+import { SyncDiagnosticsModal } from '../../sync/components/SyncDiagnosticsModal'
+import { DuplicateScannerModal } from '../../transactions/components/DuplicateScannerModal'
+import { CategorizationRulesModal } from '../components/CategorizationRulesModal'
+import { DecryptBackupModal } from '../components/DecryptBackupModal'
+import { useBackupRestore } from '../hooks/useBackupRestore'
+import { useOnlineStatus } from '../hooks/useOnlineStatus'
+import { fxService } from '../../fx/services/fxService'
+import { todayLocal } from '../../../domain/dates'
+import { useAppLock } from '../../auth/hooks/useAppLock'
+import { isPlatformBiometricAvailable } from '../../../lib/webauthn'
+import { isNativeBiometricAvailable } from '../../../lib/nativeBiometric'
+import { isNativeAndroid } from '../../../lib/platform'
+import { collectFullBackupPayload, createEncryptedBackup } from '../../../lib/backup'
+import { pushService } from '../../notifications/services/pushService'
+import { scheduleReminders } from '../../notifications/services/nativeNotifications'
+import { LAST_BACKUP_AT_KEY, recordLocalBackupTimestamp } from '../lib/backupReminder'
+import { isChangeEmailEnabled } from '../../auth/lib/changeEmail'
+import { isLocalFolderBackupSupported } from '../../backup/services/autoBackupService'
+import {
+  BACKUP_PASSPHRASE_MIN_LENGTH,
+  PIN_MAX_LENGTH,
+  PIN_MIN_LENGTH,
+  validateBackupPassphrase,
+  validatePin,
+} from '../../auth/lib/passwordPolicy'
+import {
+  getVisibleRowIdsForQuery,
+  getVisibleSettingsSections,
+  resolveSettingsSection,
+  type SettingsSectionId,
+  type SettingsVisibilityContext,
+} from '../config/settingsRegistry'
+import { ProfileSection } from '../sections/ProfileSection'
+import { PreferencesSection } from '../sections/PreferencesSection'
+import { TransactionsSection } from '../sections/TransactionsSection'
+import { PrivacySecuritySection } from '../sections/PrivacySecuritySection'
+import { NotificationsSection } from '../sections/NotificationsSection'
+import { DataSyncSection } from '../sections/DataSyncSection'
+import { AboutSection } from '../sections/AboutSection'
+import { cn } from '../../../lib/cn'
 
-const EditProfileModal = lazy(() =>
-  import('../../auth/components/EditProfileModal').then((m) => ({ default: m.EditProfileModal })),
-)
 const ImportScreen = lazy(async () => {
   const [mod] = await Promise.all([
     import('../../import/screens/ImportScreen'),
@@ -44,63 +86,22 @@ const ExportScreen = lazy(async () => {
   ])
   return mod
 })
-import { ChangePasswordModal } from '../../auth/components/ChangePasswordModal'
-import { SyncDiagnosticsModal } from '../../sync/components/SyncDiagnosticsModal'
-import { DuplicateScannerModal } from '../../transactions/components/DuplicateScannerModal'
-import { CategorizationRulesModal } from '../components/CategorizationRulesModal'
-import { fxService } from '../../fx/services/fxService'
-import { todayLocal } from '../../../domain/dates'
-import { useAppLock } from '../../auth/hooks/useAppLock'
-import { isPlatformBiometricAvailable } from '../../../lib/webauthn'
-import { isNativeBiometricAvailable } from '../../../lib/nativeBiometric'
-import { isNativeAndroid } from '../../../lib/platform'
-import { collectFullBackupPayload, createEncryptedBackup } from '../../../lib/backup'
-import { pushService } from '../../notifications/services/pushService'
-import { scheduleReminders } from '../../notifications/services/nativeNotifications'
-import { LAST_BACKUP_AT_KEY, recordLocalBackupTimestamp } from '../lib/backupReminder'
-import { BasicSettings } from '../components/BasicSettings'
-import { AdvancedSettings } from '../components/AdvancedSettings'
-import { SecuritySettings } from '../components/SecuritySettings'
-import { DataBackupSettings } from '../components/DataBackupSettings'
-import { DecryptBackupModal } from '../components/DecryptBackupModal'
-import { useBackupRestore } from '../hooks/useBackupRestore'
-import {
-  BACKUP_PASSPHRASE_MIN_LENGTH,
-  PIN_MAX_LENGTH,
-  PIN_MIN_LENGTH,
-  validateBackupPassphrase,
-  validatePin,
-} from '../../auth/lib/passwordPolicy'
-import {
-  Palette,
-  Sliders,
-  Shield,
-  Database,
-  Info,
-  Search,
-  X,
-  AlertTriangle,
-  Download,
-  CheckCircle2,
-  ExternalLink,
-  Pencil,
-  ChevronLeft,
-  ChevronRight,
-} from 'lucide-react'
-
-type SettingsTab = 'basic' | 'advanced' | 'security' | 'data' | 'about'
-
-const VALID_SETTINGS_TABS = new Set<SettingsTab>(['basic', 'advanced', 'security', 'data', 'about'])
 
 export default function SettingsScreen() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const isDesktop = useMediaQuery('(min-width: 1024px)')
+  const isOnline = useOnlineStatus()
+
   const requestedTab = searchParams.get('tab')
   const requestedPanel = searchParams.get('panel')
+  const resolvedSection = resolveSettingsSection(requestedTab)
+
   const deletedTxCount = useLiveQuery(() => transactionRepo.countDeleted(), [], 0)
   const user = useAuthStore((s) => s.session?.user)
   const profile = useAuthStore((s) => s.profile)
+  const isAdmin = user?.app_metadata?.['role'] === 'admin'
   const signOut = useAuthStore((s) => s.signOut)
   const signOutAll = useAuthStore((s) => s.signOutAll)
   const deleteAccount = useAuthStore((s) => s.deleteAccount)
@@ -161,23 +162,14 @@ export default function SettingsScreen() {
     setBillAlertsEnabled,
   } = useSettingsStore()
 
-  const [activeTab, setActiveTab] = useState<SettingsTab>(() =>
-    requestedTab && VALID_SETTINGS_TABS.has(requestedTab as SettingsTab)
-      ? (requestedTab as SettingsTab)
-      : 'basic',
-  )
-
   useEffect(() => {
     if (requestedTab === 'help') {
       navigate('/help?tab=support', { replace: true })
-    } else if (requestedTab && VALID_SETTINGS_TABS.has(requestedTab as SettingsTab)) {
-      setActiveTab(requestedTab as SettingsTab)
-    } else if (!requestedTab) {
-      setActiveTab('basic')
     }
   }, [requestedTab, navigate])
+
   const [searchQuery, setSearchQuery] = useState('')
-  const [isEditProfileOpen, setIsEditProfileOpen] = useState(false)
+  const [isProfileDirty, setIsProfileDirty] = useState(false)
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false)
   const [isDiagnosticsOpen, setIsDiagnosticsOpen] = useState(false)
   const [isDuplicateScannerOpen, setIsDuplicateScannerOpen] = useState(false)
@@ -191,14 +183,6 @@ export default function SettingsScreen() {
 
   const lastBackupKv = useLiveQuery(() => db.kv.get(LAST_BACKUP_AT_KEY), [])
   const lastBackupAt = typeof lastBackupKv?.value === 'string' ? lastBackupKv.value : null
-
-  const displayName =
-    profile?.displayName?.trim() ||
-    extractUserFullName(user) ||
-    user?.email?.split('@')[0] ||
-    'User'
-
-  const avatarUrl = useSyncedAvatar()
 
   const {
     hasPin,
@@ -231,15 +215,106 @@ export default function SettingsScreen() {
       void import('@capacitor/local-notifications')
         .then(({ LocalNotifications }) => LocalNotifications.checkPermissions())
         .then((perm) => {
-          if (perm.display === 'denied') {
-            setNativeNotificationDenied(true)
-          }
+          if (perm.display === 'denied') setNativeNotificationDenied(true)
         })
         .catch(() => {})
     } else {
       void isPlatformBiometricAvailable().then(setIsBiometricSupported)
     }
   }, [])
+
+  const visibilityCtx = useMemo<SettingsVisibilityContext>(
+    () => ({
+      isAndroid: isNativeAndroid(),
+      isAdmin,
+      hasPin,
+      isBiometricSupported,
+      changeEmailEnabled: isChangeEmailEnabled(),
+      folderBackupSupported: isLocalFolderBackupSupported(),
+      hasEmailPassword,
+      isOnline,
+    }),
+    [isAdmin, hasPin, isBiometricSupported, hasEmailPassword, isOnline],
+  )
+
+  const visibleSections = useMemo(
+    () => getVisibleSettingsSections(visibilityCtx),
+    [visibilityCtx],
+  )
+
+  const visibleRowIds = useMemo(
+    () =>
+      getVisibleRowIdsForQuery(visibilityCtx, searchQuery, (row) =>
+        t(row.labelKey, row.defaultLabel),
+      ),
+    [visibilityCtx, searchQuery, t],
+  )
+
+  const isSearching = searchQuery.trim().length > 0
+  const activeSection: SettingsSectionId | null = resolvedSection ?? (isDesktop ? 'preferences' : null)
+
+  // Guard browser/Android back while Profile has unsaved inline edits
+  useEffect(() => {
+    if (!isProfileDirty) return
+    const sentinel = { settingsProfileUnsavedGuard: true }
+    window.history.pushState(sentinel, '')
+    const handlePop = () => {
+      void confirmDialog({
+        title: t('settings.unsavedProfileTitle', 'Unsaved profile changes'),
+        message: t(
+          'settings.unsavedProfileMessage',
+          'You have unsaved changes to your name or photo. Discard them?',
+        ),
+        confirmLabel: t('settings.discardChanges', 'Discard changes'),
+        cancelLabel: t('settings.keepEditing', 'Keep editing'),
+        variant: 'danger',
+      }).then((discard) => {
+        if (discard) {
+          setIsProfileDirty(false)
+          window.history.back()
+        } else {
+          window.history.pushState(sentinel, '')
+        }
+      })
+    }
+    window.addEventListener('popstate', handlePop)
+    return () => {
+      window.removeEventListener('popstate', handlePop)
+    }
+  }, [isProfileDirty, t])
+
+  const confirmLeaveDirtyProfile = async (): Promise<boolean> => {
+    if (!isProfileDirty) return true
+    const discard = await confirmDialog({
+      title: t('settings.unsavedProfileTitle', 'Unsaved profile changes'),
+      message: t(
+        'settings.unsavedProfileMessage',
+        'You have unsaved changes to your name or photo. Discard them?',
+      ),
+      confirmLabel: t('settings.discardChanges', 'Discard changes'),
+      cancelLabel: t('settings.keepEditing', 'Keep editing'),
+      variant: 'danger',
+    })
+    if (discard) setIsProfileDirty(false)
+    return discard
+  }
+
+  const handleSelectSection = async (id: SettingsSectionId) => {
+    if (id === activeSection && !(requestedPanel === 'import' || requestedPanel === 'export')) return
+    const ok = await confirmLeaveDirtyProfile()
+    if (!ok) return
+    setSearchQuery('')
+    // Push on phone so Android hardware Back returns cleanly to the section list; replace on desktop.
+    navigate(id === 'preferences' && isDesktop ? '/settings' : `/settings?tab=${id}`, {
+      replace: isDesktop,
+    })
+  }
+
+  const handleBackToList = async () => {
+    const ok = await confirmLeaveDirtyProfile()
+    if (!ok) return
+    navigate('/settings')
+  }
 
   const handleAutoLockChange = async (valueStr: string) => {
     const nextMinutes = Number(valueStr)
@@ -258,9 +333,7 @@ export default function SettingsScreen() {
         await disableBiometric()
       } else {
         const res = await enableBiometric(user?.email ?? 'Sanchay User')
-        if (!res.success && res.error) {
-          toast.error(res.error)
-        }
+        if (!res.success && res.error) toast.error(res.error)
       }
     } finally {
       setBiometricBusy(false)
@@ -349,7 +422,6 @@ export default function SettingsScreen() {
   const [isDownloadingDeleteExport, setIsDownloadingDeleteExport] = useState(false)
   const [monthStartDay, setMonthStartDay] = useState(profile?.monthStartDay?.toString() ?? '1')
 
-  // Base Currency Change Migration State
   const [pendingCurrency, setPendingCurrency] = useState<string | null>(null)
   const [shouldConvertBudgets, setShouldConvertBudgets] = useState(true)
   const [isConvertingCurrency, setIsConvertingCurrency] = useState(false)
@@ -359,22 +431,15 @@ export default function SettingsScreen() {
     if (!pendingCurrency) return
     setIsConvertingCurrency(true)
     setConversionProgress({ processed: 0, total: 1 })
-
     try {
-      const oldCurrency = baseCurrency
-      const newCurrency = pendingCurrency
-
       await fxService.migrateBaseCurrency({
-        fromCurrency: oldCurrency,
-        toCurrency: newCurrency,
+        fromCurrency: baseCurrency,
+        toCurrency: pendingCurrency,
         convertBudgets: shouldConvertBudgets,
         userId: user?.id,
         applyBaseCurrency: setBaseCurrency,
-        onProgress: (processed, total) => {
-          setConversionProgress({ processed, total })
-        },
+        onProgress: (processed, total) => setConversionProgress({ processed, total }),
       })
-
       setPendingCurrency(null)
     } catch (err) {
       console.error('Failed to change base currency:', err)
@@ -399,17 +464,13 @@ export default function SettingsScreen() {
     if (typeof document !== 'undefined') {
       document.documentElement.lang = lang
     }
-    if (user) {
-      void profileRepo.update(user.id, { locale: newLocale })
-    }
+    if (user) void profileRepo.update(user.id, { locale: newLocale })
   }
 
   const handleMonthStartChange = async (dayStr: string) => {
     setMonthStartDay(dayStr)
     const day = parseInt(dayStr, 10) || 1
-    if (user) {
-      await profileRepo.update(user.id, { monthStartDay: day })
-    }
+    if (user) await profileRepo.update(user.id, { monthStartDay: day })
   }
 
   const handleFullExport = async () => {
@@ -447,7 +508,6 @@ export default function SettingsScreen() {
       setEncError(t('settings.passphraseMismatch', 'Passphrases do not match.'))
       return
     }
-
     setIsEncExporting(true)
     try {
       const encryptedPayload = await createEncryptedBackup(encPassphrase)
@@ -596,8 +656,9 @@ export default function SettingsScreen() {
           dailyReminderTime,
         },
       }
-      const jsonStr = JSON.stringify(exportPayload, null, 2)
-      const blob = new Blob([jsonStr], { type: 'application/json' })
+      const blob = new Blob([JSON.stringify(exportPayload, null, 2)], {
+        type: 'application/json',
+      })
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
@@ -635,102 +696,40 @@ export default function SettingsScreen() {
     }
   }
 
-  const navItems = [
-    { id: 'basic' as const, label: t('settings.basicTab', 'Basic'), icon: Palette },
-    { id: 'advanced' as const, label: t('settings.advancedTab', 'Advanced'), icon: Sliders },
-    {
-      id: 'security' as const,
-      label: t('settings.privacy', 'Security'),
-      shortLabel: t('settings.privacyShort', 'Privacy'),
-      icon: Shield,
-    },
-    { id: 'data' as const, label: t('settings.syncAndData', 'Data & Sync'), icon: Database },
-    { id: 'about' as const, label: t('settings.about', 'About'), icon: Info },
-  ]
+  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.6.0'
+  const showEmbeddedDataPanel =
+    !isSearching &&
+    activeSection === 'data' &&
+    (requestedPanel === 'import' || requestedPanel === 'export')
 
-  const isSearching = searchQuery.trim().length > 0
-  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.1.0'
-  const showAboutSearch =
-    !isSearching ||
-    'about version developer sanchay contact support help faq guide github email'.includes(searchQuery.trim().toLowerCase())
+  const showSectionList = isDesktop || (!isSearching && activeSection === null)
+  const showSectionContent = isSearching || isDesktop || activeSection !== null
 
-  return (
-    <Page width="default" className="space-y-5 pb-12">
-      <PageHeader
-        title={t('settings.title', 'Settings')}
-        subtitle={t('settings.subtitle', 'Manage preferences, accent color, currency, security, and data')}
-      />
-
-      {/* Compact single-row profile bar */}
-      <Card data-testid="settings-profile-card" className="p-3 sm:p-3.5 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <Avatar
-            src={avatarUrl}
-            name={displayName}
-            size="md"
-            className="ring-1 ring-border shrink-0"
+  const renderSectionContent = (sectionId: SettingsSectionId) => {
+    switch (sectionId) {
+      case 'profile':
+        return (
+          <ProfileSection
+            visibleRowIds={visibleRowIds}
+            isOnline={isOnline}
+            hasEmailPassword={hasEmailPassword}
+            isDeleting={isDeleting}
+            onOpenPasswordModal={() => setIsPasswordModalOpen(true)}
+            onSignOut={() => void handleSignOutClick()}
+            onDeleteAccount={() => {
+              setDeleteConfirmText('')
+              setDeletePassword('')
+              setHasDownloadedBeforeDelete(false)
+              setSkipDeleteExportConfirm(false)
+              setIsDeleteModalOpen(true)
+            }}
+            onDirtyChange={setIsProfileDirty}
           />
-          <div className="min-w-0">
-            <span className="text-sm font-bold text-text block truncate">{displayName}</span>
-            <span className="text-xs text-text-muted block truncate">
-              {user?.email || t('auth.offlineMode', 'Offline Account')} · {baseCurrency}
-            </span>
-          </div>
-        </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          leftIcon={<Pencil size={13} />}
-          onClick={() => setIsEditProfileOpen(true)}
-          className="min-h-[44px] sm:min-h-[36px] shrink-0 text-xs whitespace-nowrap"
-        >
-          {t('settings.editProfile', 'Edit Profile')}
-        </Button>
-      </Card>
-
-      {/* Settings Quick Search Bar */}
-      <div className="relative max-w-md">
-        <Search
-          size={15}
-          className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none"
-        />
-        <input
-          type="search"
-          aria-label={t('settings.searchPlaceholder', 'Search settings...')}
-          placeholder={t('settings.searchPlaceholder', 'Search settings...')}
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="w-full h-10 pl-9 pr-8 rounded-xl border border-border bg-surface-elevated text-sm text-text placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary/40"
-        />
-        {searchQuery && (
-          <button
-            type="button"
-            onClick={() => setSearchQuery('')}
-            aria-label={t('common.clear', 'Clear search')}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-text-muted hover:text-text"
-          >
-            <X size={14} />
-          </button>
-        )}
-      </div>
-
-      {/* Grouped Tabs (hidden while actively filtering across all settings) */}
-      {!isSearching && (
-        <SettingsTabsBar
-          navItems={navItems}
-          activeTab={activeTab}
-          onSelectTab={(id) => {
-            setActiveTab(id)
-            navigate(id === 'basic' ? '/settings' : `/settings?tab=${id}`, { replace: true })
-          }}
-        />
-      )}
-
-      {/* Active Section Content (or Cross-Group Search Results) */}
-      <div className="space-y-5 stagger-in">
-        {(isSearching || activeTab === 'basic') && (
-          <BasicSettings
+        )
+      case 'preferences':
+        return (
+          <PreferencesSection
+            visibleRowIds={visibleRowIds}
             theme={theme}
             setTheme={setTheme}
             accent={accent}
@@ -745,6 +744,12 @@ export default function SettingsScreen() {
             onRequestCurrencyChange={setPendingCurrency}
             startScreen={startScreen}
             setStartScreen={setStartScreen}
+            monthStartDay={monthStartDay}
+            onMonthStartChange={(d) => void handleMonthStartChange(d)}
+            useMarketValueInNetWorth={useMarketValueInNetWorth}
+            setUseMarketValueInNetWorth={setUseMarketValueInNetWorth}
+            animationsEnabled={animationsEnabled}
+            setAnimationsEnabled={setAnimationsEnabled}
             glassEnabled={glassEnabled}
             setGlassEnabled={setGlassEnabled}
             glassTransparency={glassTransparency}
@@ -754,14 +759,12 @@ export default function SettingsScreen() {
             glassBackdrop={glassBackdrop}
             setGlassBackdrop={setGlassBackdrop}
             resetGlass={resetGlass}
-            query={searchQuery}
           />
-        )}
-
-        {(isSearching || activeTab === 'advanced') && (
-          <AdvancedSettings
-            monthStartDay={monthStartDay}
-            onMonthStartChange={(d) => void handleMonthStartChange(d)}
+        )
+      case 'transactions':
+        return (
+          <TransactionsSection
+            visibleRowIds={visibleRowIds}
             subcategoriesEnabled={subcategoriesEnabled}
             setSubcategoriesEnabled={setSubcategoriesEnabled}
             inputOrder={inputOrder}
@@ -774,18 +777,14 @@ export default function SettingsScreen() {
             setAutocompleteEnabled={setAutocompleteEnabled}
             swipeActionsEnabled={swipeActionsEnabled}
             setSwipeActionsEnabled={setSwipeActionsEnabled}
-            animationsEnabled={animationsEnabled}
-            setAnimationsEnabled={setAnimationsEnabled}
-            useMarketValueInNetWorth={useMarketValueInNetWorth}
-            setUseMarketValueInNetWorth={setUseMarketValueInNetWorth}
-            onOpenDiagnostics={() => setIsDiagnosticsOpen(true)}
             onOpenRulesModal={() => setIsRulesModalOpen(true)}
-            query={searchQuery}
           />
-        )}
-
-        {(isSearching || activeTab === 'security') && (
-          <SecuritySettings
+        )
+      case 'privacy':
+        return (
+          <PrivacySecuritySection
+            visibleRowIds={visibleRowIds}
+            isOnline={isOnline}
             hideBalances={hideBalances}
             setHideBalances={setHideBalances}
             hasPin={hasPin}
@@ -802,75 +801,13 @@ export default function SettingsScreen() {
             hasBiometric={hasBiometric}
             biometricBusy={biometricBusy}
             onToggleBiometric={() => void handleToggleBiometric()}
-            isDeleting={isDeleting}
-            hasEmailPassword={hasEmailPassword}
-            onOpenPasswordModal={() => setIsPasswordModalOpen(true)}
-            onSignOut={() => void handleSignOutClick()}
             onSignOutAll={() => void handleSignOutAllClick()}
-            onDeleteAccount={() => {
-              setDeleteConfirmText('')
-              setDeletePassword('')
-              setHasDownloadedBeforeDelete(false)
-              setSkipDeleteExportConfirm(false)
-              setIsDeleteModalOpen(true)
-            }}
-            query={searchQuery}
           />
-        )}
-
-        {(isSearching || activeTab === 'data') &&
-          !isSearching &&
-          (requestedPanel === 'import' || requestedPanel === 'export') && (
-            <div className="space-y-4" data-testid={`settings-data-panel-${requestedPanel}`}>
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  leftIcon={<ChevronLeft size={15} />}
-                  onClick={() => navigate('/settings?tab=data')}
-                  className="min-h-[44px] sm:min-h-[36px]"
-                >
-                  {t('nav.backToDataBackup', 'Back to Data & Backup')}
-                </Button>
-                <h2 className="text-sm sm:text-base font-bold text-text">
-                  {requestedPanel === 'import'
-                    ? t('import.title', 'Data Import')
-                    : t('export.title', 'Export Data')}
-                </h2>
-              </div>
-              <Suspense
-                fallback={
-                  <div role="status" className="p-6 text-center text-xs text-text-muted">
-                    {t('common.loading', 'Loading…')}
-                  </div>
-                }
-              >
-                {requestedPanel === 'import' ? <ImportScreen embedded /> : <ExportScreen embedded />}
-              </Suspense>
-            </div>
-          )}
-
-        {(isSearching || (activeTab === 'data' && requestedPanel !== 'import' && requestedPanel !== 'export')) && (
-          <DataBackupSettings
-            syncStatus={syncStatus}
-            lastSyncAt={lastSyncAt}
-            pendingCount={pendingCount}
-            onManualSync={() => syncEngine.triggerSync(true)}
-            onOpenEncModal={() => {
-              setEncError(null)
-              setEncPassphrase('')
-              setEncConfirmPassphrase('')
-              setIsEncModalOpen(true)
-            }}
-            isExporting={isExporting}
-            onFullExport={() => void handleFullExport()}
-            onRestoreBackupFile={(file) => void backupRestore.handleBackupFile(file)}
-            lastBackupAt={lastBackupAt}
-            backupReminderDays={backupReminderDays}
-            setBackupReminderDays={setBackupReminderDays}
-            reconcileReminderDays={reconcileReminderDays}
-            setReconcileReminderDays={setReconcileReminderDays}
+        )
+      case 'notifications':
+        return (
+          <NotificationsSection
+            visibleRowIds={visibleRowIds}
             dailyReminderEnabled={dailyReminderEnabled}
             dailyReminderTime={dailyReminderTime}
             onToggleDailyReminder={(enabled) => void handleToggleDailyReminder(enabled)}
@@ -881,102 +818,213 @@ export default function SettingsScreen() {
             notificationsDisabled={nativeNotificationDenied}
             pushSupported={pushService.isSupported()}
             pushPermission={pushService.getPermission()}
+            backupReminderDays={backupReminderDays}
+            setBackupReminderDays={setBackupReminderDays}
+            lastBackupAt={lastBackupAt}
+            reconcileReminderDays={reconcileReminderDays}
+            setReconcileReminderDays={setReconcileReminderDays}
+          />
+        )
+      case 'data':
+        return (
+          <DataSyncSection
+            visibleRowIds={visibleRowIds}
+            isOnline={isOnline}
+            syncStatus={syncStatus}
+            lastSyncAt={lastSyncAt}
+            pendingCount={pendingCount}
+            onManualSync={() => syncEngine.triggerSync(true)}
             syncReceiptPhotos={syncReceiptPhotos}
             onToggleSyncReceiptPhotos={(enabled) => {
               setSyncReceiptPhotos(enabled)
               if (enabled) syncEngine.triggerSync(true)
             }}
+            onOpenEncModal={() => {
+              setEncError(null)
+              setEncPassphrase('')
+              setEncConfirmPassphrase('')
+              setIsEncModalOpen(true)
+            }}
+            isExporting={isExporting}
+            onFullExport={() => void handleFullExport()}
+            onRestoreBackupFile={(file) => void backupRestore.handleBackupFile(file)}
             onOpenDuplicateScanner={() => setIsDuplicateScannerOpen(true)}
             deletedTxCount={deletedTxCount ?? 0}
-            query={searchQuery}
           />
+        )
+      case 'about':
+        return (
+          <AboutSection
+            visibleRowIds={visibleRowIds}
+            appVersion={appVersion}
+            onOpenDiagnostics={() => setIsDiagnosticsOpen(true)}
+          />
+        )
+    }
+  }
+
+  return (
+    <Page width="default" className="space-y-4 pb-24 lg:pb-12">
+      <PageHeader
+        title={t('settings.title', 'Settings')}
+        subtitle={t('settings.subtitle', 'Manage preferences, appearance, currency, and data')}
+      />
+
+      {/* Search bar (searches only visible rows from registry) */}
+      <div className="relative max-w-md">
+        <Search
+          size={15}
+          aria-hidden="true"
+          className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none"
+        />
+        <input
+          type="search"
+          aria-label={t('settings.searchPlaceholder', 'Search settings...')}
+          placeholder={t('settings.searchPlaceholder', 'Search settings...')}
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          data-testid="settings-search-input"
+          className="w-full h-11 sm:h-10 pl-9 pr-10 rounded-xl border border-border bg-surface-elevated text-sm text-text placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary/40"
+        />
+        {searchQuery && (
+          <button
+            type="button"
+            onClick={() => setSearchQuery('')}
+            aria-label={t('common.clear', 'Clear')}
+            className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-md text-text-muted hover:text-text"
+          >
+            <X size={15} aria-hidden="true" />
+          </button>
+        )}
+      </div>
+
+      {/* Main layout: stacked list -> page on phone; two-column on desktop */}
+      <div className="flex flex-col lg:flex-row gap-5 items-start">
+        {showSectionList && (
+          <nav
+            aria-label={t('settings.title', 'Settings')}
+            data-testid="settings-section-list"
+            className={cn(
+              'w-full shrink-0',
+              isDesktop ? 'lg:w-64 lg:sticky lg:top-20' : '',
+            )}
+          >
+            <Card className="rounded-2xl divide-y divide-border/50 lg:divide-y-0 lg:p-1.5 lg:space-y-0.5 overflow-hidden">
+              {visibleSections.map((sec) => {
+                const Icon = sec.icon
+                const isActive = !isSearching && activeSection === sec.id
+                return (
+                  <button
+                    key={sec.id}
+                    type="button"
+                    onClick={() => void handleSelectSection(sec.id)}
+                    data-testid={`settings-nav-${sec.id}`}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={cn(
+                      'w-full flex items-center gap-3 px-4 py-3 lg:px-3 lg:py-2.5 min-h-[56px] lg:min-h-[44px] text-left transition-colors lg:rounded-xl',
+                      isActive
+                        ? 'bg-primary/10 text-primary font-semibold'
+                        : 'text-text hover:bg-surface-overlay/60',
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'shrink-0 inline-flex items-center justify-center w-9 h-9 lg:w-8 lg:h-8 rounded-lg',
+                        isActive
+                          ? 'bg-primary/15 text-primary'
+                          : 'bg-surface-overlay text-text-muted',
+                      )}
+                      aria-hidden="true"
+                    >
+                      <Icon size={17} />
+                    </span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-sm font-semibold truncate">
+                        {t(sec.labelKey, sec.defaultLabel)}
+                      </span>
+                      <span className="block text-xs text-text-muted truncate lg:hidden">
+                        {t(sec.descriptionKey, sec.defaultDescription)}
+                      </span>
+                    </span>
+                    <ChevronRight
+                      size={16}
+                      className="shrink-0 text-text-muted lg:hidden"
+                      aria-hidden="true"
+                    />
+                  </button>
+                )
+              })}
+            </Card>
+          </nav>
         )}
 
-        {(isSearching ? showAboutSearch : activeTab === 'about') && (
-          <Card className="p-4 sm:p-6 space-y-2 sm:space-y-5 rounded-2xl">
-            <div className="flex items-center gap-2 pb-3 border-b border-border/60">
-              <Info size={17} className="text-primary" />
-              <h2 className="text-sm sm:text-base font-bold text-text">{t('settings.about', 'About')}</h2>
-            </div>
-
-            <div className="flex flex-col items-center justify-center py-4 text-center space-y-2.5">
-              <Logo size={44} className="rounded-xl" />
-              <BrandName className="text-2xl text-text" />
-              <p className="text-xs text-text-muted max-w-sm">
-                {t(
-                  'settings.aboutTagline',
-                  'Offline-first personal finance with local on-device storage and optional cloud sync.',
-                )}
-              </p>
-              <Badge variant="neutral" size="sm" className="font-mono text-xs">
-                Version {appVersion}
-              </Badge>
-            </div>
-
-            <div className="py-3 border-t border-border/50 sm:p-4 sm:rounded-lg sm:bg-surface sm:border sm:border-border text-xs space-y-1.5">
-              <p className="font-semibold text-text">Project Contact</p>
-              <p className="text-text-muted">Support, feedback, and inquiries for Sanchay:</p>
-              <a
-                href="mailto:sanchay@mritunjaylive.in"
-                className="inline-block font-medium text-primary hover:underline"
-              >
-                sanchay@mritunjaylive.in
-              </a>
-            </div>
-
-            <div className="py-3 border-t border-border/50 sm:p-4 sm:rounded-lg sm:bg-surface sm:border sm:border-border text-xs space-y-1">
-              <p className="font-semibold text-text">Developer Information</p>
-              <p className="text-text-muted">Mritunjay Pandey</p>
-              <p className="text-text-muted">GitHub: @mritunjaylive</p>
-              <p className="text-text-muted">Website: mritunjaylive.in</p>
-              <p className="text-text-muted">Email: mritunjay@mritunjaylive.in</p>
-            </div>
-
-            <div className="pt-3 border-t border-border/50 sm:p-4 sm:rounded-lg sm:bg-surface sm:border sm:border-border flex items-center justify-between gap-3">
-              <div>
-                <p className="text-xs font-semibold text-text">
-                  {t('settings.helpGuideTitle', 'Help & Guide')}
-                </p>
-                <p className="text-xs text-text-muted">
-                  {t('settings.helpGuideDesc', 'FAQs, privacy policy, and support tickets')}
-                </p>
-              </div>
+        {showSectionContent && (
+          <div className="flex-1 min-w-0 w-full space-y-4">
+            {!isDesktop && !isSearching && activeSection !== null && !showEmbeddedDataPanel && (
               <Button
                 type="button"
-                variant="outline"
+                variant="ghost"
                 size="sm"
-                rightIcon={<ExternalLink size={13} aria-hidden="true" />}
-                onClick={() => navigate('/help')}
-                className="h-8 text-xs shrink-0"
+                leftIcon={<ChevronLeft size={16} />}
+                onClick={() => void handleBackToList()}
+                data-testid="settings-mobile-back"
+                className="min-h-[44px] -ml-2 px-2 text-sm text-text"
               >
-                {t('common.open', 'Open')}
+                {t('settings.backToSettings', 'Back to Settings')}
               </Button>
-            </div>
-          </Card>
+            )}
+
+            {showEmbeddedDataPanel ? (
+              <div className="space-y-4" data-testid={`settings-data-panel-${requestedPanel}`}>
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    leftIcon={<ChevronLeft size={15} />}
+                    onClick={() => navigate('/settings?tab=data')}
+                    className="min-h-[44px] sm:min-h-[36px]"
+                  >
+                    {t('nav.backToDataBackup', 'Back to Data & Backup')}
+                  </Button>
+                  <h2 className="text-sm sm:text-base font-bold text-text">
+                    {requestedPanel === 'import'
+                      ? t('import.title', 'Data Import')
+                      : t('export.title', 'Export Data')}
+                  </h2>
+                </div>
+                <Suspense
+                  fallback={
+                    <div role="status" className="p-6 text-center text-xs text-text-muted">
+                      {t('common.loading', 'Loading…')}
+                    </div>
+                  }
+                >
+                  {requestedPanel === 'import' ? <ImportScreen embedded /> : <ExportScreen embedded />}
+                </Suspense>
+              </div>
+            ) : isSearching ? (
+              visibleRowIds.size === 0 ? (
+                <Card className="p-8 text-center text-sm text-text-muted rounded-2xl">
+                  {t('settings.noSearchResults', 'No matching settings found.')}
+                </Card>
+              ) : (
+                <div className="space-y-4">
+                  {visibleSections.map((sec) => (
+                    <React.Fragment key={sec.id}>
+                      {renderSectionContent(sec.id)}
+                    </React.Fragment>
+                  ))}
+                </div>
+              )
+            ) : (
+              activeSection && renderSectionContent(activeSection)
+            )}
+          </div>
         )}
       </div>
 
       {/* Modals */}
-      {isEditProfileOpen && (
-        <Suspense
-          fallback={
-            <div
-              role="status"
-              aria-live="polite"
-              className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
-            >
-              <div className="rounded-xl bg-surface-elevated border border-border px-4 py-3 text-xs font-medium text-text shadow-xl">
-                {t('common.loading', 'Loading…')}
-              </div>
-            </div>
-          }
-        >
-          <EditProfileModal
-            isOpen={isEditProfileOpen}
-            onClose={() => setIsEditProfileOpen(false)}
-          />
-        </Suspense>
-      )}
       <ChangePasswordModal
         isOpen={isPasswordModalOpen}
         onClose={() => setIsPasswordModalOpen(false)}
@@ -1001,7 +1049,7 @@ export default function SettingsScreen() {
       >
         <div className="space-y-4">
           <div className="p-3 bg-warning/10 border border-warning/30 rounded-xl flex items-start gap-2.5 text-warning text-xs leading-relaxed">
-            <AlertTriangle size={18} className="shrink-0 mt-0.5" />
+            <AlertTriangle size={18} className="shrink-0 mt-0.5" aria-hidden="true" />
             <div>
               <p className="font-bold">Important Information:</p>
               <p className="mt-1">
@@ -1051,6 +1099,7 @@ export default function SettingsScreen() {
               variant="outline"
               disabled={isConvertingCurrency}
               onClick={() => setPendingCurrency(null)}
+              className="min-h-[44px] sm:min-h-[36px]"
             >
               {t('common.cancel', 'Cancel')}
             </Button>
@@ -1059,6 +1108,7 @@ export default function SettingsScreen() {
               variant="primary"
               isLoading={isConvertingCurrency}
               onClick={() => void handleConfirmCurrencyChange()}
+              className="min-h-[44px] sm:min-h-[36px]"
             >
               Confirm Currency Change
             </Button>
@@ -1085,10 +1135,7 @@ export default function SettingsScreen() {
           </p>
 
           {pinError && (
-            <div
-              role="alert"
-              className="p-3 bg-danger/10 border border-danger/20 rounded-xl text-xs text-danger font-medium"
-            >
+            <div role="alert" className="p-3 bg-danger/10 border border-danger/20 rounded-xl text-xs text-danger font-medium">
               {pinError}
             </div>
           )}
@@ -1140,17 +1187,17 @@ export default function SettingsScreen() {
           />
 
           <div className="flex justify-end gap-3 pt-3 border-t border-border">
-            <Button type="button" variant="outline" onClick={() => setIsPinModalOpen(false)}>
+            <Button type="button" variant="outline" onClick={() => setIsPinModalOpen(false)} className="min-h-[44px] sm:min-h-[36px]">
               {t('common.cancel', 'Cancel')}
             </Button>
-            <Button type="submit" variant="primary">
+            <Button type="submit" variant="primary" className="min-h-[44px] sm:min-h-[36px]">
               {t('settings.savePin', 'Save PIN')}
             </Button>
           </div>
         </form>
       </Modal>
 
-      {/* Verify Current PIN Modal (replaces window.prompt/alert) */}
+      {/* Verify Current PIN Modal */}
       <Modal
         isOpen={Boolean(pinChallenge)}
         onClose={() => setPinChallenge(null)}
@@ -1179,10 +1226,10 @@ export default function SettingsScreen() {
             required
           />
           <div className="flex justify-end gap-2 pt-2 border-t border-border">
-            <Button type="button" variant="outline" onClick={() => setPinChallenge(null)}>
+            <Button type="button" variant="outline" onClick={() => setPinChallenge(null)} className="min-h-[44px] sm:min-h-[36px]">
               {t('common.cancel', 'Cancel')}
             </Button>
-            <Button type="submit" variant="primary">
+            <Button type="submit" variant="primary" className="min-h-[44px] sm:min-h-[36px]">
               {t('common.confirm', 'Confirm')}
             </Button>
           </div>
@@ -1204,10 +1251,7 @@ export default function SettingsScreen() {
           </p>
 
           {encError && (
-            <div
-              role="alert"
-              className="p-3 bg-danger/10 border border-danger/20 rounded-xl text-xs text-danger font-medium"
-            >
+            <div role="alert" className="p-3 bg-danger/10 border border-danger/20 rounded-xl text-xs text-danger font-medium">
               {encError}
             </div>
           )}
@@ -1251,17 +1295,17 @@ export default function SettingsScreen() {
           />
 
           <div className="flex justify-end gap-3 pt-3 border-t border-border">
-            <Button type="button" variant="outline" onClick={() => setIsEncModalOpen(false)}>
+            <Button type="button" variant="outline" onClick={() => setIsEncModalOpen(false)} className="min-h-[44px] sm:min-h-[36px]">
               {t('common.cancel', 'Cancel')}
             </Button>
-            <Button type="submit" variant="primary" isLoading={isEncExporting}>
+            <Button type="submit" variant="primary" isLoading={isEncExporting} className="min-h-[44px] sm:min-h-[36px]">
               {t('settings.downloadEncrypted', 'Encrypt & Download')}
             </Button>
           </div>
         </form>
       </Modal>
 
-      {/* Permanent Account Deletion Confirmation Modal */}
+      {/* Permanent Account Deletion Modal */}
       <Modal
         isOpen={isDeleteModalOpen}
         onClose={() => setIsDeleteModalOpen(false)}
@@ -1273,7 +1317,7 @@ export default function SettingsScreen() {
             role="alert"
             className="p-3 bg-danger/10 border border-danger/25 rounded-xl flex items-start gap-2.5 text-danger text-xs leading-relaxed font-medium"
           >
-            <AlertTriangle size={16} className="shrink-0 mt-0.5" />
+            <AlertTriangle size={16} className="shrink-0 mt-0.5" aria-hidden="true" />
             <span>
               {t(
                 'settings.deleteAccountPermanentWarning',
@@ -1295,14 +1339,14 @@ export default function SettingsScreen() {
               size="sm"
               isLoading={isDownloadingDeleteExport}
               onClick={() => void handleDownloadDataBeforeDelete()}
-              className="w-full sm:w-auto"
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-[36px]"
             >
-              <Download size={14} className="mr-1.5" />
+              <Download size={14} className="mr-1.5" aria-hidden="true" />
               {t('settings.downloadMyData', 'Download My Data')}
             </Button>
             {hasDownloadedBeforeDelete && (
               <div className="flex items-center gap-1.5 text-xs text-success font-medium">
-                <CheckCircle2 size={14} className="shrink-0" />
+                <CheckCircle2 size={14} className="shrink-0" aria-hidden="true" />
                 <span>
                   {t(
                     'settings.deleteDataDownloadedReady',
@@ -1356,7 +1400,7 @@ export default function SettingsScreen() {
             />
           )}
           <div className="flex justify-end gap-2 pt-2 border-t border-border">
-            <Button type="button" variant="outline" onClick={() => setIsDeleteModalOpen(false)}>
+            <Button type="button" variant="outline" onClick={() => setIsDeleteModalOpen(false)} className="min-h-[44px] sm:min-h-[36px]">
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button
@@ -1367,6 +1411,7 @@ export default function SettingsScreen() {
                 deleteConfirmText.trim().toUpperCase() !== 'DELETE' ||
                 (!hasDownloadedBeforeDelete && !skipDeleteExportConfirm)
               }
+              className="min-h-[44px] sm:min-h-[36px]"
             >
               {t('settings.deleteAccount', 'Delete Account')}
             </Button>
@@ -1384,165 +1429,5 @@ export default function SettingsScreen() {
         isDecrypting={backupRestore.isDecrypting}
       />
     </Page>
-  )
-}
-
-interface SettingsTabsBarProps {
-  navItems: Array<{
-    id: SettingsTab
-    label: string
-    shortLabel?: string
-    icon: React.ComponentType<{ size?: string | number }>
-  }>
-  activeTab: SettingsTab
-  onSelectTab: (tab: SettingsTab) => void
-}
-
-function SettingsTabsBar({ navItems, activeTab, onSelectTab }: SettingsTabsBarProps) {
-  const { t } = useTranslation()
-  const scrollRef = React.useRef<HTMLDivElement>(null)
-  const activeTabRef = React.useRef<HTMLButtonElement>(null)
-  const [canScrollLeft, setCanScrollLeft] = useState(false)
-  const [canScrollRight, setCanScrollRight] = useState(false)
-  const [isFinePointer, setIsFinePointer] = useState(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
-    return window.matchMedia('(pointer: fine)').matches
-  })
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
-    const mq = window.matchMedia('(pointer: fine)')
-    const onChange = (e: MediaQueryListEvent) => setIsFinePointer(e.matches)
-    setIsFinePointer(mq.matches)
-    mq.addEventListener?.('change', onChange)
-    return () => mq.removeEventListener?.('change', onChange)
-  }, [])
-
-  const updateScrollState = React.useCallback(() => {
-    const el = scrollRef.current
-    if (!el) return
-    setCanScrollLeft(el.scrollLeft > 4)
-    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4)
-  }, [])
-
-  // Keep the active tab scrolled into view on mount and whenever activeTab changes
-  useEffect(() => {
-    const tab = activeTabRef.current
-    if (tab && typeof tab.scrollIntoView === 'function') {
-      tab.scrollIntoView({ behavior: 'auto', inline: 'center', block: 'nearest' })
-    }
-    const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(updateScrollState) : 0
-    updateScrollState()
-    return () => {
-      if (raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf)
-    }
-  }, [activeTab, navItems, updateScrollState])
-
-  useEffect(() => {
-    const el = scrollRef.current
-    if (!el || typeof ResizeObserver === 'undefined') return
-    updateScrollState()
-    const ro = new ResizeObserver(updateScrollState)
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [updateScrollState])
-
-  const scrollByAmount = (delta: number) => {
-    scrollRef.current?.scrollBy({ left: delta, behavior: 'smooth' })
-  }
-
-  // True transparent edge fade mask only where more tabs exist off-screen (48px smooth fade so peeking tab is obvious)
-  const maskImage = (() => {
-    if (canScrollLeft && canScrollRight) {
-      return 'linear-gradient(to right, transparent 0px, rgba(0,0,0,0.35) 20px, black 48px, black calc(100% - 48px), rgba(0,0,0,0.35) calc(100% - 20px), transparent 100%)'
-    }
-    if (canScrollLeft) {
-      return 'linear-gradient(to right, transparent 0px, rgba(0,0,0,0.35) 20px, black 48px, black 100%)'
-    }
-    if (canScrollRight) {
-      return 'linear-gradient(to right, black 0px, black calc(100% - 48px), rgba(0,0,0,0.35) calc(100% - 20px), transparent 100%)'
-    }
-    return undefined
-  })()
-
-  return (
-    <div className="relative flex items-center border-b border-border">
-      {isFinePointer && canScrollLeft && (
-        <button
-          type="button"
-          onClick={() => scrollByAmount(-160)}
-          aria-label={t('settings.scrollTabsLeft', 'Scroll tabs left')}
-          data-testid="settings-tabs-arrow-left"
-          className="shrink-0 mr-1 h-8 w-8 inline-flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay transition-colors"
-        >
-          <ChevronLeft size={16} aria-hidden="true" />
-        </button>
-      )}
-
-      <div className="relative flex-1 min-w-0">
-        <div
-          ref={scrollRef}
-          onScroll={updateScrollState}
-          style={maskImage ? { maskImage, WebkitMaskImage: maskImage } : undefined}
-          className="overflow-x-auto no-scrollbar -mb-px"
-        >
-          <div className="inline-flex items-center gap-0.5 sm:gap-1 min-w-full sm:min-w-0">
-            {navItems.map((item) => {
-              const Icon = item.icon
-              const isActive = activeTab === item.id
-              return (
-                <button
-                  key={item.id}
-                  ref={isActive ? activeTabRef : undefined}
-                  type="button"
-                  onClick={() => onSelectTab(item.id)}
-                  className={`relative px-2.5 sm:px-3.5 py-2.5 min-h-[44px] sm:min-h-0 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors border-b-2 ${
-                    isActive
-                      ? 'border-primary text-primary'
-                      : 'border-transparent text-text-muted hover:text-text'
-                  }`}
-                >
-                  <Icon size={14} />
-                  {item.shortLabel ? (
-                    <>
-                      <span className="sm:hidden">{item.shortLabel}</span>
-                      <span className="hidden sm:inline">{item.label}</span>
-                    </>
-                  ) : (
-                    <span>{item.label}</span>
-                  )}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-        {!isFinePointer && canScrollLeft && (
-          <div
-            aria-hidden="true"
-            data-testid="settings-tabs-scroll-hint-left"
-            className="pointer-events-none absolute inset-y-0 left-0 w-10"
-          />
-        )}
-        {!isFinePointer && canScrollRight && (
-          <div
-            aria-hidden="true"
-            data-testid="settings-tabs-scroll-hint"
-            className="pointer-events-none absolute inset-y-0 right-0 w-10"
-          />
-        )}
-      </div>
-
-      {isFinePointer && canScrollRight && (
-        <button
-          type="button"
-          onClick={() => scrollByAmount(160)}
-          aria-label={t('settings.scrollTabsRight', 'Scroll tabs right')}
-          data-testid="settings-tabs-arrow-right"
-          className="shrink-0 ml-1 h-8 w-8 inline-flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay transition-colors"
-        >
-          <ChevronRight size={16} aria-hidden="true" />
-        </button>
-      )}
-    </div>
   )
 }

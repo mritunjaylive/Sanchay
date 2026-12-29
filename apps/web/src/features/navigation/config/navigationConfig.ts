@@ -132,6 +132,12 @@ export const TOOLS_NAV: NavItem[] = [
     icon: Settings,
     matchFn: isSettingsActive,
   },
+  {
+    to: '/help',
+    titleKey: 'nav.help',
+    defaultLabel: 'Help & Support',
+    icon: HelpCircle,
+  },
 ]
 
 const MOBILE_BOTTOM_TAB_PATHS = [
@@ -156,12 +162,6 @@ export const MOBILE_DRAWER_EXTRA_TOOLS: NavItem[] = [
     titleKey: 'nav.trash',
     defaultLabel: 'Recently deleted',
     icon: Trash2,
-  },
-  {
-    to: '/help',
-    titleKey: 'nav.help',
-    defaultLabel: 'Help & Support',
-    icon: HelpCircle,
   },
 ]
 

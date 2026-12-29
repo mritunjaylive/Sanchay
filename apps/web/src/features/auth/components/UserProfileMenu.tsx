@@ -1,29 +1,17 @@
-import { useState, useRef, useEffect, lazy, Suspense } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import {
-  ChevronDown,
-  Settings,
-  HelpCircle,
-  LogOut,
-  UserCheck,
-  ShieldCheck,
-} from 'lucide-react'
+import { ChevronDown, LogOut, ShieldCheck } from 'lucide-react'
 import { useAuthStore } from '../stores/authStore'
 import { extractUserFullName } from '../lib/userDisplayName'
 import { useSyncedAvatar } from '../hooks/useSyncedAvatar'
-import { Avatar, Badge, confirmDialog } from '../../../ui'
-
-const EditProfileModal = lazy(() =>
-  import('./EditProfileModal').then((m) => ({ default: m.EditProfileModal })),
-)
+import { Avatar, confirmDialog } from '../../../ui'
 import { cn } from '../../../lib/cn'
 
 export function UserProfileMenu() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const [isOpen, setIsOpen] = useState(false)
-  const [isEditProfileOpen, setIsEditProfileOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
 
   const user = useAuthStore((s) => s.session?.user)
@@ -130,117 +118,55 @@ export function UserProfileMenu() {
             'animate-in fade-in zoom-in-95 duration-150',
           )}
         >
-          {/* User Identity Header */}
-          <div className="p-3 border-b border-border bg-surface/60">
-            <div className="flex items-center gap-2.5">
-              <Avatar src={avatarUrl} name={displayName} size="md" className="ring-1 ring-border" />
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-text truncate">{displayName}</p>
-                {profile?.username && (
-                  <p className="text-xs font-medium text-primary truncate">@{profile.username}</p>
-                )}
+          {/* Tapping name/username opens Settings -> Profile */}
+          <button
+            type="button"
+            role="menuitem"
+            data-testid="avatar-menu-profile-btn"
+            onClick={() => handleNavigate('/settings?tab=profile')}
+            className="w-full p-3 border-b border-border bg-surface/60 hover:bg-surface-overlay transition-colors text-left flex items-center gap-2.5 min-h-[60px]"
+          >
+            <Avatar src={avatarUrl} name={displayName} size="md" className="ring-1 ring-border shrink-0" />
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold text-text truncate">{displayName}</p>
+              {profile?.username ? (
+                <p className="text-xs font-medium text-primary truncate">@{profile.username}</p>
+              ) : !user ? (
                 <p className="text-xs text-text-muted truncate">
-                  {user?.email || t('auth.offlineMode', 'Offline Account')}
+                  {t('auth.offlineMode', 'Offline Account')}
                 </p>
-                <div className="mt-1 flex items-center gap-1.5">
-                  {profile?.baseCurrency && (
-                    <Badge variant="neutral" size="sm" className="font-mono text-xs">
-                      {profile.baseCurrency}
-                    </Badge>
-                  )}
-                  {profile?.locale && (
-                    <Badge variant="neutral" size="sm" className="text-xs">
-                      {profile.locale.toUpperCase()}
-                    </Badge>
-                  )}
-                </div>
-              </div>
+              ) : null}
             </div>
-          </div>
+          </button>
 
-          {/* Account-only Actions (zero navigation duplication) */}
-          <div className="p-1.5 space-y-0.5">
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setIsOpen(false)
-                setIsEditProfileOpen(true)
-              }}
-              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left text-xs text-text hover:bg-surface-overlay transition-colors"
-            >
-              <UserCheck size={15} className="text-text-muted shrink-0" />
-              <span className="font-medium">{t('profile.editOption', 'Edit Profile')}</span>
-            </button>
-
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => handleNavigate('/settings')}
-              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left text-xs text-text hover:bg-surface-overlay transition-colors"
-            >
-              <Settings size={15} className="text-text-muted shrink-0" />
-              <span className="font-medium">{t('nav.settings', 'Settings')}</span>
-            </button>
-
-            {isAdmin && (
+          {isAdmin && (
+            <div className="p-1.5 border-b border-border">
               <button
                 type="button"
                 role="menuitem"
+                data-testid="avatar-menu-admin-btn"
                 onClick={() => handleNavigate('/admin')}
-                className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left text-xs text-primary hover:bg-primary/10 transition-colors"
+                className="w-full flex items-center gap-2.5 px-2.5 min-h-[44px] rounded-lg text-left text-xs text-primary hover:bg-primary/10 transition-colors"
               >
-                <ShieldCheck size={15} className="text-primary shrink-0" />
+                <ShieldCheck size={16} className="text-primary shrink-0" aria-hidden="true" />
                 <span className="font-semibold">{t('admin.dashboard', 'Admin Dashboard')}</span>
               </button>
-            )}
-
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => handleNavigate('/help')}
-              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left text-xs text-text hover:bg-surface-overlay transition-colors"
-            >
-              <HelpCircle size={15} className="text-text-muted shrink-0" />
-              <span className="font-medium">{t('help.title', 'Help & FAQ')}</span>
-            </button>
-          </div>
-
-          <div className="border-t border-border" />
+            </div>
+          )}
 
           <div className="p-1.5">
             <button
               type="button"
               role="menuitem"
-              onClick={handleSignOut}
-              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left text-xs text-danger hover:bg-danger/10 transition-colors font-medium"
+              data-testid="avatar-menu-signout-btn"
+              onClick={() => void handleSignOut()}
+              className="w-full flex items-center gap-2.5 px-2.5 min-h-[44px] rounded-lg text-left text-xs text-danger hover:bg-danger/10 transition-colors font-medium"
             >
-              <LogOut size={15} className="shrink-0" />
+              <LogOut size={16} className="shrink-0" aria-hidden="true" />
               <span>{t('auth.signOut', 'Sign Out')}</span>
             </button>
           </div>
         </div>
-      )}
-
-      {isEditProfileOpen && (
-        <Suspense
-          fallback={
-            <div
-              role="status"
-              aria-live="polite"
-              className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
-            >
-              <div className="rounded-xl bg-surface-elevated border border-border px-4 py-3 text-xs font-medium text-text shadow-xl">
-                {t('common.loading', 'Loading…')}
-              </div>
-            </div>
-          }
-        >
-          <EditProfileModal
-            isOpen={isEditProfileOpen}
-            onClose={() => setIsEditProfileOpen(false)}
-          />
-        </Suspense>
       )}
     </div>
   )

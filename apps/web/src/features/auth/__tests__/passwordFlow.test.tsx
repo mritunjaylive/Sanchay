@@ -842,7 +842,7 @@ describe('Password reset & in-app password change flows', () => {
 
       try {
         render(
-          <MemoryRouter initialEntries={['/settings']}>
+          <MemoryRouter initialEntries={['/settings?tab=profile']}>
             <LocationProbe />
             <Routes>
               <Route path="/settings" element={<SettingsScreen />} />
@@ -851,11 +851,10 @@ describe('Password reset & in-app password change flows', () => {
           </MemoryRouter>,
         )
 
-        fireEvent.click(screen.getByRole('button', { name: /security/i }))
         const openDeleteBtn = await screen.findByRole('button', { name: /delete account/i })
         fireEvent.click(openDeleteBtn)
 
-        expect(await screen.findByText(/erases all cloud and local financial data/i)).toBeInTheDocument()
+        expect((await screen.findAllByText(/erases all cloud and local financial data/i)).length).toBeGreaterThanOrEqual(2)
         const downloadBtn = screen.getByRole('button', { name: /download my data/i })
         fireEvent.click(downloadBtn)
 

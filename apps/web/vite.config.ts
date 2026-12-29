@@ -32,7 +32,7 @@ export default defineConfig(({ mode }) => {
         id: '/',
         name: 'Sanchay',
         short_name: 'Sanchay',
-        description: 'Offline-first personal finance manager',
+        description: 'Android personal finance app with a web companion',
         display: 'standalone',
         start_url: '/?source=pwa',
         scope: '/',

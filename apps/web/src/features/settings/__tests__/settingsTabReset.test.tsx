@@ -26,9 +26,23 @@ function BareSettingsButton() {
 describe('SettingsScreen URL tab synchronization', () => {
   beforeEach(() => {
     cleanup()
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      configurable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches: query.includes('min-width: 1024px'),
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    })
   })
 
-  it('resets activeTab to basic when navigating from /settings?tab=data to /settings', async () => {
+  it('resets active section to Preferences on desktop when navigating from /settings?tab=data to /settings', async () => {
     render(
       <MemoryRouter initialEntries={['/settings?tab=data']}>
         <Routes>
@@ -46,14 +60,14 @@ describe('SettingsScreen URL tab synchronization', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: /Cloud Sync & Data Backup/i })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: /Data & Sync/i })).toBeInTheDocument()
     })
 
     fireEvent.click(screen.getByRole('button', { name: 'Go bare settings' }))
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: /Basic Preferences/i })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: /Preferences/i })).toBeInTheDocument()
     })
-    expect(screen.queryByRole('heading', { name: /Cloud Sync & Data Backup/i })).toBeNull()
+    expect(screen.queryByRole('heading', { name: /Data & Sync/i })).toBeNull()
   })
 })

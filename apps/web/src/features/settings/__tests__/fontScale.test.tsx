@@ -12,7 +12,7 @@ vi.mock('../../../pwa/register', () => ({
 import '../../../i18n/i18n'
 import { useSettingsStore } from '../stores/settingsStore'
 import { ThemeProvider, FONT_SCALE_PERCENT } from '../../../app/ThemeProvider'
-import { BasicSettings } from '../components/BasicSettings'
+import { PreferencesSection } from '../sections/PreferencesSection'
 
 describe('Global fontScale setting & ThemeProvider root scaling', () => {
   beforeEach(() => {
@@ -89,13 +89,12 @@ describe('Global fontScale setting & ThemeProvider root scaling', () => {
     expect(document.documentElement.style.fontSize).toBe('112.5%')
   })
 
-  it('renders Text Size selector with live preview in BasicSettings and filters by search query', () => {
+  it('renders Text Size selector with live preview in PreferencesSection and filters by search query', () => {
     const setFontScale = vi.fn()
+    const s = useSettingsStore.getState()
     render(
-      <BasicSettings
-        displayName="Mritunjay"
-        avatarUrl={null}
-        onOpenEditProfile={vi.fn()}
+      <PreferencesSection
+        visibleRowIds={new Set(['pref-text-size'])}
         theme="system"
         setTheme={vi.fn()}
         accent="teal"
@@ -110,7 +109,21 @@ describe('Global fontScale setting & ThemeProvider root scaling', () => {
         onRequestCurrencyChange={vi.fn()}
         startScreen="daily"
         setStartScreen={vi.fn()}
-        query="font scale"
+        monthStartDay="1"
+        onMonthStartChange={vi.fn()}
+        useMarketValueInNetWorth={false}
+        setUseMarketValueInNetWorth={vi.fn()}
+        animationsEnabled={true}
+        setAnimationsEnabled={vi.fn()}
+        glassEnabled={s.glassEnabled}
+        setGlassEnabled={s.setGlassEnabled}
+        glassTransparency={s.glassTransparency}
+        setGlassTransparency={s.setGlassTransparency}
+        glassBlur={s.glassBlur}
+        setGlassBlur={s.setGlassBlur}
+        glassBackdrop={s.glassBackdrop}
+        setGlassBackdrop={s.setGlassBackdrop}
+        resetGlass={s.resetGlass}
       />,
     )
 
