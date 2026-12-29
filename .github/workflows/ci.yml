@@ -65,6 +65,18 @@ jobs:
           name: coverage-report
           path: apps/web/coverage/
 
+  # ── Edge Function Tests (Deno) ─────────────────────────────────────────────
+  deno-tests:
+    name: Edge Function Tests (Deno)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Run auth-email-hook Deno tests
+        run: deno test supabase/functions/auth-email-hook/index_test.ts
+
   # ── Database Migrations & pgTAP Tests (throwaway local Supabase) ──────────
   db-tests:
     name: Database Migrations & pgTAP Tests
