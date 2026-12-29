@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../../db/db'
@@ -48,7 +49,11 @@ export default function ImportScreen() {
   const syncProgress = useSyncStore((s) => s.syncProgress)
   const syncPendingCount = useSyncStore((s) => s.pendingCount)
 
-  const [activeTab, setActiveTab] = useState<'csv' | 'mmbak' | 'iou'>('csv')
+  const [searchParams] = useSearchParams()
+  const [activeTab, setActiveTab] = useState<'csv' | 'mmbak' | 'iou'>(() => {
+    const requested = searchParams.get('importTab') ?? searchParams.get('tab')
+    return requested === 'mmbak' || requested === 'iou' || requested === 'csv' ? requested : 'csv'
+  })
 
   // IOU Entries CSV states
   const [iouParseResult, setIouParseResult] = useState<IouParseResult | null>(null)

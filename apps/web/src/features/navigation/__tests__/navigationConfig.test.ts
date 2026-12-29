@@ -1,14 +1,35 @@
 import { describe, expect, it } from 'vitest'
-import { MOBILE_BOTTOM_TABS, PRIMARY_NAV, TOOLS_NAV } from '../config/navigationConfig'
+import {
+  isDataBackupActive,
+  isSettingsActive,
+  MOBILE_BOTTOM_TABS,
+  MOBILE_DRAWER_EXTRA_TOOLS,
+  PRIMARY_NAV,
+  TOOLS_NAV,
+} from '../config/navigationConfig'
 
 describe('navigationConfig', () => {
-  it('contains no duplicate `to` paths across PRIMARY_NAV and TOOLS_NAV', () => {
-    const allItems = [...PRIMARY_NAV, ...TOOLS_NAV]
+  it('contains no duplicate `to` paths across PRIMARY_NAV, TOOLS_NAV, and MOBILE_DRAWER_EXTRA_TOOLS', () => {
+    const allItems = [...PRIMARY_NAV, ...TOOLS_NAV, ...MOBILE_DRAWER_EXTRA_TOOLS]
     const paths = allItems.map((item) => item.to)
     const uniquePaths = new Set(paths)
 
     expect(paths.length).toBeGreaterThan(0)
     expect(uniquePaths.size).toBe(paths.length)
+  })
+
+  it('points Data & Backup to /settings?tab=data and keeps Settings and Data mutually exclusive', () => {
+    expect(TOOLS_NAV.some((item) => item.to === '/settings?tab=data')).toBe(true)
+    expect(TOOLS_NAV.some((item) => item.to === '/export')).toBe(false)
+    expect(MOBILE_DRAWER_EXTRA_TOOLS.some((item) => item.to === '/import')).toBe(false)
+
+    expect(isDataBackupActive('/settings', 'daily', '?tab=data')).toBe(true)
+    expect(isSettingsActive('/settings', 'daily', '?tab=data')).toBe(false)
+    expect(isDataBackupActive('/settings', 'daily', '?tab=data&panel=import')).toBe(true)
+    expect(isSettingsActive('/settings', 'daily', '?tab=data&panel=import')).toBe(false)
+    expect(isDataBackupActive('/settings', 'daily', '?tab=basic')).toBe(false)
+    expect(isSettingsActive('/settings', 'daily', '?tab=basic')).toBe(true)
+    expect(isSettingsActive('/settings', 'daily', '')).toBe(true)
   })
 
   it('provides valid route metadata and mobile tabs sourced from PRIMARY_NAV', () => {

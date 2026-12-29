@@ -106,14 +106,6 @@ const CalendarPage = lazyWithLocale(
   () => import('../features/reports/screens/CalendarScreen'),
   ['reports', 'transactions', 'accounts'],
 )
-const ImportPage = lazyWithLocale(
-  () => import('../features/import/screens/ImportScreen'),
-  ['settings', 'accounts'],
-)
-const ExportPage = lazyWithLocale(
-  () => import('../features/export/screens/ExportScreen'),
-  ['settings', 'accounts', 'reports', 'transactions'],
-)
 const ShareTargetPage = lazyWithLocale(
   () => import('../features/import/screens/ShareTargetScreen'),
   ['settings', 'transactions'],
@@ -246,6 +238,30 @@ function RequireNotOnboarded({ children }: { children: React.ReactNode }) {
   }
 
   return <>{children}</>
+}
+
+/** Redirects legacy routes while preserving query params and hash. */
+export function RedirectWithQuery({
+  to,
+  tab,
+  panel,
+  remapTabParam,
+}: {
+  to: string
+  tab?: string
+  panel?: 'import' | 'export'
+  remapTabParam?: string
+}) {
+  const location = useLocation()
+  const params = new URLSearchParams(location.search)
+  const incomingTab = params.get('tab')
+  if (remapTabParam && incomingTab && incomingTab !== tab) {
+    params.set(remapTabParam, incomingTab)
+  }
+  if (tab) params.set('tab', tab)
+  if (panel) params.set('panel', panel)
+  const qs = params.toString()
+  return <Navigate to={`${to}${qs ? `?${qs}` : ''}${location.hash}`} replace />
 }
 
 /** Dynamic start-screen switcher at `/` (Daily Ledger default, or Home/Calendar). */
@@ -406,8 +422,25 @@ export const router = createBrowserRouter([
       { path: 'reports/cashback', element: <ReportCashbackPage />, handle: { titleKey: 'nav.reportsCashback' } },
       { path: 'reports/recap', element: <ReportRecapPage />, handle: { titleKey: 'nav.reportsRecap' } },
       { path: 'calendar', element: <CalendarPage />, handle: { titleKey: 'nav.calendar' } },
-      { path: 'import', element: <ImportPage />, handle: { titleKey: 'nav.importData' } },
-      { path: 'export', element: <ExportPage />, handle: { titleKey: 'nav.export' } },
+      {
+        path: 'data',
+        element: <RedirectWithQuery to="/settings" tab="data" />,
+        handle: { titleKey: 'nav.dataBackup' },
+      },
+      {
+        path: 'import',
+        element: (
+          <RedirectWithQuery to="/settings" tab="data" panel="import" remapTabParam="importTab" />
+        ),
+        handle: { titleKey: 'nav.importData' },
+      },
+      {
+        path: 'export',
+        element: (
+          <RedirectWithQuery to="/settings" tab="data" panel="export" remapTabParam="exportTab" />
+        ),
+        handle: { titleKey: 'nav.export' },
+      },
       { path: 'share-target', element: <ShareTargetPage />, handle: { titleKey: 'nav.shareTarget', hideTabBar: true } },
       { path: 'categories', element: <ManageCategoriesPage />, handle: { titleKey: 'nav.categories' } },
       { path: 'settings/*', element: <SettingsPage />, handle: { titleKey: 'nav.settings' } },

@@ -194,7 +194,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
         category: t('nav.navigation', 'Navigation'),
         icon: <FileSpreadsheet size={16} />,
         onSelect: () => {
-          navigate('/export')
+          navigate('/settings?tab=data&panel=export')
           onClose()
         },
       },
@@ -204,7 +204,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
         category: t('nav.navigation', 'Navigation'),
         icon: <FileSpreadsheet size={16} />,
         onSelect: () => {
-          navigate('/import')
+          navigate('/settings?tab=data&panel=import')
           onClose()
         },
       },

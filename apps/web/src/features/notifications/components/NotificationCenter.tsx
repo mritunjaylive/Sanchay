@@ -193,7 +193,7 @@ export function NotificationCenter() {
                     variant="primary"
                     onClick={() => {
                       setIsOpen(false)
-                      navigate('/export')
+                      navigate('/settings?tab=data')
                     }}
                     className="min-h-[34px] px-2.5 text-xs whitespace-nowrap"
                   >

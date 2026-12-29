@@ -1,15 +1,14 @@
 import type { LucideIcon } from 'lucide-react'
 import {
-  ArrowDownToLine,
   ArrowLeftRight,
   BarChart2,
+  Database,
   FolderKanban,
   HelpCircle,
   Home,
   Settings,
   Target,
   Trash2,
-  Upload,
   Users,
   Wallet,
 } from 'lucide-react'
@@ -21,7 +20,7 @@ export interface NavItem {
   defaultLabel: string
   icon: LucideIcon
   hint?: string
-  matchFn?: (pathname: string, startScreen?: StartScreen) => boolean
+  matchFn?: (pathname: string, startScreen?: StartScreen, search?: string) => boolean
 }
 
 export function isHomeRoute(pathname: string, startScreen: StartScreen = 'daily'): boolean {
@@ -53,12 +52,24 @@ export function isAccountsActive(pathname: string): boolean {
   return pathname.startsWith('/accounts')
 }
 
-export function isSettingsActive(pathname: string): boolean {
-  return (
-    pathname.startsWith('/settings') ||
-    pathname.startsWith('/categories') ||
-    pathname === '/help'
-  )
+export function isDataBackupActive(
+  pathname: string,
+  _startScreen: StartScreen = 'daily',
+  search = '',
+): boolean {
+  if (!pathname.startsWith('/settings')) return false
+  return new URLSearchParams(search).get('tab') === 'data'
+}
+
+export function isSettingsActive(
+  pathname: string,
+  _startScreen: StartScreen = 'daily',
+  search = '',
+): boolean {
+  if (pathname.startsWith('/settings')) {
+    return new URLSearchParams(search).get('tab') !== 'data'
+  }
+  return pathname.startsWith('/categories') || pathname === '/help'
 }
 
 export const PRIMARY_NAV: NavItem[] = [
@@ -108,10 +119,11 @@ export const PRIMARY_NAV: NavItem[] = [
 
 export const TOOLS_NAV: NavItem[] = [
   {
-    to: '/export',
-    titleKey: 'nav.export',
-    defaultLabel: 'Export',
-    icon: ArrowDownToLine,
+    to: '/settings?tab=data',
+    titleKey: 'nav.dataBackup',
+    defaultLabel: 'Data & Backup',
+    icon: Database,
+    matchFn: isDataBackupActive,
   },
   {
     to: '/settings',
@@ -138,12 +150,6 @@ export const MOBILE_DRAWER_EXTRA_TOOLS: NavItem[] = [
     titleKey: 'nav.categories',
     defaultLabel: 'Categories',
     icon: FolderKanban,
-  },
-  {
-    to: '/import',
-    titleKey: 'nav.importData',
-    defaultLabel: 'Import Data',
-    icon: Upload,
   },
   {
     to: '/transactions/trash',

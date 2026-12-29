@@ -23,7 +23,6 @@ const TOP_LEVEL_NON_HOME_TABS = new Set([
   '/reports/summary',
   '/budgets',
   '/accounts',
-  '/export',
   '/settings',
 ])
 

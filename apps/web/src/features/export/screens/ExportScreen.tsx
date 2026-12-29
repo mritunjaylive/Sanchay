@@ -195,7 +195,7 @@ export default function ExportScreen() {
             variant="outline"
             size="sm"
             leftIcon={<Upload size={14} />}
-            onClick={() => navigate('/import')}
+            onClick={() => navigate('/settings?tab=data&panel=import')}
           >
             {t('export.goToImport', 'Import Data')}
           </Button>
