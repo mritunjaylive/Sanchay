@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.1](https://github.com/mritunjaylive/Sanchay/compare/v1.4.0...v1.4.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **auth:** harden email-change RPC grants, hook cooldown guard, and copy ([1eb4d00](https://github.com/mritunjaylive/Sanchay/commit/1eb4d00cd4fd8a0a4601ec6fca6cc660ba126306))
+* **auth:** harden email-change RPC grants, hook cooldown guard, and copy ([34cc044](https://github.com/mritunjaylive/Sanchay/commit/34cc044ff09bb3858556633f9b2c24a7f199d89c))
+
 ## [1.4.0](https://github.com/mritunjaylive/Sanchay/compare/v1.3.0...v1.4.0) (2026-12-29)
 
 
