@@ -102,7 +102,7 @@ select lives_ok(
   'email change completion succeeds with active override'
 );
 select is(
-  (select overridden_by_admin from public.email_change_events where user_id = '20000000-0000-4000-8000-000000000001' order by changed_at desc limit 1),
+  (select overridden_by_admin from public.email_change_events where user_id = '20000000-0000-4000-8000-000000000001' order by changed_at desc, id desc limit 1),
   true,
   'overridden completion is audited with overridden_by_admin = true'
 );

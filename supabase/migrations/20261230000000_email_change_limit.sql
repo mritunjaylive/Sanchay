@@ -106,7 +106,7 @@ begin
   select changed_at into v_last_changed_at
   from public.email_change_events
   where user_id = new.id
-  order by changed_at desc
+  order by changed_at desc, id desc
   limit 1;
 
   if v_last_changed_at is null then
@@ -215,7 +215,7 @@ begin
   select changed_at into v_last_changed_at
   from public.email_change_events
   where user_id = v_uid
-  order by changed_at desc
+  order by changed_at desc, id desc
   limit 1;
 
   v_has_override := public.has_active_email_change_override(v_uid);
