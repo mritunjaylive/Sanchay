@@ -39,7 +39,12 @@ import {
 
 type PresetRange = 'all' | 'thisMonth' | 'last30' | 'thisYear' | 'custom'
 
-export default function ExportScreen() {
+export interface ExportScreenProps {
+  /** When true, omits outer Page wrapper and PageHeader for embedding in Settings. */
+  embedded?: boolean
+}
+
+export default function ExportScreen({ embedded = false }: ExportScreenProps = {}) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { baseCurrency, locale } = useSettingsStore()
@@ -182,25 +187,45 @@ export default function ExportScreen() {
     }
   }
 
-  return (
-    <Page width="default" className="space-y-5 pb-20">
-      <PageHeader
-        title={t('export.title', 'Export Data')}
-        subtitle={t(
-          'export.subtitle',
-          'Download transactions, account balances, and encrypted backups offline in CSV, Excel, PDF, or JSON',
-        )}
-        actions={
+  const content = (
+    <>
+      {embedded ? (
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <p className="text-xs text-text-muted min-w-0 flex-1">
+            {t(
+              'export.subtitle',
+              'Download transactions, account balances, and encrypted backups offline in CSV, Excel, PDF, or JSON',
+            )}
+          </p>
           <Button
             variant="outline"
             size="sm"
             leftIcon={<Upload size={14} />}
             onClick={() => navigate('/settings?tab=data&panel=import')}
+            className="min-h-[44px] sm:min-h-[36px] shrink-0 whitespace-nowrap"
           >
             {t('export.goToImport', 'Import Data')}
           </Button>
-        }
-      />
+        </div>
+      ) : (
+        <PageHeader
+          title={t('export.title', 'Export Data')}
+          subtitle={t(
+            'export.subtitle',
+            'Download transactions, account balances, and encrypted backups offline in CSV, Excel, PDF, or JSON',
+          )}
+          actions={
+            <Button
+              variant="outline"
+              size="sm"
+              leftIcon={<Upload size={14} />}
+              onClick={() => navigate('/settings?tab=data&panel=import')}
+            >
+              {t('export.goToImport', 'Import Data')}
+            </Button>
+          }
+        />
+      )}
 
       {/* Filter Criteria */}
       <Card className="p-4 sm:p-5 space-y-4">
@@ -490,6 +515,16 @@ export default function ExportScreen() {
           </div>
         </form>
       </Modal>
+    </>
+  )
+
+  if (embedded) {
+    return <div className="space-y-4">{content}</div>
+  }
+
+  return (
+    <Page width="default" className="space-y-5 pb-20">
+      {content}
     </Page>
   )
 }

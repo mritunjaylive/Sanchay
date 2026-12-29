@@ -41,7 +41,12 @@ import { consumePendingShare } from '../../../lib/shareHandoff'
 import { CsvPreviewPanel } from '../components/CsvPreviewPanel'
 import { MmbakPreviewPanel } from '../components/MmbakPreviewPanel'
 
-export default function ImportScreen() {
+export interface ImportScreenProps {
+  /** When true, omits outer Page wrapper and PageHeader for embedding in Settings. */
+  embedded?: boolean
+}
+
+export default function ImportScreen({ embedded = false }: ImportScreenProps = {}) {
   const { t } = useTranslation()
   const user = useAuthStore((s) => s.session?.user)
   const { baseCurrency, locale } = useSettingsStore()
@@ -387,12 +392,14 @@ export default function ImportScreen() {
     setMmbakResult(null)
   }
 
-  return (
-    <Page width="default" className="space-y-6">
-      <PageHeader
-        title={t('import.title', 'Data Import')}
-        subtitle="Import statement data from CSV files or backups from Money Manager (.mmbak / .sqlite)"
-      />
+  const content = (
+    <>
+      {!embedded && (
+        <PageHeader
+          title={t('import.title', 'Data Import')}
+          subtitle="Import statement data from CSV files or backups from Money Manager (.mmbak / .sqlite)"
+        />
+      )}
 
       {isSuccess ? (
         <Card className="p-8 text-center space-y-4">
@@ -664,6 +671,16 @@ export default function ImportScreen() {
         error={encError}
         isDecrypting={isDecrypting}
       />
+    </>
+  )
+
+  if (embedded) {
+    return <div className="space-y-4">{content}</div>
+  }
+
+  return (
+    <Page width="default" className="space-y-6">
+      {content}
     </Page>
   )
 }

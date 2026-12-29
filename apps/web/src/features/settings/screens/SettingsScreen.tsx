@@ -172,6 +172,8 @@ export default function SettingsScreen() {
       navigate('/help?tab=support', { replace: true })
     } else if (requestedTab && VALID_SETTINGS_TABS.has(requestedTab as SettingsTab)) {
       setActiveTab(requestedTab as SettingsTab)
+    } else if (!requestedTab) {
+      setActiveTab('basic')
     }
   }, [requestedTab, navigate])
   const [searchQuery, setSearchQuery] = useState('')
@@ -819,17 +821,24 @@ export default function SettingsScreen() {
         {(isSearching || activeTab === 'data') &&
           !isSearching &&
           (requestedPanel === 'import' || requestedPanel === 'export') && (
-            <div className="space-y-3" data-testid={`settings-data-panel-${requestedPanel}`}>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                leftIcon={<ChevronLeft size={15} />}
-                onClick={() => navigate('/settings?tab=data')}
-                className="min-h-[44px] sm:min-h-[36px]"
-              >
-                {t('nav.backToDataBackup', 'Back to Data & Backup')}
-              </Button>
+            <div className="space-y-4" data-testid={`settings-data-panel-${requestedPanel}`}>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  leftIcon={<ChevronLeft size={15} />}
+                  onClick={() => navigate('/settings?tab=data')}
+                  className="min-h-[44px] sm:min-h-[36px]"
+                >
+                  {t('nav.backToDataBackup', 'Back to Data & Backup')}
+                </Button>
+                <h2 className="text-sm sm:text-base font-bold text-text">
+                  {requestedPanel === 'import'
+                    ? t('import.title', 'Data Import')
+                    : t('export.title', 'Export Data')}
+                </h2>
+              </div>
               <Suspense
                 fallback={
                   <div role="status" className="p-6 text-center text-xs text-text-muted">
@@ -837,7 +846,7 @@ export default function SettingsScreen() {
                   </div>
                 }
               >
-                {requestedPanel === 'import' ? <ImportScreen /> : <ExportScreen />}
+                {requestedPanel === 'import' ? <ImportScreen embedded /> : <ExportScreen embedded />}
               </Suspense>
             </div>
           )}
