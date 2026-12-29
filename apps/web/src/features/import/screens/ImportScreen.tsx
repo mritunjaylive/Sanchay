@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -41,6 +41,8 @@ import { consumePendingShare } from '../../../lib/shareHandoff'
 import { CsvPreviewPanel } from '../components/CsvPreviewPanel'
 import { MmbakPreviewPanel } from '../components/MmbakPreviewPanel'
 
+const PdfStatementTab = lazy(() => import('../components/PdfStatementTab'))
+
 export interface ImportScreenProps {
   /** When true, omits outer Page wrapper and PageHeader for embedding in Settings. */
   embedded?: boolean
@@ -55,9 +57,11 @@ export default function ImportScreen({ embedded = false }: ImportScreenProps = {
   const syncPendingCount = useSyncStore((s) => s.pendingCount)
 
   const [searchParams] = useSearchParams()
-  const [activeTab, setActiveTab] = useState<'csv' | 'mmbak' | 'iou'>(() => {
+  const [activeTab, setActiveTab] = useState<'csv' | 'mmbak' | 'iou' | 'pdf'>(() => {
     const requested = searchParams.get('importTab') ?? searchParams.get('tab')
-    return requested === 'mmbak' || requested === 'iou' || requested === 'csv' ? requested : 'csv'
+    return requested === 'mmbak' || requested === 'iou' || requested === 'csv' || requested === 'pdf'
+      ? requested
+      : 'csv'
   })
 
   // IOU Entries CSV states
@@ -478,40 +482,67 @@ export default function ImportScreen({ embedded = false }: ImportScreenProps = {
               <Users size={16} />
               {t('import.iouTabLabel', 'IOU Entries (CSV)')}
             </button>
+            <button
+              className={`px-4 py-2 text-sm font-semibold rounded-lg flex items-center gap-2 transition-colors ${
+                activeTab === 'pdf' ? 'bg-primary text-primary-foreground' : 'text-text-muted hover:text-text bg-surface'
+              }`}
+              onClick={() => setActiveTab('pdf')}
+              data-testid="import-tab-pdf"
+            >
+              <FileText size={16} />
+              {t('import.pdfTabLabel', 'PDF Statement')}
+            </button>
           </div>
 
-          {/* Upload Box */}
-          <Card className="p-8 border-dashed border-2 border-border text-center">
-            <input
-              type="file"
-              accept=".csv,text/csv,.mmbak,.sqlite,.db,.json,application/json,.enc,.sanchay.enc"
-              id="fileUploadInput"
-              className="hidden"
-              onChange={handleGenericFileUpload}
-            />
-            <label htmlFor="fileUploadInput" className="cursor-pointer block space-y-2">
-              <Upload size={36} className="mx-auto text-primary" />
-              <div className="font-semibold text-text text-sm">
-                Click to choose a file (
-                {activeTab === 'csv'
-                  ? 'CSV Statement'
-                  : activeTab === 'mmbak'
-                    ? 'Money Manager .mmbak / .sqlite'
-                    : t('import.iouTabLabel', 'IOU Entries (CSV)')}
-                )
-              </div>
-              <p className="text-xs text-text-muted">
-                {activeTab === 'csv'
-                  ? 'Supports standard bank, card, and personal finance CSV exports'
-                  : activeTab === 'mmbak'
-                    ? '100% offline client-side parsing — files never leave your device'
-                    : t(
-                        'import.iouUploadHint',
-                        'Import account-less personal IOU entries (e.g. Khatabook history) with balance verification',
-                      )}
-              </p>
-            </label>
-          </Card>
+          {activeTab === 'pdf' ? (
+            <Suspense
+              fallback={
+                <Card className="p-6 text-center text-text-muted text-sm">
+                  {t('common.loading', 'Loading…')}
+                </Card>
+              }
+            >
+              <PdfStatementTab
+                accounts={accounts ?? []}
+                existingTransactions={allTransactions ?? []}
+                userId={user?.id}
+                baseCurrency={baseCurrency}
+              />
+            </Suspense>
+          ) : (
+            /* Upload Box */
+            <Card className="p-8 border-dashed border-2 border-border text-center">
+              <input
+                type="file"
+                accept=".csv,text/csv,.mmbak,.sqlite,.db,.json,application/json,.enc,.sanchay.enc"
+                id="fileUploadInput"
+                className="hidden"
+                onChange={handleGenericFileUpload}
+              />
+              <label htmlFor="fileUploadInput" className="cursor-pointer block space-y-2">
+                <Upload size={36} className="mx-auto text-primary" />
+                <div className="font-semibold text-text text-sm">
+                  Click to choose a file (
+                  {activeTab === 'csv'
+                    ? 'CSV Statement'
+                    : activeTab === 'mmbak'
+                      ? 'Money Manager .mmbak / .sqlite'
+                      : t('import.iouTabLabel', 'IOU Entries (CSV)')}
+                  )
+                </div>
+                <p className="text-xs text-text-muted">
+                  {activeTab === 'csv'
+                    ? 'Supports standard bank, card, and personal finance CSV exports'
+                    : activeTab === 'mmbak'
+                      ? '100% offline client-side parsing — files never leave your device'
+                      : t(
+                          'import.iouUploadHint',
+                          'Import account-less personal IOU entries (e.g. Khatabook history) with balance verification',
+                        )}
+                </p>
+              </label>
+            </Card>
+          )}
 
           {activeTab === 'iou' && (
             <IouEntriesPreviewPanel
