@@ -3,8 +3,9 @@ import { render, fireEvent, waitFor, cleanup } from '@testing-library/react'
 import React from 'react'
 import type { Account } from '@sanchay/shared'
 
-const mockCreate = vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => ({}))
+const mockCreateBatch = vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => [])
 const mockExtractPdfLines = vi.fn<(...args: unknown[]) => Promise<string[]>>()
+const mockFxConvert = vi.fn<(...args: unknown[]) => Promise<unknown>>()
 
 vi.mock('../../../pwa/register', () => ({
   registerSW: () => {},
@@ -16,7 +17,13 @@ vi.mock('../../../pwa/register', () => ({
 
 vi.mock('../../../db/repositories/transactionRepo', () => ({
   transactionRepo: {
-    create: (...args: unknown[]) => mockCreate(...args),
+    createBatch: (...args: unknown[]) => mockCreateBatch(...args),
+  },
+}))
+
+vi.mock('../../fx/services/fxService', () => ({
+  fxService: {
+    convert: (...args: unknown[]) => mockFxConvert(...args),
   },
 }))
 
@@ -58,10 +65,11 @@ const ACCOUNT: Account = {
   version: 1,
 }
 
-describe('PdfStatementTab — editable mapping, row editing, and zero uploads', () => {
+describe('PdfStatementTab — editable mapping, row editing, FX, atomic save, and zero uploads', () => {
   beforeEach(() => {
-    mockCreate.mockClear()
+    mockCreateBatch.mockClear()
     mockExtractPdfLines.mockReset()
+    mockFxConvert.mockReset()
   })
 
   afterEach(() => {
@@ -69,11 +77,11 @@ describe('PdfStatementTab — editable mapping, row editing, and zero uploads', 
     vi.restoreAllMocks()
   })
 
-  it('supports editing column mapping and row fields before importing with zero fetch calls', async () => {
+  it('supports editing column mapping and row fields before importing in one batch with zero fetch calls', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
     mockExtractPdfLines.mockResolvedValueOnce([
-      'Date  Merchant  Amount  Direction',
-      '05/12/2026  SWIGGY  450.00  Dr',
+      'Date\tMerchant\tAmount\tDirection',
+      '05/12/2026\tSWIGGY\t450.00\tDr',
     ])
 
     const view = render(
@@ -113,20 +121,79 @@ describe('PdfStatementTab — editable mapping, row editing, and zero uploads', 
 
     fireEvent.click(view.getByTestId('pdf-import-confirm-btn'))
     await waitFor(() => {
-      expect(mockCreate).toHaveBeenCalledTimes(1)
+      expect(mockCreateBatch).toHaveBeenCalledTimes(1)
     })
 
-    expect(mockCreate).toHaveBeenCalledWith(
+    expect(mockCreateBatch).toHaveBeenCalledWith([
       expect.objectContaining({
         userId: 'u-1',
         accountId: 'acc-1',
         type: 'income',
         amountMinor: 45000,
+        baseAmountMinor: 45000,
+        fxRate: '1',
         occurredOn: '2026-12-05',
         payee: 'Dinner Refund',
         source: 'import',
       }),
-    )
+    ])
+    expect(mockFxConvert).not.toHaveBeenCalled()
     expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('uses fxService for non-base currency accounts and blocks import when rate is unavailable', async () => {
+    const usdAccount: Account = { ...ACCOUNT, id: 'acc-usd', name: 'USD Checking', currency: 'USD' }
+    mockExtractPdfLines.mockResolvedValueOnce([
+      'Date\tParticulars\tDebit\tCredit\tBalance',
+      '06/12/2026\tCLIENT PAYMENT\t\t100.00\t500.00',
+    ])
+
+    const view = render(
+      <PdfStatementTab
+        accounts={[usdAccount]}
+        existingTransactions={[]}
+        userId="u-1"
+        baseCurrency="INR"
+      />,
+    )
+
+    const input = view.getByTestId('pdf-file-input') as HTMLInputElement
+    const bytes = new Uint8Array([37, 80, 68, 70])
+    const file = new File([bytes], 'usd.pdf', { type: 'application/pdf' })
+    Object.defineProperty(file, 'arrayBuffer', {
+      value: async () => bytes.buffer.slice(0),
+    })
+    fireEvent.change(input, { target: { files: [file] } })
+
+    await waitFor(() => {
+      expect(view.getByTestId('pdf-import-confirm-btn')).toBeInTheDocument()
+    })
+
+    // 1. Unavailable rate blocks import with zero writes and shows error
+    mockFxConvert.mockResolvedValueOnce({ status: 'unavailable', rate: null, baseAmountMinor: null })
+    fireEvent.click(view.getByTestId('pdf-import-confirm-btn'))
+    await waitFor(() => {
+      expect(view.getByTestId('pdf-error')).toHaveTextContent(/USD.*INR/i)
+    })
+    expect(mockCreateBatch).not.toHaveBeenCalled()
+
+    // 2. Valid rate converts amount and saves credit as income in a single batch
+    mockFxConvert.mockResolvedValueOnce({ status: 'ok', rate: '84.50', baseAmountMinor: 845000 })
+    fireEvent.click(view.getByTestId('pdf-import-confirm-btn'))
+    await waitFor(() => {
+      expect(mockCreateBatch).toHaveBeenCalledTimes(1)
+    })
+    expect(mockCreateBatch).toHaveBeenCalledWith([
+      expect.objectContaining({
+        accountId: 'acc-usd',
+        type: 'income',
+        amountMinor: 10000,
+        baseAmountMinor: 845000,
+        fxRate: '84.50',
+        occurredOn: '2026-12-06',
+        payee: 'CLIENT PAYMENT',
+        source: 'import',
+      }),
+    ])
   })
 })

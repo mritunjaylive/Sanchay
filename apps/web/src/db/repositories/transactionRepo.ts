@@ -298,6 +298,68 @@ export const transactionRepo = {
     )
   },
 
+  /**
+   * Atomically creates multiple transactions (all or nothing) inside a single
+   * Dexie transaction, recording identical outbox entries to `create()`.
+   */
+  async createBatch(items: CreateTransactionParams[]): Promise<Transaction[]> {
+    if (items.length === 0) return []
+    return db.transaction(
+      'rw',
+      [db.transactions, db.transactionTags, db.transactionSplits, db.outbox],
+      async () => {
+        const created: Transaction[] = []
+        const now = new Date().toISOString()
+
+        for (const params of items) {
+          const { tagIds, splits, id: customId, ...txData } = params
+          if (txData.type === 'transfer' && txData.toAccountId === txData.accountId) {
+            throw new Error('Transfer source and destination accounts must be different')
+          }
+          const id = customId ?? uuidv7()
+          const transaction: Transaction = {
+            ...txData,
+            id,
+            occurredTime: txData.occurredTime ?? null,
+            source: txData.source ?? 'manual',
+            createdAt: now,
+            updatedAt: now,
+            deletedAt: null,
+            serverSeq: null,
+            version: 1,
+          }
+
+          await upsertWithOutbox(db.transactions, 'transactions', transaction)
+
+          if (tagIds && tagIds.length > 0) {
+            for (const tagId of tagIds) {
+              const tagRow: TransactionTag = {
+                id: uuidv7(),
+                userId: transaction.userId,
+                transactionId: id,
+                tagId,
+                createdAt: now,
+                updatedAt: now,
+                deletedAt: null,
+                serverSeq: null,
+                version: 1,
+              }
+              await upsertWithOutbox(db.transactionTags, 'transaction_tags', tagRow)
+            }
+          }
+
+          if (splits && splits.length > 0) {
+            await this.replaceSplitsForTransaction(id, transaction.userId, splits)
+          }
+
+          created.push(transaction)
+        }
+
+        return created
+      },
+    )
+  },
+
   async update(
     id: string,
     patch: Partial<Omit<Transaction, 'id' | 'userId' | 'createdAt' | 'serverSeq'>>,

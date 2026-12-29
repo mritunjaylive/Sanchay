@@ -209,4 +209,127 @@ describe('db/repositories — IndexedDB & Outbox Atomic Operations', () => {
       expect(txsFinal.length).toBe(3)
     })
   })
+
+  describe('transactionRepo.createBatch atomicity & sync outbox', () => {
+    it('writes all rows and outbox entries on success, and rolls back everything if any row fails', async () => {
+      const account = await accountRepo.create({
+        userId: 'user-batch',
+        name: 'Main Bank',
+        kind: 'bank',
+        currency: 'INR',
+        openingBalanceMinor: 0,
+        openingDate: '2026-01-01',
+        creditLimitMinor: null,
+        statementDay: null,
+        dueDay: null,
+        note: null,
+        excludeFromNetWorth: false,
+        icon: null,
+        color: null,
+        sortOrder: 0,
+        archivedAt: null,
+      })
+
+      // Rollback case: valid row 1 followed by invalid self-transfer row 2
+      await expect(
+        transactionRepo.createBatch([
+          {
+            userId: 'user-batch',
+            accountId: account.id,
+            toAccountId: null,
+            toAmountMinor: null,
+            categoryId: null,
+            type: 'income',
+            amountMinor: 50000,
+            baseAmountMinor: 50000,
+            fxRate: '1',
+            occurredOn: '2026-12-06',
+            payee: 'Salary',
+            note: null,
+            paymentMethod: null,
+            recurringRuleId: null,
+            recurringOccurrenceDate: null,
+            personId: null,
+            iouDirection: null,
+            adjustmentSign: null,
+            source: 'import',
+          },
+          {
+            userId: 'user-batch',
+            accountId: account.id,
+            toAccountId: account.id,
+            toAmountMinor: 1000,
+            categoryId: null,
+            type: 'transfer',
+            amountMinor: 1000,
+            baseAmountMinor: 1000,
+            fxRate: '1',
+            occurredOn: '2026-12-07',
+            payee: 'Bad Transfer',
+            note: null,
+            paymentMethod: null,
+            recurringRuleId: null,
+            recurringOccurrenceDate: null,
+            personId: null,
+            iouDirection: null,
+            adjustmentSign: null,
+            source: 'import',
+          },
+        ]),
+      ).rejects.toThrow(/must be different/i)
+
+      expect(await db.transactions.where('userId').equals('user-batch').count()).toBe(0)
+      expect(await db.outbox.where('table').equals('transactions').count()).toBe(0)
+
+      // Success case: creates both rows and matching outbox records
+      const created = await transactionRepo.createBatch([
+        {
+          userId: 'user-batch',
+          accountId: account.id,
+          toAccountId: null,
+          toAmountMinor: null,
+          categoryId: null,
+          type: 'expense',
+          amountMinor: 45000,
+          baseAmountMinor: 45000,
+          fxRate: '1',
+          occurredOn: '2026-12-05',
+          payee: 'Swiggy',
+          note: null,
+          paymentMethod: null,
+          recurringRuleId: null,
+          recurringOccurrenceDate: null,
+          personId: null,
+          iouDirection: null,
+          adjustmentSign: null,
+          source: 'import',
+        },
+        {
+          userId: 'user-batch',
+          accountId: account.id,
+          toAccountId: null,
+          toAmountMinor: null,
+          categoryId: null,
+          type: 'income',
+          amountMinor: 12500000,
+          baseAmountMinor: 12500000,
+          fxRate: '1',
+          occurredOn: '2026-12-06',
+          payee: 'Salary',
+          note: null,
+          paymentMethod: null,
+          recurringRuleId: null,
+          recurringOccurrenceDate: null,
+          personId: null,
+          iouDirection: null,
+          adjustmentSign: null,
+          source: 'import',
+        },
+      ])
+
+      expect(created).toHaveLength(2)
+      expect(await db.transactions.where('userId').equals('user-batch').count()).toBe(2)
+      expect(await db.outbox.where('table').equals('transactions').count()).toBe(2)
+    })
+  })
 })

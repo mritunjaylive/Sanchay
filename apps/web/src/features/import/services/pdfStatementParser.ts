@@ -151,11 +151,167 @@ function defaultPdfJsLoader(): ReturnType<PdfJsLoader> {
   }))
 }
 
+interface PositionedRun {
+  text: string
+  startX: number
+  endX: number
+}
+
+type HeaderRole =
+  | 'date'
+  | 'description'
+  | 'debit'
+  | 'credit'
+  | 'amount'
+  | 'balance'
+  | 'direction'
+  | 'other'
+
+interface HeaderColumn {
+  index: number
+  label: string
+  startX: number
+  endX: number
+  centerX: number
+  role: HeaderRole
+  isNumeric: boolean
+}
+
+const NUMERIC_VALUE_RE =
+  /^[-+]?(?:₹|INR|Rs\.?\s*)?[\d,]+(?:\.\d{1,2})?(?:\s*(?:Dr|Cr)\.?)?$/i
+
+const NON_CONTINUATION_LINE_RE =
+  /^(page\s+\d+|opening\s+balance|closing\s+balance|brought\s+forward|carried\s+forward|b\/f\b|c\/f\b|statement\s+summary|total\b|grand\s+total|generated\s+on|end\s+of\s+statement|\*\*)/i
+
+function classifyHeaderRole(label: string): HeaderRole {
+  const key = label.toLowerCase()
+  if (/\b(date|txn\s*date|value\s*date)\b/.test(key)) return 'date'
+  if (/\b(desc|description|narration|particulars|details|merchant|payee|remarks)\b/.test(key)) return 'description'
+  if (/\b(debit|withdrawal|dr|spent)\b/.test(key)) return 'debit'
+  if (/\b(credit|deposit|cr|received)\b/.test(key)) return 'credit'
+  if (/\b(balance|bal|closing)\b/.test(key)) return 'balance'
+  if (/\b(type|dr\/cr|direction)\b/.test(key)) return 'direction'
+  if (/\b(amount|amt|value)\b/.test(key)) return 'amount'
+  return 'other'
+}
+
+function mergeRowItemsIntoRuns(
+  items: Array<{ x: number; endX: number; str: string }>,
+  gapThreshold = 8,
+): PositionedRun[] {
+  if (items.length === 0) return []
+  const sorted = [...items].sort((a, b) => a.x - b.x)
+  const runs: PositionedRun[] = []
+  for (const item of sorted) {
+    const prev = runs[runs.length - 1]
+    if (prev && item.x - prev.endX <= gapThreshold) {
+      prev.text = `${prev.text} ${item.str}`
+      prev.endX = Math.max(prev.endX, item.endX)
+    } else {
+      runs.push({ text: item.str, startX: item.x, endX: item.endX })
+    }
+  }
+  return runs
+}
+
+function buildHeaderColumns(runs: PositionedRun[]): HeaderColumn[] {
+  const usedRoles = new Set<HeaderRole>()
+  return runs.map((run, index) => {
+    let role = classifyHeaderRole(run.text)
+    if (role !== 'other' && usedRoles.has(role)) {
+      role = 'other'
+    } else if (role !== 'other') {
+      usedRoles.add(role)
+    }
+    return {
+      index,
+      label: run.text.trim(),
+      startX: run.startX,
+      endX: run.endX,
+      centerX: (run.startX + run.endX) / 2,
+      role,
+      isNumeric: role === 'debit' || role === 'credit' || role === 'amount' || role === 'balance',
+    }
+  })
+}
+
+function assignRunToColumn(run: PositionedRun, columns: HeaderColumn[]): number {
+  const text = run.text.trim()
+  const runCenter = (run.startX + run.endX) / 2
+
+  // Date tokens strongly prefer the date column when reasonably aligned.
+  if (normalizeDateToken(text) !== null) {
+    const dateCol = columns.find((c) => c.role === 'date')
+    if (dateCol) {
+      const nextCol = columns[dateCol.index + 1]
+      if (!nextCol || run.startX < nextCol.startX - 4) {
+        return dateCol.index
+      }
+    }
+  }
+
+  // Numeric amounts (especially right-aligned Debit / Credit / Balance columns)
+  // are matched by right-edge alignment + overlap with numeric header columns.
+  if (NUMERIC_VALUE_RE.test(text)) {
+    const numericCols = columns.filter((c) => c.isNumeric)
+    let bestIdx = -1
+    let bestScore = Infinity
+    for (const col of numericCols) {
+      const overlap = Math.max(0, Math.min(run.endX, col.endX) - Math.max(run.startX, col.startX))
+      const rightDist = Math.abs(run.endX - col.endX)
+      const centerDist = Math.abs(runCenter - col.centerX)
+      const prevCol = columns[col.index - 1]
+      const nextCol = columns[col.index + 1]
+      const inBand =
+        (prevCol ? run.endX > prevCol.endX + 4 : true) &&
+        (nextCol ? run.startX < nextCol.startX - 4 : true)
+
+      if (overlap > 0 || rightDist <= 45 || (inBand && rightDist <= 65)) {
+        // Right-edge alignment dominates; overlap breaks near ties in favor of the column the value sits under.
+        const score = rightDist - overlap * 0.5 + centerDist * 0.05
+        if (score < bestScore) {
+          bestScore = score
+          bestIdx = col.index
+        }
+      }
+    }
+    if (bestIdx >= 0) return bestIdx
+  }
+
+  // Non-numeric text (or numeric ref sitting far left inside a description column)
+  // matches by left-edge band / closest left edge.
+  for (let i = 0; i < columns.length; i++) {
+    const col = columns[i]!
+    const prevCol = columns[i - 1]
+    const nextCol = columns[i + 1]
+    const bandLeft = prevCol ? Math.min(col.startX - 10, (prevCol.endX + col.startX) / 2) : -Infinity
+    const bandRight = nextCol ? nextCol.startX - 6 : Infinity
+    if (run.startX >= bandLeft && run.startX < bandRight) {
+      return col.index
+    }
+  }
+
+  let bestIdx = 0
+  let bestDist = Infinity
+  for (const col of columns) {
+    const dist = Math.abs(run.startX - col.startX)
+    if (dist < bestDist) {
+      bestDist = dist
+      bestIdx = col.index
+    }
+  }
+  return bestIdx
+}
+
 /**
  * Lazy-loads `pdfjs-dist` on demand, extracts text items grouped by row
- * baseline (`y`) and sorted left-to-right (`x`), and preserves column spacing
- * when items have noticeable horizontal gaps so column mapping can auto-detect
- * table columns.
+ * baseline (`y`) and sorted left-to-right (`x`).
+ *
+ * When a header row is detected, every row's items are assigned to columns
+ * using the header's x-positions (preserving blank cells verbatim as `\t`,
+ * handling right-aligned amounts, and merging wrapped description lines into
+ * the previous transaction row). Without a header row, items are joined using
+ * double-space gaps.
  */
 export async function extractPdfLines(
   data: ArrayBuffer,
@@ -190,7 +346,7 @@ export async function extractPdfLines(
     )
   }
 
-  const allLines: string[] = []
+  const allRowRuns: PositionedRun[][] = []
   let totalChars = 0
 
   try {
@@ -201,35 +357,24 @@ export async function extractPdfLines(
 
       for (const rawItem of textContent.items) {
         if (!('str' in rawItem) || typeof rawItem.str !== 'string' || !rawItem.str.trim()) continue
+        const trimmed = rawItem.str.trim()
         const transform = Array.isArray((rawItem as PdfTextItemLike).transform)
           ? (rawItem as PdfTextItemLike).transform!
           : [1, 0, 0, 1, 0, 0]
         const x = Number(transform[4] ?? 0)
         const y = Math.round(Number(transform[5] ?? 0) / 3) * 3
-        const width = typeof (rawItem as { width?: number }).width === 'number'
-          ? (rawItem as { width: number }).width
-          : rawItem.str.length * 4
+        const rawWidth = (rawItem as { width?: number }).width
+        const width = typeof rawWidth === 'number' && rawWidth > 0 ? rawWidth : trimmed.length * 4
         const bucket = byRow.get(y) ?? []
-        bucket.push({ x, endX: x + width, str: rawItem.str.trim() })
+        bucket.push({ x, endX: x + width, str: trimmed })
         byRow.set(y, bucket)
-        totalChars += rawItem.str.trim().length
+        totalChars += trimmed.length
       }
 
       const sortedRows = Array.from(byRow.entries()).sort((a, b) => b[0] - a[0])
       for (const [, items] of sortedRows) {
-        items.sort((a, b) => a.x - b.x)
-        let line = ''
-        for (let i = 0; i < items.length; i++) {
-          const item = items[i]!
-          if (i === 0) {
-            line = item.str
-          } else {
-            const gap = item.x - items[i - 1]!.endX
-            // Preserve column boundaries using double-space when items are spaced apart.
-            line += gap > 8 ? `  ${item.str}` : ` ${item.str}`
-          }
-        }
-        if (line.trim()) allLines.push(line.trim())
+        const runs = mergeRowItemsIntoRuns(items)
+        if (runs.length > 0) allRowRuns.push(runs)
       }
     }
   } finally {
@@ -244,7 +389,80 @@ export async function extractPdfLines(
     )
   }
 
-  return allLines
+  // Detect the first header row with >= 3 columns to anchor positional column assignment.
+  const firstHeaderIdx = allRowRuns.findIndex(
+    (runs) => runs.length >= 3 && detectHeaderRow(runs.map((r) => r.text)),
+  )
+
+  if (firstHeaderIdx < 0) {
+    // No header row detected — preserve gap-based text formatting.
+    return allRowRuns.map((runs) => runs.map((r) => r.text).join('  ').trim()).filter(Boolean)
+  }
+
+  let columns = buildHeaderColumns(allRowRuns[firstHeaderIdx]!)
+  const headerLabels = columns.map((c) => c.label)
+  const dateIdx = columns.find((c) => c.role === 'date')?.index ?? -1
+  const descIdx = columns.find((c) => c.role === 'description')?.index ?? -1
+  const numericIndices = columns.filter((c) => c.isNumeric).map((c) => c.index)
+
+  const tableRows: string[][] = []
+  let lastDataRowHasDate = false
+
+  for (let rIdx = firstHeaderIdx + 1; rIdx < allRowRuns.length; rIdx++) {
+    const runs = allRowRuns[rIdx]!
+    // If the header repeats on later pages, refresh x-anchors (handles shifted margins) and skip emitting it.
+    if (runs.length >= 3 && detectHeaderRow(runs.map((r) => r.text))) {
+      const nextCols = buildHeaderColumns(runs)
+      if (nextCols.length === columns.length) {
+        columns = nextCols
+      }
+      lastDataRowHasDate = false
+      continue
+    }
+
+    const cells = Array<string>(headerLabels.length).fill('')
+    for (const run of runs) {
+      const colIdx = assignRunToColumn(run, columns)
+      if (colIdx >= 0 && colIdx < cells.length) {
+        cells[colIdx] = cells[colIdx] ? `${cells[colIdx]} ${run.text}` : run.text
+      }
+    }
+
+    const hasDate = dateIdx >= 0 && normalizeDateToken(cells[dateIdx] ?? '') !== null
+    const hasNumeric = numericIndices.some((idx) => (cells[idx] ?? '').trim() !== '')
+    const descText = descIdx >= 0 ? (cells[descIdx] ?? '').trim() : ''
+    const nonEmptyCount = cells.filter((c) => c.trim() !== '').length
+    const joinedLine = cells.filter(Boolean).join(' ').trim()
+
+    if (!joinedLine) continue
+
+    // Wrapped description continuation: no date, no numeric amount/balance, has description text,
+    // and immediately follows a transaction row (not a footer/total/page marker).
+    if (
+      lastDataRowHasDate &&
+      !hasDate &&
+      !hasNumeric &&
+      descText &&
+      nonEmptyCount <= 2 &&
+      !NON_CONTINUATION_LINE_RE.test(joinedLine) &&
+      tableRows.length > 0 &&
+      descIdx >= 0
+    ) {
+      const prevRow = tableRows[tableRows.length - 1]!
+      prevRow[descIdx] = prevRow[descIdx] ? `${prevRow[descIdx]} ${descText}` : descText
+      continue
+    }
+
+    if (NON_CONTINUATION_LINE_RE.test(joinedLine) && !hasDate) {
+      lastDataRowHasDate = false
+      continue
+    }
+
+    tableRows.push(cells)
+    lastDataRowHasDate = hasDate
+  }
+
+  return [headerLabels.join('\t'), ...tableRows.map((row) => row.join('\t'))]
 }
 
 function splitRowColumns(line: string): string[] {

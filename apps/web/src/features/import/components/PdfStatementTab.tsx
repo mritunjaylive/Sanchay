@@ -12,7 +12,8 @@ import React, { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AlertTriangle, FileText, Lock, ShieldCheck, Upload } from 'lucide-react'
 import type { Account, Transaction } from '@sanchay/shared'
-import { transactionRepo } from '../../../db/repositories/transactionRepo'
+import { transactionRepo, type CreateTransactionParams } from '../../../db/repositories/transactionRepo'
+import { fxService } from '../../fx/services/fxService'
 import { Badge, Button, Card, Input, Select, toast } from '../../../ui'
 import {
   PdfStatementError,
@@ -60,6 +61,7 @@ export default function PdfStatementTab({
   accounts,
   existingTransactions,
   userId,
+  baseCurrency,
   onImported,
 }: PdfStatementTabProps) {
   const { t } = useTranslation()
@@ -214,10 +216,34 @@ export default function PdfStatementTab({
     if (chosen.length === 0) return
 
     setIsSaving(true)
+    setErrorMsg(null)
     try {
+      const accountCurrency =
+        accounts.find((a) => a.id === activeAccountId)?.currency || baseCurrency
+      const needsFx = accountCurrency.toUpperCase() !== baseCurrency.toUpperCase()
+
+      const batchParams: CreateTransactionParams[] = []
       for (const row of chosen) {
         const cleanAmount = Math.max(1, row.amountMinor)
-        await transactionRepo.create({
+        let baseAmountMinor = cleanAmount
+        let fxRate = '1'
+        if (needsFx) {
+          const conv = await fxService.convert(cleanAmount, accountCurrency, baseCurrency, row.date)
+          if (conv.status === 'unavailable' || conv.baseAmountMinor === null || conv.rate === null) {
+            const msg = t(
+              'import.pdfFxUnavailable',
+              'Exchange rate unavailable for {{from}} → {{to}} on {{date}}. Connect online or update FX rates before importing.',
+              { from: accountCurrency, to: baseCurrency, date: row.date },
+            )
+            setErrorMsg(msg)
+            toast.error(msg)
+            return
+          }
+          baseAmountMinor = conv.baseAmountMinor
+          fxRate = conv.rate
+        }
+
+        batchParams.push({
           userId,
           accountId: activeAccountId,
           toAccountId: null,
@@ -225,8 +251,8 @@ export default function PdfStatementTab({
           categoryId: null,
           type: row.direction === 'credit' ? 'income' : 'expense',
           amountMinor: cleanAmount,
-          baseAmountMinor: cleanAmount,
-          fxRate: '1',
+          baseAmountMinor,
+          fxRate,
           occurredOn: row.date,
           payee: row.description.trim() || 'Statement entry',
           note: null,
@@ -239,6 +265,8 @@ export default function PdfStatementTab({
           source: 'import',
         })
       }
+
+      await transactionRepo.createBatch(batchParams)
       toast.success(
         t('import.pdfImportedToast', 'Imported {{count}} transaction(s) from PDF.', {
           count: chosen.length,

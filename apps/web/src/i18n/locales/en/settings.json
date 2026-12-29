@@ -307,7 +307,8 @@
     "pdfRowDescription": "Description",
     "pdfConfirmImport": "Import {{count}} Selected Row(s)",
     "pdfImportedToast": "Imported {{count}} transaction(s) from PDF.",
-    "pdfImportFailed": "Could not import selected PDF rows."
+    "pdfImportFailed": "Could not import selected PDF rows.",
+    "pdfFxUnavailable": "Exchange rate unavailable for {{from}} → {{to}} on {{date}}. Connect online or update FX rates before importing."
   },
   "export": {
     "backupTitle": "Full App Backups (.json / .sanchay.enc)",

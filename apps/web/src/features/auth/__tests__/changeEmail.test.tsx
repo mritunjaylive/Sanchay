@@ -66,6 +66,7 @@ describe('feat/change-email: hook routing, service guards, and callback protecti
   beforeEach(() => {
     vi.clearAllMocks()
     vi.unstubAllEnvs()
+    vi.stubEnv('VITE_ENABLE_CHANGE_EMAIL', 'false')
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: true })
     mockSetSession.mockResolvedValue({ data: {}, error: null })
     mockRefreshSession.mockResolvedValue({ data: {}, error: null })

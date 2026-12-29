@@ -307,7 +307,8 @@
     "pdfRowDescription": "विवरण",
     "pdfConfirmImport": "{{count}} चयनित पंक्तियाँ आयात करें",
     "pdfImportedToast": "PDF से {{count}} लेन-देन आयात किए गए।",
-    "pdfImportFailed": "चयनित PDF पंक्तियाँ आयात नहीं की जा सकीं।"
+    "pdfImportFailed": "चयनित PDF पंक्तियाँ आयात नहीं की जा सकीं।",
+    "pdfFxUnavailable": "{{date}} के लिए {{from}} → {{to}} विनिमय दर उपलब्ध नहीं है। आयात से पहले ऑनलाइन कनेक्ट करें या FX दरें अपडेट करें।"
   },
   "export": {
     "backupTitle": "पूर्ण ऐप बैकअप (.json / .sanchay.enc)",
