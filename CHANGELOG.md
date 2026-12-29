@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.4.0](https://github.com/mritunjaylive/Sanchay/compare/v1.3.0...v1.4.0) (2026-12-29)
+
+
+### Features
+
+* **auth:** add email change with 365-day limit (disabled by default) ([3d49a25](https://github.com/mritunjaylive/Sanchay/commit/3d49a2539d7496806f6f6f8eb712b01e30d715b2))
+* **auth:** add flagged email change with 365-day limit and hook tests ([471ec89](https://github.com/mritunjaylive/Sanchay/commit/471ec893ddeef3f95103bd3bc2ef61a5554c9787))
+
+
+### Bug Fixes
+
+* **auth:** handle cross-device email change, web redirect, and masked cooldown date ([32edac4](https://github.com/mritunjaylive/Sanchay/commit/32edac461a40fa0a51b2ee1557d5caa4cae53d98))
+* **auth:** tie-break email_change_events ordering by id desc ([90b6586](https://github.com/mritunjaylive/Sanchay/commit/90b65866f3d998daf992c319ee1fc718d0e08388))
+
 ## [1.3.0](https://github.com/mritunjaylive/Sanchay/compare/v1.2.1...v1.3.0) (2026-12-28)
 
 
