@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.5.0](https://github.com/mritunjaylive/Sanchay/compare/v1.4.1...v1.5.0) (2026-12-29)
+
+
+### Features
+
+* **nav:** consolidate data, backup, import, and export into Settings ([7c791b5](https://github.com/mritunjaylive/Sanchay/commit/7c791b50ce562571ab8a2880a5bc4e4411c59e8d))
+* **nav:** consolidate data, backup, import, and export into Settings ([9c939f2](https://github.com/mritunjaylive/Sanchay/commit/9c939f29648ca49bd48611fdedf65d0607e55da5))
+
+
+### Bug Fixes
+
+* **settings:** reset tab on bare /settings and embed Import/Export cleanly ([45aa0b1](https://github.com/mritunjaylive/Sanchay/commit/45aa0b117b3a9c827546beb5c9fcdba79f506362))
+
 ## [1.4.1](https://github.com/mritunjaylive/Sanchay/compare/v1.4.0...v1.4.1) (2026-12-29)
 
 
