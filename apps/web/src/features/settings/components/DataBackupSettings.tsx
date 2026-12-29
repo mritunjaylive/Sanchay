@@ -204,7 +204,7 @@ export function DataBackupSettings({
                 variant="outline"
                 size="sm"
                 leftIcon={<Upload size={14} />}
-                onClick={() => navigate('/import')}
+                onClick={() => navigate('/settings?tab=data&panel=import')}
                 className="h-8 text-xs shrink-0"
               >
                 {t('common.open', 'Open')}
@@ -224,7 +224,7 @@ export function DataBackupSettings({
                 variant="outline"
                 size="sm"
                 leftIcon={<Download size={14} />}
-                onClick={() => navigate('/export')}
+                onClick={() => navigate('/settings?tab=data&panel=export')}
                 className="h-8 text-xs shrink-0"
               >
                 {t('common.open', 'Open')}

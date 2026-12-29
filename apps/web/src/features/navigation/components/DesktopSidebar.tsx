@@ -44,11 +44,11 @@ function SidebarNavItem({
   onNavigate,
 }: SidebarNavItemProps) {
   const { t } = useTranslation()
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const startScreen = useSettingsStore((s) => s.startScreen)
   const Icon = item.icon
   const label = t(item.titleKey, item.defaultLabel)
-  const customActive = item.matchFn ? item.matchFn(pathname, startScreen) : undefined
+  const customActive = item.matchFn ? item.matchFn(pathname, startScreen, search) : undefined
   const isSameRoute = pathname === item.to || (pathname === '/' && startScreen === 'daily' && item.to === '/transactions') || (pathname === '/' && startScreen === 'home' && item.to === '/home')
   const replaceDrawerSentinel =
     isDrawer &&

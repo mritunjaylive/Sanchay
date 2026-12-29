@@ -43,7 +43,7 @@ export function ReminderBanners({ surface = 'home' }: ReminderBannersProps) {
               type="button"
               variant="primary"
               size="sm"
-              onClick={() => navigate('/export')}
+              onClick={() => navigate('/settings?tab=data')}
               className="min-h-[34px] px-2.5 text-xs whitespace-nowrap"
             >
               {t('reminders.backUpShort', 'Back up')}

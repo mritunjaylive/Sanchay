@@ -25,10 +25,25 @@ import {
   toast,
 } from '../../../ui'
 import { useSyncedAvatar } from '../../auth/hooks/useSyncedAvatar'
+import { ensureLocaleChunks } from '../../../i18n/i18n'
 
 const EditProfileModal = lazy(() =>
   import('../../auth/components/EditProfileModal').then((m) => ({ default: m.EditProfileModal })),
 )
+const ImportScreen = lazy(async () => {
+  const [mod] = await Promise.all([
+    import('../../import/screens/ImportScreen'),
+    ensureLocaleChunks(['settings', 'accounts']),
+  ])
+  return mod
+})
+const ExportScreen = lazy(async () => {
+  const [mod] = await Promise.all([
+    import('../../export/screens/ExportScreen'),
+    ensureLocaleChunks(['settings', 'accounts', 'reports', 'transactions']),
+  ])
+  return mod
+})
 import { ChangePasswordModal } from '../../auth/components/ChangePasswordModal'
 import { SyncDiagnosticsModal } from '../../sync/components/SyncDiagnosticsModal'
 import { DuplicateScannerModal } from '../../transactions/components/DuplicateScannerModal'
@@ -82,6 +97,7 @@ export default function SettingsScreen() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const requestedTab = searchParams.get('tab')
+  const requestedPanel = searchParams.get('panel')
   const deletedTxCount = useLiveQuery(() => transactionRepo.countDeleted(), [], 0)
   const user = useAuthStore((s) => s.session?.user)
   const profile = useAuthStore((s) => s.profile)
@@ -156,6 +172,8 @@ export default function SettingsScreen() {
       navigate('/help?tab=support', { replace: true })
     } else if (requestedTab && VALID_SETTINGS_TABS.has(requestedTab as SettingsTab)) {
       setActiveTab(requestedTab as SettingsTab)
+    } else if (!requestedTab) {
+      setActiveTab('basic')
     }
   }, [requestedTab, navigate])
   const [searchQuery, setSearchQuery] = useState('')
@@ -702,7 +720,10 @@ export default function SettingsScreen() {
         <SettingsTabsBar
           navItems={navItems}
           activeTab={activeTab}
-          onSelectTab={setActiveTab}
+          onSelectTab={(id) => {
+            setActiveTab(id)
+            navigate(id === 'basic' ? '/settings' : `/settings?tab=${id}`, { replace: true })
+          }}
         />
       )}
 
@@ -797,7 +818,40 @@ export default function SettingsScreen() {
           />
         )}
 
-        {(isSearching || activeTab === 'data') && (
+        {(isSearching || activeTab === 'data') &&
+          !isSearching &&
+          (requestedPanel === 'import' || requestedPanel === 'export') && (
+            <div className="space-y-4" data-testid={`settings-data-panel-${requestedPanel}`}>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  leftIcon={<ChevronLeft size={15} />}
+                  onClick={() => navigate('/settings?tab=data')}
+                  className="min-h-[44px] sm:min-h-[36px]"
+                >
+                  {t('nav.backToDataBackup', 'Back to Data & Backup')}
+                </Button>
+                <h2 className="text-sm sm:text-base font-bold text-text">
+                  {requestedPanel === 'import'
+                    ? t('import.title', 'Data Import')
+                    : t('export.title', 'Export Data')}
+                </h2>
+              </div>
+              <Suspense
+                fallback={
+                  <div role="status" className="p-6 text-center text-xs text-text-muted">
+                    {t('common.loading', 'Loading…')}
+                  </div>
+                }
+              >
+                {requestedPanel === 'import' ? <ImportScreen embedded /> : <ExportScreen embedded />}
+              </Suspense>
+            </div>
+          )}
+
+        {(isSearching || (activeTab === 'data' && requestedPanel !== 'import' && requestedPanel !== 'export')) && (
           <DataBackupSettings
             syncStatus={syncStatus}
             lastSyncAt={lastSyncAt}

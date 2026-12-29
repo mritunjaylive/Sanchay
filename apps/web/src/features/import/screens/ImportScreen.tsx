@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../../db/db'
@@ -40,7 +41,12 @@ import { consumePendingShare } from '../../../lib/shareHandoff'
 import { CsvPreviewPanel } from '../components/CsvPreviewPanel'
 import { MmbakPreviewPanel } from '../components/MmbakPreviewPanel'
 
-export default function ImportScreen() {
+export interface ImportScreenProps {
+  /** When true, omits outer Page wrapper and PageHeader for embedding in Settings. */
+  embedded?: boolean
+}
+
+export default function ImportScreen({ embedded = false }: ImportScreenProps = {}) {
   const { t } = useTranslation()
   const user = useAuthStore((s) => s.session?.user)
   const { baseCurrency, locale } = useSettingsStore()
@@ -48,7 +54,11 @@ export default function ImportScreen() {
   const syncProgress = useSyncStore((s) => s.syncProgress)
   const syncPendingCount = useSyncStore((s) => s.pendingCount)
 
-  const [activeTab, setActiveTab] = useState<'csv' | 'mmbak' | 'iou'>('csv')
+  const [searchParams] = useSearchParams()
+  const [activeTab, setActiveTab] = useState<'csv' | 'mmbak' | 'iou'>(() => {
+    const requested = searchParams.get('importTab') ?? searchParams.get('tab')
+    return requested === 'mmbak' || requested === 'iou' || requested === 'csv' ? requested : 'csv'
+  })
 
   // IOU Entries CSV states
   const [iouParseResult, setIouParseResult] = useState<IouParseResult | null>(null)
@@ -382,12 +392,14 @@ export default function ImportScreen() {
     setMmbakResult(null)
   }
 
-  return (
-    <Page width="default" className="space-y-6">
-      <PageHeader
-        title={t('import.title', 'Data Import')}
-        subtitle="Import statement data from CSV files or backups from Money Manager (.mmbak / .sqlite)"
-      />
+  const content = (
+    <>
+      {!embedded && (
+        <PageHeader
+          title={t('import.title', 'Data Import')}
+          subtitle="Import statement data from CSV files or backups from Money Manager (.mmbak / .sqlite)"
+        />
+      )}
 
       {isSuccess ? (
         <Card className="p-8 text-center space-y-4">
@@ -659,6 +671,16 @@ export default function ImportScreen() {
         error={encError}
         isDecrypting={isDecrypting}
       />
+    </>
+  )
+
+  if (embedded) {
+    return <div className="space-y-4">{content}</div>
+  }
+
+  return (
+    <Page width="default" className="space-y-6">
+      {content}
     </Page>
   )
 }

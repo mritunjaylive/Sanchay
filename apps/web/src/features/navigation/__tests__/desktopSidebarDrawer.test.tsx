@@ -51,10 +51,12 @@ describe('DesktopSidebar drawer deduplication by viewport', () => {
     expect(drawerScope.getByRole('link', { name: 'Home' })).toBeInTheDocument()
     expect(drawerScope.getByRole('link', { name: 'People & IOUs' })).toBeInTheDocument()
     expect(drawerScope.getByRole('link', { name: 'Categories' })).toBeInTheDocument()
-    expect(drawerScope.getByRole('link', { name: 'Import Data' })).toBeInTheDocument()
+    expect(drawerScope.getByRole('link', { name: 'Data & Backup' })).toBeInTheDocument()
     expect(drawerScope.getByRole('link', { name: 'Recently deleted' })).toBeInTheDocument()
     expect(drawerScope.getByRole('link', { name: 'Help & Support' })).toBeInTheDocument()
     expect(drawerScope.getByRole('link', { name: 'Settings' })).toBeInTheDocument()
+    expect(drawerScope.queryByRole('link', { name: 'Import Data' })).toBeNull()
+    expect(drawerScope.queryByRole('link', { name: 'Export' })).toBeNull()
   })
 
   it('renders full Workspace items in the tablet drawer at 800px when bottom dock is hidden', () => {

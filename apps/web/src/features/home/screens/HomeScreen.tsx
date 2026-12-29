@@ -601,7 +601,7 @@ export default function HomeScreen() {
                 <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
                   <span className="text-text-muted flex items-center gap-1 font-medium">
                     <ShieldCheck size={14} className="text-primary shrink-0" aria-hidden="true" />
-                    <span>{t('home.safeToSpend', 'Safe to Spend')}:</span>
+                    <span>{t('home.dailyBudgetLeft', 'Daily budget left')}:</span>
                     <Amount
                       minor={safeToSpend.dailyMinor}
                       currency={baseCurrency}
@@ -710,7 +710,7 @@ export default function HomeScreen() {
                     <ShieldCheck size={14} aria-hidden="true" />
                   </div>
                   <span className="text-xs font-semibold text-text-muted whitespace-nowrap">
-                    {t('home.safeToSpend', 'Safe to Spend')}
+                    {t('home.availableAfterBills', 'Available after upcoming bills')}
                   </span>
                   <span className="px-1.5 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-bold shrink-0">
                     30D
