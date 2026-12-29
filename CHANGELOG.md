@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.6.0](https://github.com/mritunjaylive/Sanchay/compare/v1.5.0...v1.6.0) (2026-12-29)
+
+
+### Features
+
+* bank statement pdf import ([017f4a4](https://github.com/mritunjaylive/Sanchay/commit/017f4a463cc839f7b5b1d3abc3b749c82f34dff1))
+* **import:** add lazy on-device PDF import with mapping and row editing ([8dd3612](https://github.com/mritunjaylive/Sanchay/commit/8dd36120b0090c2fc21d1ec2dfd973481d5e74b5))
+
+
+### Bug Fixes
+
+* **import:** preserve PDF columns by x-position, save atomically, and convert FX ([3f482d3](https://github.com/mritunjaylive/Sanchay/commit/3f482d31fb53457ab7147db7c77ce21ff252f263))
+
 ## [1.5.0](https://github.com/mritunjaylive/Sanchay/compare/v1.4.1...v1.5.0) (2026-12-29)
 
 
