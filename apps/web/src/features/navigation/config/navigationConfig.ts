@@ -74,18 +74,18 @@ export function isSettingsActive(
 
 export const PRIMARY_NAV: NavItem[] = [
   {
-    to: '/transactions',
-    titleKey: 'nav.daily',
-    defaultLabel: 'Daily',
-    icon: ArrowLeftRight,
-    matchFn: isActivityActive,
-  },
-  {
     to: '/home',
     titleKey: 'nav.home',
     defaultLabel: 'Home',
     icon: Home,
     matchFn: isHomeRoute,
+  },
+  {
+    to: '/transactions',
+    titleKey: 'nav.daily',
+    defaultLabel: 'Daily',
+    icon: ArrowLeftRight,
+    matchFn: isActivityActive,
   },
   {
     to: '/accounts',
@@ -141,15 +141,40 @@ export const TOOLS_NAV: NavItem[] = [
 ]
 
 const MOBILE_BOTTOM_TAB_PATHS = [
-  '/transactions',
+  '/home',
   '/reports/summary',
-  '/budgets',
   '/accounts',
 ] as const
 
 export const MOBILE_BOTTOM_TAB_PATH_SET = new Set<string>(MOBILE_BOTTOM_TAB_PATHS)
 
-/** Extra tools surfaced in the phone (<768px) drawer so secondary pages remain 1 tap away. */
+/** Primary links surfaced in the phone (<768px) More sheet. */
+export const MOBILE_MORE_PRIMARY_NAV: NavItem[] = [
+  PRIMARY_NAV.find((item) => item.to === '/budgets')!,
+  PRIMARY_NAV.find((item) => item.to === '/people')!,
+  TOOLS_NAV.find((item) => item.to === '/settings')!,
+]
+
+/** Secondary tools surfaced in the phone (<768px) More sheet so nothing from the drawer is lost. */
+export const MOBILE_MORE_TOOLS_NAV: NavItem[] = [
+  PRIMARY_NAV.find((item) => item.to === '/transactions')!,
+  TOOLS_NAV.find((item) => item.to === '/settings?tab=data')!,
+  {
+    to: '/categories',
+    titleKey: 'nav.categories',
+    defaultLabel: 'Categories',
+    icon: FolderKanban,
+  },
+  {
+    to: '/transactions/trash',
+    titleKey: 'nav.trash',
+    defaultLabel: 'Recently deleted',
+    icon: Trash2,
+  },
+  TOOLS_NAV.find((item) => item.to === '/help')!,
+]
+
+/** Extra tools surfaced in the phone/tablet drawer so secondary pages remain 1 tap away. */
 export const MOBILE_DRAWER_EXTRA_TOOLS: NavItem[] = [
   {
     to: '/categories',
@@ -175,6 +200,6 @@ export const MOBILE_BOTTOM_TABS: NavItem[] = MOBILE_BOTTOM_TAB_PATHS.map((path) 
 
 export function getMobileSwipePaths(startScreen: StartScreen): string[] {
   return MOBILE_BOTTOM_TABS.map((tab) =>
-    tab.to === '/transactions' && startScreen === 'daily' ? '/' : tab.to,
+    tab.to === '/home' && startScreen === 'home' ? '/' : tab.to,
   )
 }

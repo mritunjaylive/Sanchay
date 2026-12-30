@@ -1,23 +1,85 @@
 import { useState, useRef, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, LogOut, ShieldCheck } from 'lucide-react'
+import {
+  AlertCircle,
+  CheckCircle2,
+  ChevronDown,
+  Clock,
+  LogOut,
+  RefreshCw,
+  ShieldAlert,
+  ShieldCheck,
+  Wifi,
+  WifiOff,
+} from 'lucide-react'
+import type { SyncStatus } from '@sanchay/shared'
 import { useAuthStore } from '../stores/authStore'
+import { useSyncStore } from '../../sync/stores/syncStore'
+import { SyncDiagnosticsModal } from '../../sync/components/SyncDiagnosticsModal'
 import { extractUserFullName } from '../lib/userDisplayName'
 import { useSyncedAvatar } from '../hooks/useSyncedAvatar'
 import { Avatar, confirmDialog } from '../../../ui'
 import { cn } from '../../../lib/cn'
 
+const SYNC_DOT_CLASS: Record<SyncStatus, string> = {
+  synced: 'bg-income',
+  syncing: 'bg-primary animate-pulse',
+  pending: 'bg-highlight',
+  offline: 'bg-text-muted',
+  error: 'bg-danger',
+  auth_required: 'bg-danger',
+  suspended: 'bg-danger',
+}
+
+const SYNC_ICON: Record<SyncStatus, typeof CheckCircle2> = {
+  synced: CheckCircle2,
+  syncing: RefreshCw,
+  pending: Clock,
+  offline: WifiOff,
+  error: AlertCircle,
+  auth_required: Wifi,
+  suspended: ShieldAlert,
+}
+
+const SYNC_LABEL_KEY: Record<SyncStatus, string> = {
+  synced: 'sync.synced',
+  syncing: 'sync.syncing',
+  pending: 'sync.pending',
+  offline: 'sync.offline',
+  error: 'sync.error',
+  auth_required: 'sync.authRequired',
+  suspended: 'sync.suspended',
+}
+
+const SYNC_TEXT_CLASS: Record<SyncStatus, string> = {
+  synced: 'text-income',
+  syncing: 'text-primary',
+  pending: 'text-text',
+  offline: 'text-text-muted',
+  error: 'text-danger',
+  auth_required: 'text-danger',
+  suspended: 'text-danger',
+}
+
 export function UserProfileMenu() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const [isOpen, setIsOpen] = useState(false)
+  const [isSyncModalOpen, setIsSyncModalOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
 
   const user = useAuthStore((s) => s.session?.user)
   const isAdmin = user?.app_metadata?.['role'] === 'admin'
   const profile = useAuthStore((s) => s.profile)
   const signOut = useAuthStore((s) => s.signOut)
+  const syncStatus = useSyncStore((s) => s.status)
+  const pendingCount = useSyncStore((s) => s.pendingCount)
+  const SyncIcon = SYNC_ICON[syncStatus]
+  const syncLabel =
+    syncStatus === 'pending' && pendingCount > 0
+      ? t('sync.pending', { count: pendingCount })
+      : t(SYNC_LABEL_KEY[syncStatus])
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -87,12 +149,22 @@ export function UserProfileMenu() {
           isOpen && 'bg-surface-overlay border-border',
         )}
       >
-        <Avatar
-          src={avatarUrl}
-          name={displayName}
-          size="sm"
-          className="ring-1 ring-border"
-        />
+        <span className="relative shrink-0">
+          <Avatar
+            src={avatarUrl}
+            name={displayName}
+            size="sm"
+            className="ring-1 ring-border"
+          />
+          <span
+            data-testid="avatar-sync-dot"
+            aria-hidden="true"
+            className={cn(
+              'md:hidden absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full ring-2 ring-surface-elevated',
+              SYNC_DOT_CLASS[syncStatus],
+            )}
+          />
+        </span>
 
         <span className="hidden lg:block text-xs font-medium text-text truncate max-w-[110px]">
           {displayName}
@@ -139,6 +211,29 @@ export function UserProfileMenu() {
             </div>
           </button>
 
+          {/* Phone sync status row (1 tap to SyncDiagnosticsModal) */}
+          <div className="md:hidden p-1.5 border-b border-border">
+            <button
+              type="button"
+              role="menuitem"
+              data-testid="avatar-menu-sync-btn"
+              onClick={() => {
+                setIsOpen(false)
+                setIsSyncModalOpen(true)
+              }}
+              className="w-full flex items-center gap-2.5 px-2.5 min-h-[44px] rounded-lg text-left text-xs hover:bg-surface-overlay transition-colors"
+            >
+              <SyncIcon
+                size={16}
+                className={cn('shrink-0', SYNC_TEXT_CLASS[syncStatus], syncStatus === 'syncing' && 'animate-spin')}
+                aria-hidden="true"
+              />
+              <span className={cn('font-medium truncate', SYNC_TEXT_CLASS[syncStatus])}>
+                {syncLabel}
+              </span>
+            </button>
+          </div>
+
           {isAdmin && (
             <div className="p-1.5 border-b border-border">
               <button
@@ -167,6 +262,13 @@ export function UserProfileMenu() {
             </button>
           </div>
         </div>
+      )}
+
+      {isSyncModalOpen && (
+        <SyncDiagnosticsModal
+          isOpen={isSyncModalOpen}
+          onClose={() => setIsSyncModalOpen(false)}
+        />
       )}
     </div>
   )

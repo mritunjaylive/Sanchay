@@ -1,7 +1,8 @@
 import { createPortal } from 'react-dom'
-import { NavLink, useLocation } from 'react-router-dom'
+import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
+  Command,
   Monitor,
   Moon,
   PanelLeftClose,
@@ -49,7 +50,10 @@ function SidebarNavItem({
   const Icon = item.icon
   const label = t(item.titleKey, item.defaultLabel)
   const customActive = item.matchFn ? item.matchFn(pathname, startScreen, search) : undefined
-  const isSameRoute = pathname === item.to || (pathname === '/' && startScreen === 'daily' && item.to === '/transactions') || (pathname === '/' && startScreen === 'home' && item.to === '/home')
+  const isSameRoute =
+    pathname === item.to ||
+    (pathname === '/' && startScreen === 'daily' && item.to === '/transactions') ||
+    (pathname === '/' && startScreen === 'home' && item.to === '/home')
   const replaceDrawerSentinel =
     isDrawer &&
     !isSameRoute &&
@@ -75,19 +79,23 @@ function SidebarNavItem({
       className={({ isActive }) => {
         const active = customActive ?? isActive
         return cn(
-          'group relative flex items-center rounded-lg text-sm transition-colors',
+          'group relative flex items-center rounded-[12px] text-sm min-h-[44px] transition-colors',
           isDrawer || isExpanded
-            ? 'gap-3 px-3 py-2.5'
-            : 'justify-center px-0 py-2.5 xl:gap-3 xl:px-3',
+            ? 'gap-3 px-3 py-2'
+            : 'justify-center px-0 py-2 xl:gap-3 xl:px-3',
           !isDrawer && !isExpanded && 'xl:justify-center xl:px-0',
-          active
-            ? 'bg-primary/10 text-primary font-semibold before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[3px] before:rounded-r-full before:bg-primary'
-            : 'text-text-muted hover:bg-surface-overlay hover:text-text font-medium',
+          isDrawer
+            ? active
+              ? 'bg-highlight text-highlight-foreground font-semibold'
+              : 'text-text-muted hover:bg-surface-overlay hover:text-text font-medium'
+            : active
+              ? 'bg-highlight text-highlight-foreground font-semibold shadow-xs'
+              : 'text-white/80 hover:bg-white/10 hover:text-white dark:text-text-muted dark:hover:bg-surface-overlay dark:hover:text-text font-medium',
         )
       }}
     >
       <span className="shrink-0">
-        <Icon size={18} />
+        <Icon size={18} aria-hidden="true" />
       </span>
 
       <div
@@ -98,7 +106,12 @@ function SidebarNavItem({
       >
         <span className="block truncate">{label}</span>
         {item.hint && (
-          <span className="block text-xs text-text-subtle truncate">
+          <span
+            className={cn(
+              'block text-xs truncate opacity-75',
+              !isDrawer && 'group-aria-[current=page]:text-highlight-foreground/80',
+            )}
+          >
             {item.hint}
           </span>
         )}
@@ -151,15 +164,15 @@ function SidebarNavSections({
       aria-label={isDrawer ? 'Drawer navigation' : 'Desktop sidebar navigation'}
       className={cn(
         'flex-1 space-y-5',
-        isDrawer ? 'overflow-y-auto p-3' : 'overflow-visible p-2',
+        isDrawer ? 'overflow-y-auto p-3' : 'overflow-y-auto overflow-x-visible p-2.5',
       )}
     >
       <div className="space-y-1">
         {showSectionLabels && (
           <span
             className={cn(
-              'px-2.5 text-xs font-semibold text-text-subtle mb-1.5',
-              isDrawer ? 'block' : 'hidden xl:block',
+              'px-2.5 text-xs font-semibold mb-1.5',
+              isDrawer ? 'block text-text-subtle' : 'hidden xl:block text-white/55 dark:text-text-subtle',
             )}
           >
             {primarySectionLabel}
@@ -176,12 +189,17 @@ function SidebarNavSections({
         ))}
       </div>
 
-      <div className="border-t border-border/70 pt-3 space-y-1">
+      <div
+        className={cn(
+          'pt-3 space-y-1 border-t',
+          isDrawer ? 'border-border/70' : 'border-white/15 dark:border-border/70',
+        )}
+      >
         {showSectionLabels && (
           <span
             className={cn(
-              'px-2.5 text-xs font-semibold text-text-subtle mb-1.5',
-              isDrawer ? 'block' : 'hidden xl:block',
+              'px-2.5 text-xs font-semibold mb-1.5',
+              isDrawer ? 'block text-text-subtle' : 'hidden xl:block text-white/55 dark:text-text-subtle',
             )}
           >
             {t('nav.tools', 'Tools')}
@@ -207,63 +225,145 @@ export function DesktopSidebar({
   onOpenCommandPalette,
 }: DesktopSidebarProps) {
   const { t } = useTranslation()
+  const navigate = useNavigate()
   const sidebarCollapsed = useSettingsStore((s) => s.sidebarCollapsed)
   const setSidebarCollapsed = useSettingsStore((s) => s.setSidebarCollapsed)
+  const startScreen = useSettingsStore((s) => s.startScreen)
   const theme = useSettingsStore((s) => s.theme)
   const setTheme = useSettingsStore((s) => s.setTheme)
 
   const isExpanded = !sidebarCollapsed
+  const isMac =
+    typeof navigator !== 'undefined' && /mac|iphone|ipad|ipod/i.test(navigator.platform || navigator.userAgent)
+  const cmdShortcut = isMac ? '⌘K' : 'Ctrl K'
+  const homeTitle =
+    startScreen === 'home'
+      ? t('nav.goHome', 'Sanchay Home')
+      : t('nav.goToStart', 'Go to start screen')
 
   return (
     <>
-      {/* Persistent left rail: hidden <1024px, collapsed w-[72px] at 1024-1279px, expanded w-60 or collapsed w-[72px] at >=1280px */}
+      {/* Full-height persistent sidebar: hidden <1024px, w-[72px] icon rail at 1024-1279px, w-60 or w-[72px] at >=1280px */}
       <aside
         aria-label={t('nav.sidebar', 'Primary sidebar')}
         data-testid="desktop-sidebar"
         data-collapsed={sidebarCollapsed ? 'true' : 'false'}
         className={cn(
-          'hidden lg:flex flex-col fixed left-0 top-[calc(3.5rem+env(safe-area-inset-top))] bottom-0 z-20',
-          'glass-lite border-y-0 border-l-0 border-r border-border transition-[width] duration-200',
+          'hidden lg:flex flex-col fixed left-0 top-0 bottom-0 z-30',
+          'bg-sidebar-bg text-sidebar-foreground border-r border-white/10 dark:border-border transition-[width] duration-200',
           'w-[72px]',
           isExpanded ? 'xl:w-60' : 'xl:w-[72px]',
         )}
       >
-        <SidebarNavSections isExpanded={isExpanded} isDrawer={false} />
-
-        {/* Collapse / expand preference toggle (>=1280px) */}
-        <div className="hidden xl:flex p-2 border-t border-border/70">
+        {/* Brand header inside full-height sidebar */}
+        <div
+          className={cn(
+            'h-[calc(3.5rem+env(safe-area-inset-top))] pt-safe shrink-0 flex items-center border-b border-white/10 dark:border-border/70',
+            isExpanded ? 'justify-center px-2 xl:justify-start xl:px-4' : 'justify-center px-2',
+          )}
+        >
           <button
             type="button"
-            onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-            data-testid="sidebar-collapse-toggle"
-            aria-label={
-              isExpanded
-                ? t('nav.collapseSidebar', 'Collapse sidebar')
-                : t('nav.expandSidebar', 'Expand sidebar')
-            }
-            aria-expanded={isExpanded}
-            title={
-              isExpanded
-                ? t('nav.collapseSidebar', 'Collapse sidebar')
-                : t('nav.expandSidebar', 'Expand sidebar')
-            }
-            className={cn(
-              'w-full flex items-center gap-3 rounded-lg py-2 text-xs font-medium',
-              'text-text-muted hover:text-text hover:bg-surface-overlay transition-colors',
-              isExpanded ? 'px-3 justify-start' : 'px-0 justify-center',
-            )}
+            onClick={() => navigate('/')}
+            aria-label={homeTitle}
+            title={homeTitle}
+            className="flex items-center gap-2.5 px-1.5 py-1.5 rounded-lg hover:bg-white/10 dark:hover:bg-surface-overlay transition-colors min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight"
           >
-            {isExpanded ? <PanelLeftClose size={17} /> : <PanelLeftOpen size={17} />}
-            {isExpanded && (
-              <span className="truncate">
-                {t('nav.collapseSidebar', 'Collapse sidebar')}
-              </span>
-            )}
+            <Logo size={26} className="rounded-md shrink-0" />
+            <BrandName
+              className={cn(
+                'text-lg font-bold text-white whitespace-nowrap',
+                isExpanded ? 'hidden xl:inline' : 'hidden',
+              )}
+            />
           </button>
+        </div>
+
+        <SidebarNavSections isExpanded={isExpanded} isDrawer={false} />
+
+        {/* Footer: Commands button visible at ALL lg+ widths (icon-only on 1024-1279px & collapsed >=1280px) */}
+        <div className="p-2.5 border-t border-white/15 dark:border-border/70 space-y-1.5 shrink-0">
+          {onOpenCommandPalette && (
+            <button
+              type="button"
+              onClick={onOpenCommandPalette}
+              data-testid="sidebar-commands-btn"
+              aria-label={`${t('nav.commands', 'Commands')} (${cmdShortcut})`}
+              title={`${t('nav.commands', 'Commands')} (${cmdShortcut})`}
+              className={cn(
+                'group relative w-full min-h-[44px] flex items-center rounded-[12px] border text-xs font-medium transition-colors',
+                'border-white/20 text-white/85 hover:bg-white/10 hover:text-white',
+                'dark:border-border dark:text-text-muted dark:hover:bg-surface-overlay dark:hover:text-text',
+                isExpanded ? 'justify-center px-0 xl:justify-between xl:px-3' : 'justify-center px-0',
+              )}
+            >
+              <span className="flex items-center gap-2.5 min-w-0">
+                <Command size={17} aria-hidden="true" className="shrink-0" />
+                <span className={cn('truncate', isExpanded ? 'hidden xl:inline' : 'hidden')}>
+                  {t('nav.commands', 'Commands')}
+                </span>
+              </span>
+              <kbd
+                className={cn(
+                  'px-1.5 py-0.5 text-xs font-mono rounded border border-white/20 bg-white/10 text-white/85',
+                  'dark:border-border dark:bg-surface-overlay dark:text-text-muted',
+                  isExpanded ? 'hidden xl:inline' : 'hidden',
+                )}
+              >
+                {cmdShortcut}
+              </kbd>
+
+              <span
+                role="tooltip"
+                className={cn(
+                  'pointer-events-none invisible opacity-0 group-hover:visible group-hover:opacity-100',
+                  'absolute left-full ml-2.5 z-40 whitespace-nowrap rounded-lg border border-border',
+                  'bg-surface-elevated px-2.5 py-1.5 text-xs font-medium text-text shadow-lg',
+                  'transition-opacity duration-150',
+                  isExpanded && 'xl:hidden',
+                )}
+              >
+                {`${t('nav.commands', 'Commands')} · ${cmdShortcut}`}
+              </span>
+            </button>
+          )}
+
+          {/* Collapse / expand preference toggle (>=1280px) */}
+          <div className="hidden xl:flex">
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+              data-testid="sidebar-collapse-toggle"
+              aria-label={
+                isExpanded
+                  ? t('nav.collapseSidebar', 'Collapse sidebar')
+                  : t('nav.expandSidebar', 'Expand sidebar')
+              }
+              aria-expanded={isExpanded}
+              title={
+                isExpanded
+                  ? t('nav.collapseSidebar', 'Collapse sidebar')
+                  : t('nav.expandSidebar', 'Expand sidebar')
+              }
+              className={cn(
+                'w-full min-h-[44px] flex items-center gap-3 rounded-[12px] py-2 text-xs font-medium transition-colors',
+                'text-white/75 hover:text-white hover:bg-white/10',
+                'dark:text-text-muted dark:hover:text-text dark:hover:bg-surface-overlay',
+                isExpanded ? 'px-3 justify-start' : 'px-0 justify-center',
+              )}
+            >
+              {isExpanded ? <PanelLeftClose size={17} /> : <PanelLeftOpen size={17} />}
+              {isExpanded && (
+                <span className="truncate">
+                  {t('nav.collapseSidebar', 'Collapse sidebar')}
+                </span>
+              )}
+            </button>
+          </div>
         </div>
       </aside>
 
-      {/* Slide-over navigation drawer for mobile (<768px) and tablet (768-1023px) */}
+      {/* Slide-over navigation drawer for tablet (768-1023px) */}
       {isDrawerOpen &&
         createPortal(
           <div className="fixed inset-0 z-50 flex lg:hidden">
@@ -290,7 +390,7 @@ export function DesktopSidebar({
                   type="button"
                   onClick={onCloseDrawer}
                   aria-label={t('common.close', 'Close')}
-                  className="p-1.5 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay transition-colors"
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay transition-colors"
                 >
                   <X size={18} />
                 </button>
@@ -307,14 +407,14 @@ export function DesktopSidebar({
                   <button
                     type="button"
                     onClick={onOpenCommandPalette}
-                    className="w-full flex items-center justify-between px-3 py-2 rounded-lg border border-border bg-surface-elevated hover:bg-surface-overlay text-xs text-text-muted hover:text-text transition-colors"
+                    className="w-full flex items-center justify-between px-3 min-h-[44px] rounded-lg border border-border bg-surface-elevated hover:bg-surface-overlay text-xs text-text-muted hover:text-text transition-colors"
                   >
                     <span className="flex items-center gap-2">
                       <Search size={14} />
                       <span>{t('common.quickSearch', 'Quick Search')}</span>
                     </span>
                     <kbd className="px-1.5 py-0.2 text-xs font-mono bg-surface-overlay border border-border rounded">
-                      ⌘K
+                      {cmdShortcut}
                     </kbd>
                   </button>
                 )}
@@ -332,18 +432,18 @@ export function DesktopSidebar({
                         aria-label={`Set ${thm} theme`}
                         title={thm}
                         className={cn(
-                          'p-1.5 rounded-md text-xs transition-colors',
+                          'min-w-[44px] min-h-[44px] flex items-center justify-center rounded-md text-xs transition-colors',
                           theme === thm
                             ? 'bg-primary text-primary-foreground'
                             : 'text-text-muted hover:text-text',
                         )}
                       >
                         {thm === 'light' ? (
-                          <Sun size={13} />
+                          <Sun size={15} />
                         ) : thm === 'dark' ? (
-                          <Moon size={13} />
+                          <Moon size={15} />
                         ) : (
-                          <Monitor size={13} />
+                          <Monitor size={15} />
                         )}
                       </button>
                     ))}

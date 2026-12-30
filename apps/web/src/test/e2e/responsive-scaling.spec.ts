@@ -202,7 +202,7 @@ test.describe('Responsive Scaling, Zero Overflow & Hide-on-Scroll', () => {
           expect(metrics.navBottomGap, `bottom nav floating too high on ${route}`).toBeLessThanOrEqual(16)
         }
         if (scenario.theme === 'dark') {
-          expect(metrics.themeMetaContent).toBe('#09090b')
+          expect(metrics.themeMetaContent).toBe('#000000')
         }
       }
 
@@ -282,7 +282,7 @@ test.describe('Responsive Scaling, Zero Overflow & Hide-on-Scroll', () => {
 
         // 4. Zero truncated PageHeader h1 titles (sr-only on <md /reports/* and <sm /budgets) & clean bottom-nav spacing around '+' button
         for (const [route, activeLabel] of [
-          ['/budgets', 'Budget'],
+          ['/budgets', 'More'],
           ['/reports/budget', 'Stats'],
           ['/reports/forecast', 'Stats'],
           ['/reports/summary', 'Stats'],
@@ -304,14 +304,13 @@ test.describe('Responsive Scaling, Zero Overflow & Hide-on-Scroll', () => {
               const h1 = document.querySelector('h1')!
               const nav = document.querySelector('nav[aria-label="Main navigation"]')!
               const addBtn = nav.querySelector('button[aria-label="Add Transaction"]')!
-              const activeLink = Array.from(nav.querySelectorAll('a')).find(
-                (a) => a.textContent?.trim() === tabLabel,
+              const activeItem = Array.from(nav.querySelectorAll('a, button')).find(
+                (el) => el.textContent?.trim() === tabLabel,
               )!
-              const pillSpan = activeLink.querySelector('span')!
               const addRect = addBtn.getBoundingClientRect()
-              const pillRect = pillSpan.getBoundingClientRect()
+              const itemRect = activeItem.getBoundingClientRect()
               const horizontalOverlap =
-                Math.min(addRect.right, pillRect.right) - Math.max(addRect.left, pillRect.left)
+                Math.min(addRect.right, itemRect.right) - Math.max(addRect.left, itemRect.left)
               return {
                 titleClipped: isSrOnly ? false : h1.scrollWidth > h1.clientWidth + 1,
                 hasAccessibleH1: Boolean(h1?.textContent?.trim()),
@@ -565,7 +564,7 @@ test.describe('Responsive Scaling, Zero Overflow & Hide-on-Scroll', () => {
         const main = document.querySelector('main')!
         const firstVisual =
           document.querySelector('[data-testid="budget-chart-card"]') ||
-          main.querySelector('[role="region"], section, .rounded-2xl, [class*="Card"]') ||
+          main.querySelector('[role="region"], section, .rounded-2xl, [class*="rounded-[16px]"], [class*="Card"]') ||
           main.querySelector('div.grid > div, div.space-y-4 > div, div.space-y-3 > div')
         const firstRect = firstVisual?.getBoundingClientRect()
         const h1List = Array.from(main.querySelectorAll('h1'))

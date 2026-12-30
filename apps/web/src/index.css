@@ -94,37 +94,47 @@ html[lang='hi'] body {
   line-height: 1.625;
 }
 
-/* ── Light Theme (Crisp Paper White + Ink Black + Single Brand Accent) ── */
+/* ── Light Theme (Cool Mist Canvas + Crisp White Cards + Deep Pine Shell) ── */
 :root {
-  --color-surface: 0 0% 98%;
+  --color-surface: 165 17% 95%;
   --color-surface-elevated: 0 0% 100%;
-  --color-surface-overlay: 240 5% 94%;
+  --color-surface-overlay: 167 23% 92%;
+  --color-day-header: 167 23% 92%;
+  --color-balance-panel: 174 69% 14%;
+  --color-balance-panel-foreground: 0 0% 100%;
+  --color-sidebar-bg: 174 69% 14%;
+  --color-sidebar-foreground: 0 0% 100%;
 
-  --color-text: 240 10% 4%;
-  --color-text-muted: 240 4% 41%;
-  --color-text-subtle: 240 5% 43%;
+  --color-text: 169 33% 9%;
+  --color-text-muted: 165 9% 36%;
+  --color-text-subtle: 165 9% 36%;
 
-  --color-border: 240 6% 89%;
-  --color-border-subtle: 240 5% 94%;
+  --color-border: 162 14% 85%;
+  --color-border-subtle: 167 23% 92%;
 
-  /* Default Single Brand Accent (Teal, WCAG AA contrast even on /10 tint badges) */
-  --color-primary: 175 80% 23%;
-  --color-accent: 175 80% 23%;
+  /* Default Single Brand Accent (Teal #0F766E, white text ~5.4:1) */
+  --color-primary: 175 77% 26%;
+  --color-primary-text: 175 77% 26%;
+  --color-accent: 175 77% 26%;
   --color-primary-foreground: 0 0% 100%;
 
-  /* Secondary milestone token unified with brand accent for low-color discipline */
-  --color-gold: var(--color-primary);
-  --color-gold-foreground: var(--color-primary-foreground);
+  /* Highlight token (Amber #E9A23B with dark ink #10201D, ~7.5:1 contrast; never amber text on white) */
+  --color-highlight: 35 80% 57%;
+  --color-highlight-foreground: 169 33% 9%;
+
+  /* Gold token mapped to highlight for progress fills / completed goal tints */
+  --color-gold: var(--color-highlight);
+  --color-gold-foreground: var(--color-highlight-foreground);
 
   /* Semantic Alerts (restrained, WCAG AA contrast on light surfaces) */
-  --color-success: 156 64% 29%;
+  --color-success: 141 71% 28%;
   --color-warning: 36 86% 45%;
-  --color-danger: 0 82% 43%;
+  --color-danger: 3 59% 46%;
   --color-danger-foreground: 0 0% 100%;
 
-  /* Money Color Rule: Income = emerald, Expense = red, Transfers/neutral = text color, Danger = errors/overdue/over-budget */
-  --color-income: 156 64% 29%;
-  --color-expense: 0 82% 43%;
+  /* Money Color Rule: Income #157A39, Expense #B93630 */
+  --color-income: 141 71% 28%;
+  --color-expense: 3 59% 46%;
 
   --nav-height: 52px;
   --tab-bar-height: 64px;
@@ -139,33 +149,44 @@ html[lang='hi'] body {
   --shadow-xl: 0 20px 30px -6px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.05);
 }
 
-/* ── Dark Theme (Obsidian Black + Pure White Text + Single Brand Accent) ── */
+/* ── Dark Theme (Pure Black OLED + Deep Charcoal Cards + Pine Balance Panel) ── */
 .dark {
-  --color-surface: 240 10% 4%;
-  --color-surface-elevated: 240 6% 8%;
-  --color-surface-overlay: 240 5% 13%;
+  --color-surface: 0 0% 0%;
+  --color-surface-elevated: 210 6% 7%;
+  --color-surface-overlay: 200 5% 11%;
+  --color-day-header: 200 5% 11%;
+  --color-balance-panel: 173 66% 17%;
+  --color-balance-panel-foreground: 0 0% 100%;
+  --color-sidebar-bg: 0 0% 0%;
+  --color-sidebar-foreground: 180 8% 95%;
 
-  --color-text: 0 0% 98%;
-  --color-text-muted: 240 5% 65%;
-  --color-text-subtle: 240 4% 58%;
+  --color-text: 180 8% 95%;
+  --color-text-muted: 170 3% 64%;
+  --color-text-subtle: 170 3% 60%;
 
-  --color-border: 240 4% 16%;
-  --color-border-subtle: 240 4% 12%;
+  --color-border: 210 5% 16%;
+  --color-border-subtle: 200 5% 11%;
 
-  --color-primary: 173 75% 42%;
-  --color-accent: 173 75% 42%;
-  --color-primary-foreground: 240 10% 4%;
+  /* Button fill stays #0F766E (white fg ~5.4:1); text/icon/stroke token brightens to #2DD4BF (~10.9:1 on #000) */
+  --color-primary: 175 77% 26%;
+  --color-primary-text: 172 66% 50%;
+  --color-accent: 175 77% 26%;
+  --color-primary-foreground: 0 0% 100%;
 
-  --color-gold: var(--color-primary);
-  --color-gold-foreground: var(--color-primary-foreground);
+  --color-highlight: 35 80% 57%;
+  --color-highlight-foreground: 169 33% 9%;
 
-  --color-success: 156 62% 48%;
+  --color-gold: var(--color-highlight);
+  --color-gold-foreground: var(--color-highlight-foreground);
+
+  --color-success: 142 69% 58%;
   --color-warning: 38 92% 55%;
-  --color-danger: 0 80% 62%;
+  --color-danger: 4 100% 72%;
   --color-danger-foreground: 0 0% 0%;
 
-  --color-income: 156 62% 48%;
-  --color-expense: 0 82% 65%;
+  /* Money Color Rule: Income #4ADE80, Expense #FF7B72 */
+  --color-income: 142 69% 58%;
+  --color-expense: 4 100% 72%;
 
   --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.5);
   --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.6), inset 0 1px 0 rgb(255 255 255 / 0.03);
@@ -176,37 +197,43 @@ html[lang='hi'] body {
 
 /* ── Accent Presets (Light Mode) ── */
 [data-accent='teal'] {
-  --color-primary: 175 80% 23%;
-  --color-accent: 175 80% 23%;
+  --color-primary: 175 77% 26%;
+  --color-primary-text: 175 77% 26%;
+  --color-accent: 175 77% 26%;
   --color-primary-foreground: 0 0% 100%;
 }
 
 [data-accent='blue'] {
   --color-primary: 221 83% 48%;
+  --color-primary-text: 221 83% 45%;
   --color-accent: 221 83% 48%;
   --color-primary-foreground: 0 0% 100%;
 }
 
 [data-accent='violet'] {
   --color-primary: 263 70% 50%;
+  --color-primary-text: 263 70% 46%;
   --color-accent: 263 70% 50%;
   --color-primary-foreground: 0 0% 100%;
 }
 
 [data-accent='rose'] {
   --color-primary: 343 83% 41%;
+  --color-primary-text: 343 83% 38%;
   --color-accent: 343 83% 41%;
   --color-primary-foreground: 0 0% 100%;
 }
 
 [data-accent='amber'] {
-  --color-primary: 36 88% 44%;
-  --color-accent: 36 88% 44%;
-  --color-primary-foreground: 0 0% 100%;
+  --color-primary: 35 80% 57%;
+  --color-primary-text: 36 100% 27%;
+  --color-accent: 35 80% 57%;
+  --color-primary-foreground: 169 33% 9%;
 }
 
 [data-accent='emerald'] {
   --color-primary: 161 94% 28%;
+  --color-primary-text: 161 94% 26%;
   --color-accent: 161 94% 28%;
   --color-primary-foreground: 0 0% 100%;
 }
@@ -214,44 +241,50 @@ html[lang='hi'] body {
 /* ── Accent Presets (Dark Mode) ── */
 .dark[data-accent='teal'],
 .dark [data-accent='teal'] {
-  --color-primary: 173 75% 42%;
-  --color-accent: 173 75% 42%;
-  --color-primary-foreground: 240 10% 4%;
+  --color-primary: 175 77% 26%;
+  --color-primary-text: 172 66% 50%;
+  --color-accent: 175 77% 26%;
+  --color-primary-foreground: 0 0% 100%;
 }
 
 .dark[data-accent='blue'],
 .dark [data-accent='blue'] {
   --color-primary: 213 94% 64%;
+  --color-primary-text: 213 94% 68%;
   --color-accent: 213 94% 64%;
-  --color-primary-foreground: 240 10% 4%;
+  --color-primary-foreground: 169 33% 9%;
 }
 
 .dark[data-accent='violet'],
 .dark [data-accent='violet'] {
   --color-primary: 255 92% 74%;
+  --color-primary-text: 255 92% 76%;
   --color-accent: 255 92% 74%;
-  --color-primary-foreground: 240 10% 4%;
+  --color-primary-foreground: 169 33% 9%;
 }
 
 .dark[data-accent='rose'],
 .dark [data-accent='rose'] {
   --color-primary: 351 95% 68%;
+  --color-primary-text: 351 95% 71%;
   --color-accent: 351 95% 68%;
-  --color-primary-foreground: 240 10% 4%;
+  --color-primary-foreground: 169 33% 9%;
 }
 
 .dark[data-accent='amber'],
 .dark [data-accent='amber'] {
-  --color-primary: 43 96% 56%;
-  --color-accent: 43 96% 56%;
-  --color-primary-foreground: 240 10% 4%;
+  --color-primary: 35 80% 57%;
+  --color-primary-text: 43 96% 62%;
+  --color-accent: 35 80% 57%;
+  --color-primary-foreground: 169 33% 9%;
 }
 
 .dark[data-accent='emerald'],
 .dark [data-accent='emerald'] {
   --color-primary: 156 73% 50%;
+  --color-primary-text: 156 73% 55%;
   --color-accent: 156 73% 50%;
-  --color-primary-foreground: 240 10% 4%;
+  --color-primary-foreground: 169 33% 9%;
 }
 
 /* ── Base Resets ── */
@@ -277,7 +310,7 @@ html[lang='hi'] body {
   }
 
   :focus-visible {
-    outline: 2px solid hsl(var(--color-primary));
+    outline: 2px solid hsl(var(--color-primary-text));
     outline-offset: 2px;
   }
 
@@ -351,6 +384,17 @@ html[lang='hi'] body {
 
   .money {
     font-variant-numeric: tabular-nums;
+  }
+
+  /* Ensure legible text, muted labels, dividers, and income/expense inside dark pine balance panels in both themes */
+  .bg-balance-panel {
+    --color-text: 0 0% 100%;
+    --color-text-muted: 168 18% 78%;
+    --color-text-subtle: 168 14% 72%;
+    --color-border: 171 30% 30%;
+    --color-income: 142 69% 58%;
+    --color-expense: 4 100% 72%;
+    --color-primary-text: 172 66% 50%;
   }
 }
 

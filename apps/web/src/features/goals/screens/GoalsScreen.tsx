@@ -263,7 +263,7 @@ export default function GoalsScreen() {
                 className={cn(
                   'p-6 rounded-3xl flex flex-col justify-between space-y-4 border transition-all duration-200 relative overflow-hidden',
                   isDone
-                    ? 'border-gold/50 bg-gradient-to-br from-gold/10 via-surface-elevated to-surface-elevated shadow-md'
+                    ? 'border-highlight/50 bg-gradient-to-br from-highlight/10 via-surface-elevated to-surface-elevated shadow-md'
                     : 'border-border/60 hover:border-primary/40',
                 )}
               >

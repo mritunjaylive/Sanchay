@@ -1,7 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Eye, EyeOff, Menu, Plus, Search } from 'lucide-react'
-import { cn } from '../../../lib/cn'
 import { BrandName, Logo } from '../../../ui/Logo'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { SyncStatusBadge } from '../../sync/components/SyncStatusBadge'
@@ -34,57 +33,40 @@ export function AppHeader({
       : t('nav.goToStart', 'Go to start screen')
 
   return (
-    <header className="sticky top-0 z-30 flex items-center justify-between gap-1.5 sm:gap-2 px-2.5 sm:px-5 h-[calc(3.25rem+env(safe-area-inset-top))] sm:h-[calc(3.5rem+env(safe-area-inset-top))] pt-safe border-x-0 border-t-0 glass shrink-0">
-      {/* Left: Drawer Trigger (<1024px) + Brand + Lightweight Breadcrumb */}
+    <header className="sticky top-0 z-20 flex items-center justify-between gap-1 sm:gap-2 px-2.5 sm:px-5 h-[calc(3.25rem+env(safe-area-inset-top))] sm:h-[calc(3.5rem+env(safe-area-inset-top))] pt-safe border-x-0 border-t-0 glass shrink-0">
+      {/* Left: Tablet drawer trigger (768-1023px only) + Brand (<1024px) + Desktop Page Title */}
       <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
         <button
           type="button"
           onClick={onOpenDrawer}
           aria-label={t('nav.openMenu', 'Open navigation menu')}
           aria-expanded={isDrawerOpen}
-          className="lg:hidden w-8 h-8 sm:w-9 sm:h-9 min-h-[44px] min-w-[44px] flex items-center justify-center -ml-0.5 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay transition-colors shrink-0"
+          className="hidden md:flex lg:hidden min-h-[44px] min-w-[44px] items-center justify-center -ml-1 rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay transition-colors shrink-0"
         >
           <Menu size={20} aria-hidden="true" />
         </button>
 
+        {/* Logo + Brand shown <1024px (on >=1024px logo sits at top of the full-height sidebar) */}
         <button
           type="button"
           onClick={() => navigate('/')}
           aria-label={homeTitle}
           title={homeTitle}
-          className="flex items-center gap-1.5 sm:gap-2 px-1.5 py-1 -ml-1 rounded-lg hover:bg-surface-overlay/70 active:scale-[0.98] transition-all shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="lg:hidden flex items-center gap-1.5 sm:gap-2 px-1 py-1 -ml-0.5 rounded-lg hover:bg-surface-overlay/70 active:scale-[0.98] transition-all shrink-0 min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           <Logo size={24} className="rounded-md shrink-0" />
           <BrandName className="hidden min-[360px]:inline whitespace-nowrap shrink-0 text-[15px] sm:text-base font-bold text-text" />
         </button>
 
         {pageTitle && (
-          <div className="hidden lg:flex items-center gap-2 text-xs text-text-muted min-w-0">
-            <span className="text-border">/</span>
-            <span className="font-medium truncate">{pageTitle}</span>
+          <div className="hidden lg:flex items-center gap-2 text-sm text-text min-w-0">
+            <span className="font-semibold truncate">{pageTitle}</span>
           </div>
         )}
       </div>
 
-      {/* Right: Quick Search, Privacy Eye, Sync, Notifications, + New CTA, Profile */}
-      <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-        <button
-          type="button"
-          onClick={onOpenSearch}
-          aria-label={t('common.search', 'Search')}
-          className={cn(
-            'hidden md:flex items-center gap-2 px-2.5 min-h-[44px] py-1.5 rounded-lg border border-border',
-            'bg-surface-elevated hover:bg-surface-overlay text-text-muted hover:text-text',
-            'transition-colors text-xs',
-          )}
-        >
-          <Search size={14} aria-hidden="true" />
-          <span>{t('common.search', 'Search…')}</span>
-          <kbd className="ml-1 px-1 py-0.2 text-xs font-mono bg-surface-overlay border border-border rounded">
-            ⌘K
-          </kbd>
-        </button>
-
+      {/* Right: Phone [Eye, Bell, Search, Avatar w/ sync dot]; Desktop [Eye, Sync, Bell, + Add, Avatar] */}
+      <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
         <button
           type="button"
           data-testid="balance-toggle-btn"
@@ -99,22 +81,38 @@ export function AppHeader({
               ? t('settings.showBalances', 'Show balances')
               : t('settings.hideBalances', 'Hide balances')
           }
-          className="w-8 h-8 sm:w-9 sm:h-9 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay transition-colors"
+          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay transition-colors shrink-0"
         >
-          {hideBalances ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
+          {hideBalances ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
         </button>
 
-        <SyncStatusBadge />
+        {/* Full SyncStatusBadge on tablet/desktop (md+); phone shows sync dot on Avatar + 1-tap menu row */}
+        <div className="hidden md:flex items-center shrink-0">
+          <SyncStatusBadge />
+        </div>
+
         <NotificationCenter />
+
+        {/* Phone Search button beside Avatar (desktop has Commands at bottom of sidebar) */}
+        <button
+          type="button"
+          onClick={onOpenSearch}
+          aria-label={t('common.search', 'Search')}
+          title={t('common.search', 'Search')}
+          data-testid="header-search-btn"
+          className="md:hidden min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay transition-colors shrink-0"
+        >
+          <Search size={18} aria-hidden="true" />
+        </button>
 
         <button
           type="button"
           onClick={onOpenQuickAdd}
           aria-label={t('nav.newTransaction', 'New Transaction')}
-          className="hidden sm:inline-flex items-center gap-1.5 px-3 min-h-[44px] py-1.5 rounded-lg bg-primary text-primary-foreground hover:brightness-105 text-xs font-semibold transition-all active:scale-[0.98]"
+          className="hidden sm:inline-flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-[12px] bg-primary text-primary-foreground hover:brightness-110 text-xs font-semibold transition-all active:scale-[0.98] shrink-0"
         >
           <Plus size={15} strokeWidth={2.5} aria-hidden="true" />
-          <span>{t('common.new', 'New')}</span>
+          <span>{t('nav.add', 'Add')}</span>
         </button>
 
         <UserProfileMenu />

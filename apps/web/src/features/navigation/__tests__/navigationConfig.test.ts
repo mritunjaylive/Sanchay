@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
+  getMobileSwipePaths,
   isDataBackupActive,
   isSettingsActive,
   MOBILE_BOTTOM_TABS,
   MOBILE_DRAWER_EXTRA_TOOLS,
+  MOBILE_MORE_PRIMARY_NAV,
+  MOBILE_MORE_TOOLS_NAV,
   PRIMARY_NAV,
   TOOLS_NAV,
 } from '../config/navigationConfig'
@@ -41,9 +44,22 @@ describe('navigationConfig', () => {
     }
 
     const primaryPaths = new Set(PRIMARY_NAV.map((item) => item.to))
-    expect(MOBILE_BOTTOM_TABS).toHaveLength(4)
+    expect(MOBILE_BOTTOM_TABS.map((t) => t.to)).toEqual(['/home', '/reports/summary', '/accounts'])
     for (const tab of MOBILE_BOTTOM_TABS) {
       expect(primaryPaths.has(tab.to)).toBe(true)
     }
+
+    expect(MOBILE_MORE_PRIMARY_NAV.map((i) => i.to)).toEqual(['/budgets', '/people', '/settings'])
+    expect(MOBILE_MORE_TOOLS_NAV.map((i) => i.to)).toEqual([
+      '/transactions',
+      '/settings?tab=data',
+      '/categories',
+      '/transactions/trash',
+      '/help',
+    ])
+
+    expect(getMobileSwipePaths('daily')).toEqual(['/home', '/reports/summary', '/accounts'])
+    expect(getMobileSwipePaths('home')).toEqual(['/', '/reports/summary', '/accounts'])
+    expect(getMobileSwipePaths('calendar')).toEqual(['/home', '/reports/summary', '/accounts'])
   })
 })

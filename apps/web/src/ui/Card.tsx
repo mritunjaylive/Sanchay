@@ -7,14 +7,14 @@ export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
 
 export function Card({ className, variant = 'default', children, ...props }: CardProps) {
   const variants = {
-    default: 'bg-surface-elevated border border-border rounded-2xl',
-    hero: 'hero-blob relative overflow-hidden glass-card rounded-3xl shadow-glow',
+    default: 'bg-surface-elevated border border-border rounded-[16px]',
+    hero: 'relative overflow-hidden bg-balance-panel text-balance-panel-foreground rounded-[20px] shadow-sm',
     interactive:
-      'bg-surface-elevated border border-border rounded-2xl hover:border-primary/40 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.97] transition-all duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-primary',
-    outline: 'bg-transparent border border-border rounded-2xl',
-    elevated: 'bg-surface-elevated border border-border rounded-2xl shadow-sm',
-    glass: 'glass rounded-3xl shadow-lg',
-    glassLite: 'glass-lite rounded-2xl shadow-xs',
+      'bg-surface-elevated border border-border rounded-[16px] hover:border-primary/40 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.97] transition-all duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-primary',
+    outline: 'bg-transparent border border-border rounded-[16px]',
+    elevated: 'bg-surface-elevated border border-border rounded-[16px] shadow-sm',
+    glass: 'glass rounded-[20px] shadow-lg',
+    glassLite: 'glass-lite rounded-[16px] shadow-xs',
   }
 
   return (

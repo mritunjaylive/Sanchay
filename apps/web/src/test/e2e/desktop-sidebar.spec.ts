@@ -50,11 +50,12 @@ test.describe('Step 4 — Desktop Persistent Collapsible Sidebar', () => {
   test('renders collapsed icon rail at 1024x768, slide-over drawer at 768x1024, and bottom nav at 390x844', async ({ page }) => {
     const sidebar = page.getByTestId('desktop-sidebar')
 
-    // 1024x768: collapsed 72px rail, no hamburger button, zero overflow
+    // 1024x768: collapsed 72px rail, no hamburger button, Commands icon visible, zero overflow
     await page.setViewportSize({ width: 1024, height: 768 })
     await page.goto('/transactions', { waitUntil: 'domcontentloaded' })
     await expect(sidebar).toBeVisible()
     await expect(page.getByRole('button', { name: /open navigation menu/i })).toBeHidden()
+    await expect(page.getByTestId('sidebar-commands-btn')).toBeVisible()
     expect((await sidebar.boundingBox())?.width).toBeCloseTo(72, 0)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
@@ -71,37 +72,49 @@ test.describe('Step 4 — Desktop Persistent Collapsible Sidebar', () => {
     await page.getByRole('button', { name: 'Close', exact: true }).click()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
-    // 390x844: mobile bottom navigation visible, sidebar hidden, drawer dedupes dock items, zero overflow
+    // 390x844: hamburger hidden, search icon & avatar sync dot visible, bottom dock has Home/Stats/Add/Accounts/More
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/transactions', { waitUntil: 'domcontentloaded' })
     await expect(sidebar).toBeHidden()
-    await expect(page.locator('nav[aria-label="Main navigation"]')).toBeVisible()
-    await menuBtn.click()
-    const phoneDrawer = page.getByRole('dialog', { name: /navigation/i })
-    await expect(phoneDrawer).toBeVisible()
-    await expect(phoneDrawer.getByRole('link', { name: 'Home' })).toBeVisible()
-    await expect(phoneDrawer.getByRole('link', { name: 'Accounts' })).toHaveCount(0)
-    await expect(phoneDrawer.getByRole('link', { name: 'Budget' })).toHaveCount(0)
+    await expect(menuBtn).toBeHidden()
+    await expect(page.getByTestId('header-search-btn')).toBeVisible()
+    await expect(page.getByTestId('avatar-sync-dot')).toBeVisible()
+    const dock = page.locator('nav[aria-label="Main navigation"]')
+    await expect(dock).toBeVisible()
+    await expect(dock.getByRole('link', { name: 'Home' })).toBeVisible()
+    await expect(dock.getByRole('link', { name: 'Stats' })).toBeVisible()
+    await expect(dock.getByRole('link', { name: 'Accounts' })).toBeVisible()
+    await page.getByTestId('mobile-dock-more-btn').click()
+    const moreSheet = page.getByTestId('mobile-more-sheet')
+    await expect(moreSheet).toBeVisible()
+    await expect(moreSheet.getByRole('link', { name: 'Budget' })).toBeVisible()
+    await expect(moreSheet.getByRole('link', { name: 'People & IOUs' })).toBeVisible()
+    await expect(moreSheet.getByRole('link', { name: 'Settings' })).toBeVisible()
+    await expect(moreSheet.getByRole('link', { name: 'Daily' })).toBeVisible()
+    await expect(moreSheet.getByRole('link', { name: 'Data & Backup' })).toBeVisible()
+    await expect(moreSheet.getByRole('link', { name: 'Categories' })).toBeVisible()
+    await expect(moreSheet.getByRole('link', { name: 'Recently deleted' })).toBeVisible()
+    await expect(moreSheet.getByRole('link', { name: 'Help & Support' })).toBeVisible()
     await page.getByRole('button', { name: 'Close', exact: true }).click()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   })
 
-  test('tapping Home in the mobile drawer navigates cleanly on the first tap from /transactions, /accounts, and /settings', async ({
+  test('tapping Daily in the phone More sheet navigates cleanly on the first tap from /home, /accounts, and /settings', async ({
     page,
   }, testInfo) => {
-    test.skip(testInfo.project.name !== 'mobile-chrome', 'Mobile drawer first-tap test')
+    test.skip(testInfo.project.name !== 'mobile-chrome', 'Mobile More sheet first-tap test')
     await page.setViewportSize({ width: 390, height: 844 })
 
-    for (const startRoute of ['/transactions', '/accounts', '/settings']) {
+    for (const startRoute of ['/home', '/accounts', '/settings']) {
       await page.goto(startRoute, { waitUntil: 'domcontentloaded' })
-      await page.getByRole('button', { name: /open navigation menu/i }).click()
-      const drawer = page.getByRole('dialog', { name: /navigation/i })
-      await expect(drawer).toBeVisible()
+      await page.getByTestId('mobile-dock-more-btn').click()
+      const moreSheet = page.getByTestId('mobile-more-sheet')
+      await expect(moreSheet).toBeVisible()
 
-      await drawer.getByRole('link', { name: 'Home' }).click()
-      await page.waitForURL('**/home')
-      await expect(page.getByText('Total Net Worth')).toBeVisible()
-      await expect(drawer).toBeHidden()
+      await moreSheet.getByRole('link', { name: 'Daily' }).click()
+      await page.waitForURL('**/transactions')
+      await expect(page.getByTestId('daily-sticky-header')).toBeVisible()
+      await expect(moreSheet).toBeHidden()
 
       // Verify no sentinel stayed behind and Back returns straight to startRoute
       await page.goBack()

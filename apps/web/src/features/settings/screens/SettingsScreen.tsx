@@ -864,7 +864,7 @@ export default function SettingsScreen() {
   }
 
   return (
-    <Page width="default" className="space-y-4 pb-24 lg:pb-12">
+    <Page width="settings" className="space-y-4 pb-24 lg:pb-12">
       <PageHeader
         title={t('settings.title', 'Settings')}
         subtitle={t('settings.subtitle', 'Manage preferences, appearance, currency, and data')}
