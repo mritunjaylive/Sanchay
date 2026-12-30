@@ -32,6 +32,7 @@
     "subtitle": "Manage preferences, appearance, currency, and data",
     "useMarketValueInNetWorth": "Use Current Value in Net Worth",
     "useMarketValueInNetWorthDesc": "Count recorded market valuations for investment accounts instead of invested cost basis",
+    "netWorthPlainHelper": "Total Net Worth: Assets minus credit card & loan balances (excluding archived or hidden accounts).",
     "syncReceiptPhotos": "Sync Receipt Photos to Cloud",
     "syncReceiptPhotosDesc": "Upload compressed receipt photos privately in the background across your devices",
     "profile": "Account & Profile",

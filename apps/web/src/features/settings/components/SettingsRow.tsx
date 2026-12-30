@@ -17,6 +17,8 @@ export interface SettingsRowProps {
   needsInternet?: boolean
   /** Right-side control slot (Button, Switch, Select, chevron, etc.). */
   action?: React.ReactNode
+  /** Stacks wide actions (Selects, long buttons) below the label on small screens so info buttons never overlap. */
+  stackActionOnMobile?: boolean
   /** Optional children rendered cleanly below the main row (e.g. sliders, expanded controls). */
   children?: React.ReactNode
   /** Optional click handler for link-style rows. */
@@ -39,6 +41,7 @@ export function SettingsRow({
   info,
   needsInternet = false,
   action,
+  stackActionOnMobile = false,
   children,
   onClick,
   className,
@@ -107,24 +110,45 @@ export function SettingsRow({
       data-testid={testId}
       className={cn('py-3.5 px-4 space-y-3', className)}
     >
-      <div className="flex items-start sm:items-center justify-between gap-2 w-full">
-        {onClick ? (
-          <button
-            type="button"
-            onClick={onClick}
-            className="flex-1 min-w-0 text-left min-h-[44px] flex items-center rounded-lg hover:bg-surface-overlay/50 transition-colors -mx-2 px-2 py-1"
-          >
-            {labelBlock}
-          </button>
-        ) : (
-          labelBlock
+      <div
+        className={cn(
+          'w-full gap-2',
+          stackActionOnMobile
+            ? 'flex flex-col sm:flex-row sm:items-center sm:justify-between'
+            : 'flex items-start sm:items-center justify-between',
         )}
+      >
+        <div className="flex items-start sm:items-center justify-between gap-2 min-w-0 flex-1 w-full">
+          {onClick ? (
+            <button
+              type="button"
+              onClick={onClick}
+              className="flex-1 min-w-0 text-left min-h-[44px] flex items-center rounded-lg hover:bg-surface-overlay/50 transition-colors -mx-2 px-2 py-1"
+            >
+              {labelBlock}
+            </button>
+          ) : (
+            labelBlock
+          )}
 
-        {(infoButton || action) && (
-          <div className="shrink-0 flex items-center gap-1.5">
-            {infoButton}
-            {action}
-          </div>
+          {stackActionOnMobile && infoButton && (
+            <div className="shrink-0 flex items-center">{infoButton}</div>
+          )}
+        </div>
+
+        {stackActionOnMobile ? (
+          action && (
+            <div className="w-full sm:w-auto sm:shrink-0 flex items-center justify-end gap-1.5">
+              {action}
+            </div>
+          )
+        ) : (
+          (infoButton || action) && (
+            <div className="shrink-0 flex items-center gap-1.5">
+              {infoButton}
+              {action}
+            </div>
+          )
         )}
       </div>
 

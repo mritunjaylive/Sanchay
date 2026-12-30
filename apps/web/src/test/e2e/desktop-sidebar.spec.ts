@@ -117,19 +117,21 @@ test.describe('Step 4 — Desktop Persistent Collapsible Sidebar', () => {
     await expect(page.getByTestId('daily-summary-strip')).toBeHidden()
 
     await page.goto('/settings', { waitUntil: 'load', timeout: 60000 })
-    await expect(page.getByTestId('settings-profile-card')).toBeVisible({ timeout: 30000 })
-    await expect(page.getByRole('button', { name: /edit profile/i })).toHaveCount(1)
+    await expect(page.getByTestId('settings-section-list')).toBeVisible({ timeout: 30000 })
+    await expect(page.getByTestId('settings-nav-profile')).toHaveCount(1)
+    await page.getByTestId('settings-nav-profile').click()
+    await expect(page.getByTestId('settings-profile-username')).toBeVisible({ timeout: 30000 })
+    await expect(page.getByRole('button', { name: /edit profile/i })).toHaveCount(0)
 
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/transactions', { waitUntil: 'load', timeout: 60000 })
     await expect(page.getByTestId('daily-summary-strip')).toBeVisible()
 
     await page.goto('/settings', { waitUntil: 'load', timeout: 60000 })
-    await expect(page.getByTestId('settings-profile-card')).toBeVisible({ timeout: 30000 })
-    await expect(page.getByRole('button', { name: /edit profile/i })).toHaveCount(1)
-    // Touch viewports show the transparent edge fade; fine-pointer desktop shows the scroll arrow
-    await expect(
-      page.getByTestId('settings-tabs-scroll-hint').or(page.getByTestId('settings-tabs-arrow-right')),
-    ).toBeVisible()
+    await expect(page.getByTestId('settings-section-list')).toBeVisible({ timeout: 30000 })
+    await expect(page.getByTestId('settings-nav-profile')).toHaveCount(1)
+    await page.getByTestId('settings-nav-profile').click()
+    await expect(page.getByTestId('settings-mobile-back')).toBeVisible({ timeout: 30000 })
+    await expect(page.getByTestId('settings-profile-username')).toBeVisible({ timeout: 30000 })
   })
 })

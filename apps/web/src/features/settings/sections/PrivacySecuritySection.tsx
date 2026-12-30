@@ -142,8 +142,9 @@ export function PrivacySecuritySection({
           icon={<Clock size={16} />}
           label={t('settings.autoLockTimeout', 'Auto-Lock Grace Period')}
           info={t('settings.autoLockDesc', 'How soon Sanchay locks after leaving the app.')}
+          stackActionOnMobile
           action={
-            <div className="w-40 sm:w-52">
+            <div className="w-full sm:w-52">
               <Select
                 aria-label={t('settings.autoLockTimeout', 'Auto-Lock Grace Period')}
                 value={String(autoLockMinutes)}
@@ -193,6 +194,7 @@ export function PrivacySecuritySection({
           label={t('settings.signOutAll', 'Sign Out Everywhere')}
           value={t('settings.signOutAllConfirm', 'Sign out from all active devices and sessions?')}
           needsInternet={!isOnline}
+          stackActionOnMobile
           action={
             <Button
               type="button"
@@ -201,7 +203,7 @@ export function PrivacySecuritySection({
               disabled={!isOnline}
               onClick={onSignOutAll}
               data-testid="sign-out-all-btn"
-              className="min-h-[44px] sm:min-h-[36px] text-xs text-danger border-danger/30 hover:bg-danger/10 whitespace-nowrap"
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-[36px] text-xs text-danger border-danger/30 hover:bg-danger/10 whitespace-nowrap"
             >
               {t('settings.signOutAll', 'Sign Out Everywhere')}
             </Button>

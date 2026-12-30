@@ -164,8 +164,9 @@ export function NotificationsSection({
               : t('settings.noBackupYet', 'No local backup downloaded yet')
           }
           info={t('settings.backupReminderDesc', 'Remind you to download an offline JSON or encrypted backup.')}
+          stackActionOnMobile
           action={
-            <div className="w-36 sm:w-44">
+            <div className="w-full sm:w-44">
               <Select
                 aria-label={t('settings.backupReminderTitle', 'Scheduled Backup Reminder')}
                 value={String(backupReminderDays)}
@@ -189,8 +190,9 @@ export function NotificationsSection({
             'settings.reconcileReminderDesc',
             'Optionally remind you when an account has not been reconciled recently.',
           )}
+          stackActionOnMobile
           action={
-            <div className="w-36 sm:w-44">
+            <div className="w-full sm:w-44">
               <Select
                 aria-label={t('settings.reconcileReminderTitle', 'Reconciliation Reminder')}
                 value={String(reconcileReminderDays)}

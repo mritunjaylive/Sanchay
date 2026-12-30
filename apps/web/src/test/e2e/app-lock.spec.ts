@@ -13,9 +13,9 @@ test.describe('App Lock & Lockout Schedule (F-073)', () => {
     await page.goto('/settings')
     await expect(page.getByRole('heading', { name: /settings/i })).toBeVisible()
 
-    // Switch to Privacy & Security tab (shortened to "Privacy" on phones)
-    await page.getByRole('button', { name: /privacy/i }).first().click()
-    await expect(page.locator('text=App Lock').or(page.locator('text=PIN App Lock')).first()).toBeVisible()
+    // Switch to Privacy & Security section
+    await page.getByTestId('settings-nav-privacy').click()
+    await expect(page.getByText('PIN App Lock', { exact: true })).toBeVisible()
 
     // Find Set PIN button
     const setPinBtn = page.getByRole('button', { name: /set pin|enable/i }).first()

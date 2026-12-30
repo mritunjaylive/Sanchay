@@ -154,8 +154,9 @@ export function TransactionsSection({
           icon={<ListOrdered size={16} />}
           label={t('settings.inputOrder', 'Input Order')}
           info={t('settings.inputOrderHelper', 'Controls which field focuses first when logging a transaction')}
+          stackActionOnMobile
           action={
-            <div className="w-40 sm:w-52">
+            <div className="w-full sm:w-64">
               <Select
                 aria-label={t('settings.inputOrder', 'Input Order')}
                 value={inputOrder}
@@ -175,8 +176,9 @@ export function TransactionsSection({
           icon={<Clock size={16} />}
           label={t('settings.timeInputMode', 'Time Input Display')}
           info={t('settings.timeInputHelper', 'Decide whether timestamps are recorded and shown')}
+          stackActionOnMobile
           action={
-            <div className="w-40 sm:w-52">
+            <div className="w-full sm:w-56">
               <Select
                 aria-label={t('settings.timeInputMode', 'Time Input Display')}
                 value={timeInputMode}

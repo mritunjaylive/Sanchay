@@ -7,6 +7,7 @@ import {
   Coins,
   Globe,
   Home,
+  Info,
   Palette,
   RotateCcw,
   Sparkles,
@@ -179,7 +180,7 @@ export function PreferencesSection({
           value={accent === 'custom' ? customAccentColor : accent || 'teal'}
           info={t('settings.brandAccentHint', 'Choose your primary accent color.')}
         >
-          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">
             {ACCENTS.map((item) => {
               const isSelected = (accent || 'teal') === item.id
               return (
@@ -400,7 +401,7 @@ export function PreferencesSection({
                   { value: 'subtle', label: t('settings.glassBackdropSubtle', 'Subtle') },
                   { value: 'vivid', label: t('settings.glassBackdropVivid', 'Vivid') },
                 ]}
-                size="sm"
+                size="md"
                 className="w-full max-w-xs"
               />
             </div>
@@ -442,6 +443,13 @@ export function PreferencesSection({
               </span>
             </div>
           </div>
+
+          <p className="text-xs text-text-muted">
+            {t(
+              'settings.glassContrastNote',
+              'Higher transparency lets more background color and motion show through.',
+            )}
+          </p>
         </SettingsRow>
       )}
 
@@ -481,8 +489,9 @@ export function PreferencesSection({
           icon={<Globe size={16} />}
           label={t('settings.language', 'App Language')}
           value={currentLang === 'hi' ? 'हिन्दी' : 'English'}
+          stackActionOnMobile
           action={
-            <div className="w-36 sm:w-44">
+            <div className="w-full sm:w-44">
               <Select
                 data-testid="lang-select"
                 aria-label={t('settings.language', 'App Language')}
@@ -503,8 +512,9 @@ export function PreferencesSection({
           icon={<Coins size={16} />}
           label={t('settings.baseCurrency', 'Base Currency')}
           value={baseCurrency}
+          stackActionOnMobile
           action={
-            <div className="w-40 sm:w-56">
+            <div className="w-full sm:w-56">
               <Select
                 aria-label={t('settings.baseCurrency', 'Base Currency')}
                 value={baseCurrency}
@@ -531,8 +541,9 @@ export function PreferencesSection({
           icon={<Home size={16} />}
           label={t('settings.startScreen', 'Start Screen')}
           info={t('settings.startScreenHelper', 'Screen shown first when you open Sanchay')}
+          stackActionOnMobile
           action={
-            <div className="w-40 sm:w-52">
+            <div className="w-full sm:w-52">
               <Select
                 aria-label={t('settings.startScreen', 'Start Screen')}
                 value={startScreen}
@@ -589,7 +600,17 @@ export function PreferencesSection({
               {useMarketValueInNetWorth ? 'ON' : 'OFF'}
             </Button>
           }
-        />
+        >
+          <div className="flex items-start gap-2 rounded-xl border border-border/70 bg-surface px-3 py-2 text-xs text-text-muted">
+            <Info size={14} className="text-primary shrink-0 mt-0.5" aria-hidden="true" />
+            <span>
+              {t(
+                'settings.netWorthPlainHelper',
+                'Total Net Worth: Assets minus credit card & loan balances (excluding archived or hidden accounts).',
+              )}
+            </span>
+          </div>
+        </SettingsRow>
       )}
 
       {showAnimations && (
