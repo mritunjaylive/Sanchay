@@ -68,6 +68,31 @@ function formatDayHeading(isoDate: string, locale: string): string {
   }
 }
 
+function formatShortPeriodRange(startIso: string, endIso: string, locale: string): string {
+  const sp = startIso.split('-').map(Number)
+  const ep = endIso.split('-').map(Number)
+  if (sp.length !== 3 || ep.length !== 3 || !sp[0] || !sp[1] || !sp[2] || !ep[0] || !ep[1] || !ep[2]) {
+    return `${startIso} – ${endIso}`
+  }
+  try {
+    const loc = locale || 'en-IN'
+    const startDate = new Date(sp[0], sp[1] - 1, sp[2])
+    const endDate = new Date(ep[0], ep[1] - 1, ep[2])
+    const monthFmt = new Intl.DateTimeFormat(loc, { month: 'short' })
+    if (sp[0] === ep[0] && sp[1] === ep[1]) {
+      return `${sp[2]}–${ep[2]} ${monthFmt.format(endDate)}`
+    }
+    const dayMonthFmt = new Intl.DateTimeFormat(loc, { day: 'numeric', month: 'short' })
+    if (sp[0] === ep[0]) {
+      return `${dayMonthFmt.format(startDate)} – ${dayMonthFmt.format(endDate)}`
+    }
+    const fullFmt = new Intl.DateTimeFormat(loc, { day: 'numeric', month: 'short', year: 'numeric' })
+    return `${fullFmt.format(startDate)} – ${fullFmt.format(endDate)}`
+  } catch {
+    return `${startIso} – ${endIso}`
+  }
+}
+
 export default function HomeScreen() {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -489,8 +514,8 @@ export default function HomeScreen() {
             </div>
             <p className="text-xs text-text-muted">{formattedDate}</p>
           </div>
-          <span className="text-xs font-mono text-text-muted hidden sm:inline pt-1 shrink-0">
-            {monthStart} – {monthEnd}
+          <span className="text-xs font-medium text-text-muted hidden sm:inline pt-1 shrink-0 tabular-nums">
+            {formatShortPeriodRange(monthStart, monthEnd, locale)}
           </span>
         </div>
 
@@ -526,6 +551,7 @@ export default function HomeScreen() {
                           <Sparkline
                             data={sparklineData}
                             height={26}
+                            color="hsl(var(--color-sparkline-on-panel))"
                             className="w-full"
                             ariaLabel={
                               nwDeltaMinor !== 0
@@ -605,7 +631,7 @@ export default function HomeScreen() {
                           <span
                             className={cn(
                               'font-semibold tabular-nums',
-                              nwDeltaMinor < 0 ? 'text-expense' : 'text-text',
+                              nwDeltaMinor < 0 ? 'text-expense-on-panel' : 'text-text',
                             )}
                           >
                             {nwDeltaMinor > 0 ? '+' : nwDeltaMinor < 0 ? '-' : ''}
@@ -678,8 +704,9 @@ export default function HomeScreen() {
                                 minor={group.incomeMinor}
                                 currency={baseCurrency}
                                 tone="income"
+                                size="xs"
                                 showSign={true}
-                                className="text-xs font-semibold tabular-nums"
+                                className="text-xs font-semibold tabular-nums text-income-on-day"
                               />
                             ) : undefined
                           }
@@ -689,6 +716,7 @@ export default function HomeScreen() {
                                 minor={group.expenseMinor}
                                 currency={baseCurrency}
                                 tone="expense"
+                                size="xs"
                                 showSign={true}
                                 className="text-xs font-semibold tabular-nums"
                               />
@@ -1026,6 +1054,7 @@ export default function HomeScreen() {
                               <Amount
                                 minor={progress.progressMinor}
                                 currency={goal.currency}
+                                size="xs"
                                 showSign={false}
                                 className="font-medium inline text-xs text-text-muted"
                               />
@@ -1033,6 +1062,7 @@ export default function HomeScreen() {
                               <Amount
                                 minor={progress.targetMinor}
                                 currency={goal.currency}
+                                size="xs"
                                 showSign={false}
                                 className="font-medium inline text-xs text-text-muted"
                               />
@@ -1129,6 +1159,7 @@ export default function HomeScreen() {
                     <div className="divide-y divide-border/40">
                       {displayAccounts.map((acc) => {
                         const currentBalanceMinor = acc.balanceMinor
+                        const kindLabel = t(`home.accountKinds.${acc.kind}`, acc.kind.replace('_', ' '))
 
                         return (
                           <button
@@ -1139,12 +1170,12 @@ export default function HomeScreen() {
                               hideBalances
                                 ? t('home.accountRowHiddenAria', {
                                     name: acc.name,
-                                    kind: acc.kind.replace('_', ' '),
+                                    kind: kindLabel,
                                     defaultValue: '{{name}}, {{kind}}, balance hidden',
                                   })
                                 : t('home.accountRowAria', {
                                     name: acc.name,
-                                    kind: acc.kind.replace('_', ' '),
+                                    kind: kindLabel,
                                     balance: formatMoney(currentBalanceMinor, acc.currency, locale),
                                     defaultValue: '{{name}}, {{kind}}, balance {{balance}}',
                                   })
@@ -1162,8 +1193,8 @@ export default function HomeScreen() {
                                 <p className="text-[14px] sm:text-[15px] font-semibold text-text truncate">
                                   {acc.name}
                                 </p>
-                                <span className="text-xs text-text-muted capitalize block">
-                                  {acc.kind.replace('_', ' ')}
+                                <span className="text-xs text-text-muted block">
+                                  {kindLabel}
                                 </span>
                               </div>
                             </div>

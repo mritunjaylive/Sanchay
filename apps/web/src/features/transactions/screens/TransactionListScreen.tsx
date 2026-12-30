@@ -4,12 +4,9 @@ import { useTranslation } from 'react-i18next'
 import { BarChart, Bar, XAxis, Tooltip, ResponsiveContainer } from 'recharts'
 import { db } from '../../../db/db'
 import { netWorth } from '../../../domain/balance'
-import { periodFor } from '../../../domain/dates'
-import { calculatePeriodSummary } from '../../../domain/reports'
 import { calculateGoalProgress } from '../../../domain/goals'
 import { useFxRatesMap } from '../../fx/hooks/useFxRatesMap'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
-import { useAuthStore } from '../../auth/stores/authStore'
 import {
   CHART_BAR_CURSOR,
   CHART_COLORS,
@@ -56,7 +53,6 @@ export default function TransactionListScreen() {
   const { t } = useTranslation()
   const list = useTransactionList()
   const { hideBalances, useMarketValueInNetWorth } = useSettingsStore()
-  const profile = useAuthStore((s) => s.profile)
   const { convertToSync } = useFxRatesMap()
   const reduceMotion = useReducedMotion()
   const { isHidden: isHeaderHidden } = useScrollDirection('main-content')
@@ -85,12 +81,6 @@ export default function TransactionListScreen() {
       useMarketValueInNetWorth,
     )
   }, [list.accounts, list.allTransactions, getBaseAmount, useMarketValueInNetWorth])
-
-  const railMonthSummary = useMemo(() => {
-    if (!list.allTransactions) return { incomeMinor: 0, expenseMinor: 0 }
-    const { start, end } = periodFor(list.todayStr, profile?.monthStartDay ?? 1)
-    return calculatePeriodSummary(list.allTransactions, start, end)
-  }, [list.allTransactions, list.todayStr, profile?.monthStartDay])
 
   const topRailGoal = useMemo(() => {
     const g = railMeta?.goals?.[0]
@@ -475,8 +465,9 @@ export default function TransactionListScreen() {
                                     minor={group.dayIncomeMinor}
                                     currency={list.baseCurrency}
                                     tone="income"
+                                    size="xs"
                                     showSign={true}
-                                    className="text-[13px] font-semibold tabular-nums"
+                                    className="text-[13px] font-semibold tabular-nums text-income-on-day"
                                   />
                                 </span>
                               )}
@@ -489,6 +480,7 @@ export default function TransactionListScreen() {
                                     minor={group.dayExpenseMinor}
                                     currency={list.baseCurrency}
                                     tone="expense"
+                                    size="xs"
                                     showSign={true}
                                     className="text-[13px] font-semibold tabular-nums"
                                   />
@@ -553,13 +545,13 @@ export default function TransactionListScreen() {
               isHeaderHidden ? 'top-4' : 'top-[8rem]'
             }`}
           >
-            {/* Compact Pine Net Worth card (matches Daily desktop mockup) */}
-            <Card variant="hero" className="p-4 space-y-3">
+            {/* Compact Pine Net Worth card (Income/Spent live in Period Summary below so months never disagree) */}
+            <Card variant="hero" className="p-4">
               <div className="min-w-0">
                 <span className="text-xs font-semibold text-text-muted block">
                   {t('home.totalNetWorth', 'Total Net Worth')}
                 </span>
-                <div className="mt-0.5 min-w-0">
+                <div className="mt-1 min-w-0">
                   {hideBalances ? (
                     <span className="text-2xl font-bold text-text font-mono tracking-widest select-none block">
                       ••••••
@@ -572,28 +564,10 @@ export default function TransactionListScreen() {
                       showSign={railNetWorth.netWorth < 0}
                       className={cn(
                         'text-2xl font-bold tabular-nums break-words block',
-                        railNetWorth.netWorth < 0 ? 'text-expense' : 'text-text',
+                        railNetWorth.netWorth < 0 ? 'text-expense-on-panel' : 'text-text',
                       )}
                     />
                   )}
-                </div>
-              </div>
-              <div className="flex items-start gap-5 pt-2 border-t border-border/50 text-xs">
-                <div className="min-w-0">
-                  <span className="text-text-muted block">{t('home.income', 'Income')}</span>
-                  <span className="font-bold text-text tabular-nums block mt-0.5">
-                    {hideBalances
-                      ? '••••'
-                      : formatMoney(railMonthSummary.incomeMinor, list.baseCurrency, list.locale)}
-                  </span>
-                </div>
-                <div className="min-w-0">
-                  <span className="text-text-muted block">{t('home.spent', 'Spent')}</span>
-                  <span className="font-bold text-text tabular-nums block mt-0.5">
-                    {hideBalances
-                      ? '••••'
-                      : formatMoney(railMonthSummary.expenseMinor, list.baseCurrency, list.locale)}
-                  </span>
                 </div>
               </div>
             </Card>
@@ -617,6 +591,7 @@ export default function TransactionListScreen() {
                   <Amount
                     minor={topRailGoal.progress.progressMinor}
                     currency={topRailGoal.goal.currency}
+                    size="xs"
                     showSign={false}
                     className="font-medium inline text-xs text-text-muted"
                   />
@@ -624,6 +599,7 @@ export default function TransactionListScreen() {
                   <Amount
                     minor={topRailGoal.progress.targetMinor}
                     currency={topRailGoal.goal.currency}
+                    size="xs"
                     showSign={false}
                     className="font-medium inline text-xs text-text-muted"
                   />

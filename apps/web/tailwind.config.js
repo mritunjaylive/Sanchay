@@ -33,7 +33,9 @@ export default {
         danger: 'hsl(var(--color-danger) / <alpha-value>)',
         'danger-foreground': 'hsl(var(--color-danger-foreground) / <alpha-value>)',
         income: 'hsl(var(--color-income) / <alpha-value>)',
+        'income-on-day': 'hsl(var(--color-income-on-day) / <alpha-value>)',
         expense: 'hsl(var(--color-expense) / <alpha-value>)',
+        'expense-on-panel': 'hsl(var(--color-expense-on-panel) / <alpha-value>)',
       },
       textColor: {
         primary: 'hsl(var(--color-primary-text) / <alpha-value>)',

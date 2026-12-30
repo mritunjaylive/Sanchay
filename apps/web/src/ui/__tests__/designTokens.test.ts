@@ -15,7 +15,9 @@ const EXPECTED_TOKENS = {
     '--color-primary': '#0F766E',
     '--color-highlight': '#E9A23B',
     '--color-income': '#16803C',
+    '--color-income-on-day': '#147036',
     '--color-expense': '#B93630',
+    '--color-expense-on-panel': '#FF9D96',
   },
   dark: {
     '--color-surface': '#000000',
@@ -28,7 +30,9 @@ const EXPECTED_TOKENS = {
     '--color-primary': '#0F766E',
     '--color-highlight': '#E9A23B',
     '--color-income': '#4ADE80',
+    '--color-income-on-day': '#4ADE80',
     '--color-expense': '#FF7B72',
+    '--color-expense-on-panel': '#FF9D96',
   },
 } as const
 

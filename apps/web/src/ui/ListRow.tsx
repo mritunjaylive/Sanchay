@@ -50,7 +50,7 @@ export function DayBoxHeader({
     >
       <div className="min-w-0 truncate text-text">{label}</div>
       <div className="flex items-center gap-3 shrink-0 tabular-nums">
-        {income && <span className="text-income">{income}</span>}
+        {income && <span className="text-income-on-day">{income}</span>}
         {expense && <span className="text-expense">{expense}</span>}
         {right}
       </div>

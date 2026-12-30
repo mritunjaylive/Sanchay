@@ -87,6 +87,18 @@
     "income": "Income",
     "spent": "Spent",
     "viewAllInDaily": "View all in Daily",
+    "accountKinds": {
+      "cash": "Cash",
+      "bank": "Bank",
+      "wallet": "Wallet",
+      "savings": "Savings",
+      "investment": "Investment",
+      "other_asset": "Other asset",
+      "credit_card": "Credit Card",
+      "pay_later": "Pay Later",
+      "loan": "Loan",
+      "other_liability": "Other liability"
+    },
     "thisMonth": "this month",
     "quickActions": "Quick Actions",
     "addExpense": "Expense",
