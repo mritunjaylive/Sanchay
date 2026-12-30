@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.8.0](https://github.com/mritunjaylive/Sanchay/compare/v1.7.0...v1.8.0) (2026-12-30)
+
+
+### Features
+
+* **ui:** apply revamp tokens, widths, full-height sidebar, and phone dock ([4205afb](https://github.com/mritunjaylive/Sanchay/commit/4205afb7f34329b86b28656f73301ecd41c6a4c4))
+* **ui:** apply revamp tokens, widths, full-height sidebar, and phone dock ([933f8ad](https://github.com/mritunjaylive/Sanchay/commit/933f8ad82951228c59c20bfbfba0620800b6082a))
+
+
+### Bug Fixes
+
+* **ui:** exact mockup hex tokens, zero-tint default, 320px brand, Hindi hint ([8b8cd67](https://github.com/mritunjaylive/Sanchay/commit/8b8cd676ab55fd1ec57699d2622fe0c1e3583216))
+* **ui:** remove nav headings, flatten More sheet, limit teal to actions ([f2e4432](https://github.com/mritunjaylive/Sanchay/commit/f2e443201dd72af3ecdf1c445a555b8973179a13))
+
 ## [1.7.0](https://github.com/mritunjaylive/Sanchay/compare/v1.6.1...v1.7.0) (2026-12-30)
 
 
