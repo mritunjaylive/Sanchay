@@ -207,7 +207,7 @@ export function UserProfileMenu() {
             <div className="flex-1 min-w-0">
               <p className="text-sm font-semibold text-text truncate">{displayName}</p>
               {profile?.username ? (
-                <p className="text-xs font-medium text-primary truncate">@{profile.username}</p>
+                <p className="text-xs font-medium text-text-muted truncate">@{profile.username}</p>
               ) : !user ? (
                 <p className="text-xs text-text-muted truncate">
                   {t('auth.offlineMode', 'Offline Account')}
@@ -271,9 +271,9 @@ export function UserProfileMenu() {
                 role="menuitem"
                 data-testid="avatar-menu-admin-btn"
                 onClick={() => handleNavigate('/admin')}
-                className="w-full flex items-center gap-2.5 px-2.5 min-h-[44px] rounded-lg text-left text-xs text-primary hover:bg-primary/10 transition-colors"
+                className="w-full flex items-center gap-2.5 px-2.5 min-h-[44px] rounded-lg text-left text-xs text-text hover:bg-surface-overlay transition-colors"
               >
-                <ShieldCheck size={16} className="text-primary shrink-0" aria-hidden="true" />
+                <ShieldCheck size={16} className="text-text-muted shrink-0" aria-hidden="true" />
                 <span className="font-semibold">{t('admin.dashboard', 'Admin Dashboard')}</span>
               </button>
             </div>

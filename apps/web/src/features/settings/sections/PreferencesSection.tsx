@@ -427,7 +427,7 @@ export function PreferencesSection({
             />
             <div
               aria-hidden="true"
-              className="flex items-center justify-between px-2 text-xs font-semibold text-primary/80 select-none"
+              className="flex items-center justify-between px-2 text-xs font-semibold text-text-muted select-none"
             >
               <span>{t('settings.textSizePreview', 'Sample grocery expense')}</span>
               <span className="tabular-nums">−₹240.00</span>
@@ -602,7 +602,7 @@ export function PreferencesSection({
           }
         >
           <div className="flex items-start gap-2 rounded-xl border border-border/70 bg-surface px-3 py-2 text-xs text-text-muted">
-            <Info size={14} className="text-primary shrink-0 mt-0.5" aria-hidden="true" />
+            <Info size={14} className="text-text-muted shrink-0 mt-0.5" aria-hidden="true" />
             <span>
               {t(
                 'settings.netWorthPlainHelper',

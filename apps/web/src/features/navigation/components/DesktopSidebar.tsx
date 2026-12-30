@@ -145,7 +145,6 @@ function SidebarNavSections({
   isDrawer: boolean
   onNavigate?: (() => void) | undefined
 }) {
-  const { t } = useTranslation()
   const isPhoneDockViewport = useMediaQuery(MOBILE_DOCK_MEDIA_QUERY)
   const dedupeForPhoneDock = isDrawer && isPhoneDockViewport
   const primaryItems = dedupeForPhoneDock
@@ -154,30 +153,16 @@ function SidebarNavSections({
   const toolsItems = dedupeForPhoneDock
     ? [...MOBILE_DRAWER_EXTRA_TOOLS, ...TOOLS_NAV]
     : TOOLS_NAV
-  const primarySectionLabel = dedupeForPhoneDock
-    ? t('nav.overview', 'Overview')
-    : t('nav.workspace', 'Workspace')
-  const showSectionLabels = isDrawer || isExpanded
 
   return (
     <nav
       aria-label={isDrawer ? 'Drawer navigation' : 'Desktop sidebar navigation'}
       className={cn(
-        'flex-1 space-y-5',
+        'flex-1 space-y-3',
         isDrawer ? 'overflow-y-auto p-3' : 'overflow-y-auto overflow-x-visible p-2.5',
       )}
     >
       <div className="space-y-1">
-        {showSectionLabels && (
-          <span
-            className={cn(
-              'px-2.5 text-xs font-semibold mb-1.5',
-              isDrawer ? 'block text-text-subtle' : 'hidden xl:block text-white/55 dark:text-text-subtle',
-            )}
-          >
-            {primarySectionLabel}
-          </span>
-        )}
         {primaryItems.map((item) => (
           <SidebarNavItem
             key={item.to}
@@ -195,16 +180,6 @@ function SidebarNavSections({
           isDrawer ? 'border-border/70' : 'border-white/15 dark:border-border/70',
         )}
       >
-        {showSectionLabels && (
-          <span
-            className={cn(
-              'px-2.5 text-xs font-semibold mb-1.5',
-              isDrawer ? 'block text-text-subtle' : 'hidden xl:block text-white/55 dark:text-text-subtle',
-            )}
-          >
-            {t('nav.tools', 'Tools')}
-          </span>
-        )}
         {toolsItems.map((item) => (
           <SidebarNavItem
             key={item.to}

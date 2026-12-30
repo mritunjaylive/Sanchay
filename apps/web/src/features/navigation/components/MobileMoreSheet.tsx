@@ -7,11 +7,7 @@ import { cn } from '../../../lib/cn'
 import { lightTap } from '../../../lib/haptics'
 import { markNavigationOverlayClose, useBackClose } from '../../../ui/useBackClose'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
-import {
-  MOBILE_MORE_PRIMARY_NAV,
-  MOBILE_MORE_TOOLS_NAV,
-  type NavItem,
-} from '../config/navigationConfig'
+import { MOBILE_MORE_NAV, type NavItem } from '../config/navigationConfig'
 
 export interface MobileMoreSheetProps {
   isOpen: boolean
@@ -56,12 +52,12 @@ function MoreSheetRow({
         return cn(
           'flex items-center gap-3 px-4 min-h-[48px] py-2.5 text-sm transition-colors',
           active
-            ? 'text-primary font-semibold bg-primary/10'
+            ? 'text-text font-semibold bg-surface-overlay'
             : 'text-text font-medium hover:bg-surface-overlay/70',
         )
       }}
     >
-      <Icon size={18} className="shrink-0" aria-hidden="true" />
+      <Icon size={18} className="shrink-0 text-text-muted" aria-hidden="true" />
       <span className="flex-1 min-w-0 truncate">{label}</span>
       <ChevronRight size={16} className="shrink-0 text-text-muted" aria-hidden="true" />
     </NavLink>
@@ -108,20 +104,9 @@ export function MobileMoreSheet({ isOpen, onClose }: MobileMoreSheetProps) {
 
         <nav aria-label={t('nav.more', 'More')} className="divide-y divide-border/60">
           <div className="py-1 divide-y divide-border/50">
-            {MOBILE_MORE_PRIMARY_NAV.map((item) => (
+            {MOBILE_MORE_NAV.map((item) => (
               <MoreSheetRow key={item.to} item={item} onClose={onClose} />
             ))}
-          </div>
-
-          <div className="pt-2 pb-1">
-            <div className="px-4 pb-1 text-xs font-semibold text-text-muted">
-              {t('nav.tools', 'Tools')}
-            </div>
-            <div className="divide-y divide-border/50">
-              {MOBILE_MORE_TOOLS_NAV.map((item) => (
-                <MoreSheetRow key={item.to} item={item} onClose={onClose} />
-              ))}
-            </div>
           </div>
 
           <div className="px-4 py-3 flex items-center justify-between gap-3">

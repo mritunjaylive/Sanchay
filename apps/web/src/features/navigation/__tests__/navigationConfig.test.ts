@@ -5,8 +5,7 @@ import {
   isSettingsActive,
   MOBILE_BOTTOM_TABS,
   MOBILE_DRAWER_EXTRA_TOOLS,
-  MOBILE_MORE_PRIMARY_NAV,
-  MOBILE_MORE_TOOLS_NAV,
+  MOBILE_MORE_NAV,
   PRIMARY_NAV,
   TOOLS_NAV,
 } from '../config/navigationConfig'
@@ -49,12 +48,14 @@ describe('navigationConfig', () => {
       expect(primaryPaths.has(tab.to)).toBe(true)
     }
 
-    expect(MOBILE_MORE_PRIMARY_NAV.map((i) => i.to)).toEqual(['/budgets', '/people', '/settings'])
-    expect(MOBILE_MORE_TOOLS_NAV.map((i) => i.to)).toEqual([
+    expect(MOBILE_MORE_NAV.map((i) => i.to)).toEqual([
       '/transactions',
-      '/settings?tab=data',
+      '/people',
+      '/budgets',
       '/categories',
       '/transactions/trash',
+      '/settings?tab=data',
+      '/settings',
       '/help',
     ])
 

@@ -87,14 +87,19 @@ test.describe('Step 4 — Desktop Persistent Collapsible Sidebar', () => {
     await page.getByTestId('mobile-dock-more-btn').click()
     const moreSheet = page.getByTestId('mobile-more-sheet')
     await expect(moreSheet).toBeVisible()
-    await expect(moreSheet.getByRole('link', { name: 'Budget' })).toBeVisible()
-    await expect(moreSheet.getByRole('link', { name: 'People & IOUs' })).toBeVisible()
-    await expect(moreSheet.getByRole('link', { name: 'Settings' })).toBeVisible()
-    await expect(moreSheet.getByRole('link', { name: 'Daily' })).toBeVisible()
-    await expect(moreSheet.getByRole('link', { name: 'Data & Backup' })).toBeVisible()
-    await expect(moreSheet.getByRole('link', { name: 'Categories' })).toBeVisible()
-    await expect(moreSheet.getByRole('link', { name: 'Recently deleted' })).toBeVisible()
-    await expect(moreSheet.getByRole('link', { name: 'Help & Support' })).toBeVisible()
+    await expect(moreSheet.getByText('Workspace')).toHaveCount(0)
+    await expect(moreSheet.getByText('Tools')).toHaveCount(0)
+    const moreLabels = await moreSheet.locator('nav a').allTextContents()
+    expect(moreLabels.map((s) => s.trim())).toEqual([
+      'Daily',
+      'People & IOUs',
+      'Budget',
+      'Categories',
+      'Recently deleted',
+      'Data & Backup',
+      'Settings',
+      'Help & Support',
+    ])
     await page.getByRole('button', { name: 'Close', exact: true }).click()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   })

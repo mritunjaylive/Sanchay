@@ -624,7 +624,7 @@ export function DailyHeader({
                 }}
                 className="w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-surface-overlay text-sm font-medium text-text transition-colors"
               >
-                <CheckSquare size={16} aria-hidden="true" className="text-primary" />
+                <CheckSquare size={16} aria-hidden="true" className="text-text-muted" />
                 <span>
                   {isSelectMode ? t('common.done', 'Done') : t('common.select', 'Select')}
                 </span>
@@ -638,7 +638,7 @@ export function DailyHeader({
                 }}
                 className="w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-surface-overlay text-sm font-medium text-text transition-colors"
               >
-                <Download size={16} aria-hidden="true" className="text-primary" />
+                <Download size={16} aria-hidden="true" className="text-text-muted" />
                 <span>{t('transactions.exportCSV', 'Export CSV')}</span>
               </button>
             </>
@@ -653,7 +653,7 @@ export function DailyHeader({
               }}
               className="w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-surface-overlay text-sm font-medium text-text transition-colors"
             >
-              <Sparkles size={16} aria-hidden="true" className="text-primary" />
+              <Sparkles size={16} aria-hidden="true" className="text-text-muted" />
               <span>{t('transactions.scanForDuplicates', 'Scan for Duplicates')}</span>
             </button>
           )}

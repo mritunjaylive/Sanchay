@@ -2,8 +2,7 @@ export {
   PRIMARY_NAV,
   TOOLS_NAV,
   MOBILE_BOTTOM_TABS,
-  MOBILE_MORE_PRIMARY_NAV,
-  MOBILE_MORE_TOOLS_NAV,
+  MOBILE_MORE_NAV,
 } from './config/navigationConfig'
 export type { NavItem } from './config/navigationConfig'
 export { AppHeader } from './components/AppHeader'

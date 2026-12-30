@@ -592,7 +592,7 @@ export default function HomeScreen() {
               <div className="pt-2 border-t border-border/60 space-y-1.5">
                 <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
                   <span className="text-text-muted flex items-center gap-1 font-medium">
-                    <ShieldCheck size={14} className="text-primary shrink-0" aria-hidden="true" />
+                    <ShieldCheck size={14} className="text-text-muted shrink-0" aria-hidden="true" />
                     <span>{t('home.dailyBudgetLeft', 'Daily budget left')}:</span>
                     <Amount
                       minor={safeToSpend.dailyMinor}
@@ -641,7 +641,7 @@ export default function HomeScreen() {
           <Card className="md:col-span-2 lg:col-span-3 p-4 flex flex-col justify-between">
             <div className="flex items-center justify-between gap-2 mb-2">
               <span className="text-xs font-semibold text-text-muted flex items-center gap-1.5">
-                <Receipt size={14} className="text-primary" aria-hidden="true" />
+                <Receipt size={14} className="text-text-muted" aria-hidden="true" />
                 <span>{t('home.upcomingBills', 'Upcoming Bills')}</span>
               </span>
               <Link
@@ -698,13 +698,13 @@ export default function HomeScreen() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex items-center gap-1.5 min-w-0 whitespace-nowrap">
-                  <div className="w-6 h-6 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                  <div className="w-6 h-6 rounded-lg bg-surface-overlay text-text-muted flex items-center justify-center shrink-0">
                     <ShieldCheck size={14} aria-hidden="true" />
                   </div>
                   <span className="text-xs font-semibold text-text-muted whitespace-nowrap">
                     {t('home.availableAfterBills', 'Available after upcoming bills')}
                   </span>
-                  <span className="px-1.5 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-bold shrink-0">
+                  <span className="px-1.5 py-0.5 rounded-md bg-surface-overlay text-text-muted text-xs font-bold shrink-0">
                     30D
                   </span>
                 </div>
@@ -715,10 +715,10 @@ export default function HomeScreen() {
                       <Amount
                         minor={cashflowForecast.safeToSpendMinor}
                         currency={baseCurrency}
-                        tone={cashflowForecast.safeToSpendMinor >= 0 ? 'income' : 'expense'}
+                        tone={cashflowForecast.safeToSpendMinor >= 0 ? 'neutral' : 'expense'}
                         showSign={cashflowForecast.safeToSpendMinor < 0}
                         size="md"
-                        className="font-bold"
+                        className="font-bold text-text"
                       />
                     )}
                     <span className="text-xs text-text-muted">
@@ -891,7 +891,7 @@ export default function HomeScreen() {
             <Card className="p-4">
               <div className="flex items-center justify-between mb-2.5 pb-2 border-b border-border/60">
                 <CardTitle className="flex items-center gap-1.5">
-                  <Wallet size={15} className="text-primary" aria-hidden="true" />
+                  <Wallet size={15} className="text-text-muted" aria-hidden="true" />
                   <span>{t('home.accounts', 'Accounts')}</span>
                 </CardTitle>
                 <Link
@@ -974,7 +974,7 @@ export default function HomeScreen() {
             <Card className="p-4">
               <div className="flex items-center justify-between mb-2.5 pb-2 border-b border-border/60">
                 <CardTitle className="flex items-center gap-1.5">
-                  <Target size={15} className="text-primary" aria-hidden="true" />
+                  <Target size={15} className="text-text-muted" aria-hidden="true" />
                   <span>{t('home.savingsGoals', 'Savings Goals')}</span>
                 </CardTitle>
                 <Link

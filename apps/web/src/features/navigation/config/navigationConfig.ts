@@ -150,17 +150,11 @@ const MOBILE_BOTTOM_TAB_PATHS = [
 
 export const MOBILE_BOTTOM_TAB_PATH_SET = new Set<string>(MOBILE_BOTTOM_TAB_PATHS)
 
-/** Primary links surfaced in the phone (<768px) More sheet. */
-export const MOBILE_MORE_PRIMARY_NAV: NavItem[] = [
-  PRIMARY_NAV.find((item) => item.to === '/budgets')!,
-  PRIMARY_NAV.find((item) => item.to === '/people')!,
-  TOOLS_NAV.find((item) => item.to === '/settings')!,
-]
-
-/** Secondary tools surfaced in the phone (<768px) More sheet so nothing from the drawer is lost. */
-export const MOBILE_MORE_TOOLS_NAV: NavItem[] = [
+/** Single ordered list for the phone (<768px) More sheet. */
+export const MOBILE_MORE_NAV: NavItem[] = [
   PRIMARY_NAV.find((item) => item.to === '/transactions')!,
-  TOOLS_NAV.find((item) => item.to === '/settings?tab=data')!,
+  PRIMARY_NAV.find((item) => item.to === '/people')!,
+  PRIMARY_NAV.find((item) => item.to === '/budgets')!,
   {
     to: '/categories',
     titleKey: 'nav.categories',
@@ -173,6 +167,8 @@ export const MOBILE_MORE_TOOLS_NAV: NavItem[] = [
     defaultLabel: 'Recently deleted',
     icon: Trash2,
   },
+  TOOLS_NAV.find((item) => item.to === '/settings?tab=data')!,
+  TOOLS_NAV.find((item) => item.to === '/settings')!,
   TOOLS_NAV.find((item) => item.to === '/help')!,
 ]
 
