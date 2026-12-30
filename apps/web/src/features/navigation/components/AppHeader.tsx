@@ -33,7 +33,7 @@ export function AppHeader({
       : t('nav.goToStart', 'Go to start screen')
 
   return (
-    <header className="sticky top-0 z-20 flex items-center justify-between gap-1 sm:gap-2 px-2.5 sm:px-5 h-[calc(3.25rem+env(safe-area-inset-top))] sm:h-[calc(3.5rem+env(safe-area-inset-top))] pt-safe border-x-0 border-t-0 glass shrink-0">
+    <header className="sticky top-0 z-20 flex items-center justify-between gap-1 sm:gap-2 px-2.5 sm:px-5 h-[calc(3.25rem+env(safe-area-inset-top))] sm:h-[calc(3.5rem+env(safe-area-inset-top))] pt-safe bg-surface md:border-b md:border-border/70 shrink-0">
       {/* Left: Tablet drawer trigger (768-1023px only) + Brand (<1024px) + Desktop Page Title */}
       <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
         <button
@@ -55,7 +55,7 @@ export function AppHeader({
           className="lg:hidden flex items-center gap-1.5 sm:gap-2 px-1 py-1 -ml-0.5 rounded-lg hover:bg-surface-overlay/70 active:scale-[0.98] transition-all shrink-0 min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           <Logo size={24} className="rounded-md shrink-0" />
-          <BrandName className="hidden min-[360px]:inline whitespace-nowrap shrink-0 text-[15px] sm:text-base font-bold text-text" />
+          <BrandName className="inline whitespace-nowrap shrink-0 text-[15px] sm:text-base font-bold text-text" />
         </button>
 
         {pageTitle && (
@@ -81,7 +81,7 @@ export function AppHeader({
               ? t('settings.showBalances', 'Show balances')
               : t('settings.hideBalances', 'Hide balances')
           }
-          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay transition-colors shrink-0"
+          className="hidden min-[360px]:flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay transition-colors shrink-0"
         >
           {hideBalances ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
         </button>

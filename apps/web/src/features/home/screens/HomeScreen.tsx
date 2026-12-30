@@ -493,11 +493,7 @@ export default function HomeScreen() {
                     formatFn={(val) => formatMoney(val, displayCurrency, locale)}
                     className={cn(
                       'text-money-hero money block max-w-full break-words',
-                      displayNw.netWorth > 0
-                        ? 'text-income'
-                        : displayNw.netWorth < 0
-                          ? 'text-expense'
-                          : 'text-text',
+                      displayNw.netWorth < 0 ? 'text-expense' : 'text-text',
                     )}
                   />
                 )}
@@ -515,11 +511,7 @@ export default function HomeScreen() {
                     <span
                       className={cn(
                         'font-semibold tabular-nums',
-                        nwDeltaMinor > 0
-                          ? 'text-income'
-                          : nwDeltaMinor < 0
-                            ? 'text-expense'
-                            : 'text-text-muted',
+                        nwDeltaMinor < 0 ? 'text-expense' : 'text-text',
                       )}
                     >
                       {nwDeltaMinor > 0 ? '+' : nwDeltaMinor < 0 ? '-' : ''}
@@ -538,8 +530,8 @@ export default function HomeScreen() {
                 <Amount
                   minor={displayNw.assets}
                   currency={displayCurrency}
-                  tone="income"
-                  className="text-sm font-semibold block mt-0.5 tabular-nums break-words"
+                  tone="neutral"
+                  className="text-sm font-semibold block mt-0.5 tabular-nums break-words text-text"
                 />
               </div>
               <div className="min-w-0 text-right">
@@ -549,9 +541,9 @@ export default function HomeScreen() {
                 <Amount
                   minor={displayNw.liabilities}
                   currency={displayCurrency}
-                  tone="expense"
+                  tone="neutral"
                   showSign={false}
-                  className="text-sm font-semibold block mt-0.5 tabular-nums break-words"
+                  className="text-sm font-semibold block mt-0.5 tabular-nums break-words text-text"
                 />
               </div>
             </div>

@@ -26,7 +26,7 @@ export type GlassBackdrop = 'none' | 'subtle' | 'vivid'
 export const DEFAULT_CUSTOM_ACCENT = '#0F766E'
 export const DEFAULT_GLASS_TRANSPARENCY = 45
 export const DEFAULT_GLASS_BLUR = 20
-export const DEFAULT_GLASS_BACKDROP: GlassBackdrop = 'subtle'
+export const DEFAULT_GLASS_BACKDROP: GlassBackdrop = 'none'
 
 interface SettingsState {
   theme: Theme
@@ -213,7 +213,7 @@ export const useSettingsStore = create<SettingsState>()(
         dailyReminderTime: state.dailyReminderTime,
         billAlertsEnabled: state.billAlertsEnabled,
       }),
-      version: 4,
+      version: 5,
       migrate: (persistedState, version) => {
         if (!persistedState || typeof persistedState !== 'object') {
           return persistedState as SettingsState
@@ -249,6 +249,9 @@ export const useSettingsStore = create<SettingsState>()(
           record.reconcileReminderDays !== 90
         ) {
           record.reconcileReminderDays = 0
+        }
+        if (version < 5 && (record.glassBackdrop === 'subtle' || record.glassBackdrop === undefined)) {
+          record.glassBackdrop = 'none'
         }
         return record as unknown as SettingsState
       },

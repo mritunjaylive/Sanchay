@@ -529,16 +529,19 @@ test.describe('Responsive Scaling, Zero Overflow & Hide-on-Scroll', () => {
       expect(metrics.heroSize).toBeGreaterThan(metrics.deltaSize * 1.5)
 
       // Toggling hideBalances should not cause major layout shift on the hero card
-      const toggle = page.getByTestId('balance-toggle-btn')
-      if (await toggle.count()) {
-        await toggle.click()
-        await expect(page.getByTestId('home-net-worth-value')).toContainText('••••••')
-        const cardHeightAfter = await page.evaluate(() => {
-          const card = document.querySelector('[data-testid="home-net-worth-card"]') as HTMLElement
-          return card.getBoundingClientRect().height
-        })
-        expect(Math.abs(cardHeightAfter - metrics.cardHeightBefore)).toBeLessThanOrEqual(42)
+      // Below 360px, Hide Balances lives inside the avatar menu so the app name always fits
+      if (cfg.width < 360) {
+        await page.getByRole('button', { name: /user profile|उपयोगकर्ता प्रोफ़ाइल/i }).click()
+        await page.getByTestId('avatar-menu-hide-balances-btn').click()
+      } else {
+        await page.getByTestId('balance-toggle-btn').click()
       }
+      await expect(page.getByTestId('home-net-worth-value')).toContainText('••••••')
+      const cardHeightAfter = await page.evaluate(() => {
+        const card = document.querySelector('[data-testid="home-net-worth-card"]') as HTMLElement
+        return card.getBoundingClientRect().height
+      })
+      expect(Math.abs(cardHeightAfter - metrics.cardHeightBefore)).toBeLessThanOrEqual(42)
     }
   })
 

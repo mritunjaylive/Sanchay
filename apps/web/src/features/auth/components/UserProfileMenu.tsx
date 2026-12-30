@@ -6,6 +6,8 @@ import {
   CheckCircle2,
   ChevronDown,
   Clock,
+  Eye,
+  EyeOff,
   LogOut,
   RefreshCw,
   ShieldAlert,
@@ -15,6 +17,7 @@ import {
 } from 'lucide-react'
 import type { SyncStatus } from '@sanchay/shared'
 import { useAuthStore } from '../stores/authStore'
+import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { useSyncStore } from '../../sync/stores/syncStore'
 import { SyncDiagnosticsModal } from '../../sync/components/SyncDiagnosticsModal'
 import { extractUserFullName } from '../lib/userDisplayName'
@@ -73,6 +76,8 @@ export function UserProfileMenu() {
   const isAdmin = user?.app_metadata?.['role'] === 'admin'
   const profile = useAuthStore((s) => s.profile)
   const signOut = useAuthStore((s) => s.signOut)
+  const hideBalances = useSettingsStore((s) => s.hideBalances)
+  const setHideBalances = useSettingsStore((s) => s.setHideBalances)
   const syncStatus = useSyncStore((s) => s.status)
   const pendingCount = useSyncStore((s) => s.pendingCount)
   const SyncIcon = SYNC_ICON[syncStatus]
@@ -210,6 +215,31 @@ export function UserProfileMenu() {
               ) : null}
             </div>
           </button>
+
+          {/* Below 360px only: Hide/Show Balances moves into the avatar menu so the app name fits at 320px */}
+          <div className="min-[360px]:hidden p-1.5 border-b border-border">
+            <button
+              type="button"
+              role="menuitem"
+              data-testid="avatar-menu-hide-balances-btn"
+              onClick={() => {
+                setHideBalances(!hideBalances)
+                setIsOpen(false)
+              }}
+              className="w-full flex items-center gap-2.5 px-2.5 min-h-[44px] rounded-lg text-left text-xs text-text hover:bg-surface-overlay transition-colors font-medium"
+            >
+              {hideBalances ? (
+                <EyeOff size={16} className="shrink-0 text-text-muted" aria-hidden="true" />
+              ) : (
+                <Eye size={16} className="shrink-0 text-text-muted" aria-hidden="true" />
+              )}
+              <span>
+                {hideBalances
+                  ? t('settings.showBalances', 'Show balances')
+                  : t('settings.hideBalances', 'Hide balances')}
+              </span>
+            </button>
+          </div>
 
           {/* Phone sync status row (1 tap to SyncDiagnosticsModal) */}
           <div className="md:hidden p-1.5 border-b border-border">

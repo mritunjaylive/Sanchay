@@ -355,9 +355,10 @@ describe('AdminRoute & AdminDashboardScreen', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /profile/i }))
     const menuItems = screen.getAllByRole('menuitem')
-    expect(menuItems).toHaveLength(4) // Profile header, Phone Sync row, Admin Dashboard, Sign Out
-    expect(menuItems[1]).toHaveAttribute('data-testid', 'avatar-menu-sync-btn')
-    expect(menuItems[2]?.textContent).toContain('Admin Dashboard')
+    expect(menuItems).toHaveLength(5) // Profile header, <360px Hide Balances, Phone Sync row, Admin Dashboard, Sign Out
+    expect(menuItems[1]).toHaveAttribute('data-testid', 'avatar-menu-hide-balances-btn')
+    expect(menuItems[2]).toHaveAttribute('data-testid', 'avatar-menu-sync-btn')
+    expect(menuItems[3]?.textContent).toContain('Admin Dashboard')
 
     fireEvent.click(screen.getByRole('menuitem', { name: /admin dashboard/i }))
     expect(screen.getByTestId('location-probe').textContent).toBe('/admin')

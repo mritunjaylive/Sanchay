@@ -20,6 +20,7 @@ export interface NavItem {
   defaultLabel: string
   icon: LucideIcon
   hint?: string
+  hintKey?: string
   matchFn?: (pathname: string, startScreen?: StartScreen, search?: string) => boolean
 }
 
@@ -105,6 +106,7 @@ export const PRIMARY_NAV: NavItem[] = [
     titleKey: 'nav.budgetLabel',
     defaultLabel: 'Budget',
     icon: Target,
+    hintKey: 'nav.budgetHint',
     hint: 'Budgets, Bills, Goals, Loans',
     matchFn: isPlanActive,
   },

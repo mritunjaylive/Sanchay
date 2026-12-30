@@ -112,7 +112,7 @@ function SidebarNavItem({
               !isDrawer && 'group-aria-[current=page]:text-highlight-foreground/80',
             )}
           >
-            {item.hint}
+            {item.hintKey ? t(item.hintKey, item.hint) : item.hint}
           </span>
         )}
       </div>
