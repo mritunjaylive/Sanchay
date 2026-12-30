@@ -205,6 +205,7 @@
     "scopeMonth": "Month",
     "scopeToday": "Today",
     "moreActions": "More actions",
+    "rowActions": "Entry actions",
     "dateRange": "Date range",
     "filterCountAria": "Filters ({{count}} active)",
     "transferAccounts": "Transfer Accounts",

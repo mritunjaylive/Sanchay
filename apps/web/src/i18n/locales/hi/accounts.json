@@ -41,7 +41,7 @@
     "currency": "मुद्रा",
     "archive": "खाता संग्रहीत करें",
     "reconcile": "समाधान करें",
-    "excludeFromNetWorth": "कुल संपत्ति से अलग रखें",
+    "excludeFromNetWorth": "शुद्ध संपत्ति से अलग रखें",
     "openingDate": "खोलने की तिथि"
   },
   "accounts": {

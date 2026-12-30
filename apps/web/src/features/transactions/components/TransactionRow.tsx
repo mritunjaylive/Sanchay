@@ -2,11 +2,12 @@ import React, { useEffect, useRef, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { Transaction, Category, Account } from '@sanchay/shared'
-import { CategoryIcon, Amount } from '../../../ui'
+import { CategoryIcon, Amount, BottomSheet } from '../../../ui'
 import { formatDayLabel } from '../../../lib/formatDayLabel'
 import { formatTimeDisplay } from '../../../domain/dates'
+import { formatMoney } from '../../../lib/money'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
-import { ArrowRight, Check, Pencil, Copy, Trash2, Paperclip } from 'lucide-react'
+import { ArrowRight, Check, Pencil, Copy, Trash2, Paperclip, MoreVertical } from 'lucide-react'
 import { cn } from '../../../lib/cn'
 import { lightTap, mediumTap } from '../../../lib/haptics'
 import { resolveReceiptDisplayUrl } from '../services/receiptSyncService'
@@ -25,6 +26,12 @@ export interface TransactionRowProps {
   onClick?: (() => void) | undefined
   onDelete?: ((transaction: Transaction) => void | Promise<unknown>) | undefined
   onDuplicate?: ((transaction: Transaction) => void) | undefined
+  /** Show Edit/Delete icons on desktop and a ⋮ action sheet button on phone (used on Daily). */
+  showActions?: boolean | undefined
+  /** Use solid category-colour squares with white icons (revamp Home & Daily rows). */
+  solidCategoryIcon?: boolean | undefined
+  /** Align title, category, account, and amount into columns on md+ viewports. */
+  desktopColumns?: boolean | undefined
   showDate?: boolean | undefined
   className?: string | undefined
 }
@@ -46,6 +53,9 @@ function TransactionRowInner({
   onClick,
   onDelete,
   onDuplicate,
+  showActions = false,
+  solidCategoryIcon = true,
+  desktopColumns = false,
   showDate = false,
   className,
 }: TransactionRowProps) {
@@ -55,10 +65,14 @@ function TransactionRowInner({
   const detailNavOptions = perspectiveAccountId
     ? { state: { returnTo: location.pathname + location.search } }
     : undefined
-  const { showDescriptionInList, timeInputMode, swipeActionsEnabled } = useSettingsStore()
+  const { showDescriptionInList, timeInputMode, swipeActionsEnabled, baseCurrency } =
+    useSettingsStore()
   const [swipeOffset, setSwipeOffset] = useState(0)
   const [isSwiping, setIsSwiping] = useState(false)
-  const [lightboxState, setLightboxState] = useState<{ url: string; isObjectUrl: boolean } | null>(null)
+  const [isActionSheetOpen, setIsActionSheetOpen] = useState(false)
+  const [lightboxState, setLightboxState] = useState<{ url: string; isObjectUrl: boolean } | null>(
+    null,
+  )
   const touchStartRef = useRef<{ x: number; y: number; startOffset: number } | null>(null)
   const swipeAxisRef = useRef<'horizontal' | 'vertical' | null>(null)
   const swipeOffsetRef = useRef(0)
@@ -98,21 +112,23 @@ function TransactionRowInner({
   const tone = isIncome
     ? 'income'
     : isExpense
-    ? 'expense'
-    : isTransfer
-    ? isIncomingTransfer
-      ? 'income'
-      : isOutgoingTransfer
-        ? 'expense'
-        : 'muted'
-    : transaction.adjustmentSign === '+'
-    ? 'income'
-    : 'expense'
+      ? 'expense'
+      : isTransfer
+        ? isIncomingTransfer
+          ? 'income'
+          : isOutgoingTransfer
+            ? 'expense'
+            : 'muted'
+        : transaction.adjustmentSign === '+'
+          ? 'income'
+          : 'expense'
 
   const displayAmountMinor = isIncomingTransfer
     ? (transaction.toAmountMinor ?? transaction.amountMinor)
     : transaction.amountMinor
-  const displayCurrency = isIncomingTransfer ? (toAccount?.currency ?? account?.currency) : account?.currency
+  const displayCurrency = isIncomingTransfer
+    ? (toAccount?.currency ?? account?.currency)
+    : account?.currency
 
   const title =
     transaction.payee?.trim() ||
@@ -120,27 +136,41 @@ function TransactionRowInner({
     (isTransfer
       ? t('transaction.transfer', 'Transfer')
       : isAdjustment
-      ? t('transaction.adjustment', 'Adjustment')
-      : t('common.unspecified', 'Unspecified'))
+        ? t('transaction.adjustment', 'Adjustment')
+        : t('common.unspecified', 'Unspecified'))
+
+  const accountLabel = isTransfer
+    ? `${account?.name || t('common.unspecified', 'Account')} → ${toAccount?.name || t('common.unspecified', 'Account')}`
+    : (account?.name ?? '')
+
+  const categoryLabel =
+    category?.name ||
+    (isTransfer
+      ? t('transaction.transfer', 'Transfer')
+      : isAdjustment
+        ? t('transaction.adjustment', 'Adjustment')
+        : '')
 
   const subtitleParts: string[] = []
   if (showDate) {
     subtitleParts.push(formatDayLabel(transaction.occurredOn, i18n.language))
   }
-  if (isTransfer) {
-    const fromName = account?.name || t('common.unspecified', 'Account')
-    const toName = toAccount?.name || t('common.unspecified', 'Account')
-    subtitleParts.push(`${fromName} → ${toName}`)
-  } else if (account?.name) {
-    subtitleParts.push(account.name)
+  if (accountLabel) {
+    subtitleParts.push(accountLabel)
   }
-
   if (category?.name && transaction.payee?.trim()) {
     subtitleParts.push(category.name)
   }
-
   if (showDescriptionInList && transaction.note?.trim()) {
     subtitleParts.push(transaction.note.trim())
+  }
+
+  const desktopExtraParts: string[] = []
+  if (showDate) {
+    desktopExtraParts.push(formatDayLabel(transaction.occurredOn, i18n.language))
+  }
+  if (showDescriptionInList && transaction.note?.trim()) {
+    desktopExtraParts.push(transaction.note.trim())
   }
 
   const showTimestamp = Boolean(
@@ -260,7 +290,7 @@ function TransactionRowInner({
     e.stopPropagation()
     lightTap()
     resetSwipePosition()
-    navigate(`/transactions/${transaction.id}`)
+    navigate(`/transactions/${transaction.id}`, detailNavOptions)
   }
 
   const triggerDuplicate = (e: React.MouseEvent) => {
@@ -276,10 +306,12 @@ function TransactionRowInner({
     void Promise.resolve(onDelete?.(transaction)).finally(resetSwipePosition)
   }
 
+  const showRowActionControls = showActions && !isSelectMode
+
   return (
     <div
       data-swipe-row={swipeEnabled ? 'true' : undefined}
-      className={cn('relative overflow-hidden rounded-none sm:rounded-xl', className)}
+      className={cn('relative overflow-hidden', className)}
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
@@ -333,49 +365,48 @@ function TransactionRowInner({
       )}
 
       <div
-        role="button"
-        tabIndex={0}
-        onClick={handleClick}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault()
-            handleClick(e as unknown as React.MouseEvent)
-          }
-        }}
+        data-swipe-surface="true"
         style={{
           transform: swipeEnabled && swipeOffset !== 0 ? `translateX(${swipeOffset}px)` : undefined,
         }}
         className={cn(
-          'relative group flex items-center justify-between gap-3 px-4 py-3 min-h-[64px] bg-surface',
+          'relative flex items-center gap-1 md:gap-2 px-3 sm:px-4 min-h-[58px] bg-surface',
           !isSwiping && 'transition-transform duration-200 ease-out',
-          'hover:bg-surface-overlay/70 active:scale-[0.98] cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/40',
+          'hover:bg-surface-overlay/60',
           selected && 'bg-primary/10 hover:bg-primary/15',
         )}
       >
-        <div className="flex items-center gap-3.5 min-w-0 flex-1">
+        {/* Main clickable row region (kept separate from sibling action buttons for valid a11y) */}
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={handleClick}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              handleClick(e as unknown as React.MouseEvent)
+            }
+          }}
+          className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1 py-2.5 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded-lg active:scale-[0.99] transition-transform"
+        >
           {isSelectMode && (
-            <button
-              type="button"
-              aria-label={selected ? 'Deselect transaction' : 'Select transaction'}
-              onClick={(e) => {
-                e.stopPropagation()
-                onSelect?.(transaction.id, !selected)
-              }}
+            <span
+              aria-hidden="true"
               className={cn(
-                'w-5 h-5 rounded border flex items-center justify-center shrink-0 transition-colors focus:outline-none focus:ring-1 focus:ring-primary',
+                'w-5 h-5 rounded border flex items-center justify-center shrink-0 transition-colors',
                 selected
                   ? 'bg-primary border-primary text-white'
-                  : 'border-border bg-surface hover:border-primary',
+                  : 'border-border bg-surface',
               )}
             >
               {selected && <Check size={13} className="stroke-[3]" />}
-            </button>
+            </span>
           )}
 
           {isTransfer ? (
             <div
               data-testid="transaction-transfer-icon"
-              className="w-9 h-9 rounded-xl bg-slate-500/12 text-slate-600 dark:text-slate-300 border border-slate-500/25 flex items-center justify-center shrink-0"
+              className="w-9 h-9 rounded-[12px] bg-slate-500/12 text-slate-600 dark:text-slate-300 border border-slate-500/25 flex items-center justify-center shrink-0"
             >
               <ArrowRight size={17} aria-hidden="true" />
             </div>
@@ -387,61 +418,221 @@ function TransactionRowInner({
               colorSeed={category?.id ?? category?.name}
               kind={category?.kind}
               size="md"
-              className="w-9 h-9 rounded-xl"
+              variant={solidCategoryIcon ? 'solid' : 'tinted'}
+              className="w-9 h-9 rounded-[12px]"
             />
           )}
 
-          <div className="min-w-0 flex-1 space-y-1">
-            {/* Line 1: Payee / Title + Amount */}
-            <div className="flex items-center justify-between gap-2.5 min-w-0">
-              <p className="text-[15px] sm:text-base font-semibold text-text truncate leading-snug min-w-0">
-                {title}
-              </p>
-              <div className="flex items-center gap-1.5 shrink-0">
-                {hasReceipt && (
-                  <button
-                    type="button"
-                    onClick={(e) => void openReceiptLightbox(e)}
-                    aria-label={t('transactions.viewReceipt', 'View receipt photo')}
-                    title={t('transactions.viewReceipt', 'View receipt photo')}
-                    className="p-1.5 rounded-lg border border-border/70 bg-surface-overlay/70 text-primary hover:bg-primary/15 transition-colors"
-                  >
-                    <Paperclip size={13} />
-                  </button>
+          {desktopColumns ? (
+            <div className="min-w-0 flex-1 md:grid md:grid-cols-[minmax(0,1.5fr)_minmax(0,0.85fr)_minmax(0,1fr)_auto] md:items-center md:gap-3">
+              {/* Title + mobile subtitle */}
+              <div className="min-w-0">
+                <p className="text-[14px] sm:text-[15px] font-semibold text-text truncate leading-snug">
+                  {title}
+                </p>
+                {(subtitleParts.length > 0 || showTimestamp) && (
+                  <div className="flex items-center gap-2 min-w-0 md:hidden">
+                    <span className="text-xs text-text-muted truncate min-w-0 leading-snug">
+                      {subtitleParts.join(' · ')}
+                    </span>
+                    {showTimestamp && (
+                      <span className="text-xs text-text-muted shrink-0 tabular-nums leading-snug">
+                        {formatTimeDisplay(transaction.occurredTime)}
+                      </span>
+                    )}
+                  </div>
                 )}
+                {(desktopExtraParts.length > 0 || showTimestamp) && (
+                  <div className="hidden md:flex items-center gap-2 min-w-0">
+                    <span className="text-xs text-text-muted truncate min-w-0 leading-snug">
+                      {desktopExtraParts.join(' · ')}
+                    </span>
+                    {showTimestamp && (
+                      <span className="text-xs text-text-muted shrink-0 tabular-nums leading-snug">
+                        {formatTimeDisplay(transaction.occurredTime)}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Desktop Category column */}
+              <span className="hidden md:block text-xs sm:text-[13px] text-text-muted truncate">
+                {categoryLabel}
+              </span>
+
+              {/* Desktop Account column */}
+              <span className="hidden md:block text-xs sm:text-[13px] text-text-muted truncate">
+                {accountLabel}
+              </span>
+
+              {/* Desktop Amount (mobile renders inline on right below) */}
+              <div className="hidden md:flex items-center justify-end gap-1.5 min-w-[6.25rem]">
                 <Amount
                   minor={displayAmountMinor}
                   currency={displayCurrency}
                   tone={tone}
                   showSign={true}
-                  className="text-[15px] sm:text-base font-bold tabular-nums shrink-0"
+                  className="text-[14px] sm:text-[15px] font-bold tabular-nums whitespace-nowrap"
                 />
               </div>
             </div>
-
-            {/* Line 2: Account + Category / Note on left; Timestamp on right */}
-            {(subtitleParts.length > 0 || showTimestamp) && (
-              <div className="flex items-center justify-between gap-2.5 min-w-0">
-                <span className="text-[13px] text-text-muted truncate min-w-0 leading-snug">
-                  {subtitleParts.join(' · ')}
-                </span>
-                {showTimestamp && (
-                  <span className="text-xs text-text-muted shrink-0 tabular-nums leading-snug">
-                    {formatTimeDisplay(transaction.occurredTime)}
-                  </span>
-                )}
+          ) : (
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <div className="flex items-center justify-between gap-2 min-w-0">
+                <p className="text-[14px] sm:text-[15px] font-semibold text-text truncate leading-snug min-w-0">
+                  {title}
+                </p>
+                <Amount
+                  minor={displayAmountMinor}
+                  currency={displayCurrency}
+                  tone={tone}
+                  showSign={true}
+                  className="text-[14px] sm:text-[15px] font-bold tabular-nums shrink-0 whitespace-nowrap"
+                />
               </div>
-            )}
-          </div>
+              {(subtitleParts.length > 0 || showTimestamp) && (
+                <div className="flex items-center justify-between gap-2 min-w-0">
+                  <span className="text-xs sm:text-[13px] text-text-muted truncate min-w-0 leading-snug">
+                    {subtitleParts.join(' · ')}
+                  </span>
+                  {showTimestamp && (
+                    <span className="text-xs text-text-muted shrink-0 tabular-nums leading-snug">
+                      {formatTimeDisplay(transaction.occurredTime)}
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Mobile Amount slot when desktopColumns is active */}
+          {desktopColumns && (
+            <Amount
+              minor={displayAmountMinor}
+              currency={displayCurrency}
+              tone={tone}
+              showSign={true}
+              className="md:hidden text-[14px] font-bold tabular-nums shrink-0 whitespace-nowrap"
+            />
+          )}
         </div>
+
+        {/* Receipt lightbox trigger (sibling for valid a11y) */}
+        {hasReceipt && (
+          <button
+            type="button"
+            onClick={(e) => void openReceiptLightbox(e)}
+            aria-label={t('transactions.viewReceipt', 'View receipt photo')}
+            title={t('transactions.viewReceipt', 'View receipt photo')}
+            className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg border border-border/70 bg-surface-overlay/70 text-primary hover:bg-primary/15 transition-colors shrink-0"
+          >
+            <Paperclip size={13} aria-hidden="true" />
+          </button>
+        )}
+
+        {/* Row actions: desktop always-visible Edit + Delete icons; phone ⋮ menu button */}
+        {showRowActionControls && (
+          <>
+            <div className="hidden md:flex items-center gap-0.5 shrink-0 pl-1">
+              <button
+                type="button"
+                onClick={triggerEdit}
+                aria-label={t('common.edit', 'Edit')}
+                title={t('common.edit', 'Edit')}
+                data-testid="tx-row-edit-btn"
+                className="w-9 h-9 flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <Pencil size={15} aria-hidden="true" />
+              </button>
+              {onDelete && (
+                <button
+                  type="button"
+                  onClick={triggerDelete}
+                  aria-label={t('common.delete', 'Delete')}
+                  title={t('common.delete', 'Delete')}
+                  data-testid="tx-row-delete-btn"
+                  className="w-9 h-9 flex items-center justify-center rounded-lg text-expense hover:bg-expense/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  <Trash2 size={15} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation()
+                lightTap()
+                setIsActionSheetOpen(true)
+              }}
+              aria-label={t('transactions.rowActions', 'Entry actions')}
+              data-testid="tx-row-more-btn"
+              className="md:hidden w-11 h-11 -mr-2 flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-overlay transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <MoreVertical size={17} aria-hidden="true" />
+            </button>
+          </>
+        )}
       </div>
 
-    <ReceiptLightboxModal
-      isOpen={Boolean(lightboxState?.url)}
-      imageUrl={lightboxState?.url ?? null}
-      title={title}
-      onClose={() => setLightboxState(null)}
-    />
+      {/* Phone row action sheet (matches entry-actions-phone mockup) */}
+      {showRowActionControls && (
+        <BottomSheet
+          isOpen={isActionSheetOpen}
+          onClose={() => setIsActionSheetOpen(false)}
+          title={`${title} · ${formatMoney(displayAmountMinor, displayCurrency ?? baseCurrency, i18n.language)}`}
+        >
+          <div className="divide-y divide-border/70 -mx-1">
+            <button
+              type="button"
+              onClick={(e) => {
+                setIsActionSheetOpen(false)
+                triggerEdit(e)
+              }}
+              className="w-full min-h-[48px] flex items-center gap-3 px-2 py-3 text-left text-[15px] font-medium text-text hover:bg-surface-overlay rounded-lg transition-colors"
+            >
+              <Pencil size={18} className="text-text-muted shrink-0" aria-hidden="true" />
+              <span>{t('transactions.edit', 'Edit transaction')}</span>
+            </button>
+
+            {onDuplicate && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  setIsActionSheetOpen(false)
+                  triggerDuplicate(e)
+                }}
+                className="w-full min-h-[48px] flex items-center gap-3 px-2 py-3 text-left text-[15px] font-medium text-text hover:bg-surface-overlay rounded-lg transition-colors"
+              >
+                <Copy size={18} className="text-text-muted shrink-0" aria-hidden="true" />
+                <span>{t('transactions.duplicate', 'Duplicate')}</span>
+              </button>
+            )}
+
+            {onDelete && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  setIsActionSheetOpen(false)
+                  triggerDelete(e)
+                }}
+                className="w-full min-h-[48px] flex items-center gap-3 px-2 py-3 text-left text-[15px] font-medium text-expense hover:bg-expense/10 rounded-lg transition-colors"
+              >
+                <Trash2 size={18} className="text-expense shrink-0" aria-hidden="true" />
+                <span>{t('transactions.delete', 'Delete transaction')}</span>
+              </button>
+            )}
+          </div>
+        </BottomSheet>
+      )}
+
+      <ReceiptLightboxModal
+        isOpen={Boolean(lightboxState?.url)}
+        imageUrl={lightboxState?.url ?? null}
+        title={title}
+        onClose={() => setLightboxState(null)}
+      />
     </div>
   )
 }
