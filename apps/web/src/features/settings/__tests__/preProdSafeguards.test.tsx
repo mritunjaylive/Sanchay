@@ -286,8 +286,8 @@ describe('Pre-production safeguards: delete confirmations, settings tabs & ticke
     expect(screen.queryByRole('button', { name: /Help & Support/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /Help & Support/i })).not.toBeInTheDocument()
 
-    // Switch through About -> shows Help & Guide link card without embedded ticket form
-    fireEvent.click(screen.getByRole('button', { name: 'About' }))
+    // Switch through About -> shows Help & Guide link row without embedded ticket form
+    fireEvent.click(screen.getByTestId('settings-nav-about'))
     await waitFor(() => {
       expect(screen.getByText(/Help & Guide/i)).toBeInTheDocument()
     })

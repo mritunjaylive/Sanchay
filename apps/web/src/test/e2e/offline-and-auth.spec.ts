@@ -71,8 +71,8 @@ test.describe('Offline and Core UI Flows', () => {
     }
     await page.waitForURL('**/settings')
 
-    // Basic tab is open by default and exposes Custom Accent Hex
-    await page.getByRole('button', { name: /basic/i }).first().click()
+    // Preferences section holds Custom Accent Hex (already open on desktop; tap row on phone)
+    await page.getByTestId('settings-nav-preferences').click()
     const hexInput = page.getByLabel(/custom accent hex/i)
     await hexInput.fill('#2563EB')
 
@@ -182,6 +182,7 @@ test.describe('Glassmorphism Sliders, Visual Diff & Max-Transparency Contrast', 
 
   test('Transparency 0% vs 100%, blur, and backdrop visibly change dock/header pixels and CSS tokens', async ({ page }) => {
     await page.goto('/settings')
+    await page.getByTestId('settings-nav-preferences').click()
     await expect(page.getByTestId('glass-settings-section')).toBeVisible()
 
     // Select Vivid backdrop & 0% transparency (opaque tinted surface)

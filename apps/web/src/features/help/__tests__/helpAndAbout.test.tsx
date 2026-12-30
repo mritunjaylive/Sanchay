@@ -54,8 +54,8 @@ describe('Version consistency and Sanchay project contact email', () => {
     expect(__APP_VERSION__).toBe(webPkg.version)
   })
 
-  it('shows sanchay@mritunjaylive.in in Help FAQ and About tabs, separate from developer mail', () => {
-    render(
+  it('shows sanchay@mritunjaylive.in in Help FAQ, omits About tab, and redirects /help?tab=about to Settings About', async () => {
+    const { unmount } = render(
       <MemoryRouter>
         <HelpScreen />
       </MemoryRouter>,
@@ -65,17 +65,40 @@ describe('Version consistency and Sanchay project contact email', () => {
     const faqContactLink = screen.getByRole('link', { name: 'sanchay@mritunjaylive.in' })
     expect(faqContactLink).toHaveAttribute('href', 'mailto:sanchay@mritunjaylive.in')
 
-    // Switch to About Sanchay tab
-    fireEvent.click(screen.getByRole('button', { name: /About Sanchay/i }))
+    // About tab is removed from HelpScreen
+    expect(screen.queryByRole('button', { name: /About Sanchay/i })).toBeNull()
+
+    // Updated Privacy & Terms wording
+    fireEvent.click(screen.getByRole('button', { name: /Privacy Policy/i }))
+    expect(
+      screen.getByText(/Sanchay is designed to collect only the data needed to manage your finances and sync them\./i),
+    ).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Terms of Service/i }))
+    expect(
+      screen.getByText(/While Sanchay works offline on your device, cloud sync and web companion access depend on network connectivity and server maintenance\./i),
+    ).toBeInTheDocument()
+
+    unmount()
+
+    // /help?tab=about redirects to /settings?tab=about with single support email and no developer email/handle
+    render(
+      <MemoryRouter initialEntries={['/help?tab=about']}>
+        <Routes>
+          <Route path="/help" element={<HelpScreen />} />
+          <Route path="/settings" element={<SettingsScreen />} />
+        </Routes>
+      </MemoryRouter>,
+    )
 
     const escapedVersion = __APP_VERSION__.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    expect(screen.getByText(new RegExp(`Version ${escapedVersion}`, 'i'))).toBeInTheDocument()
-    const projectLink = screen.getByRole('link', { name: 'sanchay@mritunjaylive.in' })
-    expect(projectLink).toHaveAttribute('href', 'mailto:sanchay@mritunjaylive.in')
-
-    const devLink = screen.getByRole('link', { name: 'mritunjay@mritunjaylive.in' })
-    expect(devLink).toHaveAttribute('href', 'mailto:mritunjay@mritunjaylive.in')
-    expect(screen.getByText(/Developer & Creator/i)).toBeInTheDocument()
+    expect(await screen.findByText(new RegExp(`v${escapedVersion}`, 'i'))).toBeInTheDocument()
+    expect(screen.getByText(/Track spending, budgets and dues\. Works offline and syncs when you're back online\./i)).toBeInTheDocument()
+    expect(screen.getByText(/Made by Mritunjay Pandey · mritunjaylive\.in/i)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open' })).toHaveAttribute('href', 'mailto:sanchay@mritunjaylive.in')
+    expect(screen.queryByText(/mritunjay@mritunjaylive\.in/i)).toBeNull()
+    expect(screen.queryByText(/@mritunjaylive(?!\.in)/i)).toBeNull()
+    expect(screen.queryByText(/github/i)).toBeNull()
   })
 
   it('renders Support & Tickets inside HelpScreen, allows submitting a ticket, and redirects /settings?tab=help', async () => {
@@ -145,9 +168,6 @@ describe('Version consistency and Sanchay project contact email', () => {
         <HelpScreen />
       </MemoryRouter>,
     )
-    expect(container.textContent).not.toMatch(stackPattern)
-
-    fireEvent.click(screen.getByRole('button', { name: /About Sanchay/i }))
     expect(container.textContent).not.toMatch(stackPattern)
   })
 })

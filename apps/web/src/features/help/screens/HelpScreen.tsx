@@ -1,31 +1,35 @@
 import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '../../auth/stores/authStore'
-import { Page, PageHeader, Card, CardTitle, Logo, BrandName, Avatar } from '../../../ui'
-import { HelpCircle, Shield, FileText, Info, ChevronDown, ChevronUp, Github, Globe, Mail, ArrowLeft, MessageSquare } from 'lucide-react'
+import { Page, PageHeader, Card, CardTitle } from '../../../ui'
+import { HelpCircle, Shield, FileText, ChevronDown, ChevronUp, Mail, ArrowLeft, MessageSquare } from 'lucide-react'
 import { SupportTickets } from '../components/SupportTickets'
 
-type HelpTab = 'faq' | 'support' | 'privacy' | 'terms' | 'about'
+type HelpTab = 'faq' | 'support' | 'privacy' | 'terms'
 
-const VALID_HELP_TABS = new Set<HelpTab>(['faq', 'support', 'privacy', 'terms', 'about'])
+const VALID_HELP_TABS = new Set<HelpTab>(['faq', 'support', 'privacy', 'terms'])
 
 export default function HelpScreen() {
   const { t } = useTranslation()
+  const navigate = useNavigate()
   const session = useAuthStore((s) => s.session)
   const [searchParams, setSearchParams] = useSearchParams()
-  const tabParam = searchParams.get('tab') as HelpTab | null
-  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.1.0'
+  const tabParam = searchParams.get('tab')
   const [activeTab, setActiveTab] = useState<HelpTab>(() =>
-    tabParam && VALID_HELP_TABS.has(tabParam) ? tabParam : 'faq',
+    tabParam && VALID_HELP_TABS.has(tabParam as HelpTab) ? (tabParam as HelpTab) : 'faq',
   )
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0)
 
   useEffect(() => {
-    if (tabParam && VALID_HELP_TABS.has(tabParam) && tabParam !== activeTab) {
-      setActiveTab(tabParam)
+    if (tabParam === 'about') {
+      navigate('/settings?tab=about', { replace: true })
+      return
     }
-  }, [tabParam, activeTab])
+    if (tabParam && VALID_HELP_TABS.has(tabParam as HelpTab) && tabParam !== activeTab) {
+      setActiveTab(tabParam as HelpTab)
+    }
+  }, [tabParam, activeTab, navigate])
 
   const selectTab = (next: HelpTab) => {
     setActiveTab(next)
@@ -85,7 +89,6 @@ export default function HelpScreen() {
           { id: 'support', label: 'Support & Tickets', icon: MessageSquare },
           { id: 'privacy', label: 'Privacy Policy', icon: Shield },
           { id: 'terms', label: 'Terms of Service', icon: FileText },
-          { id: 'about', label: 'About Sanchay', icon: Info },
         ] as const).map((tab) => {
           const Icon = tab.icon
           const isActive = activeTab === tab.id
@@ -156,7 +159,7 @@ export default function HelpScreen() {
         <Card className="p-6 space-y-4 text-xs text-text-muted leading-relaxed">
           <CardTitle className="text-base text-text">Privacy Policy</CardTitle>
           <p>
-            Your financial privacy is our highest priority. Sanchay is designed to collect the minimum necessary data to provide offline-first personal financial management and cloud synchronization.
+            Your financial privacy is our highest priority. Sanchay is designed to collect only the data needed to manage your finances and sync them.
           </p>
           <h4 className="font-bold text-text text-sm pt-2">1. No Third-Party Trackers</h4>
           <p>
@@ -185,89 +188,8 @@ export default function HelpScreen() {
           </p>
           <h4 className="font-bold text-text text-sm pt-2">2. Service Availability</h4>
           <p>
-            While Sanchay functions 100% offline, cloud sync availability depends on network connectivity and server maintenance.
+            While Sanchay works offline on your device, cloud sync and web companion access depend on network connectivity and server maintenance.
           </p>
-        </Card>
-      )}
-
-      {activeTab === 'about' && (
-        <Card className="p-6 text-center space-y-3">
-          <div className="flex justify-center mx-auto mb-2">
-            <Logo size={56} className="shadow-md rounded-2xl" />
-          </div>
-          <h3 className="text-2xl font-bold text-text">
-            <BrandName />
-          </h3>
-          <p className="text-xs text-text-muted max-w-md mx-auto">
-            An offline-first, open-standard personal finance PWA designed for lightning-fast money tracking, smart budget rollover, and clean privacy.
-          </p>
-          <div className="pt-4 text-xs text-text-muted border-t border-border/50">
-            Version {appVersion} • Private offline-first ledger with optional cloud sync
-          </div>
-
-          {/* Project Contact */}
-          <div className="pt-5 border-t border-border text-left">
-            <h4 className="text-xs font-semibold text-text-muted mb-3">
-              Project Contact
-            </h4>
-            <div className="p-4 rounded-2xl bg-surface border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h5 className="font-semibold text-sm text-text">Sanchay Support &amp; Inquiries</h5>
-                <p className="text-xs text-text-muted">Official project email for Sanchay help and feedback</p>
-              </div>
-              <a
-                href="mailto:sanchay@mritunjaylive.in"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-elevated hover:bg-surface-overlay border border-border text-xs text-text font-medium transition-colors shrink-0"
-              >
-                <Mail size={14} className="text-primary" />
-                <span>sanchay@mritunjaylive.in</span>
-              </a>
-            </div>
-          </div>
-
-          {/* Developer & Creator Details */}
-          <div className="pt-6 border-t border-border text-left">
-            <h4 className="text-xs font-semibold text-text-muted mb-3">
-              Developer & Creator
-            </h4>
-            <div className="p-4 rounded-2xl bg-surface border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <Avatar name="Mritunjay Pandey" size="md" className="ring-2 ring-primary/40" />
-                <div>
-                  <h5 className="font-bold text-base text-text">Mritunjay Pandey</h5>
-                  <p className="text-xs text-text-muted">Creator of Sanchay</p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 flex-wrap text-xs">
-                <a
-                  href="https://github.com/mritunjaylive"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-elevated hover:bg-surface-overlay border border-border text-text font-medium transition-colors"
-                >
-                  <Github size={14} className="text-primary" />
-                  <span>@mritunjaylive</span>
-                </a>
-                <a
-                  href="https://mritunjaylive.in"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-elevated hover:bg-surface-overlay border border-border text-text font-medium transition-colors"
-                >
-                  <Globe size={14} className="text-primary" />
-                  <span>mritunjaylive.in</span>
-                </a>
-                <a
-                  href="mailto:mritunjay@mritunjaylive.in"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-elevated hover:bg-surface-overlay border border-border text-text font-medium transition-colors"
-                >
-                  <Mail size={14} className="text-primary" />
-                  <span>mritunjay@mritunjaylive.in</span>
-                </a>
-              </div>
-            </div>
-          </div>
         </Card>
       )}
     </Page>

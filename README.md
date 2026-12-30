@@ -1,13 +1,13 @@
 # Sanchay (संचय)
 
-> **Offline-first, privacy-focused personal finance manager PWA**  
+> **Android personal finance app with a web companion**  
 > Built with React 18, TypeScript (`strict`), Dexie.js (IndexedDB), Tailwind CSS, Zod, and Supabase.
 
 ---
 
 ## Overview
 
-**Sanchay** (from Sanskrit *संचय* — accumulation or saving) is an offline-first, privacy-focused Progressive Web Application (PWA) for managing personal finances across mobile phones, tablets, and desktops.
+**Sanchay** (from Sanskrit *संचय* — accumulation or saving) is a privacy-focused Android personal finance app with a web companion for tracking spending, budgets, dues, and net worth.
 
 Every read and write commits immediately to a versioned local IndexedDB database (`SanchayDB`, Dexie schema v7) so the UI never blocks on the network. When online and signed in, a single-tab background sync engine pushes queued outbox mutations and pulls sequence-paginated remote updates from Supabase PostgreSQL.
 
@@ -15,7 +15,7 @@ Every read and write commits immediately to a versioned local IndexedDB database
 
 ## Key Features
 
-### 1. Offline-First Architecture & Atomic Sync Engine
+### 1. Local Storage & Atomic Sync Engine
 - **Instant Local Reads/Writes:** All ledger, account, budget, loan, goal, and category updates execute locally against IndexedDB first.
 - **Transactional Outbox:** Synced repository mutations update domain stores and `outbox` inside one atomic Dexie transaction across **18 synced tables** in topological parent-first order (`packages/shared/src/tables.ts`), with a `[table+rowId]` compound index for fast coalescing.
 - **Single-Tab Sync Coordinator:** Uses Web Locks + `BroadcastChannel` for tab-coordinated sequence-paginated `sync_pull` and batched `sync_push` RPCs (automatically draining queues past the 500-row batch ceiling), plus an in-app **Sync Diagnostics** modal.

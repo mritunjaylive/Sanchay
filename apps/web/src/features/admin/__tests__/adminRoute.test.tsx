@@ -354,11 +354,9 @@ describe('AdminRoute & AdminDashboardScreen', () => {
     )
 
     fireEvent.click(screen.getByRole('button', { name: /profile/i }))
-    const items = screen.getAllByRole('menuitem').map((el) => el.textContent?.trim())
-    const settingsIdx = items.findIndex((txt) => txt?.includes('Settings'))
-    const adminIdx = items.findIndex((txt) => txt?.includes('Admin Dashboard'))
-    expect(settingsIdx).toBeGreaterThanOrEqual(0)
-    expect(adminIdx).toBe(settingsIdx + 1)
+    const menuItems = screen.getAllByRole('menuitem')
+    expect(menuItems).toHaveLength(3) // Profile header, Admin Dashboard, Sign Out
+    expect(menuItems[1]?.textContent).toContain('Admin Dashboard')
 
     fireEvent.click(screen.getByRole('menuitem', { name: /admin dashboard/i }))
     expect(screen.getByTestId('location-probe').textContent).toBe('/admin')
