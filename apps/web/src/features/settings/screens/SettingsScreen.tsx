@@ -864,7 +864,7 @@ export default function SettingsScreen() {
   }
 
   return (
-    <Page width="default" className="space-y-4 pb-24 lg:pb-12">
+    <Page width="settings" className="space-y-4 pb-24 lg:pb-12">
       <PageHeader
         title={t('settings.title', 'Settings')}
         subtitle={t('settings.subtitle', 'Manage preferences, appearance, currency, and data')}
@@ -923,15 +923,15 @@ export default function SettingsScreen() {
                     className={cn(
                       'w-full flex items-center gap-3 px-4 py-3 lg:px-3 lg:py-2.5 min-h-[56px] lg:min-h-[44px] text-left transition-colors lg:rounded-xl',
                       isActive
-                        ? 'bg-primary/10 text-primary font-semibold'
-                        : 'text-text hover:bg-surface-overlay/60',
+                        ? 'bg-surface-overlay text-text font-semibold'
+                        : 'text-text-muted hover:text-text hover:bg-surface-overlay/60',
                     )}
                   >
                     <span
                       className={cn(
                         'shrink-0 inline-flex items-center justify-center w-9 h-9 lg:w-8 lg:h-8 rounded-lg',
                         isActive
-                          ? 'bg-primary/15 text-primary'
+                          ? 'bg-surface-elevated text-text'
                           : 'bg-surface-overlay text-text-muted',
                       )}
                       aria-hidden="true"

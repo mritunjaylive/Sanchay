@@ -1,10 +1,12 @@
+import { useEffect, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Plus } from 'lucide-react'
+import { LayoutGrid, Plus } from 'lucide-react'
 import { cn } from '../../../lib/cn'
 import { lightTap } from '../../../lib/haptics'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { MOBILE_BOTTOM_TABS, type NavItem } from '../config/navigationConfig'
+import { MobileMoreSheet } from './MobileMoreSheet'
 
 export interface MobileBottomNavigationProps {
   hideTabBar?: boolean
@@ -21,8 +23,7 @@ function TabBarItem({ item, to, forceActive }: TabBarItemProps) {
   const Icon = item.icon
   const label = t(item.titleKey, item.defaultLabel)
 
-  // Keep `replace` on dock tabs intentionally so switching tabs never stacks history entries;
-  // hardware Back from any dock tab therefore steps directly to the user's start screen in 1 press.
+  // Keep `replace` on dock tabs so switching tabs never stacks history entries.
   return (
     <NavLink
       to={to}
@@ -31,27 +32,17 @@ function TabBarItem({ item, to, forceActive }: TabBarItemProps) {
       className={({ isActive }) => {
         const active = forceActive ?? isActive
         return cn(
-          'w-full flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl touch-target transition-all active:scale-[0.98]',
-          active ? 'text-primary font-semibold' : 'text-text-muted hover:text-text',
+          'w-full h-12 flex flex-col items-center justify-center gap-0.5 rounded-[16px] touch-target transition-all active:scale-[0.97]',
+          active
+            ? 'bg-balance-panel text-balance-panel-foreground dark:bg-primary-text dark:text-highlight-foreground font-semibold'
+            : 'text-text-muted hover:text-text',
         )
       }}
     >
-      {({ isActive }) => {
-        const active = forceActive ?? isActive
-        return (
-          <>
-            <span
-              className={cn(
-                'px-3 py-1 rounded-full transition-colors duration-200 flex items-center justify-center',
-                active ? 'bg-primary/15 text-primary' : 'text-text-muted',
-              )}
-            >
-              <Icon size={22} aria-hidden="true" />
-            </span>
-            <span className="text-xs font-medium leading-tight">{label}</span>
-          </>
-        )
-      }}
+      <Icon size={20} aria-hidden="true" />
+      <span className="text-xs font-medium leading-tight truncate max-w-full">
+        {label}
+      </span>
     </NavLink>
   )
 }
@@ -61,55 +52,94 @@ export function MobileBottomNavigation({ hideTabBar = false }: MobileBottomNavig
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const startScreen = useSettingsStore((s) => s.startScreen)
+  const [isMoreOpen, setIsMoreOpen] = useState(false)
+
+  useEffect(() => {
+    setIsMoreOpen(false)
+  }, [pathname])
 
   if (hideTabBar) return null
 
-  const [dailyTab, statsTab, budgetTab, accountsTab] = MOBILE_BOTTOM_TABS
-  if (!dailyTab || !statsTab || !budgetTab || !accountsTab) return null
+  const [homeTab, statsTab, accountsTab] = MOBILE_BOTTOM_TABS
+  if (!homeTab || !statsTab || !accountsTab) return null
 
-  const dailyTo = startScreen === 'daily' ? '/' : dailyTab.to
+  const homeTo = startScreen === 'home' ? '/' : homeTab.to
+  const isMoreRoute =
+    pathname.startsWith('/budgets') ||
+    pathname.startsWith('/bills') ||
+    pathname.startsWith('/goals') ||
+    pathname.startsWith('/loans') ||
+    pathname.startsWith('/people') ||
+    pathname.startsWith('/settings') ||
+    pathname.startsWith('/categories') ||
+    pathname.startsWith('/help') ||
+    pathname.startsWith('/transactions/trash')
 
   return (
-    <nav
-      aria-label={t('nav.mainNavigation', 'Main navigation')}
-      className="md:hidden fixed inset-x-3 bottom-[calc(0.5rem+env(safe-area-inset-bottom))] z-40 glass rounded-3xl shadow-xl"
-    >
-      <div className="grid grid-cols-5 items-center justify-items-center h-16 px-1">
-        <TabBarItem
-          item={dailyTab}
-          to={dailyTo}
-          forceActive={dailyTab.matchFn?.(pathname, startScreen) ?? false}
-        />
-        <TabBarItem
-          item={statsTab}
-          to={statsTab.to}
-          forceActive={statsTab.matchFn?.(pathname, startScreen) ?? false}
-        />
+    <>
+      <nav
+        aria-label={t('nav.mainNavigation', 'Main navigation')}
+        className="md:hidden fixed inset-x-1.5 min-[360px]:inset-x-3 bottom-[calc(0.5rem+env(safe-area-inset-bottom))] z-40 glass rounded-[24px] shadow-xl"
+      >
+        <div className="grid grid-cols-5 items-center gap-0.5 min-[360px]:gap-1 h-16 px-1 min-[360px]:px-1.5">
+          <TabBarItem
+            item={homeTab}
+            to={homeTo}
+            forceActive={homeTab.matchFn?.(pathname, startScreen) ?? false}
+          />
+          <TabBarItem
+            item={statsTab}
+            to={statsTab.to}
+            forceActive={statsTab.matchFn?.(pathname, startScreen) ?? false}
+          />
 
-        {/* Center Material 3D Pill FAB */}
-        <button
-          type="button"
-          onClick={() => {
-            lightTap()
-            navigate('/transactions/new')
-          }}
-          aria-label={t('transactions.addTransaction', 'Add Transaction')}
-          className="w-12 h-12 rounded-2xl flex items-center justify-center bg-gradient-to-b from-primary to-primary/85 text-primary-foreground shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),0_4px_10px_hsl(var(--color-primary)/0.28)] hover:brightness-110 active:translate-y-0.5 active:scale-95 transition-all duration-150 shrink-0"
-        >
-          <Plus size={22} strokeWidth={2.5} aria-hidden="true" />
-        </button>
+          {/* Center Highlight Add Button (#E9A23B with #10201D ink for AAA contrast) */}
+          <button
+            type="button"
+            onClick={() => {
+              lightTap()
+              navigate('/transactions/new')
+            }}
+            aria-label={t('transactions.addTransaction', 'Add Transaction')}
+            className="w-full h-12 rounded-[16px] flex flex-col items-center justify-center gap-0.5 bg-highlight text-highlight-foreground shadow-sm hover:brightness-105 active:scale-95 transition-all duration-150"
+          >
+            <Plus size={20} strokeWidth={2.5} aria-hidden="true" />
+            <span className="text-xs font-semibold leading-tight">
+              {t('nav.add', 'Add')}
+            </span>
+          </button>
 
-        <TabBarItem
-          item={budgetTab}
-          to={budgetTab.to}
-          forceActive={budgetTab.matchFn?.(pathname, startScreen) ?? false}
-        />
-        <TabBarItem
-          item={accountsTab}
-          to={accountsTab.to}
-          forceActive={accountsTab.matchFn?.(pathname, startScreen) ?? false}
-        />
-      </div>
-    </nav>
+          <TabBarItem
+            item={accountsTab}
+            to={accountsTab.to}
+            forceActive={accountsTab.matchFn?.(pathname, startScreen) ?? false}
+          />
+
+          <button
+            type="button"
+            onClick={() => {
+              lightTap()
+              setIsMoreOpen(true)
+            }}
+            aria-expanded={isMoreOpen}
+            aria-haspopup="dialog"
+            data-testid="mobile-dock-more-btn"
+            className={cn(
+              'w-full h-12 flex flex-col items-center justify-center gap-0.5 rounded-[16px] touch-target transition-all active:scale-[0.97]',
+              isMoreOpen || isMoreRoute
+                ? 'bg-balance-panel text-balance-panel-foreground dark:bg-primary-text dark:text-highlight-foreground font-semibold'
+                : 'text-text-muted hover:text-text',
+            )}
+          >
+            <LayoutGrid size={20} aria-hidden="true" />
+            <span className="text-xs font-medium leading-tight truncate max-w-full">
+              {t('nav.more', 'More')}
+            </span>
+          </button>
+        </div>
+      </nav>
+
+      <MobileMoreSheet isOpen={isMoreOpen} onClose={() => setIsMoreOpen(false)} />
+    </>
   )
 }

@@ -194,7 +194,7 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
 
     // Keep Android/iOS theme-color meta matched to the resolved CSS --color-surface token
     const computedSurface = getComputedStyle(root).getPropertyValue('--color-surface')
-    const themeColor = hslTripletToHex(computedSurface) ?? (isDark ? '#09090b' : '#fafafa')
+    const themeColor = hslTripletToHex(computedSurface) ?? (isDark ? '#000000' : '#f1f5f4')
     document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
       meta.setAttribute('content', themeColor)
     })
@@ -205,11 +205,14 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
         const hsl = rgbToHsl(rgb.r, rgb.g, rgb.b)
         // Ensure legible primary against black in dark mode and white in light mode
         const adjustedL = isDark ? Math.max(46, Math.min(72, hsl.l)) : Math.max(24, Math.min(54, hsl.l))
+        const textL = isDark ? Math.max(58, Math.min(76, hsl.l)) : Math.max(24, Math.min(38, hsl.l))
         const adjustedRgb = hslToRgb(hsl.h, hsl.s, adjustedL)
         const lum = relativeLuminance(adjustedRgb.r, adjustedRgb.g, adjustedRgb.b)
-        const fg = lum > 0.36 ? '240 10% 4%' : '0 0% 100%'
+        const fg = lum > 0.36 ? '169 33% 9%' : '0 0% 100%'
         const hslValue = `${hsl.h} ${hsl.s}% ${adjustedL}%`
+        const textHslValue = `${hsl.h} ${hsl.s}% ${textL}%`
         root.style.setProperty('--color-primary', hslValue)
+        root.style.setProperty('--color-primary-text', textHslValue)
         root.style.setProperty('--color-accent', hslValue)
         root.style.setProperty('--color-primary-foreground', fg)
         return
@@ -217,6 +220,7 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     }
 
     root.style.removeProperty('--color-primary')
+    root.style.removeProperty('--color-primary-text')
     root.style.removeProperty('--color-accent')
     root.style.removeProperty('--color-primary-foreground')
   }, [isDark, accent, customAccentColor])

@@ -59,9 +59,14 @@ test.describe('Offline and Core UI Flows', () => {
 
     await page.locator('#main-content').waitFor({ state: 'visible' })
 
-    // Navigate to Settings via slide-over drawer (<1024px) or persistent desktop sidebar (>=1024px)
+    // Navigate to Settings via More sheet (<768px), tablet drawer (768-1023px), or desktop sidebar (>=1024px)
     const viewportWidth = page.viewportSize()?.width ?? 1280
-    if (viewportWidth < 1024) {
+    if (viewportWidth < 768) {
+      await page.getByTestId('mobile-dock-more-btn').click()
+      const moreSheet = page.getByTestId('mobile-more-sheet')
+      await expect(moreSheet).toBeVisible()
+      await moreSheet.getByRole('link', { name: /settings/i }).click()
+    } else if (viewportWidth < 1024) {
       await page.getByRole('button', { name: /open navigation menu/i }).click()
       const drawer = page.getByRole('dialog', { name: /navigation/i })
       await expect(drawer).toBeVisible()
@@ -223,7 +228,8 @@ test.describe('Glassmorphism Sliders, Visual Diff & Max-Transparency Contrast', 
 
     const headerShotTranslucent = await appHeader.screenshot()
     const dockShotTranslucent = await page.getByRole('navigation', { name: /main navigation/i }).screenshot()
-    expect(Buffer.compare(headerShotOpaque, headerShotTranslucent)).not.toBe(0)
+    // Phone header matches solid page background by design; frosted dock visibly changes with transparency & blur
+    expect(Buffer.compare(headerShotOpaque, headerShotTranslucent)).toBe(0)
     expect(Buffer.compare(dockShotOpaque, dockShotTranslucent)).not.toBe(0)
 
     // Turn off Glass -> verifies disabled explanation banner

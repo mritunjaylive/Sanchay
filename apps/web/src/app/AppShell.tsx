@@ -175,19 +175,11 @@ export function AppShell() {
   }
 
   return (
-    <div className="relative isolate flex flex-col h-dvh overflow-hidden bg-surface">
+    <div className="relative isolate flex h-dvh overflow-hidden bg-surface">
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 -z-10 ambient-backdrop"
       />
-      <AppHeader
-        pageTitle={pageTitle}
-        isDrawerOpen={isDrawerOpen}
-        onOpenDrawer={() => setIsDrawerOpen(true)}
-        onOpenSearch={() => setIsCmdOpen(true)}
-        onOpenQuickAdd={handleOpenQuickAdd}
-      />
-
       <DesktopSidebar
         isDrawerOpen={isDrawerOpen}
         onCloseDrawer={() => setIsDrawerOpen(false)}
@@ -197,25 +189,39 @@ export function AppShell() {
         }}
       />
 
-      {/* Main Scrollable Viewport — adjusts left margin for persistent sidebar on >=1024px */}
-      <main
-        ref={mainRef}
-        id="main-content"
-        tabIndex={-1}
-        onTouchStart={handleMainTouchStart}
-        onTouchEnd={handleMainTouchEnd}
-        onTouchCancel={() => {
-          tabSwipeStartRef.current = null
-        }}
+      {/* Right column: slim top bar sits beside the full-height sidebar on >=1024px */}
+      <div
         className={cn(
-          'flex-1 overflow-y-auto outline-none scroll-pt-36 transition-[margin] duration-200',
+          'flex-1 flex flex-col min-w-0 h-full transition-[margin] duration-200',
           'ml-0 lg:ml-[72px]',
           !sidebarCollapsed && 'xl:ml-60',
-          hideTabBar
-            ? 'pb-[env(safe-area-inset-bottom)]'
-            : 'pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-8',
         )}
       >
+        <AppHeader
+          pageTitle={pageTitle}
+          isDrawerOpen={isDrawerOpen}
+          onOpenDrawer={() => setIsDrawerOpen(true)}
+          onOpenSearch={() => setIsCmdOpen(true)}
+          onOpenQuickAdd={handleOpenQuickAdd}
+        />
+
+        {/* Main Scrollable Viewport */}
+        <main
+          ref={mainRef}
+          id="main-content"
+          tabIndex={-1}
+          onTouchStart={handleMainTouchStart}
+          onTouchEnd={handleMainTouchEnd}
+          onTouchCancel={() => {
+            tabSwipeStartRef.current = null
+          }}
+          className={cn(
+            'flex-1 overflow-y-auto outline-none scroll-pt-36',
+            hideTabBar
+              ? 'pb-[env(safe-area-inset-bottom)]'
+              : 'pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-8',
+          )}
+        >
         <Suspense
           fallback={
             <div className="w-full px-3 sm:px-5 lg:px-7 py-2.5 sm:py-4 space-y-4">
@@ -270,7 +276,8 @@ export function AppShell() {
             <Outlet />
           </div>
         </Suspense>
-      </main>
+        </main>
+      </div>
 
       <MobileBottomNavigation hideTabBar={hideTabBar} />
 

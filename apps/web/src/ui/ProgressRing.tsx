@@ -26,7 +26,7 @@ export function ProgressRing({
   const strokeDashoffset = circumference - (clamped / 100) * circumference
 
   const toneStrokeMap = {
-    gold: 'text-gold',
+    gold: 'text-highlight',
     primary: 'text-primary',
     success: 'text-success',
     warning: 'text-warning',

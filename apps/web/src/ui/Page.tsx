@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { cn } from '../lib/cn'
 
-export type PageWidth = 'narrow' | 'default' | 'wide' | 'full'
+export type PageWidth = 'narrow' | 'settings' | 'default' | 'wide' | 'full'
 
 export interface PageProps {
   width?: PageWidth | undefined
@@ -12,12 +12,13 @@ export interface PageProps {
   id?: string | undefined
 }
 
-// All workspace screens span full viewport width on desktop so tab bars and headers stay aligned.
+// Cap desktop content widths cleanly (~1200px workspace, 960px Settings/Help).
 const WIDTH_MAP: Record<PageWidth, string> = {
-  narrow: 'max-w-full',
-  default: 'max-w-full',
-  wide: 'max-w-full',
-  full: 'max-w-full',
+  narrow: 'max-w-[960px]',
+  settings: 'max-w-[960px]',
+  default: 'max-w-[1200px]',
+  wide: 'max-w-[1200px]',
+  full: 'max-w-[1200px]',
 }
 
 export function Page({ width = 'default', children, className, id }: PageProps) {

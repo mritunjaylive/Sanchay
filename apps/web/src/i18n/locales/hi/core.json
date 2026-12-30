@@ -44,6 +44,7 @@
     "money": "धन",
     "plan": "बजट",
     "budgetLabel": "बजट",
+    "budgetHint": "बजट, बिल, लक्ष्य, ऋण",
     "insights": "आंकड़े",
     "stats": "आंकड़े",
     "daily": "दैनिक",
@@ -65,6 +66,7 @@
     "goHome": "संचय होम",
     "goToStart": "स्टार्ट स्क्रीन पर जाएं",
     "mainNavigation": "मुख्य नेविगेशन",
+    "commands": "कमांड",
     "trash": "हाल ही में हटाए गए"
   },
   "home": {

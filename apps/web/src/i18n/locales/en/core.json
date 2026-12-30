@@ -44,6 +44,7 @@
     "money": "Money",
     "plan": "Budget",
     "budgetLabel": "Budget",
+    "budgetHint": "Budgets, Bills, Goals, Loans",
     "insights": "Stats",
     "stats": "Stats",
     "daily": "Daily",
@@ -65,6 +66,7 @@
     "goHome": "Sanchay Home",
     "goToStart": "Go to start screen",
     "mainNavigation": "Main navigation",
+    "commands": "Commands",
     "trash": "Recently deleted"
   },
   "home": {

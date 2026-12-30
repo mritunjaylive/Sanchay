@@ -112,15 +112,19 @@ describe('Configurable glassmorphism tokens, settings, and accessibility', () =>
     store.resetGlass()
     expect(useSettingsStore.getState().glassTransparency).toBe(45)
     expect(useSettingsStore.getState().glassBlur).toBe(20)
-    expect(useSettingsStore.getState().glassBackdrop).toBe('subtle')
+    expect(useSettingsStore.getState().glassBackdrop).toBe('none')
 
-    // Test Zustand v1 -> v2 migration helper
+    // Test Zustand v1 -> v5 and v4 -> v5 migration helpers
     const persistApi = useSettingsStore.persist
     const migrateFn = persistApi.getOptions().migrate
     expect(migrateFn).toBeDefined()
     const migratedDefault = await migrateFn!({ glassOpacity: 70 }, 1) as Record<string, unknown>
     expect(migratedDefault.glassTransparency).toBe(45)
-    expect(migratedDefault.glassBackdrop).toBe('subtle')
+    expect(migratedDefault.glassBackdrop).toBe('none')
+    const migratedSubtleV4 = await migrateFn!({ glassBackdrop: 'subtle' }, 4) as Record<string, unknown>
+    expect(migratedSubtleV4.glassBackdrop).toBe('none')
+    const migratedVividV4 = await migrateFn!({ glassBackdrop: 'vivid' }, 4) as Record<string, unknown>
+    expect(migratedVividV4.glassBackdrop).toBe('vivid')
     const migratedCustom = await migrateFn!({ glassOpacity: 20 }, 1) as Record<string, unknown>
     expect(migratedCustom.glassTransparency).toBe(80)
   })
@@ -170,7 +174,7 @@ describe('Configurable glassmorphism tokens, settings, and accessibility', () =>
     const { container } = render(<GlassHarness />)
 
     expect(document.documentElement.getAttribute('data-glass')).toBe('on')
-    expect(document.documentElement.getAttribute('data-glass-backdrop')).toBe('subtle')
+    expect(document.documentElement.getAttribute('data-glass-backdrop')).toBe('none')
     expect(document.documentElement.style.getPropertyValue('--glass-blur')).toBe('20px')
 
     const transparencySlider = screen.getByTestId('glass-transparency-slider') as HTMLInputElement

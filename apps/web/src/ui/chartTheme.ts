@@ -8,7 +8,7 @@ export const CHART_COLORS = {
   textMuted: 'hsl(var(--color-text-muted))',
   surfaceElevated: 'hsl(var(--color-surface-elevated))',
   surfaceOverlay: 'hsl(var(--color-surface-overlay))',
-  primary: 'hsl(var(--color-primary))',
+  primary: 'hsl(var(--color-primary-text))',
   income: 'hsl(var(--color-income))',
   danger: 'hsl(var(--color-danger))',
 } as const

@@ -16,7 +16,7 @@ async function applyNativeStatusBar(isDark: boolean): Promise<void> {
   try {
     const { StatusBar, Style } = await import('@capacitor/status-bar')
     await StatusBar.setStyle({ style: isDark ? Style.Dark : Style.Light })
-    await StatusBar.setBackgroundColor({ color: isDark ? '#030712' : '#FAFAFA' })
+    await StatusBar.setBackgroundColor({ color: isDark ? '#000000' : '#F1F5F4' })
   } catch {
     // Plugin unavailable in the browser — ignore gracefully.
   }

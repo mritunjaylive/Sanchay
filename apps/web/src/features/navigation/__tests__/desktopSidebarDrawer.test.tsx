@@ -48,7 +48,8 @@ describe('DesktopSidebar drawer deduplication by viewport', () => {
       expect(drawerScope.queryByRole('link', { name: dockTab.defaultLabel })).toBeNull()
     }
 
-    expect(drawerScope.getByRole('link', { name: 'Home' })).toBeInTheDocument()
+    expect(drawerScope.getByRole('link', { name: 'Daily' })).toBeInTheDocument()
+    expect(drawerScope.getByRole('link', { name: 'Budget' })).toBeInTheDocument()
     expect(drawerScope.getByRole('link', { name: 'People & IOUs' })).toBeInTheDocument()
     expect(drawerScope.getByRole('link', { name: 'Categories' })).toBeInTheDocument()
     expect(drawerScope.getByRole('link', { name: 'Data & Backup' })).toBeInTheDocument()

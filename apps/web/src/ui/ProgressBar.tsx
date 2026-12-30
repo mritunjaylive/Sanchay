@@ -25,7 +25,7 @@ export function ProgressBar({
     else if (percentage >= 75) barColorClass = 'bg-warning'
     else barColorClass = 'bg-primary'
   } else if (tone === 'gold') {
-    barColorClass = 'bg-gold'
+    barColorClass = 'bg-highlight'
   } else if (tone === 'warning') {
     barColorClass = 'bg-warning'
   } else if (tone === 'danger') {
