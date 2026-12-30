@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.7.0](https://github.com/mritunjaylive/Sanchay/compare/v1.6.1...v1.7.0) (2026-12-30)
+
+
+### Features
+
+* **settings:** redesign Settings, inline Profile, About, and avatar menu ([d43bb64](https://github.com/mritunjaylive/Sanchay/commit/d43bb64337d7690d294d76b559f8e257a28dc208))
+* **settings:** redesign Settings, profile and avatar menu ([da561cc](https://github.com/mritunjaylive/Sanchay/commit/da561cc62fd3420161f11c0fd49f5d1e5cfd217d))
+
+
+### Bug Fixes
+
+* **settings:** restore helper notes, fix mobile row layout, and update E2E selectors ([91028b6](https://github.com/mritunjaylive/Sanchay/commit/91028b651b0bee5fa395f715cd389d10fefbd86f))
+
 ## [1.6.1](https://github.com/mritunjaylive/Sanchay/compare/v1.6.0...v1.6.1) (2026-12-29)
 
 
