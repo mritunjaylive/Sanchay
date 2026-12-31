@@ -93,15 +93,16 @@ export function MobileBottomNavigation({ hideTabBar = false }: MobileBottomNavig
             forceActive={statsTab.matchFn?.(pathname, startScreen) ?? false}
           />
 
-          {/* Center Highlight Add Button (#E9A23B with #10201D ink for AAA contrast) */}
+          {/* Center Add Button (neutral surface, 2px teal border, soft raised shadow) */}
           <button
             type="button"
             onClick={() => {
               lightTap()
               navigate('/transactions/new')
             }}
+            data-testid="mobile-dock-add-btn"
             aria-label={t('transactions.addTransaction', 'Add Transaction')}
-            className="w-full h-12 rounded-[16px] flex flex-col items-center justify-center gap-0.5 bg-highlight text-highlight-foreground shadow-sm hover:brightness-105 active:scale-95 transition-all duration-150"
+            className="w-full h-12 rounded-[16px] flex flex-col items-center justify-center gap-0.5 bg-surface-elevated border-2 border-primary text-primary shadow-md hover:bg-surface-overlay/60 active:scale-95 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <Plus size={20} strokeWidth={2.5} aria-hidden="true" />
             <span className="text-xs font-semibold leading-tight">
