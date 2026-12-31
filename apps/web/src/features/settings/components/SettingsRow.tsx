@@ -97,7 +97,7 @@ export function SettingsRow({
           </div>
         )}
         {warning && (
-          <div className="text-xs text-warning leading-snug pt-0.5">{warning}</div>
+          <div className="text-xs text-settings-preferences dark:text-warning leading-snug pt-0.5">{warning}</div>
         )}
       </div>
     </div>
