@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.0](https://github.com/mritunjaylive/Sanchay/compare/v1.8.0...v1.9.0) (2026-12-31)
+
+
+### Features
+
+* **ui:** revamp Home and Daily screens with day boxes and row actions ([c14f72e](https://github.com/mritunjaylive/Sanchay/commit/c14f72e3df41a048f7adc955f7f750a06ebd61a0))
+
 ## [1.8.0](https://github.com/mritunjaylive/Sanchay/compare/v1.7.0...v1.8.0) (2026-12-30)
 
 
