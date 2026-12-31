@@ -36,6 +36,13 @@ export default {
         'income-on-day': 'hsl(var(--color-income-on-day) / <alpha-value>)',
         expense: 'hsl(var(--color-expense) / <alpha-value>)',
         'expense-on-panel': 'hsl(var(--color-expense-on-panel) / <alpha-value>)',
+        'settings-profile': 'hsl(var(--color-settings-profile) / <alpha-value>)',
+        'settings-preferences': 'hsl(var(--color-settings-preferences) / <alpha-value>)',
+        'settings-transactions': 'hsl(var(--color-settings-transactions) / <alpha-value>)',
+        'settings-privacy': 'hsl(var(--color-settings-privacy) / <alpha-value>)',
+        'settings-notifications': 'hsl(var(--color-settings-notifications) / <alpha-value>)',
+        'settings-data': 'hsl(var(--color-settings-data) / <alpha-value>)',
+        'settings-about': 'hsl(var(--color-settings-about) / <alpha-value>)',
       },
       textColor: {
         primary: 'hsl(var(--color-primary-text) / <alpha-value>)',

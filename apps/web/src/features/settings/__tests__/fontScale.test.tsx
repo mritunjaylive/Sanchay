@@ -95,6 +95,8 @@ describe('Global fontScale setting & ThemeProvider root scaling', () => {
     render(
       <PreferencesSection
         visibleRowIds={new Set(['pref-text-size'])}
+        activeSub="text-size"
+        onBackSub={vi.fn()}
         theme="system"
         setTheme={vi.fn()}
         accent="teal"

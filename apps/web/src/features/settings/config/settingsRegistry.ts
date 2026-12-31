@@ -27,16 +27,29 @@ export interface SettingsVisibilityContext {
   folderBackupSupported: boolean
   hasEmailPassword: boolean
   isOnline: boolean
+  dailyReminderEnabled?: boolean
 }
 
 export interface SettingsRowDef {
   id: string
   section: SettingsSectionId
+  /** Optional sub-page slug (`?tab=<section>&sub=<subPage>`). */
+  subPage?: string
   labelKey: string
   defaultLabel: string
   keywords: string
   /** If omitted, row is always visible. Hidden rows are omitted from both UI and search. */
   visible?: (ctx: SettingsVisibilityContext) => boolean
+}
+
+export const SECTION_ICON_CLASS: Record<SettingsSectionId, string> = {
+  profile: 'text-settings-profile',
+  preferences: 'text-settings-preferences',
+  transactions: 'text-settings-transactions',
+  privacy: 'text-settings-privacy',
+  notifications: 'text-settings-notifications',
+  data: 'text-settings-data',
+  about: 'text-settings-about',
 }
 
 export interface SettingsSectionDef {
@@ -101,6 +114,7 @@ export const SETTINGS_REGISTRY: SettingsSectionDef[] = [
       {
         id: 'profile-photo',
         section: 'profile',
+        subPage: 'photo',
         labelKey: 'profile.uploadPhoto',
         defaultLabel: 'Profile photo',
         keywords: 'photo picture avatar image upload remove profile',
@@ -108,6 +122,7 @@ export const SETTINGS_REGISTRY: SettingsSectionDef[] = [
       {
         id: 'profile-name',
         section: 'profile',
+        subPage: 'name',
         labelKey: 'profile.fullName',
         defaultLabel: 'Full name',
         keywords: 'name display full profile',
@@ -115,6 +130,7 @@ export const SETTINGS_REGISTRY: SettingsSectionDef[] = [
       {
         id: 'profile-username',
         section: 'profile',
+        subPage: 'username',
         labelKey: 'profile.usernameLabel',
         defaultLabel: 'Username',
         keywords: 'username handle @ find user lookup claim change',
@@ -168,6 +184,7 @@ export const SETTINGS_REGISTRY: SettingsSectionDef[] = [
       {
         id: 'pref-theme',
         section: 'preferences',
+        subPage: 'theme',
         labelKey: 'settings.appearance',
         defaultLabel: 'Appearance & Theme',
         keywords: 'theme appearance dark light system mode',
@@ -175,6 +192,7 @@ export const SETTINGS_REGISTRY: SettingsSectionDef[] = [
       {
         id: 'pref-accent',
         section: 'preferences',
+        subPage: 'accent',
         labelKey: 'settings.brandAccent',
         defaultLabel: 'Brand Accent',
         keywords: 'accent color brand custom hex',
@@ -182,6 +200,7 @@ export const SETTINGS_REGISTRY: SettingsSectionDef[] = [
       {
         id: 'pref-glass',
         section: 'preferences',
+        subPage: 'glass',
         labelKey: 'settings.glassTitle',
         defaultLabel: 'Glass & Translucency',
         keywords: 'glass translucency transparency blur opacity frosted background',
@@ -189,6 +208,7 @@ export const SETTINGS_REGISTRY: SettingsSectionDef[] = [
       {
         id: 'pref-text-size',
         section: 'preferences',
+        subPage: 'text-size',
         labelKey: 'settings.textSize',
         defaultLabel: 'Text Size',
         keywords: 'text size font scale readability zoom large',
@@ -196,6 +216,7 @@ export const SETTINGS_REGISTRY: SettingsSectionDef[] = [
       {
         id: 'pref-language',
         section: 'preferences',
+        subPage: 'language',
         labelKey: 'settings.language',
         defaultLabel: 'App Language',
         keywords: 'language hindi english locale',
@@ -203,6 +224,7 @@ export const SETTINGS_REGISTRY: SettingsSectionDef[] = [
       {
         id: 'pref-currency',
         section: 'preferences',
+        subPage: 'currency',
         labelKey: 'settings.baseCurrency',
         defaultLabel: 'Base Currency',
         keywords: 'currency inr usd eur gbp aed base',
@@ -210,6 +232,7 @@ export const SETTINGS_REGISTRY: SettingsSectionDef[] = [
       {
         id: 'pref-start-screen',
         section: 'preferences',
+        subPage: 'start-screen',
         labelKey: 'settings.startScreen',
         defaultLabel: 'Start Screen',
         keywords: 'start screen launch daily home calendar',
@@ -217,6 +240,7 @@ export const SETTINGS_REGISTRY: SettingsSectionDef[] = [
       {
         id: 'pref-month-start',
         section: 'preferences',
+        subPage: 'month-start',
         labelKey: 'settings.monthStartDay',
         defaultLabel: 'Month Start Day',
         keywords: 'month start day salary cycle billing reporting',
@@ -269,6 +293,7 @@ export const SETTINGS_REGISTRY: SettingsSectionDef[] = [
       {
         id: 'tx-input-order',
         section: 'transactions',
+        subPage: 'input-order',
         labelKey: 'settings.inputOrder',
         defaultLabel: 'Input Order',
         keywords: 'input order amount first category first entry',
@@ -276,6 +301,7 @@ export const SETTINGS_REGISTRY: SettingsSectionDef[] = [
       {
         id: 'tx-time-mode',
         section: 'transactions',
+        subPage: 'time-mode',
         labelKey: 'settings.timeInputMode',
         defaultLabel: 'Time Input Display',
         keywords: 'time picker timestamp display',
@@ -328,6 +354,7 @@ export const SETTINGS_REGISTRY: SettingsSectionDef[] = [
       {
         id: 'sec-auto-lock',
         section: 'privacy',
+        subPage: 'auto-lock',
         labelKey: 'settings.autoLockTimeout',
         defaultLabel: 'Auto-Lock Grace Period',
         keywords: 'auto lock timeout grace period minutes',
@@ -366,6 +393,15 @@ export const SETTINGS_REGISTRY: SettingsSectionDef[] = [
         keywords: 'daily reminder notification push expense time',
       },
       {
+        id: 'notif-reminder-time',
+        section: 'notifications',
+        subPage: 'reminder-time',
+        labelKey: 'settings.reminderTimeRowLabel',
+        defaultLabel: 'Reminder time',
+        keywords: 'reminder time clock schedule daily',
+        visible: (ctx) => Boolean(ctx.dailyReminderEnabled),
+      },
+      {
         id: 'notif-bills',
         section: 'notifications',
         labelKey: 'settings.billAlertsTitle',
@@ -376,6 +412,7 @@ export const SETTINGS_REGISTRY: SettingsSectionDef[] = [
       {
         id: 'notif-backup',
         section: 'notifications',
+        subPage: 'backup-reminder',
         labelKey: 'settings.backupReminderTitle',
         defaultLabel: 'Scheduled Backup Reminder',
         keywords: 'backup reminder schedule overdue days',
@@ -383,6 +420,7 @@ export const SETTINGS_REGISTRY: SettingsSectionDef[] = [
       {
         id: 'notif-reconcile',
         section: 'notifications',
+        subPage: 'reconcile-reminder',
         labelKey: 'settings.reconcileReminderTitle',
         defaultLabel: 'Reconciliation Reminder',
         keywords: 'reconcile reconciliation reminder balance statement',
@@ -414,9 +452,10 @@ export const SETTINGS_REGISTRY: SettingsSectionDef[] = [
       {
         id: 'data-backup',
         section: 'data',
-        labelKey: 'settings.exportEncrypted',
+        subPage: 'backup',
+        labelKey: 'settings.backupAndRestore',
         defaultLabel: 'Backup & Restore',
-        keywords: 'backup restore encrypted json sanchay.enc',
+        keywords: 'backup restore encrypted json sanchay.enc auto folder',
       },
       {
         id: 'data-auto-backup',
@@ -537,4 +576,18 @@ export function getVisibleRowIdsForQuery(
     }
   }
   return matched
+}
+
+/**
+ * Returns true only when `sub` matches a visible sub-page row under `section`
+ * for the current visibility context (prevents opening hidden/unavailable sub-pages via URL).
+ */
+export function isSubPageAllowed(
+  section: SettingsSectionId,
+  sub: string,
+  ctx: SettingsVisibilityContext,
+): boolean {
+  const sec = getVisibleSettingsSections(ctx).find((s) => s.id === section)
+  if (!sec) return false
+  return sec.rows.some((row) => row.subPage === sub)
 }

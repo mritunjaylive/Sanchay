@@ -251,7 +251,17 @@
     "aboutContactSupport": "Contact support",
     "aboutFooter": "Made by Mritunjay Pandey · mritunjaylive.in",
     "aboutAdvanced": "Advanced",
-    "signOutDeviceDesc": "Sign out from this device."
+    "signOutDeviceDesc": "Sign out from this device.",
+    "backupAndRestore": "Backup & Restore",
+    "reminderTimeRowLabel": "Reminder time",
+    "notSet": "Not set",
+    "changeCurrencyTitle": "Change Base Currency to {{currency}}?",
+    "changeCurrencyImportant": "Important Information:",
+    "changeCurrencyDesc": "Changing your base currency will recompute the base reporting amounts for all existing transactions using historical exchange rates. Reports and net worth charts will now display in {{currency}}.",
+    "changeCurrencyConvertBudgets": "Convert existing budget amounts using current exchange rate",
+    "changeCurrencyUpdating": "Updating transactions...",
+    "changeCurrencyConfirm": "Confirm Currency Change",
+    "currencyChangeFailed": "Failed to change base currency. Please try again."
   },
   "import": {
     "title": "Data Import",

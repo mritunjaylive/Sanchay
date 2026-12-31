@@ -391,7 +391,7 @@
     "confirmCurrentPassword": "Current Password",
     "changeEmailSubmit": "Send Confirmation Links",
     "changeEmailOffline": "Connect to the internet to change your email.",
-    "changeEmailSetPasswordFirst": "Set a password in Settings → Privacy & Security before changing your email.",
+    "changeEmailSetPasswordFirst": "Set a password in Settings → Profile before changing your email.",
     "changeEmailInvalid": "Enter a valid email address.",
     "changeEmailSame": "New email must be different from your current email.",
     "changeEmailWrongPassword": "Current password is incorrect.",
@@ -467,7 +467,8 @@
     "lockOnRestart": "Only when app restarts",
     "showBalances": "Show balances",
     "signOutAnyway": "Sign out anyway",
-    "unsyncedChangesTitle": "Unsynced changes"
+    "unsyncedChangesTitle": "Unsynced changes",
+    "unsyncedChangesMessage": "{{count}} change(s) have not synced yet. Signing out now will permanently discard them. Sign out anyway?"
   },
   "errors": {
     "required": "This field is required",

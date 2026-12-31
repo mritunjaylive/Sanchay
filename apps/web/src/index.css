@@ -139,6 +139,15 @@ html[lang='hi'] body {
   --color-expense-on-panel: 4.0 100.0% 79.4%;
   --color-sparkline-on-panel: 168 62% 72%;
 
+  /* Settings Section Icon Tokens (contrast-safe light variants) */
+  --color-settings-profile: 175.3 77.4% 26.1%;
+  --color-settings-preferences: 26.0 90.5% 37.1%;
+  --color-settings-transactions: 224.3 76.3% 48.0%;
+  --color-settings-privacy: 335.1 77.6% 42.0%;
+  --color-settings-notifications: 263.4 70.0% 50.4%;
+  --color-settings-data: 142.2 69.7% 25.9%;
+  --color-settings-about: 165.0 8.8% 35.7%;
+
   --nav-height: 52px;
   --tab-bar-height: 64px;
   --sidebar-width: 280px;
@@ -193,6 +202,15 @@ html[lang='hi'] body {
   --color-expense: 3.8 100% 72.4%;
   --color-expense-on-panel: 4.0 100.0% 79.4%;
   --color-sparkline-on-panel: 168 62% 72%;
+
+  /* Settings Section Icon Tokens (exact mockup dark values) */
+  --color-settings-profile: 172.5 66.0% 50.4%;
+  --color-settings-preferences: 35.5 79.8% 57.3%;
+  --color-settings-transactions: 213.1 93.9% 67.8%;
+  --color-settings-privacy: 328.6 85.5% 70.2%;
+  --color-settings-notifications: 255.1 91.7% 76.3%;
+  --color-settings-data: 141.9 69.2% 58.0%;
+  --color-settings-about: 170.0 3.3% 64.3%;
 
   --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.5);
   --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.6), inset 0 1px 0 rgb(255 255 255 / 0.03);

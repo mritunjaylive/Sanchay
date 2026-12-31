@@ -91,7 +91,7 @@ export function ChangeEmailModal({ isOpen, onClose }: ChangeEmailModalProps) {
             setErrorMsg(
               t(
                 'profile.changeEmailSetPasswordFirst',
-                'Set a password in Settings → Privacy & Security before changing your email.',
+                'Set a password in Settings → Profile before changing your email.',
               ),
             )
             break
@@ -186,7 +186,7 @@ export function ChangeEmailModal({ isOpen, onClose }: ChangeEmailModalProps) {
               <span>
                 {t(
                   'profile.changeEmailSetPasswordFirst',
-                  'Set a password in Settings → Privacy & Security before changing your email.',
+                  'Set a password in Settings → Profile before changing your email.',
                 )}
               </span>
             </div>

@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   ChevronRight,
   CopyCheck,
+  Database,
   Download,
   Image as ImageIcon,
   KeyRound,
@@ -14,7 +15,11 @@ import {
   Upload,
 } from 'lucide-react'
 import { Badge, Button, Card } from '../../../ui'
-import { SettingsRow } from '../components/SettingsRow'
+import {
+  SettingsRow,
+  SettingsSubPageHeader,
+  SettingsValueChevron,
+} from '../components/SettingsRow'
 
 const AutoBackupCard = lazy(() => import('../../backup/components/AutoBackupCard'))
 
@@ -33,6 +38,10 @@ export interface DataSyncSectionProps {
   onRestoreBackupFile: (file: File) => void
   onOpenDuplicateScanner: () => void
   deletedTxCount: number
+  folderBackupSupported?: boolean
+  activeSub?: string | null
+  onOpenSub?: (sub: string) => void
+  onBackSub?: () => void
 }
 
 export function DataSyncSection({
@@ -50,6 +59,10 @@ export function DataSyncSection({
   onRestoreBackupFile,
   onOpenDuplicateScanner,
   deletedTxCount,
+  folderBackupSupported = false,
+  activeSub = null,
+  onOpenSub,
+  onBackSub,
 }: DataSyncSectionProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -65,7 +78,7 @@ export function DataSyncSection({
   const showSync = visibleRowIds.has('data-sync')
   const showReceipts = visibleRowIds.has('data-receipts')
   const showBackup = visibleRowIds.has('data-backup')
-  const showAutoBackup = visibleRowIds.has('data-auto-backup')
+  const showAutoBackup = folderBackupSupported || visibleRowIds.has('data-auto-backup')
   const showImport = visibleRowIds.has('data-import')
   const showExport = visibleRowIds.has('data-export')
   const showDuplicates = visibleRowIds.has('data-duplicates')
@@ -84,6 +97,71 @@ export function DataSyncSection({
     return null
   }
 
+  // Sub-page: Backup & Restore (includes lazy-loaded AutoBackupCard when supported)
+  if (activeSub === 'backup' && onBackSub) {
+    return (
+      <div className="space-y-3">
+        <SettingsSubPageHeader
+          title={t('settings.backupAndRestore', 'Backup & Restore')}
+          onBack={onBackSub}
+        />
+        <Card className="rounded-[16px] divide-y divide-border/60 overflow-hidden">
+          <div className="p-4 space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <Button
+                type="button"
+                variant="primary"
+                className="w-full min-h-[44px]"
+                leftIcon={<KeyRound size={15} />}
+                onClick={onOpenEncModal}
+              >
+                {t('settings.exportEncrypted', 'Export Encrypted Backup (.sanchay.enc)')}
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                className="w-full min-h-[44px]"
+                leftIcon={<Download size={15} />}
+                isLoading={isExporting}
+                onClick={onFullExport}
+              >
+                {t('settings.exportAll', 'Export All Data as JSON Backup')}
+              </Button>
+            </div>
+            <input
+              ref={restoreInputRef}
+              type="file"
+              accept=".json,application/json,.enc,.sanchay.enc"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                if (file) onRestoreBackupFile(file)
+                e.target.value = ''
+              }}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full min-h-[44px]"
+              leftIcon={<RotateCcw size={15} />}
+              onClick={() => restoreInputRef.current?.click()}
+            >
+              {t('settings.restoreBackup', 'Restore Backup (.json or .sanchay.enc)')}
+            </Button>
+          </div>
+
+          {showAutoBackup && (
+            <div className="p-4">
+              <Suspense fallback={null}>
+                <AutoBackupCard />
+              </Suspense>
+            </div>
+          )}
+        </Card>
+      </div>
+    )
+  }
+
   const showLargeTrashNudge =
     showTrash &&
     deletedTxCount > 1000 &&
@@ -92,20 +170,11 @@ export function DataSyncSection({
   return (
     <div className="space-y-4">
       {(showSync || showReceipts) && (
-        <Card className="rounded-2xl divide-y divide-border/60 overflow-hidden">
-          <div className="px-4 py-3.5 border-b border-border/60">
-            <h2 className="text-sm sm:text-base font-bold text-text">
-              {t('settings.syncAndData', 'Data & Sync')}
-            </h2>
-            <p className="text-xs text-text-muted mt-0.5">
-              {t('settings.sectionDataDesc', 'Sync, backup, restore, import, export, and trash')}
-            </p>
-          </div>
-
+        <Card className="rounded-[16px] divide-y divide-border/60 overflow-hidden">
           {showSync && (
             <SettingsRow
               testId="data-sync-status-row"
-              icon={<RefreshCw size={16} />}
+              icon={<RefreshCw size={17} />}
               label={t('settings.syncStatus', 'Sync Status')}
               value={
                 <span className="inline-flex items-center gap-2 flex-wrap">
@@ -146,7 +215,7 @@ export function DataSyncSection({
 
           {showReceipts && (
             <SettingsRow
-              icon={<ImageIcon size={16} />}
+              icon={<ImageIcon size={17} />}
               label={t('settings.syncReceiptPhotos', 'Sync Receipt Photos to Cloud')}
               info={t(
                 'settings.syncReceiptPhotosDesc',
@@ -170,69 +239,21 @@ export function DataSyncSection({
         </Card>
       )}
 
-      {(showBackup || showAutoBackup) && (
-        <Card className="rounded-2xl divide-y divide-border/60 overflow-hidden">
+      {(showBackup || showImport || showExport || showDuplicates || showTrash) && (
+        <Card className="rounded-[16px] divide-y divide-border/60 overflow-hidden">
           {showBackup && (
-            <div className="p-4 space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <Button
-                  type="button"
-                  variant="primary"
-                  className="w-full min-h-[44px] sm:min-h-[40px]"
-                  leftIcon={<KeyRound size={15} />}
-                  onClick={onOpenEncModal}
-                >
-                  {t('settings.exportEncrypted', 'Export Encrypted Backup (.sanchay.enc)')}
-                </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="w-full min-h-[44px] sm:min-h-[40px]"
-                  leftIcon={<Download size={15} />}
-                  isLoading={isExporting}
-                  onClick={onFullExport}
-                >
-                  {t('settings.exportAll', 'Export All Data as JSON Backup')}
-                </Button>
-              </div>
-              <input
-                ref={restoreInputRef}
-                type="file"
-                accept=".json,application/json,.enc,.sanchay.enc"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0]
-                  if (file) onRestoreBackupFile(file)
-                  e.target.value = ''
-                }}
-              />
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full min-h-[44px] sm:min-h-[40px]"
-                leftIcon={<RotateCcw size={15} />}
-                onClick={() => restoreInputRef.current?.click()}
-              >
-                {t('settings.restoreBackup', 'Restore Backup (.json or .sanchay.enc)')}
-              </Button>
-            </div>
+            <SettingsRow
+              testId="data-backup-row"
+              icon={<Database size={17} />}
+              label={t('settings.backupAndRestore', 'Backup & Restore')}
+              onClick={() => onOpenSub?.('backup')}
+              action={<SettingsValueChevron />}
+            />
           )}
 
-          {showAutoBackup && (
-            <div className="p-4">
-              <Suspense fallback={null}>
-                <AutoBackupCard />
-              </Suspense>
-            </div>
-          )}
-        </Card>
-      )}
-
-      {(showImport || showExport || showDuplicates || showTrash) && (
-        <Card className="rounded-2xl divide-y divide-border/60 overflow-hidden">
           {showImport && (
             <SettingsRow
-              icon={<Upload size={16} />}
+              icon={<Upload size={17} />}
               label={t('settings.importDataTitle', 'Import Data')}
               value={t('settings.importDataDesc', 'CSV, Money Manager (.mmbak), SQLite, or Backup')}
               onClick={() => navigate('/settings?tab=data&panel=import')}
@@ -242,7 +263,7 @@ export function DataSyncSection({
 
           {showExport && (
             <SettingsRow
-              icon={<Download size={16} />}
+              icon={<Download size={17} />}
               label={t('export.title', 'Export Data')}
               value={t('settings.exportCenterDesc', 'Download CSV, Excel (.xlsx), PDF, or TSV')}
               onClick={() => navigate('/settings?tab=data&panel=export')}
@@ -252,7 +273,7 @@ export function DataSyncSection({
 
           {showDuplicates && (
             <SettingsRow
-              icon={<CopyCheck size={16} />}
+              icon={<CopyCheck size={17} />}
               label={t('transactions.duplicateScannerTitle', 'Duplicate Transaction Detector')}
               info={t(
                 'settings.duplicateScanDesc',
@@ -265,7 +286,7 @@ export function DataSyncSection({
 
           {showTrash && (
             <SettingsRow
-              icon={<Trash2 size={16} />}
+              icon={<Trash2 size={17} />}
               label={`${t('transactions.recentlyDeleted', 'Recently deleted')}${
                 deletedTxCount > 0 ? ` (${deletedTxCount.toLocaleString()})` : ''
               }`}

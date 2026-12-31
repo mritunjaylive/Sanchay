@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Info, WifiOff } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Info, Check, WifiOff } from 'lucide-react'
 import { Modal, Button } from '../../../ui'
 import { cn } from '../../../lib/cn'
 
@@ -67,10 +67,8 @@ export function SettingsRow({
       {icon && (
         <span
           className={cn(
-            'mt-0.5 sm:mt-0 shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-lg',
-            danger
-              ? 'bg-danger/10 text-danger'
-              : 'bg-surface-overlay text-text-muted',
+            'mt-0.5 sm:mt-0 shrink-0 inline-flex items-center justify-center w-6 h-6',
+            danger ? 'text-danger' : 'text-primary',
           )}
           aria-hidden="true"
         >
@@ -105,10 +103,23 @@ export function SettingsRow({
     </div>
   )
 
+  const hasInteractiveButton = Boolean(onClick)
+  const clickableRowContent = (
+    <>
+      {labelBlock}
+      {!stackActionOnMobile && !infoButton && action && (
+        <div className="shrink-0 flex items-center gap-1.5">{action}</div>
+      )}
+    </>
+  )
+
   return (
     <div
-      data-testid={testId}
-      className={cn('py-3.5 px-4 space-y-3', className)}
+      data-testid={hasInteractiveButton ? undefined : testId}
+      className={cn(
+        hasInteractiveButton ? 'px-4 py-1 space-y-2' : 'py-3.5 px-4 space-y-3 min-h-[52px]',
+        className,
+      )}
     >
       <div
         className={cn(
@@ -122,10 +133,11 @@ export function SettingsRow({
           {onClick ? (
             <button
               type="button"
+              data-testid={testId}
               onClick={onClick}
-              className="flex-1 min-w-0 text-left min-h-[44px] flex items-center rounded-lg hover:bg-surface-overlay/50 transition-colors -mx-2 px-2 py-1"
+              className="flex-1 min-w-0 text-left min-h-[52px] flex items-center justify-between gap-3 rounded-lg hover:bg-surface-overlay/50 transition-colors -mx-2 px-2 py-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
-              {labelBlock}
+              {clickableRowContent}
             </button>
           ) : (
             labelBlock
@@ -143,10 +155,10 @@ export function SettingsRow({
             </div>
           )
         ) : (
-          (infoButton || action) && (
+          (hasInteractiveButton ? Boolean(infoButton) : Boolean(infoButton || action)) && (
             <div className="shrink-0 flex items-center gap-1.5">
               {infoButton}
-              {action}
+              {(infoButton || !hasInteractiveButton) && action}
             </div>
           )
         )}
@@ -177,6 +189,109 @@ export function SettingsRow({
           </div>
         </Modal>
       )}
+    </div>
+  )
+}
+
+/** Trailing value + chevron used on compact tap-to-open Settings rows. */
+export function SettingsValueChevron({ value }: { value?: React.ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm text-text-muted shrink-0 max-w-[140px] sm:max-w-[190px]">
+      {value !== undefined && value !== null && (
+        <span className="truncate">{value}</span>
+      )}
+      <ChevronRight size={16} className="shrink-0 text-text-muted" aria-hidden="true" />
+    </span>
+  )
+}
+
+export interface SettingsSubPageHeaderProps {
+  title: string
+  onBack: () => void
+  backLabel?: string
+}
+
+/** Back-button header rendered above every Settings sub-page (desktop right panel & phone). */
+export function SettingsSubPageHeader({
+  title,
+  onBack,
+  backLabel,
+}: SettingsSubPageHeaderProps) {
+  const { t } = useTranslation()
+  return (
+    <div className="flex items-center gap-2 pb-1">
+      <button
+        type="button"
+        onClick={onBack}
+        data-testid="settings-subpage-back"
+        aria-label={backLabel || t('common.back', 'Back')}
+        className="inline-flex items-center justify-center w-11 h-11 -ml-2 rounded-xl text-text hover:bg-surface-overlay transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      >
+        <ChevronLeft size={20} aria-hidden="true" />
+      </button>
+      <h2 className="text-base sm:text-lg font-bold text-text truncate">{title}</h2>
+    </div>
+  )
+}
+
+export interface SettingsOptionItem<T extends string> {
+  value: T
+  label: string
+  description?: string
+  icon?: React.ReactNode
+}
+
+/** Single-select option list for compact tap-to-open Settings sub-pages. */
+export function SettingsOptionList<T extends string>({
+  options,
+  value,
+  onChange,
+  ariaLabel,
+  testIdPrefix,
+}: {
+  options: SettingsOptionItem<T>[]
+  value: T
+  onChange: (next: T) => void
+  ariaLabel?: string
+  testIdPrefix?: string
+}) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label={ariaLabel}
+      className="divide-y divide-border/60"
+    >
+      {options.map((opt) => {
+        const selected = opt.value === value
+        return (
+          <button
+            key={opt.value}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            data-testid={testIdPrefix ? `${testIdPrefix}-${opt.value}` : undefined}
+            onClick={() => onChange(opt.value)}
+            className="w-full min-h-[52px] px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-surface-overlay/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+          >
+            <span className="flex items-center gap-3 min-w-0">
+              {opt.icon && (
+                <span className={cn('shrink-0', selected ? 'text-primary' : 'text-text-muted')} aria-hidden="true">
+                  {opt.icon}
+                </span>
+              )}
+              <span className="min-w-0">
+                <span className={cn('block text-sm truncate', selected ? 'font-semibold text-text' : 'font-medium text-text')}>
+                  {opt.label}
+                </span>
+                {opt.description && (
+                  <span className="block text-xs text-text-muted">{opt.description}</span>
+                )}
+              </span>
+            </span>
+            {selected && <Check size={17} className="text-primary shrink-0" aria-hidden="true" />}
+          </button>
+        )
+      })}
     </div>
   )
 }

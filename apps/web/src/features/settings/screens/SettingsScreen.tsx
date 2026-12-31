@@ -57,12 +57,17 @@ import {
   validatePin,
 } from '../../auth/lib/passwordPolicy'
 import {
+  SECTION_ICON_CLASS,
   getVisibleRowIdsForQuery,
   getVisibleSettingsSections,
+  isSubPageAllowed,
   resolveSettingsSection,
   type SettingsSectionId,
   type SettingsVisibilityContext,
 } from '../config/settingsRegistry'
+import { Avatar } from '../../../ui'
+import { extractUserFullName } from '../../auth/lib/userDisplayName'
+import { useSyncedAvatar } from '../../auth/hooks/useSyncedAvatar'
 import { ProfileSection } from '../sections/ProfileSection'
 import { PreferencesSection } from '../sections/PreferencesSection'
 import { TransactionsSection } from '../sections/TransactionsSection'
@@ -96,7 +101,9 @@ export default function SettingsScreen() {
 
   const requestedTab = searchParams.get('tab')
   const requestedPanel = searchParams.get('panel')
+  const requestedSub = searchParams.get('sub')
   const resolvedSection = resolveSettingsSection(requestedTab)
+  const avatarUrl = useSyncedAvatar()
 
   const deletedTxCount = useLiveQuery(() => transactionRepo.countDeleted(), [], 0)
   const user = useAuthStore((s) => s.session?.user)
@@ -233,8 +240,9 @@ export default function SettingsScreen() {
       folderBackupSupported: isLocalFolderBackupSupported(),
       hasEmailPassword,
       isOnline,
+      dailyReminderEnabled,
     }),
-    [isAdmin, hasPin, isBiometricSupported, hasEmailPassword, isOnline],
+    [isAdmin, hasPin, isBiometricSupported, hasEmailPassword, isOnline, dailyReminderEnabled],
   )
 
   const visibleSections = useMemo(
@@ -252,6 +260,22 @@ export default function SettingsScreen() {
 
   const isSearching = searchQuery.trim().length > 0
   const activeSection: SettingsSectionId | null = resolvedSection ?? (isDesktop ? 'preferences' : null)
+  const isRequestedSubAllowed = Boolean(
+    requestedSub && activeSection && isSubPageAllowed(activeSection, requestedSub, visibilityCtx),
+  )
+  const activeSub: string | null = !isSearching && isRequestedSubAllowed ? requestedSub : null
+
+  // Redirect any URL referencing a hidden or unavailable sub-page back to its parent section
+  useEffect(() => {
+    if (!requestedSub) return
+    if (!activeSection) {
+      navigate('/settings', { replace: true })
+      return
+    }
+    if (!isSubPageAllowed(activeSection, requestedSub, visibilityCtx)) {
+      navigate(`/settings?tab=${activeSection}`, { replace: true })
+    }
+  }, [requestedSub, activeSection, visibilityCtx, navigate])
 
   // Guard browser/Android back while Profile has unsaved inline edits
   useEffect(() => {
@@ -314,6 +338,17 @@ export default function SettingsScreen() {
     const ok = await confirmLeaveDirtyProfile()
     if (!ok) return
     navigate('/settings')
+  }
+
+  const handleOpenSub = (sectionId: SettingsSectionId, sub: string) => {
+    setSearchQuery('')
+    navigate(`/settings?tab=${sectionId}&sub=${sub}`)
+  }
+
+  const handleBackFromSub = async (sectionId: SettingsSectionId) => {
+    const ok = await confirmLeaveDirtyProfile()
+    if (!ok) return
+    navigate(`/settings?tab=${sectionId}`)
   }
 
   const handleAutoLockChange = async (valueStr: string) => {
@@ -443,7 +478,7 @@ export default function SettingsScreen() {
       setPendingCurrency(null)
     } catch (err) {
       console.error('Failed to change base currency:', err)
-      toast.error('Failed to change base currency. Please try again.')
+      toast.error(t('settings.currencyChangeFailed', 'Failed to change base currency. Please try again.'))
     } finally {
       setIsConvertingCurrency(false)
       setConversionProgress(null)
@@ -594,7 +629,10 @@ export default function SettingsScreen() {
     if (!result.ok) {
       const proceed = await confirmDialog({
         title: t('settings.unsyncedChangesTitle', 'Unsynced changes'),
-        message: `${result.pending} change(s) have not synced yet. Signing out now will permanently discard them. Sign out anyway?`,
+        message: t('settings.unsyncedChangesMessage', {
+          count: result.pending,
+          defaultValue: `${result.pending} change(s) have not synced yet. Signing out now will permanently discard them. Sign out anyway?`,
+        }),
         confirmLabel: t('settings.signOutAnyway', 'Sign out anyway'),
         variant: 'danger',
       })
@@ -616,7 +654,10 @@ export default function SettingsScreen() {
     if (!result.ok) {
       const proceed = await confirmDialog({
         title: t('settings.unsyncedChangesTitle', 'Unsynced changes'),
-        message: `${result.pending} change(s) have not synced yet. Signing out now will permanently discard them. Sign out anyway?`,
+        message: t('settings.unsyncedChangesMessage', {
+          count: result.pending,
+          defaultValue: `${result.pending} change(s) have not synced yet. Signing out now will permanently discard them. Sign out anyway?`,
+        }),
         confirmLabel: t('settings.signOutAnyway', 'Sign out anyway'),
         variant: 'danger',
       })
@@ -724,6 +765,9 @@ export default function SettingsScreen() {
               setIsDeleteModalOpen(true)
             }}
             onDirtyChange={setIsProfileDirty}
+            activeSub={activeSub}
+            onOpenSub={(sub) => handleOpenSub('profile', sub)}
+            onBackSub={() => void handleBackFromSub('profile')}
           />
         )
       case 'preferences':
@@ -759,6 +803,9 @@ export default function SettingsScreen() {
             glassBackdrop={glassBackdrop}
             setGlassBackdrop={setGlassBackdrop}
             resetGlass={resetGlass}
+            activeSub={activeSub}
+            onOpenSub={(sub) => handleOpenSub('preferences', sub)}
+            onBackSub={() => void handleBackFromSub('preferences')}
           />
         )
       case 'transactions':
@@ -778,6 +825,9 @@ export default function SettingsScreen() {
             swipeActionsEnabled={swipeActionsEnabled}
             setSwipeActionsEnabled={setSwipeActionsEnabled}
             onOpenRulesModal={() => setIsRulesModalOpen(true)}
+            activeSub={activeSub}
+            onOpenSub={(sub) => handleOpenSub('transactions', sub)}
+            onBackSub={() => void handleBackFromSub('transactions')}
           />
         )
       case 'privacy':
@@ -802,6 +852,9 @@ export default function SettingsScreen() {
             biometricBusy={biometricBusy}
             onToggleBiometric={() => void handleToggleBiometric()}
             onSignOutAll={() => void handleSignOutAllClick()}
+            activeSub={activeSub}
+            onOpenSub={(sub) => handleOpenSub('privacy', sub)}
+            onBackSub={() => void handleBackFromSub('privacy')}
           />
         )
       case 'notifications':
@@ -823,6 +876,9 @@ export default function SettingsScreen() {
             lastBackupAt={lastBackupAt}
             reconcileReminderDays={reconcileReminderDays}
             setReconcileReminderDays={setReconcileReminderDays}
+            activeSub={activeSub}
+            onOpenSub={(sub) => handleOpenSub('notifications', sub)}
+            onBackSub={() => void handleBackFromSub('notifications')}
           />
         )
       case 'data':
@@ -850,6 +906,10 @@ export default function SettingsScreen() {
             onRestoreBackupFile={(file) => void backupRestore.handleBackupFile(file)}
             onOpenDuplicateScanner={() => setIsDuplicateScannerOpen(true)}
             deletedTxCount={deletedTxCount ?? 0}
+            folderBackupSupported={isLocalFolderBackupSupported()}
+            activeSub={activeSub}
+            onOpenSub={(sub) => handleOpenSub('data', sub)}
+            onBackSub={() => void handleBackFromSub('data')}
           />
         )
       case 'about':
@@ -863,6 +923,16 @@ export default function SettingsScreen() {
     }
   }
 
+  const displayName =
+    profile?.displayName?.trim() ||
+    extractUserFullName(user) ||
+    user?.email?.split('@')[0] ||
+    t('profile.defaultName', 'My Profile')
+
+  const activeSectionMeta = activeSection
+    ? visibleSections.find((s) => s.id === activeSection)
+    : undefined
+
   return (
     <Page width="settings" className="space-y-4 pb-24 lg:pb-12">
       <PageHeader
@@ -870,46 +940,106 @@ export default function SettingsScreen() {
         subtitle={t('settings.subtitle', 'Manage preferences, appearance, currency, and data')}
       />
 
-      {/* Search bar (searches only visible rows from registry) */}
-      <div className="relative max-w-md">
-        <Search
-          size={15}
-          aria-hidden="true"
-          className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none"
-        />
-        <input
-          type="search"
-          aria-label={t('settings.searchPlaceholder', 'Search settings...')}
-          placeholder={t('settings.searchPlaceholder', 'Search settings...')}
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          data-testid="settings-search-input"
-          className="w-full h-11 sm:h-10 pl-9 pr-10 rounded-xl border border-border bg-surface-elevated text-sm text-text placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary/40"
-        />
-        {searchQuery && (
-          <button
-            type="button"
-            onClick={() => setSearchQuery('')}
-            aria-label={t('common.clear', 'Clear')}
-            className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-md text-text-muted hover:text-text"
-          >
-            <X size={15} aria-hidden="true" />
-          </button>
-        )}
-      </div>
+      {/* Phone-only search bar (desktop places search inside the left column, matching settings-desktop.png) */}
+      {(isDesktop === false && (activeSection === null || isSearching)) && (
+        <div className="relative">
+          <Search
+            size={15}
+            aria-hidden="true"
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none"
+          />
+          <input
+            type="search"
+            aria-label={t('settings.searchPlaceholder', 'Search settings...')}
+            placeholder={t('settings.searchPlaceholder', 'Search settings...')}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            data-testid="settings-search-input"
+            className="w-full h-11 pl-9 pr-10 rounded-[14px] border border-border bg-surface-elevated text-sm text-text placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary/40"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              aria-label={t('common.clear', 'Clear')}
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-md text-text-muted hover:text-text"
+            >
+              <X size={15} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      )}
 
-      {/* Main layout: stacked list -> page on phone; two-column on desktop */}
+      {/* Main layout: stacked list -> page on phone; two-column on desktop (960px cap) */}
       <div className="flex flex-col lg:flex-row gap-5 items-start">
         {showSectionList && (
           <nav
             aria-label={t('settings.title', 'Settings')}
             data-testid="settings-section-list"
             className={cn(
-              'w-full shrink-0',
+              'w-full shrink-0 space-y-3',
               isDesktop ? 'lg:w-64 lg:sticky lg:top-20' : '',
             )}
           >
-            <Card className="rounded-2xl divide-y divide-border/50 lg:divide-y-0 lg:p-1.5 lg:space-y-0.5 overflow-hidden">
+            {/* Desktop search at top of left column */}
+            {isDesktop && (
+              <div className="relative">
+                <Search
+                  size={15}
+                  aria-hidden="true"
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none"
+                />
+                <input
+                  type="search"
+                  aria-label={t('settings.searchPlaceholder', 'Search settings...')}
+                  placeholder={t('settings.searchPlaceholder', 'Search settings...')}
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  data-testid="settings-search-input"
+                  className="w-full h-11 pl-9 pr-10 rounded-[14px] border border-border bg-surface-elevated text-sm text-text placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary/40"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    aria-label={t('common.clear', 'Clear')}
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-md text-text-muted hover:text-text"
+                  >
+                    <X size={15} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Phone-only Profile summary card (matches settings-phone.png) */}
+            {!isDesktop && !isSearching && (
+              <button
+                type="button"
+                onClick={() => void handleSelectSection('profile')}
+                data-testid="settings-profile-summary-card"
+                className="w-full rounded-[16px] border border-border bg-surface-elevated p-3.5 flex items-center gap-3.5 text-left hover:bg-surface-overlay/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <Avatar
+                  src={avatarUrl}
+                  name={displayName}
+                  size={52}
+                  className="ring-1 ring-border shrink-0"
+                />
+                <span className="flex-1 min-w-0">
+                  <span className="block text-[15px] font-bold text-text truncate">
+                    {displayName}
+                  </span>
+                  <span className="block text-xs text-text-muted truncate">
+                    {profile?.username
+                      ? `@${profile.username}`
+                      : user?.email || t('auth.offlineMode', 'Offline Account')}
+                  </span>
+                </span>
+                <ChevronRight size={16} className="shrink-0 text-text-muted" aria-hidden="true" />
+              </button>
+            )}
+
+            <Card className="rounded-[16px] divide-y divide-border/50 lg:divide-y-0 lg:bg-transparent lg:border-0 lg:shadow-none lg:space-y-1 overflow-hidden">
               {visibleSections.map((sec) => {
                 const Icon = sec.icon
                 const isActive = !isSearching && activeSection === sec.id
@@ -921,22 +1051,20 @@ export default function SettingsScreen() {
                     data-testid={`settings-nav-${sec.id}`}
                     aria-current={isActive ? 'page' : undefined}
                     className={cn(
-                      'w-full flex items-center gap-3 px-4 py-3 lg:px-3 lg:py-2.5 min-h-[56px] lg:min-h-[44px] text-left transition-colors lg:rounded-xl',
+                      'w-full flex items-center gap-3 px-4 py-3 lg:px-3 lg:py-2.5 min-h-[56px] lg:min-h-[44px] text-left transition-colors lg:rounded-[12px]',
                       isActive
                         ? 'bg-surface-overlay text-text font-semibold'
-                        : 'text-text-muted hover:text-text hover:bg-surface-overlay/60',
+                        : 'text-text hover:bg-surface-overlay/60',
                     )}
                   >
                     <span
                       className={cn(
-                        'shrink-0 inline-flex items-center justify-center w-9 h-9 lg:w-8 lg:h-8 rounded-lg',
-                        isActive
-                          ? 'bg-surface-elevated text-text'
-                          : 'bg-surface-overlay text-text-muted',
+                        'shrink-0 inline-flex items-center justify-center w-6 h-6',
+                        SECTION_ICON_CLASS[sec.id],
                       )}
                       aria-hidden="true"
                     >
-                      <Icon size={17} />
+                      <Icon size={19} strokeWidth={2} />
                     </span>
                     <span className="flex-1 min-w-0">
                       <span className="block text-sm font-semibold truncate">
@@ -960,18 +1088,29 @@ export default function SettingsScreen() {
 
         {showSectionContent && (
           <div className="flex-1 min-w-0 w-full space-y-4">
-            {!isDesktop && !isSearching && activeSection !== null && !showEmbeddedDataPanel && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                leftIcon={<ChevronLeft size={16} />}
-                onClick={() => void handleBackToList()}
-                data-testid="settings-mobile-back"
-                className="min-h-[44px] -ml-2 px-2 text-sm text-text"
-              >
-                {t('settings.backToSettings', 'Back to Settings')}
-              </Button>
+            {!isDesktop && !isSearching && activeSection !== null && activeSub === null && !showEmbeddedDataPanel && (
+              <div className="flex items-center gap-2 pb-0.5">
+                <button
+                  type="button"
+                  onClick={() => void handleBackToList()}
+                  data-testid="settings-mobile-back"
+                  aria-label={t('settings.backToSettings', 'Back to Settings')}
+                  className="inline-flex items-center justify-center w-11 h-11 -ml-2 rounded-xl text-text hover:bg-surface-overlay transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  <ChevronLeft size={20} aria-hidden="true" />
+                </button>
+                {activeSectionMeta && (
+                  <h2 className="text-base font-bold text-text truncate">
+                    {t(activeSectionMeta.labelKey, activeSectionMeta.defaultLabel)}
+                  </h2>
+                )}
+              </div>
+            )}
+
+            {isDesktop && !isSearching && activeSectionMeta && activeSub === null && !showEmbeddedDataPanel && (
+              <h2 className="text-lg font-bold text-text">
+                {t(activeSectionMeta.labelKey, activeSectionMeta.defaultLabel)}
+              </h2>
             )}
 
             {showEmbeddedDataPanel ? (
@@ -1045,17 +1184,21 @@ export default function SettingsScreen() {
         onClose={() => {
           if (!isConvertingCurrency) setPendingCurrency(null)
         }}
-        title={`Change Base Currency to ${pendingCurrency}?`}
+        title={t('settings.changeCurrencyTitle', {
+          currency: pendingCurrency ?? '',
+          defaultValue: `Change Base Currency to ${pendingCurrency}?`,
+        })}
       >
         <div className="space-y-4">
           <div className="p-3 bg-warning/10 border border-warning/30 rounded-xl flex items-start gap-2.5 text-warning text-xs leading-relaxed">
             <AlertTriangle size={18} className="shrink-0 mt-0.5" aria-hidden="true" />
             <div>
-              <p className="font-bold">Important Information:</p>
+              <p className="font-bold">{t('settings.changeCurrencyImportant', 'Important Information:')}</p>
               <p className="mt-1">
-                Changing your base currency will recompute the base reporting amounts for all existing
-                transactions using historical exchange rates. Reports and net worth charts will now display in{' '}
-                <strong className="text-text">{pendingCurrency}</strong>.
+                {t('settings.changeCurrencyDesc', {
+                  currency: pendingCurrency ?? '',
+                  defaultValue: `Changing your base currency will recompute the base reporting amounts for all existing transactions using historical exchange rates. Reports and net worth charts will now display in ${pendingCurrency}.`,
+                })}
               </p>
             </div>
           </div>
@@ -1070,14 +1213,14 @@ export default function SettingsScreen() {
               className="w-4 h-4 rounded border-border text-primary focus:ring-primary"
             />
             <label htmlFor="convertBudgetsCheckbox" className="text-xs font-medium text-text select-none cursor-pointer">
-              Convert existing budget amounts using current exchange rate
+              {t('settings.changeCurrencyConvertBudgets', 'Convert existing budget amounts using current exchange rate')}
             </label>
           </div>
 
           {isConvertingCurrency && conversionProgress && (
             <div className="space-y-1.5 pt-2">
               <div className="flex justify-between text-xs text-text-muted">
-                <span>Updating transactions...</span>
+                <span>{t('settings.changeCurrencyUpdating', 'Updating transactions...')}</span>
                 <span>
                   {conversionProgress.processed} / {conversionProgress.total}
                 </span>
@@ -1110,7 +1253,7 @@ export default function SettingsScreen() {
               onClick={() => void handleConfirmCurrencyChange()}
               className="min-h-[44px] sm:min-h-[36px]"
             >
-              Confirm Currency Change
+              {t('settings.changeCurrencyConfirm', 'Confirm Currency Change')}
             </Button>
           </div>
         </div>

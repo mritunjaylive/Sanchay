@@ -251,7 +251,17 @@
     "aboutContactSupport": "सहायता से संपर्क करें",
     "aboutFooter": "मृत्युंजय पांडेय द्वारा निर्मित · mritunjaylive.in",
     "aboutAdvanced": "उन्नत",
-    "signOutDeviceDesc": "इस डिवाइस से साइन आउट करें।"
+    "signOutDeviceDesc": "इस डिवाइस से साइन आउट करें।",
+    "backupAndRestore": "बैकअप और पुनर्स्थापना",
+    "reminderTimeRowLabel": "रिमाइंडर समय",
+    "notSet": "सेट नहीं",
+    "changeCurrencyTitle": "आधार मुद्रा बदलकर {{currency}} करें?",
+    "changeCurrencyImportant": "महत्वपूर्ण जानकारी:",
+    "changeCurrencyDesc": "आधार मुद्रा बदलने से ऐतिहासिक विनिमय दरों का उपयोग करके सभी मौजूदा लेन-देन की आधार रिपोर्टिंग राशि की पुनः गणना की जाएगी। रिपोर्ट और शुद्ध संपत्ति चार्ट अब {{currency}} में दिखेंगे।",
+    "changeCurrencyConvertBudgets": "वर्तमान विनिमय दर से मौजूदा बजट राशि बदलें",
+    "changeCurrencyUpdating": "लेन-देन अपडेट हो रहे हैं...",
+    "changeCurrencyConfirm": "मुद्रा परिवर्तन की पुष्टि करें",
+    "currencyChangeFailed": "आधार मुद्रा बदलने में विफल। कृपया पुनः प्रयास करें।"
   },
   "import": {
     "title": "डेटा आयात",

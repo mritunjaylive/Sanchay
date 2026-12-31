@@ -258,10 +258,10 @@ export function SyncDiagnosticsModal({ isOpen, onClose }: SyncDiagnosticsModalPr
             trashDiagnostics.totalDeleted >= dismissedTrashAtCount + 500) && (
             <div
               data-testid="sync-trash-large-nudge"
-              className="p-3 rounded-xl border border-amber-500/40 bg-amber-500/10 text-xs space-y-2"
+              className="p-3 rounded-xl border border-warning/40 bg-warning/10 text-xs space-y-2"
             >
               <div className="flex items-start gap-2">
-                <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                <AlertTriangle className="w-4 h-4 text-warning shrink-0 mt-0.5" />
                 <div className="space-y-0.5">
                   <p className="font-semibold text-text">
                     {t('transactions.trashLargeNudgeTitle', 'Large Trash backlog ({{countLabel}} deleted transactions)', {

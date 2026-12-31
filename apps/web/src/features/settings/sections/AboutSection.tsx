@@ -38,7 +38,7 @@ export function AboutSection({
   return (
     <div className="space-y-4">
       {(showVersion || showHelp || showPrivacy || showContact) && (
-        <Card className="rounded-2xl divide-y divide-border/60 overflow-hidden">
+        <Card className="rounded-[16px] divide-y divide-border/60 overflow-hidden">
           {showVersion && (
             <div className="flex flex-col items-center justify-center py-6 px-4 text-center space-y-2">
               <Logo size={48} className="rounded-xl" />
@@ -100,7 +100,7 @@ export function AboutSection({
       )}
 
       {showDiagnostics && (
-        <Card className="rounded-2xl overflow-hidden">
+        <Card className="rounded-[16px] overflow-hidden">
           <div className="px-4 py-2.5 border-b border-border/60 bg-surface/50">
             <h3 className="text-xs font-semibold text-text-muted">
               {t('settings.aboutAdvanced', 'Advanced')}

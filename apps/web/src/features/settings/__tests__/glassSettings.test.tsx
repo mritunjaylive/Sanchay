@@ -137,6 +137,8 @@ describe('Configurable glassmorphism tokens, settings, and accessibility', () =>
         <ThemeProvider>
           <PreferencesSection
             visibleRowIds={new Set(['pref-glass'])}
+            activeSub="glass"
+            onBackSub={vi.fn()}
             theme="light"
             setTheme={vi.fn()}
             accent="teal"

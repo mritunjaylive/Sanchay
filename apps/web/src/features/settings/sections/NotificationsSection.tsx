@@ -1,9 +1,14 @@
 import React from 'react'
 import { useTranslation } from 'react-i18next'
 import { Bell, CalendarCheck, Clock, ShieldAlert } from 'lucide-react'
-import { Button, Card, Select, TimeInput } from '../../../ui'
+import { Button, Card, TimeInput } from '../../../ui'
 import type { BackupReminderDays, ReconcileReminderDays } from '../stores/settingsStore'
-import { SettingsRow } from '../components/SettingsRow'
+import {
+  SettingsOptionList,
+  SettingsRow,
+  SettingsSubPageHeader,
+  SettingsValueChevron,
+} from '../components/SettingsRow'
 
 export interface NotificationsSectionProps {
   visibleRowIds: Set<string>
@@ -22,6 +27,9 @@ export interface NotificationsSectionProps {
   lastBackupAt: string | null
   reconcileReminderDays: ReconcileReminderDays
   setReconcileReminderDays: (days: ReconcileReminderDays) => void
+  activeSub?: string | null
+  onOpenSub?: (sub: string) => void
+  onBackSub?: () => void
 }
 
 export function NotificationsSection({
@@ -41,29 +49,126 @@ export function NotificationsSection({
   lastBackupAt,
   reconcileReminderDays,
   setReconcileReminderDays,
+  activeSub = null,
+  onOpenSub,
+  onBackSub,
 }: NotificationsSectionProps) {
   const { t } = useTranslation()
 
   const showDaily = visibleRowIds.has('notif-daily')
+  const showReminderTime = dailyReminderEnabled && visibleRowIds.has('notif-reminder-time')
   const showBills = showBillAlerts && visibleRowIds.has('notif-bills')
   const showBackup = visibleRowIds.has('notif-backup')
   const showReconcile = visibleRowIds.has('notif-reconcile')
 
-  if (!showDaily && !showBills && !showBackup && !showReconcile) {
+  if (!showDaily && !showReminderTime && !showBills && !showBackup && !showReconcile) {
     return null
   }
 
-  return (
-    <Card className="rounded-2xl divide-y divide-border/60 overflow-hidden">
-      <div className="px-4 py-3.5 border-b border-border/60">
-        <h2 className="text-sm sm:text-base font-bold text-text">
-          {t('settings.notifications', 'Notifications')}
-        </h2>
-        <p className="text-xs text-text-muted mt-0.5">
-          {t('settings.sectionNotificationsDesc', 'Daily, bill, backup, and reconciliation reminders')}
-        </p>
+  if (activeSub === 'reminder-time' && dailyReminderEnabled && onBackSub) {
+    return (
+      <div className="space-y-3">
+        <SettingsSubPageHeader
+          title={t('settings.reminderTimeRowLabel', 'Reminder time')}
+          onBack={onBackSub}
+        />
+        <Card className="rounded-[16px] p-4 space-y-3">
+          <p className="text-xs text-text-muted">
+            {t('settings.reminderTimeLabel', 'Preferred reminder time (local)')}
+          </p>
+          <TimeInput
+            aria-label={t('settings.reminderTimeLabel', 'Preferred reminder time (local)')}
+            value={dailyReminderTime}
+            onChange={onDailyReminderTimeChange}
+            allowClear={false}
+            className="w-40 h-11 text-sm"
+          />
+        </Card>
       </div>
+    )
+  }
 
+  if (activeSub === 'backup-reminder' && onBackSub) {
+    return (
+      <div className="space-y-3">
+        <SettingsSubPageHeader
+          title={t('settings.backupReminderTitle', 'Scheduled Backup Reminder')}
+          onBack={onBackSub}
+        />
+        <Card className="rounded-[16px] overflow-hidden">
+          <div className="px-4 py-3 text-xs text-text-muted border-b border-border/60 space-y-1">
+            <p>
+              {t('settings.backupReminderDesc', 'Remind you to download an offline JSON or encrypted backup.')}
+            </p>
+            <p className="font-medium text-text">
+              {lastBackupAt
+                ? `${t('settings.lastBackup', 'Last backup')}: ${new Date(lastBackupAt).toLocaleDateString()}`
+                : t('settings.noBackupYet', 'No local backup downloaded yet')}
+            </p>
+          </div>
+          <SettingsOptionList
+            ariaLabel={t('settings.backupReminderTitle', 'Scheduled Backup Reminder')}
+            value={String(backupReminderDays)}
+            onChange={(v) => setBackupReminderDays(Number(v) as BackupReminderDays)}
+            options={[
+              { value: '0', label: t('settings.reminderOff', 'Off') },
+              { value: '7', label: t('settings.every7Days', 'Every 7 days') },
+              { value: '30', label: t('settings.every30Days', 'Every 30 days') },
+            ]}
+          />
+        </Card>
+      </div>
+    )
+  }
+
+  if (activeSub === 'reconcile-reminder' && onBackSub) {
+    return (
+      <div className="space-y-3">
+        <SettingsSubPageHeader
+          title={t('settings.reconcileReminderTitle', 'Reconciliation Reminder')}
+          onBack={onBackSub}
+        />
+        <Card className="rounded-[16px] overflow-hidden">
+          <div className="px-4 py-3 text-xs text-text-muted border-b border-border/60">
+            {t(
+              'settings.reconcileReminderDesc',
+              'Optionally remind you when an account has not been reconciled recently.',
+            )}
+          </div>
+          <SettingsOptionList
+            ariaLabel={t('settings.reconcileReminderTitle', 'Reconciliation Reminder')}
+            value={String(reconcileReminderDays)}
+            onChange={(v) => setReconcileReminderDays(Number(v) as ReconcileReminderDays)}
+            options={[
+              { value: '0', label: t('settings.reminderOff', 'Off') },
+              { value: '30', label: t('settings.every30Days', 'Every 30 days') },
+              { value: '60', label: t('settings.every60Days', 'Every 60 days') },
+              { value: '90', label: t('settings.every90Days', 'Every 90 days') },
+            ]}
+          />
+        </Card>
+      </div>
+    )
+  }
+
+  const backupLabel =
+    backupReminderDays === 7
+      ? t('settings.every7Days', 'Every 7 days')
+      : backupReminderDays === 30
+        ? t('settings.every30Days', 'Every 30 days')
+        : t('settings.reminderOff', 'Off')
+
+  const reconcileLabel =
+    reconcileReminderDays === 30
+      ? t('settings.every30Days', 'Every 30 days')
+      : reconcileReminderDays === 60
+        ? t('settings.every60Days', 'Every 60 days')
+        : reconcileReminderDays === 90
+          ? t('settings.every90Days', 'Every 90 days')
+          : t('settings.reminderOff', 'Off')
+
+  return (
+    <Card className="rounded-[16px] divide-y divide-border/60 overflow-hidden">
       {notificationsDisabled && (
         <div role="alert" className="px-4 py-3 bg-danger/10 text-danger text-xs">
           {t(
@@ -75,7 +180,7 @@ export function NotificationsSection({
 
       {showDaily && (
         <SettingsRow
-          icon={<Bell size={16} />}
+          icon={<Bell size={17} />}
           label={t('settings.dailyReminderTitle', 'Daily Expense Reminder')}
           info={
             pushSupported
@@ -104,32 +209,25 @@ export function NotificationsSection({
               onClick={() => onToggleDailyReminder(!dailyReminderEnabled)}
               className="min-h-[44px] sm:min-h-[34px] px-3 text-xs"
             >
-              {dailyReminderEnabled
-                ? t('common.enabled', 'Enabled')
-                : t('common.enable', 'Enable')}
+              {dailyReminderEnabled ? 'ON' : 'OFF'}
             </Button>
           }
-        >
-          {dailyReminderEnabled && (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-surface border border-border">
-              <span className="text-xs text-text-muted">
-                {t('settings.reminderTimeLabel', 'Preferred reminder time (local)')}
-              </span>
-              <TimeInput
-                aria-label={t('settings.reminderTimeLabel', 'Preferred reminder time (local)')}
-                value={dailyReminderTime}
-                onChange={onDailyReminderTimeChange}
-                allowClear={false}
-                className="w-36 h-10 text-xs"
-              />
-            </div>
-          )}
-        </SettingsRow>
+        />
+      )}
+
+      {showReminderTime && (
+        <SettingsRow
+          testId="notif-reminder-time-row"
+          icon={<Clock size={17} />}
+          label={t('settings.reminderTimeRowLabel', 'Reminder time')}
+          onClick={() => onOpenSub?.('reminder-time')}
+          action={<SettingsValueChevron value={dailyReminderTime} />}
+        />
       )}
 
       {showBills && (
         <SettingsRow
-          icon={<ShieldAlert size={16} />}
+          icon={<ShieldAlert size={17} />}
           label={t('settings.billAlertsTitle', 'Bill, Card & EMI Alerts')}
           info={t(
             'settings.billAlertsDesc',
@@ -146,9 +244,7 @@ export function NotificationsSection({
               onClick={() => onToggleBillAlerts(!billAlertsEnabled)}
               className="min-h-[44px] sm:min-h-[34px] px-3 text-xs"
             >
-              {billAlertsEnabled
-                ? t('common.enabled', 'Enabled')
-                : t('common.enable', 'Enable')}
+              {billAlertsEnabled ? 'ON' : 'OFF'}
             </Button>
           }
         />
@@ -156,58 +252,21 @@ export function NotificationsSection({
 
       {showBackup && (
         <SettingsRow
-          icon={<Clock size={16} />}
+          testId="notif-backup-row"
+          icon={<Clock size={17} />}
           label={t('settings.backupReminderTitle', 'Scheduled Backup Reminder')}
-          value={
-            lastBackupAt
-              ? `${t('settings.lastBackup', 'Last backup')}: ${new Date(lastBackupAt).toLocaleDateString()}`
-              : t('settings.noBackupYet', 'No local backup downloaded yet')
-          }
-          info={t('settings.backupReminderDesc', 'Remind you to download an offline JSON or encrypted backup.')}
-          stackActionOnMobile
-          action={
-            <div className="w-full sm:w-44">
-              <Select
-                aria-label={t('settings.backupReminderTitle', 'Scheduled Backup Reminder')}
-                value={String(backupReminderDays)}
-                onChange={(e) => setBackupReminderDays(Number(e.target.value) as BackupReminderDays)}
-                options={[
-                  { value: '0', label: t('settings.reminderOff', 'Off') },
-                  { value: '7', label: t('settings.every7Days', 'Every 7 days') },
-                  { value: '30', label: t('settings.every30Days', 'Every 30 days') },
-                ]}
-              />
-            </div>
-          }
+          onClick={() => onOpenSub?.('backup-reminder')}
+          action={<SettingsValueChevron value={backupLabel} />}
         />
       )}
 
       {showReconcile && (
         <SettingsRow
-          icon={<CalendarCheck size={16} />}
+          testId="notif-reconcile-row"
+          icon={<CalendarCheck size={17} />}
           label={t('settings.reconcileReminderTitle', 'Reconciliation Reminder')}
-          info={t(
-            'settings.reconcileReminderDesc',
-            'Optionally remind you when an account has not been reconciled recently.',
-          )}
-          stackActionOnMobile
-          action={
-            <div className="w-full sm:w-44">
-              <Select
-                aria-label={t('settings.reconcileReminderTitle', 'Reconciliation Reminder')}
-                value={String(reconcileReminderDays)}
-                onChange={(e) =>
-                  setReconcileReminderDays(Number(e.target.value) as ReconcileReminderDays)
-                }
-                options={[
-                  { value: '0', label: t('settings.reminderOff', 'Off') },
-                  { value: '30', label: t('settings.every30Days', 'Every 30 days') },
-                  { value: '60', label: t('settings.every60Days', 'Every 60 days') },
-                  { value: '90', label: t('settings.every90Days', 'Every 90 days') },
-                ]}
-              />
-            </div>
-          }
+          onClick={() => onOpenSub?.('reconcile-reminder')}
+          action={<SettingsValueChevron value={reconcileLabel} />}
         />
       )}
     </Card>

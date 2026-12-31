@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import {
   AlertCircle,
   AlertTriangle,
+  AtSign,
   Camera,
   Check,
   KeyRound,
@@ -20,7 +21,11 @@ import type { ProcessedAvatar } from '../../auth/lib/avatarService'
 import { UsernameField } from '../../auth/components/UsernameField'
 import { ChangeEmailModal } from '../../auth/components/ChangeEmailModal'
 import { isChangeEmailEnabled } from '../../auth/lib/changeEmail'
-import { SettingsRow } from '../components/SettingsRow'
+import {
+  SettingsRow,
+  SettingsSubPageHeader,
+  SettingsValueChevron,
+} from '../components/SettingsRow'
 
 export interface ProfileSectionProps {
   visibleRowIds: Set<string>
@@ -31,6 +36,9 @@ export interface ProfileSectionProps {
   onSignOut: () => void
   onDeleteAccount: () => void
   onDirtyChange?: (dirty: boolean) => void
+  activeSub?: string | null
+  onOpenSub?: (sub: string) => void
+  onBackSub?: () => void
 }
 
 export function ProfileSection({
@@ -42,6 +50,9 @@ export function ProfileSection({
   onSignOut,
   onDeleteAccount,
   onDirtyChange,
+  activeSub = null,
+  onOpenSub,
+  onBackSub,
 }: ProfileSectionProps) {
   const { t } = useTranslation()
   const user = useAuthStore((s) => s.session?.user)
@@ -239,177 +250,286 @@ export function ProfileSection({
     }
   }
 
-  return (
-    <div className="space-y-4">
-      {(showPhoto || showName) && (
-        <Card className="rounded-2xl overflow-hidden">
-          <form onSubmit={(e) => void handleSave(e)} className="divide-y divide-border/60">
-            <div className="px-4 py-3.5 border-b border-border/60">
-              <h2 className="text-sm sm:text-base font-bold text-text">
-                {t('settings.sectionProfile', 'Profile')}
-              </h2>
-              <p className="text-xs text-text-muted mt-0.5">
-                {t('settings.sectionProfileDesc', 'Photo, name, username, email, password, and account')}
-              </p>
-            </div>
-
-            {(fileError || offlineNotice) && (
-              <div className="px-4 pt-3 space-y-2">
-                {fileError && (
-                  <div
-                    role="alert"
-                    className="p-3 bg-danger/10 border border-danger/20 rounded-xl flex items-center gap-2 text-danger text-xs"
-                  >
-                    <AlertCircle size={15} className="shrink-0" aria-hidden="true" />
-                    <span>{fileError}</span>
-                  </div>
-                )}
-                {offlineNotice && (
-                  <div
-                    role="status"
-                    className="p-3 bg-warning/10 border border-warning/30 rounded-xl flex items-center gap-2 text-text text-xs"
-                  >
-                    <WifiOff size={15} className="shrink-0 text-warning" aria-hidden="true" />
-                    <span>{offlineNotice}</span>
-                  </div>
-                )}
+  // Sub-page: Photo (keeps exact current automatic crop — no new crop preview feature)
+  if (activeSub === 'photo' && onBackSub) {
+    return (
+      <div className="space-y-3">
+        <SettingsSubPageHeader
+          title={t('profile.uploadPhoto', 'Profile photo')}
+          onBack={onBackSub}
+        />
+        <Card className="rounded-[16px] overflow-hidden">
+          <form onSubmit={(e) => void handleSave(e)} className="p-4 space-y-4">
+            {fileError && (
+              <div
+                role="alert"
+                className="p-3 bg-danger/10 border border-danger/20 rounded-xl flex items-center gap-2 text-danger text-xs"
+              >
+                <AlertCircle size={15} className="shrink-0" aria-hidden="true" />
+                <span>{fileError}</span>
+              </div>
+            )}
+            {offlineNotice && (
+              <div
+                role="status"
+                className="p-3 bg-warning/10 border border-warning/30 rounded-xl flex items-center gap-2 text-text text-xs"
+              >
+                <WifiOff size={15} className="shrink-0 text-warning" aria-hidden="true" />
+                <span>{offlineNotice}</span>
               </div>
             )}
 
-            {showPhoto && (
-              <div className="p-4 flex flex-col sm:flex-row sm:items-center gap-4">
-                <div className="relative self-start shrink-0">
-                  <Avatar
-                    src={avatarPreview}
-                    name={name || user?.email || 'User'}
-                    size={72}
-                    className="ring-2 ring-primary/20 shadow-sm"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    disabled={isProcessingImage || isSaving}
-                    aria-label={t('profile.uploadPic', 'Upload Profile Picture')}
-                    className="absolute -bottom-1 -right-1 w-9 h-9 rounded-full bg-primary text-primary-foreground shadow flex items-center justify-center hover:brightness-110 transition-all disabled:opacity-50"
-                  >
-                    <Camera size={14} aria-hidden="true" />
-                  </button>
-                </div>
-
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp,image/gif"
-                  className="hidden"
-                  onChange={(e) => void handleFileChange(e)}
+            <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+              <div className="relative self-start shrink-0">
+                <Avatar
+                  src={avatarPreview}
+                  name={name || user?.email || 'User'}
+                  size={72}
+                  className="ring-2 ring-primary/20 shadow-sm"
                 />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={isProcessingImage || isSaving}
+                  aria-label={t('profile.uploadPic', 'Upload Profile Picture')}
+                  className="absolute -bottom-1 -right-1 w-10 h-10 rounded-full bg-primary text-primary-foreground shadow flex items-center justify-center hover:brightness-110 transition-all disabled:opacity-50"
+                >
+                  <Camera size={15} aria-hidden="true" />
+                </button>
+              </div>
 
-                <div className="space-y-2 flex-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                className="hidden"
+                onChange={(e) => void handleFileChange(e)}
+              />
+
+              <div className="space-y-2 flex-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    leftIcon={<Camera size={14} />}
+                    isLoading={isProcessingImage}
+                    onClick={() => fileInputRef.current?.click()}
+                    className="min-h-[44px]"
+                  >
+                    {isProcessingImage
+                      ? t('profile.processing', 'Preparing photo…')
+                      : avatarPreview
+                        ? t('profile.changePhoto', 'Change Photo')
+                        : t('profile.uploadPhoto', 'Upload Photo')}
+                  </Button>
+                  {avatarPreview && (
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
-                      leftIcon={<Camera size={14} />}
-                      isLoading={isProcessingImage}
-                      onClick={() => fileInputRef.current?.click()}
-                      className="min-h-[44px] sm:min-h-[36px]"
+                      leftIcon={<Trash2 size={14} />}
+                      onClick={handleRemoveAvatar}
+                      className="min-h-[44px] text-danger border-danger/30 hover:bg-danger/10"
                     >
-                      {isProcessingImage
-                        ? t('profile.processing', 'Preparing photo…')
-                        : avatarPreview
-                          ? t('profile.changePhoto', 'Change Photo')
-                          : t('profile.uploadPhoto', 'Upload Photo')}
-                    </Button>
-                    {avatarPreview && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        leftIcon={<Trash2 size={14} />}
-                        onClick={handleRemoveAvatar}
-                        className="min-h-[44px] sm:min-h-[36px] text-danger border-danger/30 hover:bg-danger/10"
-                      >
-                        {t('common.remove', 'Remove')}
-                      </Button>
-                    )}
-                  </div>
-                  <p className="text-xs text-text-muted leading-snug">
-                    {t(
-                      'profile.sizeLimitNote',
-                      'JPG, PNG, or WebP. Automatically cropped to 256×256 and synced across devices (max 256 KB).',
-                    )}
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {showName && (
-              <div className="p-4 space-y-3">
-                <Input
-                  label={t('profile.fullName', 'Full Name / Display Name')}
-                  placeholder="e.g. Mritunjay Pandey"
-                  value={name}
-                  onChange={(e) => {
-                    setName(e.target.value)
-                    setIsSuccess(false)
-                  }}
-                  leftIcon={<User size={16} />}
-                  required
-                />
-                <div className="flex items-center justify-end gap-2">
-                  {isDirty && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      disabled={isSaving}
-                      onClick={() => {
-                        setName(initialName)
-                        setAvatarPreview(syncedAvatarUrl)
-                        setPendingProcessed(null)
-                        setDidRemoveAvatar(false)
-                        setFileError(null)
-                        setOfflineNotice(null)
-                      }}
-                      className="min-h-[44px] sm:min-h-[36px]"
-                    >
-                      {t('common.cancel', 'Cancel')}
+                      {t('common.remove', 'Remove')}
                     </Button>
                   )}
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    size="sm"
-                    isLoading={isSaving}
-                    disabled={!isDirty || isProcessingImage}
-                    leftIcon={isSuccess && !isDirty ? <Check size={15} /> : undefined}
-                    data-testid="profile-save-btn"
-                    className="min-h-[44px] sm:min-h-[36px]"
-                  >
-                    {isSuccess && !isDirty
-                      ? t('common.saved', 'Saved!')
-                      : t('common.saveChanges', 'Save Changes')}
-                  </Button>
                 </div>
+                <p className="text-xs text-text-muted leading-snug">
+                  {t(
+                    'profile.sizeLimitNote',
+                    'JPG, PNG, or WebP. Automatically cropped to 256×256 and synced across devices (max 256 KB).',
+                  )}
+                </p>
               </div>
-            )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-border/60">
+              {isDirty && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={isSaving}
+                  onClick={() => {
+                    setAvatarPreview(syncedAvatarUrl)
+                    setPendingProcessed(null)
+                    setDidRemoveAvatar(false)
+                    setFileError(null)
+                    setOfflineNotice(null)
+                  }}
+                  className="min-h-[44px]"
+                >
+                  {t('common.cancel', 'Cancel')}
+                </Button>
+              )}
+              <Button
+                type="submit"
+                variant="primary"
+                size="sm"
+                isLoading={isSaving}
+                disabled={!isDirty || isProcessingImage}
+                leftIcon={isSuccess && !isDirty ? <Check size={15} /> : undefined}
+                data-testid="profile-save-btn"
+                className="min-h-[44px]"
+              >
+                {isSuccess && !isDirty
+                  ? t('common.saved', 'Saved!')
+                  : t('common.saveChanges', 'Save Changes')}
+              </Button>
+            </div>
           </form>
         </Card>
-      )}
+      </div>
+    )
+  }
 
-      {showUsername && (
+  // Sub-page: Full name
+  if (activeSub === 'name' && onBackSub) {
+    return (
+      <div className="space-y-3">
+        <SettingsSubPageHeader
+          title={t('profile.fullName', 'Full name')}
+          onBack={onBackSub}
+        />
+        <Card className="rounded-[16px] overflow-hidden">
+          <form onSubmit={(e) => void handleSave(e)} className="p-4 space-y-4">
+            {fileError && (
+              <div
+                role="alert"
+                className="p-3 bg-danger/10 border border-danger/20 rounded-xl flex items-center gap-2 text-danger text-xs"
+              >
+                <AlertCircle size={15} className="shrink-0" aria-hidden="true" />
+                <span>{fileError}</span>
+              </div>
+            )}
+            <Input
+              label={t('profile.fullName', 'Full Name / Display Name')}
+              placeholder="e.g. Mritunjay Pandey"
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value)
+                setIsSuccess(false)
+              }}
+              leftIcon={<User size={16} />}
+              required
+            />
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-border/60">
+              {isDirty && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={isSaving}
+                  onClick={() => {
+                    setName(initialName)
+                    setFileError(null)
+                  }}
+                  className="min-h-[44px]"
+                >
+                  {t('common.cancel', 'Cancel')}
+                </Button>
+              )}
+              <Button
+                type="submit"
+                variant="primary"
+                size="sm"
+                isLoading={isSaving}
+                disabled={!isDirty}
+                leftIcon={isSuccess && !isDirty ? <Check size={15} /> : undefined}
+                data-testid="profile-save-btn"
+                className="min-h-[44px]"
+              >
+                {isSuccess && !isDirty
+                  ? t('common.saved', 'Saved!')
+                  : t('common.saveChanges', 'Save Changes')}
+              </Button>
+            </div>
+          </form>
+        </Card>
+      </div>
+    )
+  }
+
+  // Sub-page: Username
+  if (activeSub === 'username' && onBackSub) {
+    return (
+      <div className="space-y-3">
+        <SettingsSubPageHeader
+          title={t('profile.usernameLabel', 'Username')}
+          onBack={onBackSub}
+        />
         <div data-testid="settings-profile-username">
           <UsernameField />
         </div>
+      </div>
+    )
+  }
+
+  const displayName = initialName || user?.email?.split('@')[0] || t('profile.defaultName', 'My Profile')
+
+  return (
+    <div className="space-y-4">
+      {/* Compact Profile Identity Card (matches profile-phone.png) */}
+      {(showPhoto || showName || showUsername) && (
+        <Card className="rounded-[16px] p-4 flex items-center gap-3.5">
+          <Avatar
+            src={syncedAvatarUrl}
+            name={displayName}
+            size={52}
+            className="ring-1 ring-border shrink-0"
+          />
+          <div className="min-w-0 flex-1">
+            <p className="text-base font-bold text-text truncate">{displayName}</p>
+            <p className="text-xs text-text-muted truncate">
+              {profile?.username ? `@${profile.username}` : user?.email || t('auth.offlineMode', 'Offline Account')}
+            </p>
+          </div>
+        </Card>
       )}
 
-      {(showEmail || showPassword || showSignOut) && (
-        <Card className="rounded-2xl divide-y divide-border/60 overflow-hidden">
+      {(showPhoto || showName || showUsername || showEmail || showPassword || showSignOut) && (
+        <Card className="rounded-[16px] divide-y divide-border/60 overflow-hidden">
+          {showPhoto && (
+            <SettingsRow
+              testId="profile-photo-row"
+              icon={<Camera size={17} />}
+              label={t('profile.uploadPhoto', 'Profile photo')}
+              onClick={() => onOpenSub?.('photo')}
+              action={<SettingsValueChevron />}
+            />
+          )}
+
+          {showName && (
+            <SettingsRow
+              testId="profile-name-row"
+              icon={<User size={17} />}
+              label={t('profile.fullName', 'Full name')}
+              onClick={() => onOpenSub?.('name')}
+              action={<SettingsValueChevron value={initialName || t('settings.notSet', 'Not set')} />}
+            />
+          )}
+
+          {showUsername && (
+            <SettingsRow
+              testId="settings-profile-username"
+              icon={<AtSign size={17} />}
+              label={t('profile.usernameLabel', 'Username')}
+              needsInternet={!isOnline}
+              onClick={() => onOpenSub?.('username')}
+              action={
+                <SettingsValueChevron
+                  value={profile?.username ? `@${profile.username}` : t('settings.notSet', 'Not set')}
+                />
+              }
+            />
+          )}
+
           {showEmail && (
             <SettingsRow
               testId="profile-email-row"
-              icon={<Mail size={16} />}
+              icon={<Mail size={17} />}
               label={t('auth.email', 'Email address')}
               value={user?.email || t('auth.offlineMode', 'Offline Account')}
               info={t('profile.emailManaged', 'Email is associated with your authentication account.')}
@@ -435,13 +555,8 @@ export function ProfileSection({
           {showPassword && (
             <SettingsRow
               testId="profile-password-row"
-              icon={<KeyRound size={16} />}
+              icon={<KeyRound size={17} />}
               label={t('auth.password', 'Password')}
-              value={
-                hasEmailPassword
-                  ? t('settings.changePasswordDesc', 'Update the password used to sign in to your account.')
-                  : t('settings.setPasswordDesc', 'Set an email password so you can also sign in without OAuth or Magic Link.')
-              }
               needsInternet={!isOnline}
               action={
                 <Button
@@ -464,7 +579,7 @@ export function ProfileSection({
           {showSignOut && (
             <SettingsRow
               testId="profile-sign-out-row"
-              icon={<LogOut size={16} />}
+              icon={<LogOut size={17} />}
               label={t('settings.signOut', 'Sign Out')}
               value={t('settings.signOutDeviceDesc', 'Sign out from this device.')}
               action={
@@ -485,11 +600,11 @@ export function ProfileSection({
       )}
 
       {showDelete && (
-        <Card className="rounded-2xl border-danger/30 overflow-hidden">
+        <Card className="rounded-[16px] border-danger/30 overflow-hidden">
           <SettingsRow
             testId="profile-delete-row"
             danger
-            icon={<AlertTriangle size={16} />}
+            icon={<AlertTriangle size={17} />}
             label={t('settings.deleteAccount', 'Delete Account')}
             warning={t(
               'settings.deleteAccountPermanentWarning',

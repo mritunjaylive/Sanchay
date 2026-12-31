@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import React from 'react'
 
 const mockSignOut = vi.fn()
@@ -27,6 +27,8 @@ vi.mock('../../../ui/confirmStore', async () => {
 
 import '../../../i18n/i18n'
 import { useAuthStore } from '../../auth/stores/authStore'
+import { useAppLockStore } from '../../auth/stores/appLockStore'
+import { useSettingsStore } from '../stores/settingsStore'
 import { UserProfileMenu } from '../../auth/components/UserProfileMenu'
 import SettingsScreen from '../screens/SettingsScreen'
 import {
@@ -112,6 +114,7 @@ describe('Settings redesign registry, links, offline states, dirty guard, and si
   beforeEach(() => {
     cleanup()
     vi.clearAllMocks()
+    mockConfirmDialog.mockReset()
     vi.stubEnv('VITE_ENABLE_CHANGE_EMAIL', 'false')
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: true })
     mockDesktopMatchMedia(true)
@@ -169,10 +172,16 @@ describe('Settings redesign registry, links, offline states, dirty guard, and si
     expect(screen.getByTestId('profile-password-btn')).toBeDisabled()
     expect(screen.getByTestId('profile-delete-btn')).toBeDisabled()
     expect(screen.getByTestId('open-change-email-btn')).toBeDisabled()
-    expect(screen.getByTestId('claim-username-btn')).toBeDisabled()
     expect(screen.getAllByText(/Needs internet/i).length).toBeGreaterThanOrEqual(3)
-    // Photo upload stays enabled offline (queues locally)
-    expect(screen.getByRole('button', { name: /Upload Photo/i })).not.toBeDisabled()
+
+    // Username sub-page keeps claim action visible and disabled offline
+    fireEvent.click(screen.getByTestId('settings-profile-username'))
+    expect(await screen.findByTestId('claim-username-btn')).toBeDisabled()
+    fireEvent.click(screen.getByTestId('settings-subpage-back'))
+
+    // Photo sub-page stays enabled offline (queues locally)
+    fireEvent.click(await screen.findByTestId('profile-photo-row'))
+    expect(await screen.findByRole('button', { name: /Upload Photo/i })).not.toBeDisabled()
     profileView.unmount()
 
     const privacyView = render(
@@ -200,7 +209,8 @@ describe('Settings redesign registry, links, offline states, dirty guard, and si
       </MemoryRouter>,
     )
 
-    const nameInput = screen.getByLabelText(/Full Name/i)
+    fireEvent.click(screen.getByTestId('profile-name-row'))
+    const nameInput = await screen.findByLabelText(/Full Name/i)
     fireEvent.change(nameInput, { target: { value: 'Unsaved Name' } })
 
     fireEvent.click(screen.getByTestId('settings-nav-preferences'))
@@ -297,5 +307,62 @@ describe('Settings redesign registry, links, offline states, dirty guard, and si
       </MemoryRouter>,
     )
     expect(await screen.findByRole('heading', { name: /Privacy & Security/i })).toBeInTheDocument()
+  })
+
+  it('redirects hidden, unavailable, or unknown sub-page URLs back to their section', async () => {
+    useSettingsStore.setState({ dailyReminderEnabled: false })
+    useAppLockStore.setState({ isReady: true, hasPin: false, isLocked: false, autoLockMinutes: 5 })
+
+    function LocationSpy() {
+      const loc = useLocation()
+      return <div data-testid="location-spy">{`${loc.pathname}${loc.search}`}</div>
+    }
+
+    const cases = [
+      { initial: '/settings?tab=privacy&sub=auto-lock', expected: '/settings?tab=privacy' },
+      { initial: '/settings?tab=notifications&sub=reminder-time', expected: '/settings?tab=notifications' },
+      { initial: '/settings?tab=notifications&sub=bills', expected: '/settings?tab=notifications' },
+      { initial: '/settings?tab=preferences&sub=nonexistent', expected: '/settings?tab=preferences' },
+      { initial: '/settings?tab=data&sub=auto-backup', expected: '/settings?tab=data' },
+    ]
+
+    for (const c of cases) {
+      const view = render(
+        <MemoryRouter initialEntries={[c.initial]}>
+          <LocationSpy />
+          <Routes>
+            <Route path="/settings" element={<SettingsScreen />} />
+          </Routes>
+        </MemoryRouter>,
+      )
+      await waitFor(() => {
+        expect(screen.getByTestId('location-spy').textContent).toBe(c.expected)
+      })
+      view.unmount()
+    }
+  })
+
+  it('allows auto-lock sub-page when PIN is set and still enforces the Verify Current PIN challenge', async () => {
+    useAppLockStore.setState({ isReady: true, hasPin: true, isLocked: false, autoLockMinutes: 5 })
+    const updateSpy = vi
+      .spyOn(useAppLockStore.getState(), 'updateAutoLockMinutes')
+      .mockResolvedValue({ success: false, error: 'pin_required' })
+
+    render(
+      <MemoryRouter initialEntries={['/settings?tab=privacy&sub=auto-lock']}>
+        <Routes>
+          <Route path="/settings" element={<SettingsScreen />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    const option = await screen.findByTestId('autolock-option-15')
+    fireEvent.click(option)
+
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenCalledWith(15)
+    })
+    expect(await screen.findByText(/Verify Current PIN/i)).toBeInTheDocument()
+    updateSpy.mockRestore()
   })
 })

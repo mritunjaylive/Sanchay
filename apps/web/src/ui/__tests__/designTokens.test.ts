@@ -18,6 +18,13 @@ const EXPECTED_TOKENS = {
     '--color-income-on-day': '#147036',
     '--color-expense': '#B93630',
     '--color-expense-on-panel': '#FF9D96',
+    '--color-settings-profile': '#0F766E',
+    '--color-settings-preferences': '#B45309',
+    '--color-settings-transactions': '#1D4ED8',
+    '--color-settings-privacy': '#BE185D',
+    '--color-settings-notifications': '#6D28D9',
+    '--color-settings-data': '#147036',
+    '--color-settings-about': '#53635F',
   },
   dark: {
     '--color-surface': '#000000',
@@ -33,6 +40,13 @@ const EXPECTED_TOKENS = {
     '--color-income-on-day': '#4ADE80',
     '--color-expense': '#FF7B72',
     '--color-expense-on-panel': '#FF9D96',
+    '--color-settings-profile': '#2DD4BF',
+    '--color-settings-preferences': '#E9A23B',
+    '--color-settings-transactions': '#60A5FA',
+    '--color-settings-privacy': '#F472B6',
+    '--color-settings-notifications': '#A78BFA',
+    '--color-settings-data': '#4ADE80',
+    '--color-settings-about': '#A1A7A6',
   },
 } as const
 

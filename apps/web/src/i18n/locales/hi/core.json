@@ -298,7 +298,7 @@
     "confirmCurrentPassword": "वर्तमान पासवर्ड",
     "changeEmailSubmit": "पुष्टि लिंक भेजें",
     "changeEmailOffline": "ईमेल बदलने के लिए इंटरनेट से जुड़ें।",
-    "changeEmailSetPasswordFirst": "ईमेल बदलने से पहले सेटिंग्स → गोपनीयता और सुरक्षा में पासवर्ड सेट करें।",
+    "changeEmailSetPasswordFirst": "ईमेल बदलने से पहले सेटिंग्स → प्रोफ़ाइल में पासवर्ड सेट करें।",
     "changeEmailInvalid": "एक मान्य ईमेल पता दर्ज करें।",
     "changeEmailSame": "नया ईमेल आपके वर्तमान ईमेल से अलग होना चाहिए।",
     "changeEmailWrongPassword": "वर्तमान पासवर्ड गलत है।",
@@ -467,7 +467,8 @@
     "lockOnRestart": "केवल ऐप रीस्टार्ट होने पर",
     "showBalances": "शेष दिखाएं",
     "signOutAnyway": "फिर भी साइन आउट करें",
-    "unsyncedChangesTitle": "असिंक किए गए परिवर्तन"
+    "unsyncedChangesTitle": "असिंक किए गए परिवर्तन",
+    "unsyncedChangesMessage": "{{count}} परिवर्तन अभी तक सिंक नहीं हुए हैं। अभी साइन आउट करने से वे स्थायी रूप से हट जाएंगे। फिर भी साइन आउट करें?"
   },
   "errors": {
     "required": "यह फ़ील्ड आवश्यक है",
