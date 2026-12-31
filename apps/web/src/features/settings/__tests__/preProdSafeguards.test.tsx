@@ -165,7 +165,7 @@ describe('Pre-production safeguards: delete confirmations, settings tabs & ticke
 
     const swipeWrapper = document.querySelector('[data-swipe-row="true"]') as HTMLElement
     expect(swipeWrapper).toBeTruthy()
-    const rowCard = swipeWrapper.querySelector('[role="button"]') as HTMLElement
+    const rowCard = swipeWrapper.querySelector('[data-swipe-surface="true"]') as HTMLElement
 
     // Swipe left partway to reveal Delete action button
     await act(async () => {

@@ -150,7 +150,7 @@ test.describe('Offline and Core UI Flows', () => {
     })
     await page.goto('/home')
     await expect(page.getByText('Total Net Worth')).toBeVisible()
-    await expect(page.locator('text=Main Bank').first()).toBeVisible()
+    await expect(page.getByText('Main Bank').filter({ visible: true }).first()).toBeVisible()
     await page.waitForFunction(() =>
       Array.from(document.querySelectorAll('.stagger-in > *')).every(
         (el) => parseFloat(getComputedStyle(el).opacity) >= 0.99,

@@ -353,7 +353,7 @@ export function DailyHeader({
               <Bookmark
                 size={15}
                 aria-hidden="true"
-                className={bookmarks.length > 0 ? 'text-amber-500 fill-amber-500/20' : ''}
+                className={bookmarks.length > 0 ? 'text-highlight fill-highlight/20' : ''}
               />
             </Button>
             {isBookmarksOpen && (
@@ -450,7 +450,7 @@ export function DailyHeader({
       <Card
         variant="default"
         data-testid="daily-summary-strip"
-        className="xl:hidden p-0 overflow-hidden bg-surface-elevated/75 border-primary/20"
+        className="xl:hidden p-0 overflow-hidden bg-surface-elevated border-border rounded-[16px]"
       >
         {(() => {
           const showCaptionLabel = Boolean(
@@ -575,7 +575,7 @@ export function DailyHeader({
             className="w-full min-h-[44px] flex items-center justify-between px-3 py-2 rounded-xl hover:bg-surface-overlay text-sm font-medium text-text transition-colors"
           >
             <span className="flex items-center gap-2.5">
-              <Bookmark size={16} aria-hidden="true" className="text-amber-500" />
+              <Bookmark size={16} aria-hidden="true" className="text-text-muted" />
               <span>{t('transactions.bookmarks', 'Bookmarks')}</span>
             </span>
             <span className="text-xs text-text-muted">{bookmarks.length}</span>

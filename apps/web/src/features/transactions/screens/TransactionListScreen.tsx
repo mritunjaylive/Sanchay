@@ -1,6 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import { BarChart, Bar, XAxis, Tooltip, ResponsiveContainer } from 'recharts'
+import { db } from '../../../db/db'
+import { netWorth } from '../../../domain/balance'
+import { calculateGoalProgress } from '../../../domain/goals'
+import { useFxRatesMap } from '../../fx/hooks/useFxRatesMap'
+import { useSettingsStore } from '../../settings/stores/settingsStore'
 import {
   CHART_BAR_CURSOR,
   CHART_COLORS,
@@ -16,6 +22,7 @@ import {
   Card,
   Amount,
   Button,
+  ProgressBar,
   EmptyState,
   SkeletonCard,
   SkeletonRow,
@@ -45,9 +52,47 @@ function formatMonthShort(ym: string, locale: string): string {
 export default function TransactionListScreen() {
   const { t } = useTranslation()
   const list = useTransactionList()
+  const { hideBalances, useMarketValueInNetWorth } = useSettingsStore()
+  const { convertToSync } = useFxRatesMap()
   const reduceMotion = useReducedMotion()
   const { isHidden: isHeaderHidden } = useScrollDirection('main-content')
   const [dailyHeaderHeight, setDailyHeaderHeight] = useState(148)
+
+  const railMeta = useLiveQuery(async () => {
+    const [goals, goalContributions] = await Promise.all([
+      db.goals.filter((g) => !g.deletedAt).toArray(),
+      db.goalContributions.filter((c) => !c.deletedAt).toArray(),
+    ])
+    return { goals, goalContributions }
+  }, [])
+
+  const getBaseAmount = useCallback(
+    (minor: number, currency: string) => convertToSync(minor, currency, list.baseCurrency) ?? 0,
+    [convertToSync, list.baseCurrency],
+  )
+
+  const railNetWorth = useMemo(() => {
+    if (!list.accounts || !list.allTransactions) return { netWorth: 0, assets: 0, liabilities: 0 }
+    return netWorth(
+      list.accounts,
+      list.allTransactions,
+      getBaseAmount,
+      undefined,
+      useMarketValueInNetWorth,
+    )
+  }, [list.accounts, list.allTransactions, getBaseAmount, useMarketValueInNetWorth])
+
+  const topRailGoal = useMemo(() => {
+    const g = railMeta?.goals?.[0]
+    if (!g) return null
+    const progress = calculateGoalProgress(
+      g,
+      railMeta?.goalContributions ?? [],
+      undefined,
+      list.todayStr,
+    )
+    return { goal: g, progress }
+  }, [railMeta, list.todayStr])
 
   useEffect(() => {
     const el = document.querySelector('[data-testid="daily-sticky-header"]') as HTMLElement | null
@@ -65,14 +110,14 @@ export default function TransactionListScreen() {
   if (list.isLoading) {
     return (
       <Page width="wide" className="space-y-3">
-        <SkeletonCard className="h-28 rounded-2xl" />
+        <SkeletonCard className="h-28 rounded-[16px]" />
         {[0, 1].map((idx) => (
-          <div key={idx} className="rounded-2xl border border-border overflow-hidden">
-            <div className="flex items-center justify-between px-4 py-2.5 bg-surface-elevated border-b border-border">
+          <div key={idx} className="rounded-[16px] border border-border overflow-hidden">
+            <div className="flex items-center justify-between px-4 py-2.5 bg-day-header border-b border-border/80">
               <div className="h-4 w-28 skeleton-shimmer rounded-md" />
               <div className="h-3.5 w-20 skeleton-shimmer rounded-md" />
             </div>
-            <div className="bg-surface divide-y divide-border/50">
+            <div className="bg-surface-elevated divide-y divide-border/50">
               <SkeletonRow />
               <SkeletonRow />
             </div>
@@ -393,7 +438,7 @@ export default function TransactionListScreen() {
                           />
                           <div
                             data-testid="day-group-header"
-                            className="relative z-10 flex items-center justify-between gap-2 px-3.5 sm:px-4 py-2.5 bg-surface-elevated border border-border rounded-t-2xl"
+                            className="relative z-10 flex items-center justify-between gap-2 px-3.5 sm:px-4 py-2.5 bg-day-header border border-border rounded-t-[16px]"
                           >
                             <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 overflow-hidden">
                               <span className="text-[15px] font-bold text-text tabular-nums shrink-0">
@@ -420,8 +465,9 @@ export default function TransactionListScreen() {
                                     minor={group.dayIncomeMinor}
                                     currency={list.baseCurrency}
                                     tone="income"
+                                    size="xs"
                                     showSign={true}
-                                    className="text-[13px] font-semibold tabular-nums"
+                                    className="text-[13px] font-semibold tabular-nums text-income-on-day"
                                   />
                                 </span>
                               )}
@@ -434,6 +480,7 @@ export default function TransactionListScreen() {
                                     minor={group.dayExpenseMinor}
                                     currency={list.baseCurrency}
                                     tone="expense"
+                                    size="xs"
                                     showSign={true}
                                     className="text-[13px] font-semibold tabular-nums"
                                   />
@@ -443,7 +490,7 @@ export default function TransactionListScreen() {
                           </div>
                         </div>
 
-                        <div className="bg-surface border-x border-b border-border rounded-b-2xl overflow-hidden divide-y divide-border/50">
+                        <div className="bg-surface-elevated border-x border-b border-border rounded-b-[16px] overflow-hidden divide-y divide-border/50">
                           {group.items.map((tx) => (
                             <TransactionRow
                               key={tx.id}
@@ -465,6 +512,9 @@ export default function TransactionListScreen() {
                               onSelect={list.toggleSelect}
                               onDelete={list.handleRowDelete}
                               onDuplicate={list.handleRowDuplicate}
+                              showActions={true}
+                              solidCategoryIcon={true}
+                              desktopColumns={true}
                             />
                           ))}
                         </div>
@@ -495,7 +545,69 @@ export default function TransactionListScreen() {
               isHeaderHidden ? 'top-4' : 'top-[8rem]'
             }`}
           >
-            <Card className="p-4 rounded-2xl space-y-3">
+            {/* Compact Pine Net Worth card (Income/Spent live in Period Summary below so months never disagree) */}
+            <Card variant="hero" className="p-4">
+              <div className="min-w-0">
+                <span className="text-xs font-semibold text-text-muted block">
+                  {t('home.totalNetWorth', 'Total Net Worth')}
+                </span>
+                <div className="mt-1 min-w-0">
+                  {hideBalances ? (
+                    <span className="text-2xl font-bold text-text font-mono tracking-widest select-none block">
+                      ••••••
+                    </span>
+                  ) : (
+                    <Amount
+                      minor={railNetWorth.netWorth}
+                      currency={list.baseCurrency}
+                      tone={railNetWorth.netWorth < 0 ? 'expense' : 'neutral'}
+                      showSign={railNetWorth.netWorth < 0}
+                      className={cn(
+                        'text-2xl font-bold tabular-nums break-words block',
+                        railNetWorth.netWorth < 0 ? 'text-expense-on-panel' : 'text-text',
+                      )}
+                    />
+                  )}
+                </div>
+              </div>
+            </Card>
+
+            {/* Top active Goal card (amber highlight bar matching Daily desktop mockup) */}
+            {topRailGoal && (
+              <Card className="p-4 space-y-2">
+                <div className="flex items-center justify-between gap-2 text-sm">
+                  <span className="font-semibold text-text truncate">{topRailGoal.goal.name}</span>
+                  <span className="font-bold text-text tabular-nums shrink-0">
+                    {Math.round(topRailGoal.progress.percentComplete)}%
+                  </span>
+                </div>
+                <ProgressBar
+                  value={topRailGoal.progress.percentComplete}
+                  max={100}
+                  tone="highlight"
+                  size="sm"
+                />
+                <div className="text-xs text-text-muted flex items-center gap-1 tabular-nums">
+                  <Amount
+                    minor={topRailGoal.progress.progressMinor}
+                    currency={topRailGoal.goal.currency}
+                    size="xs"
+                    showSign={false}
+                    className="font-medium inline text-xs text-text-muted"
+                  />
+                  <span>/</span>
+                  <Amount
+                    minor={topRailGoal.progress.targetMinor}
+                    currency={topRailGoal.goal.currency}
+                    size="xs"
+                    showSign={false}
+                    className="font-medium inline text-xs text-text-muted"
+                  />
+                </div>
+              </Card>
+            )}
+
+            <Card className="p-4 rounded-[16px] space-y-3">
               <div className="flex items-center justify-between pb-2 border-b border-border/60">
                 <span className="text-xs font-semibold text-text-muted truncate">
                   {list.headerSummary.label}
@@ -575,8 +687,8 @@ export default function TransactionListScreen() {
                         itemStyle={CHART_TOOLTIP_ITEM_STYLE}
                         labelStyle={CHART_TOOLTIP_LABEL_STYLE}
                       />
-                      <Bar dataKey="income" name="Income" fill="#10B981" radius={[3, 3, 0, 0]} isAnimationActive={!reduceMotion} />
-                      <Bar dataKey="expense" name="Expense" fill="#EF4444" radius={[3, 3, 0, 0]} isAnimationActive={!reduceMotion} />
+                      <Bar dataKey="income" name="Income" fill={CHART_COLORS.income} radius={[3, 3, 0, 0]} isAnimationActive={!reduceMotion} />
+                      <Bar dataKey="expense" name="Expense" fill={CHART_COLORS.expense} radius={[3, 3, 0, 0]} isAnimationActive={!reduceMotion} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>

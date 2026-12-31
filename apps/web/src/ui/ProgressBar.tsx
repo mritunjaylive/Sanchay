@@ -3,7 +3,7 @@ import { cn } from '../lib/cn'
 export interface ProgressBarProps {
   value: number // 0 to 100+
   max?: number | undefined
-  tone?: 'auto' | 'primary' | 'gold' | 'warning' | 'danger' | undefined
+  tone?: 'auto' | 'primary' | 'highlight' | 'gold' | 'warning' | 'danger' | undefined
   size?: 'xs' | 'sm' | 'md' | 'lg' | undefined
   className?: string | undefined
   showLabel?: boolean | undefined
@@ -20,12 +20,14 @@ export function ProgressBar({
   const clampedWidth = Math.min(100, percentage)
 
   let barColorClass = 'bg-primary'
+  let trackColorClass = 'bg-surface-overlay'
   if (tone === 'auto') {
     if (percentage > 100) barColorClass = 'bg-danger'
     else if (percentage >= 75) barColorClass = 'bg-warning'
     else barColorClass = 'bg-primary'
-  } else if (tone === 'gold') {
+  } else if (tone === 'highlight' || tone === 'gold') {
     barColorClass = 'bg-highlight'
+    trackColorClass = 'bg-highlight/20'
   } else if (tone === 'warning') {
     barColorClass = 'bg-warning'
   } else if (tone === 'danger') {
@@ -46,7 +48,8 @@ export function ProgressBar({
       aria-valuemin={0}
       aria-valuemax={100}
       className={cn(
-        'w-full bg-surface-overlay rounded-full overflow-hidden',
+        'w-full rounded-full overflow-hidden',
+        trackColorClass,
         heightClasses[size],
         className,
       )}

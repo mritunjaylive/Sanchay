@@ -10,6 +10,7 @@ export const CHART_COLORS = {
   surfaceOverlay: 'hsl(var(--color-surface-overlay))',
   primary: 'hsl(var(--color-primary-text))',
   income: 'hsl(var(--color-income))',
+  expense: 'hsl(var(--color-expense))',
   danger: 'hsl(var(--color-danger))',
 } as const
 

@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
 vi.mock('../../../pwa/register', () => ({
@@ -251,5 +251,78 @@ describe('TransactionRow receipt prop & hoisted useReceiptTransactionIds', () =>
     expect(transferBox.className).toContain('w-9 h-9')
     expect(transferBox.className).toContain('bg-slate-500/12')
     expect(transferBox.className).not.toContain('amber')
+  })
+
+  it('supports solid category icon tiles, desktop aligned columns, and conditional row actions', () => {
+    const category: Category = {
+      id: 'cat-food',
+      userId: 'user-1',
+      name: 'Food',
+      kind: 'expense',
+      parentId: null,
+      icon: 'Utensils',
+      color: '#C2571A',
+      sortOrder: 0,
+      archivedAt: null,
+      systemKey: null,
+      createdAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-01T00:00:00.000Z',
+      deletedAt: null,
+      serverSeq: null,
+      version: 1,
+    }
+    const onDelete = vi.fn()
+    const onDuplicate = vi.fn()
+
+    const { rerender, container } = render(
+      <MemoryRouter>
+        <TransactionRow
+          transaction={makeTx('tx-home')}
+          category={category}
+          showActions={false}
+          solidCategoryIcon={true}
+          desktopColumns={true}
+        />
+      </MemoryRouter>,
+    )
+
+    // Solid category icon uses exact category fill and white ink
+    const iconBox = container.querySelector('[data-category-tint="#C2571A"]') as HTMLElement
+    expect(iconBox.style.backgroundColor).toBe('rgb(194, 87, 26)')
+    expect(iconBox.style.color).toBe('rgb(255, 255, 255)')
+    // Home mode has no Edit/Delete or ⋮ buttons
+    expect(screen.queryByTestId('tx-row-edit-btn')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('tx-row-delete-btn')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('tx-row-more-btn')).not.toBeInTheDocument()
+
+    // Daily mode exposes Edit/Delete on desktop and ⋮ action sheet on phone
+    rerender(
+      <MemoryRouter>
+        <TransactionRow
+          transaction={makeTx('tx-daily')}
+          category={category}
+          showActions={true}
+          solidCategoryIcon={true}
+          desktopColumns={true}
+          onDelete={onDelete}
+          onDuplicate={onDuplicate}
+        />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByTestId('tx-row-edit-btn')).toBeInTheDocument()
+    expect(screen.getByTestId('tx-row-delete-btn')).toBeInTheDocument()
+    expect(screen.getByTestId('tx-row-more-btn')).toBeInTheDocument()
+
+    // Desktop delete calls onDelete directly (no duplicate confirm modal inside TransactionRow)
+    fireEvent.click(screen.getByTestId('tx-row-delete-btn'))
+    expect(onDelete).toHaveBeenCalledTimes(1)
+
+    // Phone ⋮ opens bottom action sheet with Edit, Duplicate, Delete
+    fireEvent.click(screen.getByTestId('tx-row-more-btn'))
+    expect(screen.getByText(/edit transaction/i)).toBeInTheDocument()
+    expect(screen.getByText(/^duplicate$/i)).toBeInTheDocument()
+    fireEvent.click(screen.getByText(/delete transaction/i))
+    expect(onDelete).toHaveBeenCalledTimes(2)
   })
 })

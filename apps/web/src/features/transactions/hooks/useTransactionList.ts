@@ -796,6 +796,7 @@ export function useTransactionList() {
     isDuplicateScannerOpen,
     setIsDuplicateScannerOpen,
     accounts,
+    allTransactions,
     isLoading,
     uniqueCategories,
     accountMap,

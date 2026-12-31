@@ -73,7 +73,7 @@
     "goodMorning": "शुभ प्रभात",
     "goodAfternoon": "शुभ दोपहर",
     "goodEvening": "शुभ संध्या",
-    "totalNetWorth": "कुल संपत्ति",
+    "totalNetWorth": "शुद्ध संपत्ति",
     "thirtyDayChange": "30 दिन का बदलाव",
     "safeToSpend": "सुरक्षित खर्च सीमा",
     "dailyBudgetLeft": "दैनिक बजट शेष",
@@ -82,7 +82,23 @@
     "daysRemaining": "इस चक्र में {{days}} दिन शेष",
     "noBudgetsSet": "दैनिक खर्च सीमा देखने के लिए बजट सेट करें",
     "upcomingBills": "आगामी बिल",
+    "zeroDue": "0 देय",
     "noUpcomingBills": "अगले 30 दिनों में कोई बिल नहीं",
+    "income": "आय",
+    "spent": "खर्च",
+    "viewAllInDaily": "दैनिक में सभी देखें",
+    "accountKinds": {
+      "cash": "नकद",
+      "bank": "बैंक खाता",
+      "wallet": "वॉलेट",
+      "savings": "बचत खाता",
+      "investment": "निवेश",
+      "other_asset": "अन्य संपत्ति",
+      "credit_card": "क्रेडिट कार्ड",
+      "pay_later": "पे-लेटर",
+      "loan": "ऋण",
+      "other_liability": "अन्य देनदारी"
+    },
     "thisMonth": "इस महीने",
     "quickActions": "त्वरित क्रियाएं",
     "addExpense": "खर्च",
@@ -431,7 +447,7 @@
     }
   },
   "accounts": {
-    "totalAssets": "कुल संपत्ति",
+    "totalAssets": "संपत्ति",
     "totalLiabilities": "देनदारियां"
   },
   "settings": {

@@ -180,6 +180,7 @@ export interface CategoryIconProps {
   colorSeed?: string | null | undefined
   kind?: 'expense' | 'income' | 'transfer' | string | undefined
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | undefined
+  variant?: 'tinted' | 'solid' | undefined
   className?: string | undefined
 }
 
@@ -190,6 +191,7 @@ export function CategoryIcon({
   colorSeed,
   kind = 'expense',
   size = 'md',
+  variant = 'tinted',
   className,
 }: CategoryIconProps) {
   const isIncome = kind === 'income'
@@ -214,6 +216,7 @@ export function CategoryIcon({
   const storedTint = color && /^#[0-9a-fA-F]{6}$/.test(color) ? color : null
   const seed = colorSeed?.trim() || name?.trim() || ''
   const tint = isTransfer ? null : storedTint ?? (seed ? deriveCategoryColor(seed) : null)
+  const isSolid = variant === 'solid' && !isTransfer
 
   return (
     <div
@@ -224,13 +227,23 @@ export function CategoryIcon({
           ? 'bg-slate-500/12 border-slate-500/25 text-slate-600 dark:text-slate-300'
           : tint
             ? 'border-transparent'
-            : isIncome
-              ? 'bg-income/10 border-income/25 text-income'
-              : 'bg-surface-overlay border-border text-text-muted',
+            : isSolid
+              ? isIncome
+                ? 'bg-income border-transparent text-white'
+                : 'bg-primary border-transparent text-white'
+              : isIncome
+                ? 'bg-income/10 border-income/25 text-income'
+                : 'bg-surface-overlay border-border text-text-muted',
         box,
         className,
       )}
-      style={tint ? { backgroundColor: `${tint}22`, color: tint } : undefined}
+      style={
+        tint
+          ? isSolid
+            ? { backgroundColor: tint, color: '#FFFFFF' }
+            : { backgroundColor: `${tint}22`, color: tint }
+          : undefined
+      }
       aria-hidden="true"
     >
       <IconComponent size={iconSize} strokeWidth={2.25} />
