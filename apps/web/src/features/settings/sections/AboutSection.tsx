@@ -100,23 +100,23 @@ export function AboutSection({
       )}
 
       {showDiagnostics && (
-        <Card className="rounded-[16px] overflow-hidden">
-          <div className="px-4 py-2.5 border-b border-border/60 bg-surface/50">
-            <h3 className="text-xs font-semibold text-text-muted">
-              {t('settings.aboutAdvanced', 'Advanced')}
-            </h3>
-          </div>
-          <SettingsRow
-            icon={<Activity size={16} />}
-            label={t('settings.syncDiagnosticsTitle', 'Sync Diagnostics')}
-            info={t(
-              'settings.syncDiagnosticsDesc',
-              'Inspect queued local mutations, failed retries, and sync state',
-            )}
-            onClick={onOpenDiagnostics}
-            action={<ChevronRight size={16} className="text-text-muted" aria-hidden="true" />}
-          />
-        </Card>
+        <div className="space-y-1.5">
+          <h3 className="px-1 text-xs font-semibold text-text-muted">
+            {t('settings.aboutAdvanced', 'Advanced')}
+          </h3>
+          <Card className="rounded-[16px] overflow-hidden">
+            <SettingsRow
+              icon={<Activity size={16} />}
+              label={t('settings.syncDiagnosticsTitle', 'Sync Diagnostics')}
+              info={t(
+                'settings.syncDiagnosticsDesc',
+                'Inspect queued local mutations, failed retries, and sync state',
+              )}
+              onClick={onOpenDiagnostics}
+              action={<ChevronRight size={16} className="text-text-muted" aria-hidden="true" />}
+            />
+          </Card>
+        </div>
       )}
     </div>
   )

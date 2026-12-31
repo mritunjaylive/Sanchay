@@ -167,6 +167,13 @@ export function NotificationsSection({
           ? t('settings.every90Days', 'Every 90 days')
           : t('settings.reminderOff', 'Off')
 
+  const pushPermissionLabel =
+    pushPermission === 'granted'
+      ? t('settings.pushPermissionStatus.granted', 'Allowed')
+      : pushPermission === 'denied'
+        ? t('settings.pushPermissionStatus.denied', 'Blocked')
+        : t('settings.pushPermissionStatus.default', 'Not asked yet')
+
   return (
     <Card className="rounded-[16px] divide-y divide-border/60 overflow-hidden">
       {notificationsDisabled && (
@@ -195,7 +202,7 @@ export function NotificationsSection({
           }
           value={
             dailyReminderEnabled && pushSupported
-              ? `${t('settings.pushPermission', 'Browser push status')}: ${pushPermission}`
+              ? `${t('settings.pushPermission', 'Browser push status')}: ${pushPermissionLabel}`
               : undefined
           }
           action={

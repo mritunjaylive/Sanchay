@@ -167,6 +167,34 @@ export function DataSyncSection({
     deletedTxCount > 1000 &&
     (dismissedTrashAtCount === 0 || deletedTxCount >= dismissedTrashAtCount + 500)
 
+  const syncBadgeVariant: 'success' | 'danger' | 'neutral' =
+    syncStatus === 'synced'
+      ? 'success'
+      : syncStatus === 'error' || syncStatus === 'auth_required' || syncStatus === 'suspended'
+        ? 'danger'
+        : 'neutral'
+
+  const syncStatusLabel = (() => {
+    switch (syncStatus) {
+      case 'synced':
+        return t('sync.synced', 'Synced')
+      case 'syncing':
+        return t('sync.syncing', 'Syncing…')
+      case 'pending':
+        return t('sync.pending', { count: pendingCount, defaultValue: `${pendingCount} pending` })
+      case 'offline':
+        return t('sync.offline', 'Offline')
+      case 'error':
+        return t('sync.error', 'Sync error (retrying)')
+      case 'auth_required':
+        return t('sync.authRequired', 'Sign in required')
+      case 'suspended':
+        return t('sync.suspended', 'Account suspended')
+      default:
+        return t('sync.offline', 'Offline')
+    }
+  })()
+
   return (
     <div className="space-y-4">
       {(showSync || showReceipts) && (
@@ -178,13 +206,8 @@ export function DataSyncSection({
               label={t('settings.syncStatus', 'Sync Status')}
               value={
                 <span className="inline-flex items-center gap-2 flex-wrap">
-                  <Badge
-                    variant={
-                      syncStatus === 'synced' ? 'success' : syncStatus === 'error' ? 'danger' : 'neutral'
-                    }
-                    size="sm"
-                  >
-                    {syncStatus}
+                  <Badge variant={syncBadgeVariant} size="sm" data-testid="data-sync-status-badge">
+                    {syncStatusLabel}
                   </Badge>
                   <span>
                     {t('settings.lastSynced', 'Last synced')}:{' '}

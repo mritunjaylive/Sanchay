@@ -209,6 +209,11 @@
     "pinRemoved": "PIN lock removed",
     "pushFallbackNotice": "Browser push blocked or unsupported; an evening in-app reminder banner will appear instead.",
     "pushPermission": "Browser push status",
+    "pushPermissionStatus": {
+      "granted": "Allowed",
+      "denied": "Blocked",
+      "default": "Not asked yet"
+    },
     "reminderOff": "Off",
     "reminderTimeLabel": "Preferred reminder time (local)",
     "removePinAction": "Remove Lock",
@@ -218,6 +223,7 @@
     "scrollTabsLeft": "Scroll tabs left",
     "scrollTabsRight": "Scroll tabs right",
     "showDescHelper": "Display transaction notes directly below payee lines",
+    "signOutAllDesc": "Signs you out from all active devices and sessions.",
     "signOutAllConfirm": "Sign out from all active devices and sessions?",
     "startScreenHelper": "Screen shown first when you open Sanchay",
     "syncDiagnosticsDesc": "Inspect queued local mutations, failed retries, and sync state",

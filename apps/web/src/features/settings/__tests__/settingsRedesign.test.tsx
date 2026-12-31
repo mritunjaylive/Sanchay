@@ -25,12 +25,16 @@ vi.mock('../../../ui/confirmStore', async () => {
   }
 })
 
-import '../../../i18n/i18n'
+import i18n, { ensureLocaleChunks } from '../../../i18n/i18n'
 import { useAuthStore } from '../../auth/stores/authStore'
 import { useAppLockStore } from '../../auth/stores/appLockStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { UserProfileMenu } from '../../auth/components/UserProfileMenu'
 import SettingsScreen from '../screens/SettingsScreen'
+import { DataSyncSection } from '../sections/DataSyncSection'
+import { NotificationsSection } from '../sections/NotificationsSection'
+import { PrivacySecuritySection } from '../sections/PrivacySecuritySection'
+import { AboutSection } from '../sections/AboutSection'
 import {
   getVisibleRowIdsForQuery,
   getVisibleSettingsSections,
@@ -364,5 +368,122 @@ describe('Settings redesign registry, links, offline states, dirty guard, and si
     })
     expect(await screen.findByText(/Verify Current PIN/i)).toBeInTheDocument()
     updateSpy.mockRestore()
+  })
+
+  it('translates every sync status and browser push permission in EN and HI without raw values', async () => {
+    const syncCases: Array<[string, string, string]> = [
+      ['synced', 'Synced', 'समन्वयित'],
+      ['syncing', 'Syncing…', 'समन्वयित हो रहा है…'],
+      ['pending', '3 pending', '3 लंबित'],
+      ['offline', 'Offline', 'ऑफ़लाइन'],
+      ['error', 'Sync error (retrying)', 'समन्वय त्रुटि (पुनः प्रयास)'],
+      ['auth_required', 'Sign in required', 'साइन इन आवश्यक'],
+      ['suspended', 'Account suspended', 'खाता निलंबित'],
+    ]
+    const pushCases: Array<[NotificationPermission, string, string]> = [
+      ['granted', 'Allowed', 'अनुमति है'],
+      ['denied', 'Blocked', 'अवरुद्ध'],
+      ['default', 'Not asked yet', 'अभी तक नहीं पूछा गया'],
+    ]
+
+    try {
+      for (const [lang, idx] of [
+        ['en', 1],
+        ['hi', 2],
+      ] as const) {
+        await i18n.changeLanguage(lang)
+        await ensureLocaleChunks(['settings'])
+        for (const c of syncCases) {
+          const view = render(
+            <MemoryRouter>
+              <DataSyncSection
+                visibleRowIds={new Set(['data-sync'])}
+                isOnline={true}
+                syncStatus={c[0]}
+                lastSyncAt={null}
+                pendingCount={3}
+                onManualSync={vi.fn()}
+                syncReceiptPhotos={false}
+                onToggleSyncReceiptPhotos={vi.fn()}
+                onOpenEncModal={vi.fn()}
+                isExporting={false}
+                onFullExport={vi.fn()}
+                onRestoreBackupFile={vi.fn()}
+                onOpenDuplicateScanner={vi.fn()}
+                deletedTxCount={0}
+              />
+            </MemoryRouter>,
+          )
+          expect(screen.getByTestId('data-sync-status-badge').textContent).toBe(c[idx])
+          expect(screen.getByTestId('data-sync-status-badge').textContent).not.toBe('auth_required')
+          view.unmount()
+        }
+
+        for (const p of pushCases) {
+          const view = render(
+            <NotificationsSection
+              visibleRowIds={new Set(['notif-daily'])}
+              dailyReminderEnabled={true}
+              dailyReminderTime="20:00"
+              onToggleDailyReminder={vi.fn()}
+              onDailyReminderTimeChange={vi.fn()}
+              billAlertsEnabled={false}
+              onToggleBillAlerts={vi.fn()}
+              showBillAlerts={false}
+              notificationsDisabled={false}
+              pushSupported={true}
+              pushPermission={p[0]}
+              backupReminderDays={0}
+              setBackupReminderDays={vi.fn()}
+              lastBackupAt={null}
+              reconcileReminderDays={0}
+              setReconcileReminderDays={vi.fn()}
+            />,
+          )
+          expect(view.container.textContent).toContain(p[idx])
+          expect(view.container.textContent).not.toMatch(/:\s*(granted|denied|default)\b/)
+          view.unmount()
+        }
+      }
+    } finally {
+      await i18n.changeLanguage('en')
+    }
+  })
+
+  it('uses plain description for Sign Out Everywhere and keeps Advanced heading outside the card', () => {
+    const pView = render(
+      <PrivacySecuritySection
+        visibleRowIds={new Set(['sec-sign-out-all'])}
+        isOnline={true}
+        hideBalances={false}
+        setHideBalances={vi.fn()}
+        hasPin={false}
+        onOpenPinModal={vi.fn()}
+        onRemovePin={vi.fn()}
+        autoLockMinutes={5}
+        onAutoLockChange={vi.fn()}
+        isBiometricSupported={false}
+        hasBiometric={false}
+        biometricBusy={false}
+        onToggleBiometric={vi.fn()}
+        onSignOutAll={vi.fn()}
+      />,
+    )
+    expect(pView.getByText('Signs you out from all active devices and sessions.')).toBeInTheDocument()
+    expect(pView.queryByText('Sign out from all active devices and sessions?')).toBeNull()
+    pView.unmount()
+
+    const aView = render(
+      <MemoryRouter>
+        <AboutSection
+          visibleRowIds={new Set(['about-diagnostics'])}
+          appVersion="1.9.0"
+          onOpenDiagnostics={vi.fn()}
+        />
+      </MemoryRouter>,
+    )
+    const heading = aView.getByRole('heading', { name: 'Advanced' })
+    expect(heading.closest('[class*="bg-surface"]')).toBeNull()
+    aView.unmount()
   })
 })

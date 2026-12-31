@@ -1070,7 +1070,7 @@ export default function SettingsScreen() {
                       <span className="block text-sm font-semibold truncate">
                         {t(sec.labelKey, sec.defaultLabel)}
                       </span>
-                      <span className="block text-xs text-text-muted truncate lg:hidden">
+                      <span className="block text-xs text-text-muted line-clamp-2 leading-snug lg:hidden">
                         {t(sec.descriptionKey, sec.defaultDescription)}
                       </span>
                     </span>

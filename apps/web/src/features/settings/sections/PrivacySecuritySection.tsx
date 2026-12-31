@@ -219,7 +219,10 @@ export function PrivacySecuritySection({
             danger
             icon={<LogOut size={17} />}
             label={t('settings.signOutAll', 'Sign Out Everywhere')}
-            value={t('settings.signOutAllConfirm', 'Sign out from all active devices and sessions?')}
+            value={t(
+              'settings.signOutAllDesc',
+              'Signs you out from all active devices and sessions.',
+            )}
             needsInternet={!isOnline}
             stackActionOnMobile
             action={
