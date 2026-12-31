@@ -270,7 +270,7 @@ describe('UsernameField, UsernameLookupDialog, and UserProfileMenu', () => {
     )
 
     fireEvent.click(view.getByRole('button', { name: /user profile/i }))
-    expect(view.container.textContent).toContain('@alice_01')
-    expect(view.queryByTestId('open-username-lookup-btn')).toBeNull()
+    expect(document.body.textContent).toContain('@alice_01')
+    expect(document.body.querySelector('[data-testid="open-username-lookup-btn"]')).toBeNull()
   })
 })
